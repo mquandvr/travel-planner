@@ -273,6 +273,8 @@ export class ItineraryViewElement extends CoreElement {
             const prevWinX = window.scrollX;
             const prevWinY = window.scrollY;
             const prevListScroll = this.querySelector<HTMLElement>('#tp-place-list')?.scrollTop ?? 0;
+            const prevTabsScroll = this.querySelector<HTMLElement>('.tp-tabs')?.scrollLeft ?? 0;
+            const prevDayPillsScroll = this.querySelector<HTMLElement>('.tp-day-pills')?.scrollLeft ?? 0;
             const focusedSearch = this.querySelector('#tp-place-search') === document.activeElement;
             const focusedHotelSearch = this.querySelector('#tp-hotel-search') === document.activeElement;
             this.innerHTML = this.buildMarkup();
@@ -283,6 +285,24 @@ export class ItineraryViewElement extends CoreElement {
             this.syncGalleryDialog();
             const nextList = this.querySelector<HTMLElement>('#tp-place-list');
             if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+            const nextTabs = this.querySelector<HTMLElement>('.tp-tabs');
+            if (nextTabs) {
+                nextTabs.scrollLeft = prevTabsScroll;
+                const activeTabEl = nextTabs.querySelector<HTMLElement>('.tp-tab.is-active');
+                if (activeTabEl) {
+                    const tabLeft = activeTabEl.offsetLeft;
+                    const tabRight = tabLeft + activeTabEl.offsetWidth;
+                    if (tabLeft < nextTabs.scrollLeft) {
+                        nextTabs.scrollLeft = Math.max(0, tabLeft - 12);
+                    } else if (tabRight > nextTabs.scrollLeft + nextTabs.clientWidth) {
+                        nextTabs.scrollLeft = tabRight - nextTabs.clientWidth + 12;
+                    }
+                }
+            }
+            const nextDayPills = this.querySelector<HTMLElement>('.tp-day-pills');
+            if (nextDayPills && prevDayPillsScroll > 0) {
+                nextDayPills.scrollLeft = prevDayPillsScroll;
+            }
             if (focusedSearch || focusedHotelSearch) {
                 const input = this.querySelector<HTMLInputElement>(focusedSearch ? '#tp-place-search' : '#tp-hotel-search');
                 if (input) {
