@@ -652,10 +652,7 @@ body[data-density="compact"] .tp-place-row {
     }
 
     .btn.tp-mobile-prefs-toggle {
-        display: inline-flex;
-        min-height: 40px;
-        padding: 0 12px;
-        flex-shrink: 0;
+        display: none;
     }
 
     .tp-subtitle {
