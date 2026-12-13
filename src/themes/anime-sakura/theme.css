@@ -1,0 +1,39 @@
+body[data-theme="anime-sakura"] {
+    --brand-500: #0284c7;
+    --brand-600: #0369a1;
+    --brand-700: #075985;
+    --brand-soft: #e0f2fe;
+    --accent-warm: #db2777;
+    --accent-warm-soft: #fce7f3;
+    --bg-canvas: #f3f7ff;
+    --card-bg: #ffffff;
+    --surface-100: #ebf2ff;
+    --surface-200: #d4e3fc;
+    --surface-300: #b2ccf8;
+    --surface-500: #4c5d7a;
+    --surface-700: #26354d;
+    --surface-900: #10192b;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --shadow-card: 0 3px 0 rgba(2, 132, 199, 0.14), 0 6px 18px rgba(15, 23, 42, 0.05);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(2, 132, 199, 0.24);
+}
+
+html body[data-theme="anime-sakura"][data-color-scheme="dark"] {
+    --bg-canvas: #0c1021;
+    --card-bg: #141a32;
+    --white: #1b2342;
+    --surface-100: #11162b;
+    --surface-200: #263156;
+    --surface-300: #364575;
+    --surface-500: #9aa8cc;
+    --surface-700: #d5def5;
+    --surface-900: #f3f6ff;
+    --brand-500: #38bdf8;
+    --brand-600: #0284c7;
+    --brand-700: #7dd3fc;
+    --brand-soft: #132c4c;
+    --accent-warm: #f472b6;
+    --accent-warm-soft: rgba(244, 114, 182, 0.16);
+    --shadow-card: 0 3px 0 rgba(56, 189, 248, 0.16), 0 10px 26px rgba(0, 0, 0, 0.35);
+}

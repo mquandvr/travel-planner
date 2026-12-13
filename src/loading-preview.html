@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self';">
+    <title>Loading Page Gallery — Travel Planner</title>
+    <link rel="stylesheet" href="./core/ui/styles/theme-tokens.css">
+    <link rel="stylesheet" href="./themes/default-theme/theme.css">
+    <style>* { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: var(--font-sans);
+            background: var(--bg-canvas);
+            color: var(--surface-900);
+            padding: 18px 14px 56px;
+            line-height: 1.45;
+        }
+        .wrap {
+            max-width: 1020px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .wrap.is-mobile-sim { max-width: 374px; }
+        .wrap.is-mobile-sim .grid { grid-template-columns: 1fr; }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 14px 16px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--surface-200);
+            background: var(--card-bg);
+            box-shadow: var(--shadow-card);
+        }
+        .topbar h1 { margin: 0; font-size: 1.1rem; }
+        .topbar p { margin: 2px 0 0; font-size: 0.82rem; color: var(--surface-500); }
+        .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+        .btn {
+            height: 34px;
+            padding: 0 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--surface-300);
+            background: var(--white);
+            color: var(--surface-900);
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-accent {
+            background: var(--brand-600);
+            border-color: var(--brand-600);
+            color: var(--on-brand);
+        }
+        .btn:focus-visible {
+            outline: 2px solid transparent;
+            outline-offset: 2px;
+            box-shadow: var(--focus-ring);
+        }
+        .scrubber-bar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--surface-200);
+            background: var(--card-bg);
+            font-size: 0.82rem;
+        }
+        .scrubber-bar input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--brand-600); }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+        @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+        .card {
+            padding: 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--surface-200);
+            background: var(--card-bg);
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .card-head h2 { margin: 0; font-size: 0.92rem; }
+        .tag {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            background: var(--brand-soft);
+            color: var(--brand-700);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .stage-box {
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--surface-200);
+            background: var(--surface-100);
+            padding: 8px;
+            overflow: hidden;
+        }
+        .stage-box svg { width: 100%; height: auto; display: block; overflow: visible; }
+        .desc { margin: 0; font-size: 0.78rem; color: var(--surface-500); }
+
+        @keyframes wheelSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes smokePuff {
+            0% { opacity: 0.88; transform: translate(0, 0) scale(0.7); }
+            60% { opacity: 0.55; transform: translate(-11px, -3px) scale(1.12); }
+            100% { opacity: 0; transform: translate(-20px, -6px) scale(1.38); }
+        }
+        @keyframes windStreak {
+            0% { opacity: 0.78; transform: translateX(0); }
+            100% { opacity: 0; transform: translateX(-16px); }
+        }
+        @keyframes treadmill { 0% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 18; } }
+        @keyframes scrollFar { from { transform: translateX(0); } to { transform: translateX(-110px); } }
+        @keyframes scrollNear { from { transform: translateX(0); } to { transform: translateX(-110px); } }
+        @keyframes celestialArc {
+            0% { transform: translate(58px, 14px); opacity: 0; }
+            12% { opacity: 1; }
+            50% { transform: translate(0px, -10px); opacity: 1; }
+            88% { opacity: 1; }
+            100% { transform: translate(-58px, 14px); opacity: 0; }
+        }
+        @keyframes spinOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+        @keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+        .wheel { transform-box: fill-box; transform-origin: center; animation: wheelSpin 0.4s linear infinite; }
+        .smoke-1 { transform-box: fill-box; transform-origin: center; animation: smokePuff 0.75s ease-out infinite; }
+        .smoke-2 { transform-box: fill-box; transform-origin: center; animation: smokePuff 0.75s ease-out 0.25s infinite; }
+        .smoke-3 { transform-box: fill-box; transform-origin: center; animation: smokePuff 0.75s ease-out 0.5s infinite; }
+        .streak { animation: windStreak 0.45s linear infinite; }
+        .treadmill-line { stroke-dasharray: 5 4; animation: treadmill 0.5s linear infinite; }
+        .bg-far { animation: scrollFar 8.5s linear infinite; }
+        .bg-near { animation: scrollNear 4.6s linear infinite; }
+        .celestial { animation: celestialArc 7.5s linear infinite; }
+        .orbit-cw { transform-box: fill-box; transform-origin: center; animation: spinOrbit 6s linear infinite; }
+        .orbit-ccw { transform-box: fill-box; transform-origin: center; animation: spinReverse 9s linear infinite; }
+        .star-twinkle { animation: twinkle 1.6s ease-in-out infinite; }
+        .ring-progress { transition: stroke-dashoffset 120ms linear; }
+    </style>
+</head>
+<body data-theme="default-theme" data-color-scheme="dark">
+    <div class="wrap" id="gallery-wrap">
+        <header class="topbar">
+            <div>
+                <h1>5 Mẫu Vali Đa Sắc · Nền Núi Trôi &amp; Mặt Trời/Trăng Theo Giờ</h1>
+                <p>Núi &amp; mây trôi parallax phải→trái; Mặt trời (06:00–17:59) / Mặt trăng (18:00–05:59) tự đổi theo giờ máy và di chuyển từ phải sang trái.</p>
+            </div>
+            <div class="controls">
+                <button type="button" class="btn btn-accent" id="btn-play">Tạm dừng</button>
+                <button type="button" class="btn" id="btn-time-mode">Giờ máy (Tự động)</button>
+                <button type="button" class="btn" id="btn-mobile-sim">Xem khung Mobile</button>
+                <button type="button" class="btn" id="btn-theme">Chế độ sáng</button>
+            </div>
+        </header>
+
+        <div class="scrubber-bar">
+            <strong>Kéo thử tiến độ:</strong>
+            <input type="range" id="range-pct" min="0" max="100" value="40" aria-label="Tiến độ chuyển động">
+            <span class="tag" id="lbl-sky">Ban ngày ☀</span>
+            <span class="tag" id="lbl-phase">Đang xử lý...</span>
+        </div>
+
+        <main class="grid">
+
+            <article class="card">
+                <div class="card-head">
+                    <h2>Mẫu 1 · Vòng tròn Cổ điển (Vàng &amp; Xanh)</h2>
+                    <span class="tag">Cân bằng</span>
+                </div>
+                <div class="stage-box">
+                    <svg viewBox="0 0 260 120">
+                        <defs><clipPath id="clip1"><circle cx="130" cy="60" r="46"/></clipPath></defs>
+                        <circle cx="130" cy="60" r="48" fill="var(--card-bg)" stroke="var(--surface-200)" stroke-width="5"/>
+                        <g clip-path="url(#clip1)">
+                            <g data-sky="130,36"></g>
+                            <g data-mountains="130,80"></g>
+                            <line x1="92" y1="80" x2="168" y2="80" class="treadmill-line" stroke="var(--surface-400)" stroke-width="2" stroke-linecap="round"/>
+                            <g data-duo="130,80" data-c1="#f59e0b" data-s1="#fef3c7" data-c2="#3b82f6" data-s2="#fde047"></g>
+                        </g>
+                        <circle id="r1" class="ring-progress" cx="130" cy="60" r="48" fill="none"
+                            stroke="#f59e0b" stroke-width="5" stroke-linecap="round"
+                            stroke-dasharray="301.59" stroke-dashoffset="180" transform="rotate(-90 130 60)"/>
+                    </svg>
+                </div>
+                <p class="desc">Núi trôi 2 lớp + Mặt trời/Trăng di chuyển phải→trái, đôi vali Vàng Mù Tạt &amp; Xanh Dương.</p>
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <h2>Mẫu 2 · La bàn Kép (Tím &amp; Ngọc)</h2>
+                    <span class="tag">Hành trình</span>
+                </div>
+                <div class="stage-box">
+                    <svg viewBox="0 0 260 120">
+                        <defs><clipPath id="clip2"><circle cx="130" cy="60" r="43"/></clipPath></defs>
+                        <circle cx="130" cy="60" r="52" fill="none" stroke="var(--surface-300)" stroke-width="1.5" stroke-dasharray="4 6" class="orbit-ccw"/>
+                        <circle cx="130" cy="60" r="45" fill="var(--card-bg)" stroke="var(--surface-200)" stroke-width="4.5"/>
+                        <g clip-path="url(#clip2)">
+                            <g data-sky="130,36"></g>
+                            <g data-mountains="130,80"></g>
+                            <line x1="94" y1="80" x2="166" y2="80" class="treadmill-line" stroke="var(--surface-400)" stroke-width="2" stroke-linecap="round"/>
+                            <g data-duo="130,80" data-c1="#818cf8" data-s1="#e0e7ff" data-c2="#2dd4bf" data-s2="#0f766e"></g>
+                        </g>
+                        <circle id="r2" class="ring-progress" cx="130" cy="60" r="45" fill="none"
+                            stroke="#2dd4bf" stroke-width="4.5" stroke-linecap="round"
+                            stroke-dasharray="282.74" stroke-dashoffset="170" transform="rotate(-90 130 60)"/>
+                    </svg>
+                </div>
+                <p class="desc">Vành la bàn xoay ngược chiều, nền núi trôi &amp; thiên thể đổi theo giờ thực tế, vali Tím Indigo &amp; Ngọc.</p>
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <h2>Mẫu 3 · Khung Viên thuốc (Đỏ San Hô &amp; Cam)</h2>
+                    <span class="tag">Mobile-First</span>
+                </div>
+                <div class="stage-box">
+                    <svg viewBox="0 0 260 100">
+                        <defs>
+                            <clipPath id="clip3"><rect x="46" y="14" width="168" height="72" rx="36"/></clipPath>
+                            <linearGradient id="sun3" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#fb7185"/>
+                                <stop offset="100%" stop-color="#f59e0b"/>
+                            </linearGradient>
+                        </defs>
+                        <rect x="44" y="12" width="172" height="76" rx="38" fill="var(--card-bg)" stroke="var(--surface-200)" stroke-width="4.5"/>
+                        <g clip-path="url(#clip3)">
+                            <g data-sky="130,30"></g>
+                            <g data-mountains="130,70"></g>
+                            <line x1="82" y1="70" x2="178" y2="70" class="treadmill-line" stroke="var(--surface-400)" stroke-width="2" stroke-linecap="round"/>
+                            <g data-duo="130,70" data-c1="#f43f5e" data-s1="#ffe4e6" data-c2="#fb923c" data-s2="#fef3c7"></g>
+                        </g>
+                        <rect id="r3" class="ring-progress" x="44" y="12" width="172" height="76" rx="38" fill="none"
+                            stroke="url(#sun3)" stroke-width="4.5" stroke-linecap="round"
+                            stroke-dasharray="430.7" stroke-dashoffset="260"/>
+                    </svg>
+                </div>
+                <p class="desc">Khung viên thuốc chiều ngang thoáng cho cảnh núi trôi, đôi vali Đỏ San Hô &amp; Cam Đào.</p>
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <h2>Mẫu 4 · Vòng Quỹ đạo (Xanh Rừng &amp; Cam Đất)</h2>
+                    <span class="tag">Khám phá</span>
+                </div>
+                <div class="stage-box">
+                    <svg viewBox="0 0 260 120">
+                        <defs><clipPath id="clip4"><circle cx="130" cy="60" r="46"/></clipPath></defs>
+                        <circle cx="130" cy="60" r="48" fill="var(--card-bg)" stroke="var(--surface-200)" stroke-width="4"/>
+                        <g clip-path="url(#clip4)">
+                            <g data-sky="130,36"></g>
+                            <g data-mountains="130,80"></g>
+                            <line x1="92" y1="80" x2="168" y2="80" class="treadmill-line" stroke="var(--surface-400)" stroke-width="2" stroke-linecap="round"/>
+                            <g data-duo="130,80" data-c1="#10b981" data-s1="#d1fae5" data-c2="#ea580c" data-s2="#ffedd5"></g>
+                        </g>
+                        <circle id="r4" class="ring-progress" cx="130" cy="60" r="48" fill="none"
+                            stroke="#10b981" stroke-width="4.5" stroke-linecap="round"
+                            stroke-dasharray="301.59" stroke-dashoffset="180" transform="rotate(-90 130 60)"/>
+                        <g class="orbit-cw"><circle cx="130" cy="12" r="4" fill="#fbbf24"/></g>
+                    </svg>
+                </div>
+                <p class="desc">Núi trôi + thiên thể chạy ngang trời, đôi vali Xanh Rừng &amp; Cam Đất kèm hạt dẫn đường xoay quanh.</p>
+            </article>
+
+            <article class="card">
+                <div class="card-head">
+                    <h2>Mẫu 5 · Vòng Gradient (Bạc Titan &amp; Hồng Đào)</h2>
+                    <span class="tag">Khuyên dùng</span>
+                </div>
+                <div class="stage-box">
+                    <svg viewBox="0 0 260 120">
+                        <defs>
+                            <clipPath id="clip5"><circle cx="130" cy="60" r="46"/></clipPath>
+                            <linearGradient id="grad5" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#3b82f6"/>
+                                <stop offset="100%" stop-color="#34d399"/>
+                            </linearGradient>
+                        </defs>
+                        <circle cx="130" cy="60" r="48" fill="var(--card-bg)" stroke="var(--surface-200)" stroke-width="5.5"/>
+                        <g clip-path="url(#clip5)">
+                            <g data-sky="130,36"></g>
+                            <g data-mountains="130,80"></g>
+                            <line x1="92" y1="80" x2="168" y2="80" class="treadmill-line" stroke="var(--surface-400)" stroke-width="2" stroke-linecap="round"/>
+                            <g data-duo="130,80" data-c1="#e2e8f0" data-s1="#3b82f6" data-c2="#ec4899" data-s2="#fbcfe8"></g>
+                        </g>
+                        <circle id="r5" class="ring-progress" cx="130" cy="60" r="48" fill="none"
+                            stroke="url(#grad5)" stroke-width="5.5" stroke-linecap="round"
+                            stroke-dasharray="301.59" stroke-dashoffset="180" transform="rotate(-90 130 60)"/>
+                    </svg>
+                </div>
+                <p class="desc">Bản chuẩn hóa đã đồng bộ vào App: nền núi trôi + Mặt trời/Trăng chạy phải→trái theo múi giờ máy.</p>
+            </article>
+        </main>
+    </div>
+
+    <script src="./loading-preview.js?v=4"></script>
+</body>
+</html>

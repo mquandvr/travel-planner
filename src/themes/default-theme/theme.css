@@ -1,0 +1,34 @@
+:root,
+body[data-theme="default-theme"] {
+    --brand-500: #0f766e;
+    --brand-600: #0f5f58;
+    --brand-700: #0c4b46;
+    --bg-canvas: #f4f1ea;
+    --card-bg: #fcfbf8;
+    --surface-100: #eeeae1;
+    --surface-200: #e2ddd2;
+    --surface-300: #cfc8ba;
+    --surface-500: #5c574d;
+    --surface-700: #36332d;
+    --surface-900: #1a1916;
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(15, 95, 88, 0.18);
+}
+
+html body[data-theme="default-theme"][data-color-scheme="dark"] {
+    --bg-canvas: #0b0f14;
+    --card-bg: #131820;
+    --white: #181f29;
+    --on-brand: #ffffff;
+    --surface-100: #10141b;
+    --surface-200: #212936;
+    --surface-300: #2e3948;
+    --surface-500: #8f9cad;
+    --surface-700: #d1d9e4;
+    --surface-900: #f3f6fa;
+    --brand-500: #3b82f6;
+    --brand-600: #2563eb;
+    --brand-700: #93c5fd;
+    --brand-soft: #13233b;
+    --accent-warm: #34d399;
+    --accent-warm-soft: rgba(16, 185, 129, 0.14);
+}

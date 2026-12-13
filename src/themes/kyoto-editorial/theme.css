@@ -1,0 +1,35 @@
+body[data-theme="kyoto-editorial"] {
+    --brand-500: #b8332a;
+    --brand-600: #99261f;
+    --brand-700: #7c1d18;
+    --brand-soft: #faeae8;
+    --accent-warm: #8a5a18;
+    --accent-warm-soft: #f6eedc;
+    --bg-canvas: #f6f2eb;
+    --card-bg: #fdfbf7;
+    --surface-100: #efe9df;
+    --surface-200: #e0d8cb;
+    --surface-300: #ccc1b0;
+    --surface-500: #5c5449;
+    --surface-700: #332e27;
+    --surface-900: #191612;
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(153, 38, 31, 0.2);
+}
+
+html body[data-theme="kyoto-editorial"][data-color-scheme="dark"] {
+    --bg-canvas: #161311;
+    --card-bg: #201c19;
+    --white: #292420;
+    --surface-100: #1b1715;
+    --surface-200: #342d28;
+    --surface-300: #473e37;
+    --surface-500: #b2a79a;
+    --surface-700: #ded6cc;
+    --surface-900: #f7f3ed;
+    --brand-500: #e56b60;
+    --brand-600: #b8332a;
+    --brand-700: #f39a91;
+    --brand-soft: #361d1b;
+    --accent-warm: #e0b16a;
+    --accent-warm-soft: #312618;
+}

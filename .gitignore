@@ -1,0 +1,16 @@
+node_modules/
+dist-web/
+dist-static/
+.env
+*.log
+
+.agents/
+.unslop-anything/
+.unslopovich/
+AGENTS.md
+.claude/
+.cursor/
+.windsurf/
+.gemini/
+.DS_Store
+Thumbs.db

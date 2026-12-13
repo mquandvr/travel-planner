@@ -1,0 +1,563 @@
+import 'virtual:theme-manifests';
+import 'virtual:event-manifests';
+import { applyLanguage, currentLang, onLanguageChange, setLanguage, t, ThemeRegistry } from './core';
+import type { AppPage, PlannerStep, TripPlan, TripRequest } from './core';
+import { applyUiPrefsToDom, loadUiPrefs, saveUiPrefs, type UiPrefs } from './core/ui/ui-prefs.store';
+import { registerToastElement, showToast } from './features/notifications/toast.element';
+import { registerTripFormElement, TripFormElement } from './features/trip-form/ui/trip-form.element';
+import { registerPipelineStatusElement } from './features/planner-pipeline/ui/pipeline-status.element';
+import { registerItineraryViewElement, ItineraryViewElement } from './features/itinerary/ui/itinerary-view.element';
+import { registerTripMapElement } from './features/itinerary/ui/trip-map.element';
+import { registerHotelMapElement } from './features/itinerary/ui/hotel-map.element';
+import { registerHistoryPageElement, HistoryPageElement } from './features/trip-history/ui/history-page.element';
+import { registerOfflineBanner, type AppOfflineBanner } from './components/app-offline-banner';
+import { registerBottomNav, type AppBottomNav } from './components/app-bottom-nav';
+import { registerBottomSheet, type AppBottomSheet } from './components/app-bottom-sheet';
+import { registerIntentPanel, type AppIntentPanel } from './components/app-intent-panel';
+import { registerLoadingStage } from './components/app-loading-stage';
+import { registerScraperStage, type AppScraperStage } from './components/app-scraper-stage';
+import { enhanceCustomSelects } from './components/app-select';
+import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync } from './services/db.service';
+import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
+import { fetchServerHealth, scrapeTripApi } from './features/planner-pipeline/infrastructure/planner.api';
+import { deleteTripPlan, loadSavedTrips, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
+import { mergeTrips } from './features/trip-history/domain/data-transfer';
+import { createServerlessTripPlan } from './features/itinerary/domain/serverless-plan.factory';
+import { createDefaultTripRequest } from './features/trip-form/domain/trip-form.validator';
+
+const IS_STATIC_MODE = typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__;
+
+function isLocalApiHost(): boolean {
+    if (IS_STATIC_MODE) return false;
+    if (typeof location === 'undefined') return false;
+    return /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+}
+
+registerToastElement();
+registerTripFormElement();
+registerPipelineStatusElement();
+registerItineraryViewElement();
+registerTripMapElement();
+registerHotelMapElement();
+registerHistoryPageElement();
+registerOfflineBanner();
+registerBottomNav();
+registerBottomSheet();
+registerIntentPanel();
+registerLoadingStage();
+registerScraperStage();
+
+let _activePage: AppPage = 'planner';
+let _activeStep: PlannerStep = 'form';
+let _runToken = 0;
+let _uiPrefs: UiPrefs = loadUiPrefs();
+
+function setVisiblePage(page: AppPage, pushHash = true): void {
+    const apply = () => {
+        _activePage = page;
+        const plannerEl = document.getElementById('tp-page-planner');
+        const historyEl = document.getElementById('tp-page-history');
+        const btnPlanner = document.getElementById('btn-nav-planner');
+        const btnHistory = document.getElementById('btn-nav-history');
+
+        if (plannerEl) plannerEl.hidden = page !== 'planner';
+        if (historyEl) historyEl.hidden = page !== 'history';
+        btnPlanner?.classList.toggle('is-active', page === 'planner');
+        btnHistory?.classList.toggle('is-active', page === 'history');
+        btnPlanner?.setAttribute('aria-current', page === 'planner' ? 'page' : 'false');
+        btnHistory?.setAttribute('aria-current', page === 'history' ? 'page' : 'false');
+        const trips = loadSavedTrips();
+        (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
+    };
+    if (_activePage !== page) runViewTransition(apply);
+    else apply();
+    saveIntentState({ lastPage: page });
+    if (pushHash) pushRouteHash(page === 'history' ? '#history' : '#planner');
+}
+
+function setPlannerStep(step: PlannerStep): void {
+    const apply = () => {
+        _activeStep = step;
+        const formWrap = document.getElementById('tp-step-form');
+        const pipeWrap = document.getElementById('tp-step-pipeline');
+        const resWrap = document.getElementById('tp-step-result');
+
+        if (formWrap) formWrap.hidden = step !== 'form';
+        if (pipeWrap) pipeWrap.hidden = step !== 'pipeline';
+        if (resWrap) resWrap.hidden = step !== 'result';
+    };
+    if (_activeStep !== step) runViewTransition(apply);
+    else apply();
+}
+
+function syncHistoryViews(): void {
+    const trips = loadSavedTrips();
+    const countEl = document.getElementById('tp-history-count');
+    if (countEl) countEl.textContent = String(trips.length);
+    const historyEl = document.getElementById('el-history') as HistoryPageElement | null;
+    historyEl?.setTrips(trips);
+    (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(_activePage, trips.length);
+    (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
+}
+
+function updatePrefButtons(): void {
+    const schemeBtn = document.getElementById('btn-scheme');
+    if (schemeBtn) {
+        schemeBtn.textContent = t(_uiPrefs.colorScheme === 'dark' ? 'btn.lightMode' : 'btn.darkMode');
+    }
+    const layoutBtn = document.getElementById('btn-layout');
+    if (layoutBtn) {
+        layoutBtn.textContent = t(_uiPrefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide');
+    }
+    const densityBtn = document.getElementById('btn-density');
+    if (densityBtn) {
+        densityBtn.textContent = t(_uiPrefs.density === 'compact' ? 'pref.densityComfy' : 'pref.densityCompact');
+    }
+    const themeSel = document.getElementById('tp-theme-select') as HTMLSelectElement | null;
+    if (themeSel) {
+        const lang = currentLang();
+        const themes = ThemeRegistry.list();
+        themeSel.innerHTML = '';
+        for (const item of themes) {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.name[lang] || item.id;
+            if (item.id === _uiPrefs.theme) opt.selected = true;
+            themeSel.appendChild(opt);
+        }
+        const themeTriggerLabel = themeSel.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-label');
+        if (themeTriggerLabel && themeSel.selectedOptions[0]) {
+            themeTriggerLabel.textContent = themeSel.selectedOptions[0].textContent || '';
+        }
+    }
+}
+
+function updateNetworkStatus(forceOnline?: boolean): void {
+    const badge = document.getElementById('tp-net-badge');
+    const online = typeof forceOnline === 'boolean'
+        ? forceOnline
+        : (typeof navigator === 'undefined' ? true : navigator.onLine);
+    if (badge) {
+        const label = t(online ? 'net.online' : 'net.offline');
+        badge.className = `tp-net-icon ${online ? 'is-online' : 'is-offline'}`;
+        badge.setAttribute('aria-label', label);
+        badge.setAttribute('title', label);
+        badge.innerHTML = online
+            ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"/></svg>'
+            : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"/></svg>';
+    }
+    (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!online);
+}
+
+function registerOfflineServiceWorker(): void {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+    });
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+            reg.update().catch(() => undefined);
+            const banner = document.getElementById('el-offline-banner') as AppOfflineBanner | null;
+            const checkWaiting = () => {
+                if (reg.waiting && navigator.serviceWorker.controller) {
+                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                }
+            };
+            checkWaiting();
+            reg.addEventListener('updatefound', () => {
+                const nw = reg.installing;
+                nw?.addEventListener('statechange', () => {
+                    if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                        window.setTimeout(() => {
+                            if (reg.waiting) banner?.setWaitingWorker(reg.waiting);
+                        }, 800);
+                    }
+                });
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    reg.update().catch(() => undefined);
+                }
+            });
+        }).catch(() => undefined);
+    });
+    document.addEventListener('app:sw-update', () => {
+        window.location.reload();
+    });
+}
+
+async function syncServerHealth(): Promise<void> {
+    if (!isLocalApiHost()) {
+        updateNetworkStatus(typeof navigator === 'undefined' ? true : navigator.onLine);
+        return;
+    }
+    try {
+        await fetchServerHealth();
+        updateNetworkStatus(true);
+    } catch {
+        updateNetworkStatus(false);
+    }
+}
+
+async function runPlanningPipeline(req: TripRequest): Promise<void> {
+    const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+    if (!isLocalApiHost()) {
+        const staticPlan = createServerlessTripPlan(req, currentLang());
+        saveTripPlan(staticPlan);
+        saveIntentState({
+            lastTripId: staticPlan.id,
+            lastDestination: staticPlan.request.destination,
+            lastRoute: `${staticPlan.request.origin} → ${staticPlan.request.destination}`
+        });
+        syncHistoryViews();
+        itineraryEl?.setPlan(staticPlan);
+        setVisiblePage('planner');
+        setPlannerStep('result');
+        return;
+    }
+
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (isOffline) {
+        setVisiblePage('planner');
+        setPlannerStep('form');
+        showToast(t('scrape.errOffline'), 'error');
+        return;
+    }
+
+    const token = ++_runToken;
+    const scraperEl = document.getElementById('el-scraper') as AppScraperStage | null;
+    const routeLabel = `${req.origin} → ${req.destination} (${req.departDate} — ${req.returnDate})`;
+
+    setVisiblePage('planner');
+    setPlannerStep('pipeline');
+    scraperEl?.setProgress({
+        routeLabel,
+        progress: 28,
+        channels: {
+            flights: 'running',
+            hotels: 'running',
+            food: 'running',
+            attractions: 'running',
+            images: 'pending'
+        },
+        report: null
+    });
+
+    const tickTimer = window.setTimeout(() => {
+        if (token !== _runToken) return;
+        scraperEl?.setProgress({
+            routeLabel,
+            progress: 68,
+            channels: {
+                flights: 'done',
+                hotels: 'running',
+                food: 'done',
+                attractions: 'running',
+                images: 'running'
+            },
+            report: null
+        });
+    }, 650);
+
+    try {
+        const res = await scrapeTripApi(req);
+        window.clearTimeout(tickTimer);
+        if (token !== _runToken) return;
+        if (!res.ok || !res.plan) {
+            setPlannerStep('form');
+            showToast(res.error ? `${t('scrape.errFailed')} (${res.error})` : t('scrape.errFailed'), 'error');
+            return;
+        }
+
+        const plan = res.plan;
+        scraperEl?.setProgress({
+            routeLabel,
+            progress: 100,
+            channels: {
+                flights: 'done',
+                hotels: 'done',
+                food: 'done',
+                attractions: 'done',
+                images: 'done'
+            },
+            report: res.report?.stages || null
+        });
+
+        saveTripPlan(plan);
+        saveIntentState({
+            lastTripId: plan.id,
+            lastDestination: plan.request.destination,
+            lastRoute: `${plan.request.origin} → ${plan.request.destination}`
+        });
+        syncHistoryViews();
+        itineraryEl?.setPlan(plan);
+
+        setPlannerStep('result');
+        showToast(t('scrape.successToast'), 'success');
+    } catch (err) {
+        window.clearTimeout(tickTimer);
+        if (token !== _runToken) return;
+        setVisiblePage('planner');
+        setPlannerStep('form');
+        const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+        showToast(`${t('scrape.errFailed')}${detail}`, 'error');
+    }
+}
+
+function boot(): void {
+    _uiPrefs = loadUiPrefs();
+    applyUiPrefsToDom(_uiPrefs);
+    applyLanguage(currentLang());
+    syncHistoryViews();
+    updatePrefButtons();
+    updateNetworkStatus();
+    enhanceCustomSelects(document);
+    registerOfflineServiceWorker();
+    void syncServerHealth();
+    void requestPersistentStorage();
+    void loadTripsFromDb().then(dbTrips => {
+        if (dbTrips.length > 0 && loadSavedTrips().length === 0) {
+            saveAllTrips(dbTrips);
+            syncHistoryViews();
+        }
+    });
+    subscribeSync(type => {
+        if (type === 'trips-updated') syncHistoryViews();
+        if (type === 'prefs-updated') {
+            _uiPrefs = loadUiPrefs();
+            applyUiPrefsToDom(_uiPrefs);
+            updatePrefButtons();
+        }
+    });
+
+    const savedAtBoot = loadSavedTrips();
+    const itineraryAtBoot = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+    if (savedAtBoot.length > 0 && itineraryAtBoot) {
+        itineraryAtBoot.setPlan(savedAtBoot[0]);
+        setPlannerStep('result');
+    } else {
+        void runPlanningPipeline(createDefaultTripRequest(currentLang()));
+    }
+    initNavigationSync(hash => {
+        if (hash === '#history') setVisiblePage('history', false);
+        else setVisiblePage('planner', false);
+    });
+
+    document.addEventListener('app:nav', e => {
+        const act = (e as CustomEvent<{ action?: string }>).detail?.action;
+        if (act === 'planner') setVisiblePage('planner');
+        else if (act === 'history') {
+            syncHistoryViews();
+            setVisiblePage('history');
+        } else if (act === 'tools') {
+            (document.getElementById('el-bottom-sheet') as AppBottomSheet | null)?.openSheet(_uiPrefs, IS_STATIC_MODE);
+        }
+    });
+
+    document.addEventListener('app:sheet-action', e => {
+        const detail = (e as CustomEvent<{ action?: string; value?: string }>).detail;
+        const sheet = document.getElementById('el-bottom-sheet') as AppBottomSheet | null;
+        if (detail?.action === 'theme' && detail.value) {
+            _uiPrefs = { ..._uiPrefs, theme: detail.value };
+            applyUiPrefsToDom(_uiPrefs);
+            saveUiPrefs(_uiPrefs);
+            broadcastSync('prefs-updated');
+            updatePrefButtons();
+        } else if (detail?.action === 'scheme') {
+            _uiPrefs = { ..._uiPrefs, colorScheme: _uiPrefs.colorScheme === 'dark' ? 'light' : 'dark' };
+            applyUiPrefsToDom(_uiPrefs);
+            saveUiPrefs(_uiPrefs);
+            broadcastSync('prefs-updated');
+            updatePrefButtons();
+            sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'layout') {
+            _uiPrefs = { ..._uiPrefs, layout: _uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
+            applyUiPrefsToDom(_uiPrefs);
+            saveUiPrefs(_uiPrefs);
+            broadcastSync('prefs-updated');
+            updatePrefButtons();
+            sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'density') {
+            _uiPrefs = { ..._uiPrefs, density: _uiPrefs.density === 'compact' ? 'comfortable' : 'compact' };
+            applyUiPrefsToDom(_uiPrefs);
+            saveUiPrefs(_uiPrefs);
+            broadcastSync('prefs-updated');
+            updatePrefButtons();
+            sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'lang') {
+            setLanguage(currentLang() === 'vi' ? 'en' : 'vi');
+            sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'wakelock') {
+            void toggleWakeLock().then(() => sheet?.openSheet(_uiPrefs, IS_STATIC_MODE));
+        }
+    });
+
+    document.addEventListener('app:intent-resume', e => {
+        const detail = (e as CustomEvent<{ tripId?: string; tab?: 'stay' | 'map' }>).detail;
+        const plan = loadSavedTrips().find(item => item.id === detail?.tripId);
+        if (!plan) return;
+        const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+        itineraryEl?.setPlan(plan);
+        if (detail?.tab === 'map') {
+            itineraryEl?.querySelector<HTMLButtonElement>('#tp-tab-map')?.click();
+        }
+        setVisiblePage('planner');
+        setPlannerStep('result');
+    });
+
+    window.addEventListener('online', () => {
+        updateNetworkStatus();
+        void syncServerHealth();
+    });
+    window.addEventListener('offline', () => {
+        updateNetworkStatus();
+        showToast(t('net.offlineToast'), 'warn');
+    });
+
+    document.getElementById('btn-mobile-prefs')?.addEventListener('click', () => {
+        const header = document.querySelector('.tp-header');
+        const btn = document.getElementById('btn-mobile-prefs');
+        if (!header || !btn) return;
+        const expanded = header.classList.toggle('is-prefs-open');
+        btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    });
+
+    document.getElementById('btn-nav-planner')?.addEventListener('click', () => {
+        setVisiblePage('planner');
+    });
+
+    document.getElementById('btn-nav-history')?.addEventListener('click', () => {
+        syncHistoryViews();
+        setVisiblePage('history');
+    });
+
+    document.getElementById('btn-lang')?.addEventListener('click', () => {
+        setLanguage(currentLang() === 'vi' ? 'en' : 'vi');
+    });
+
+    document.getElementById('tp-theme-select')?.addEventListener('change', e => {
+        const val = (e.target as HTMLSelectElement).value;
+        _uiPrefs = { ..._uiPrefs, theme: val };
+        applyUiPrefsToDom(_uiPrefs);
+        saveUiPrefs(_uiPrefs);
+    });
+
+    document.getElementById('btn-layout')?.addEventListener('click', () => {
+        _uiPrefs = { ..._uiPrefs, layout: _uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
+        applyUiPrefsToDom(_uiPrefs);
+        saveUiPrefs(_uiPrefs);
+        updatePrefButtons();
+    });
+
+    document.getElementById('btn-density')?.addEventListener('click', () => {
+        _uiPrefs = { ..._uiPrefs, density: _uiPrefs.density === 'compact' ? 'comfortable' : 'compact' };
+        applyUiPrefsToDom(_uiPrefs);
+        saveUiPrefs(_uiPrefs);
+        updatePrefButtons();
+    });
+
+    document.getElementById('btn-scheme')?.addEventListener('click', () => {
+        _uiPrefs = { ..._uiPrefs, colorScheme: _uiPrefs.colorScheme === 'dark' ? 'light' : 'dark' };
+        applyUiPrefsToDom(_uiPrefs);
+        saveUiPrefs(_uiPrefs);
+        updatePrefButtons();
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage();
+    });
+
+    onLanguageChange(() => {
+        updatePrefButtons();
+        updateNetworkStatus();
+        void syncServerHealth();
+        (document.getElementById('el-trip-form') as TripFormElement | null)?.refreshLanguage();
+        (document.getElementById('el-scraper') as AppScraperStage | null)?.refreshLanguage();
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage();
+        (document.getElementById('el-history') as HistoryPageElement | null)?.refreshLanguage();
+        (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.refreshLanguage();
+        (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.refreshLanguage();
+        (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.refreshLanguage();
+    });
+
+    document.addEventListener('tp:submit-trip', e => {
+        const req = (e as CustomEvent<TripRequest>).detail;
+        void runPlanningPipeline(req);
+    });
+
+    document.addEventListener('tp:cancel-pipeline', () => {
+        _runToken++;
+        setPlannerStep('form');
+    });
+
+    document.addEventListener('tp:edit-request', e => {
+        const req = (e as CustomEvent<TripRequest>).detail;
+        (document.getElementById('el-trip-form') as TripFormElement | null)?.setRequest(req);
+        setVisiblePage('planner');
+        setPlannerStep('form');
+    });
+
+    document.addEventListener('tp:save-plan', e => {
+        const plan = (e as CustomEvent<TripPlan>).detail;
+        saveTripPlan(plan);
+        syncHistoryViews();
+        showToast(t('toast.saved'), 'success');
+    });
+
+    document.addEventListener('tp:update-plan', e => {
+        const plan = (e as CustomEvent<TripPlan>).detail;
+        saveTripPlan(plan);
+        syncHistoryViews();
+    });
+
+    document.addEventListener('tp:new-trip', () => {
+        setVisiblePage('planner');
+        setPlannerStep('result');
+        document.getElementById('tp-inline-dest')?.focus();
+    });
+
+    document.addEventListener('tp:open-saved-trip', e => {
+        const plan = (e as CustomEvent<TripPlan>).detail;
+        saveIntentState({
+            lastTripId: plan.id,
+            lastDestination: plan.request.destination,
+            lastRoute: `${plan.request.origin} → ${plan.request.destination}`
+        });
+        (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(plan);
+        setVisiblePage('planner');
+        setPlannerStep('result');
+    });
+
+    document.addEventListener('tp:reuse-saved-trip', e => {
+        const req = (e as CustomEvent<TripRequest>).detail;
+        (document.getElementById('el-trip-form') as TripFormElement | null)?.setRequest(req);
+        setVisiblePage('planner');
+        setPlannerStep('form');
+        showToast(t('toast.loadedIntoForm'), 'info');
+    });
+
+    document.addEventListener('tp:delete-saved-trip', e => {
+        const id = (e as CustomEvent<string>).detail;
+        deleteTripPlan(id);
+        syncHistoryViews();
+        showToast(t('toast.deleted'), 'info');
+    });
+
+    document.addEventListener('tp:import-trips', e => {
+        const incoming = (e as CustomEvent<TripPlan[]>).detail;
+        if (!Array.isArray(incoming) || incoming.length === 0) return;
+        const merged = mergeTrips(loadSavedTrips(), incoming);
+        saveAllTrips(merged);
+        syncHistoryViews();
+        showToast(`${t('toast.importedJson')} (${incoming.length})`, 'success');
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+} else {
+    boot();
+}
+
+export { setLanguage, _activePage, _activeStep };

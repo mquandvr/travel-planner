@@ -1,0 +1,196 @@
+import { escapeHtml, t } from '../../../core';
+import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../core';
+
+export type PlaceFilter = 'all' | PlaceCategory;
+
+export function renderMapPlannerTab(
+    plan: TripPlan,
+    places: TripPlace[],
+    routes: OptimizedDayRoute[],
+    activeDay: number,
+    activeCategory: PlaceFilter,
+    focusedPlaceId: string | null = null,
+    searchQuery = ''
+): string {
+    const totalDays = Math.max(1, plan.request.days || routes.length || 1);
+    const countByCat = (cat: PlaceFilter) =>
+        cat === 'all' ? places.length : places.filter(p => p.category === cat).length;
+
+    const categories = ([
+        { key: 'all' as const, label: t('map.filterAll'), count: countByCat('all') },
+        { key: 'hotel' as const, label: t('map.cat.hotel'), count: countByCat('hotel') },
+        { key: 'food' as const, label: t('map.cat.food'), count: countByCat('food') },
+        { key: 'play' as const, label: t('map.cat.play'), count: countByCat('play') },
+        { key: 'airport' as const, label: t('map.cat.airport'), count: countByCat('airport') }
+    ]).filter(cat => cat.key === 'all' || cat.count > 0);
+
+    const q = searchQuery.trim().toLowerCase();
+    const filteredPlaces = places.filter(p => {
+        if (activeCategory !== 'all' && p.category !== activeCategory) return false;
+        if (!q) return true;
+        return `${p.name} ${p.area} ${p.address} ${p.highlight}`.toLowerCase().includes(q);
+    });
+
+    const selectedCount = places.filter(p => p.selected).length;
+    const totalKm = Math.round(routes.reduce((sum, r) => sum + r.totalDistanceKm, 0) * 10) / 10;
+    const totalMin = routes.reduce((sum, r) => sum + r.totalDurationMin, 0);
+    const activeRoute = activeDay > 0 ? routes.find(r => r.day === activeDay) : null;
+    const visibleRoutes = activeRoute ? [activeRoute] : routes;
+    const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
+    const selectedPlaces = places.filter(p => p.selected);
+
+    return `
+    <div class="tp-atlas-workspace">
+        <header class="tp-atlas-bar">
+            <div class="tp-day-pills" role="group" aria-label="${escapeHtml(t('map.dayFilterAria'))}">
+                <button type="button" class="tp-pill${activeDay === 0 ? ' is-active' : ''}" data-map-day="0">${escapeHtml(t('res.allDays'))}</button>
+                ${routes.map(r => `
+                    <button type="button" class="tp-pill${activeDay === r.day ? ' is-active' : ''}" data-map-day="${r.day}">
+                        ${escapeHtml(t('res.dayPrefix'))} ${r.day} (${r.stops.length})
+                    </button>
+                `).join('')}
+            </div>
+
+            <div class="tp-atlas-bar-right">
+                <span class="tp-atlas-stat tp-mono">
+                    <strong>${selectedCount}</strong> ${escapeHtml(t('map.stopsUnit'))} · <strong>${totalKm} km</strong> · ~${totalMin} ${escapeHtml(t('map.minUnit'))}
+                </span>
+                <button type="button" class="btn btn-sm" id="btn-map-optimize">${escapeHtml(t('map.btnOptimize'))}</button>
+                <button type="button" class="btn btn-accent btn-sm" id="btn-map-apply">${escapeHtml(t('map.btnApplyDays'))}</button>
+            </div>
+        </header>
+
+        ${activeDay > 0 ? `
+            <div class="tp-day-route-opts">
+                <label class="tp-day-opt-field">
+                    <span>${escapeHtml(t('map.startPointLabel'))} (${escapeHtml(t('res.dayPrefix'))} ${activeDay})</span>
+                    <select id="tp-day-start-select" class="tp-day-start-select">
+                        <option value="">${escapeHtml(t('map.startAuto'))}</option>
+                        ${selectedPlaces.map(sp => `
+                            <option value="${escapeHtml(sp.id)}"${dayPref.startPlaceId === sp.id ? ' selected' : ''}>
+                                ${escapeHtml(sp.name)} (${escapeHtml(t(`map.cat.${sp.category}`))})
+                            </option>
+                        `).join('')}
+                    </select>
+                </label>
+                <label class="tp-check tp-day-opt-check">
+                    <input type="checkbox" id="tp-day-return-hotel"${dayPref.returnToHotel ? ' checked' : ''}>
+                    <span>${escapeHtml(t('map.returnToHotel'))}</span>
+                </label>
+            </div>
+        ` : ''}
+
+        <div class="tp-atlas-frame">
+            <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">
+                <div class="tp-atlas-side-head">
+                    <div class="tp-atlas-side-title-row">
+                        <h3 id="tp-picker-heading">${escapeHtml(t('map.pickerTitle'))}</h3>
+                        <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place">${escapeHtml(t('map.btnAddPlace'))}</button>
+                    </div>
+                    <input type="search" id="tp-place-search" class="tp-place-search"
+                        value="${escapeHtml(searchQuery)}"
+                        placeholder="${escapeHtml(t('map.searchPh'))}"
+                        aria-label="${escapeHtml(t('map.searchPh'))}">
+                    <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('map.catFilterAria'))}">
+                        ${categories.map(cat => `
+                            <button type="button" class="tp-cat-btn${activeCategory === cat.key ? ' is-active' : ''}" data-place-cat="${cat.key}">
+                                <span>${escapeHtml(cat.label)}</span>
+                                <span class="tp-cat-count tp-mono">${cat.count}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <ul class="tp-place-list" id="tp-place-list">
+                    ${filteredPlaces.length === 0 ? `
+                        <li class="tp-place-empty">
+                            <p class="tp-muted">${escapeHtml(t('map.emptyManual'))}</p>
+                        </li>
+                    ` : filteredPlaces.map(place => {
+                        const isFocused = focusedPlaceId === place.id;
+                        const isCurrentDay = activeDay > 0 && place.selected && place.day === activeDay;
+                        const isOtherDay = activeDay > 0 && place.selected && place.day !== activeDay;
+                        const rowCls = [
+                            'tp-place-row',
+                            place.selected ? 'is-selected' : '',
+                            isFocused ? 'is-focused' : '',
+                            isCurrentDay ? 'is-current-day' : '',
+                            isOtherDay ? 'is-other-day' : ''
+                        ].filter(Boolean).join(' ');
+                        return `
+                        <li class="${rowCls}">
+                            <label class="tp-place-check-wrap">
+                                <input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${place.selected ? ' checked' : ''}
+                                    aria-label="${escapeHtml(place.name)}">
+                            </label>
+                            <div class="tp-place-row-content">
+                                <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
+                                    <span class="tp-place-row-top">
+                                        <strong class="tp-place-name">${escapeHtml(place.name)}</strong>
+                                        <span class="tp-cat-pill is-${place.category}">${escapeHtml(t(`map.cat.${place.category}`))}</span>
+                                    </span>
+                                    <span class="tp-place-row-sub">
+                                        <span>${escapeHtml(place.area)}</span>
+                                        ${place.openHours ? `<span class="tp-dot-sep" aria-hidden="true">·</span><span class="tp-mono">${escapeHtml(place.openHours)}</span>` : ''}
+                                        <span class="tp-dot-sep" aria-hidden="true">·</span>
+                                        <span class="tp-mono tp-place-price">${escapeHtml(place.priceNote)}</span>
+                                    </span>
+                                    ${Array.isArray(place.signatureItems) && place.signatureItems.length > 0 ? `
+                                        <span class="tp-sig-row">
+                                            <span class="tp-sig-label">${escapeHtml(t('place.signatureLabel'))}:</span>
+                                            ${place.signatureItems.slice(0, 2).map(sig => `<span class="tp-sig-chip">${escapeHtml(sig)}</span>`).join('')}
+                                        </span>
+                                    ` : `<span class="tp-place-row-hl">${escapeHtml(place.highlight)}</span>`}
+                                </button>
+                                <div class="tp-place-row-controls">
+                                    ${place.selected ? `
+                                        <select name="place-day-${escapeHtml(place.id)}" class="tp-place-day-select${isOtherDay ? ' is-other-day' : ''}" data-place-day="${escapeHtml(place.id)}"
+                                            aria-label="${escapeHtml(t('map.assignDayAria'))}: ${escapeHtml(place.name)}">
+                                            ${Array.from({ length: totalDays }, (_, i) => `
+                                                <option value="${i + 1}"${place.day === i + 1 ? ' selected' : ''}>${escapeHtml(t('res.dayPrefix'))} ${i + 1}</option>
+                                            `).join('')}
+                                        </select>
+                                    ` : `<span class="tp-muted tp-place-unassigned">${activeDay > 0 ? `${escapeHtml(t('map.clickToAssign'))} ${escapeHtml(t('res.dayPrefix'))} ${activeDay}` : ''}</span>`}
+                                    <div class="tp-place-row-btns">
+                                        <button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}"
+                                            aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>
+                                        <button type="button" class="tp-place-del-btn" data-place-remove="${escapeHtml(place.id)}"
+                                            aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}">×</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>`;
+                    }).join('')}
+                </ul>
+            </aside>
+
+            <div class="tp-atlas-canvas">
+                <tp-trip-map id="el-trip-map"></tp-trip-map>
+            </div>
+        </div>
+
+        ${visibleRoutes.length > 0 ? `
+            <section class="tp-route-strip" aria-label="${escapeHtml(t('map.routeSummaryTitle'))}">
+                ${visibleRoutes.map(r => `
+                    <article class="tp-route-row">
+                        <div class="tp-route-row-meta">
+                            <span class="tp-route-day-pill tp-mono">${escapeHtml(t('res.dayPrefix'))} ${r.day}</span>
+                            <span class="tp-muted tp-mono">${r.stops.length} ${escapeHtml(t('map.stopsUnit'))} · ${r.totalDistanceKm} km · ~${r.totalDurationMin} ${escapeHtml(t('map.minUnit'))}</span>
+                        </div>
+                        <ol class="tp-route-chain">
+                            ${r.stops.map((s, idx) => `
+                                <li>
+                                    <button type="button" class="tp-route-stop-btn" data-place-focus="${escapeHtml(s.id)}">
+                                        <span class="tp-route-idx tp-mono">${idx + 1}</span>
+                                        <span>${escapeHtml(s.name)}</span>
+                                    </button>
+                                    ${idx < r.legs.length ? `<span class="tp-route-arrow tp-mono" aria-hidden="true">→ ${r.legs[idx].distanceKm} km</span>` : ''}
+                                </li>
+                            `).join('')}
+                        </ol>
+                    </article>
+                `).join('')}
+            </section>
+        ` : ''}
+    </div>`;
+}

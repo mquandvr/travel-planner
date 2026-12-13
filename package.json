@@ -1,0 +1,35 @@
+{
+  "name": "travel-planner",
+  "version": "1.0.0",
+  "description": "Travel Planner – Internal Micro-Framework + Plug-and-Play DDD Web App",
+  "license": "ISC",
+  "scripts": {
+    "web": "node server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "test": "node --test tests/ut/*.test.js tests/cft/*.test.js",
+    "check": "node scripts/check-all.js",
+    "check:fast": "node scripts/check-all.js --fast",
+    "check:live": "node scripts/check-all.js --live",
+    "check:rules": "node scripts/checks/check-rules.js",
+    "check:patterns": "node scripts/checks/check-patterns.js",
+    "check:tokens": "node scripts/checks/check-css-tokens.js",
+    "check:dead": "node scripts/checks/check-dead-code.js",
+    "check:security": "node scripts/checks/check-security-xss.js",
+    "check:dom": "node scripts/checks/check-dom-contracts.js",
+    "check:a11y-perf": "node scripts/checks/check-a11y-perf-auto.js",
+    "check:perf": "node scripts/checks/check-perf.js",
+    "build:web": "node scripts/build.js",
+    "check:deps": "node scripts/checks/check-deps.js",
+    "check:i18n": "node scripts/checks/check-i18n.js",
+    "check:clean-oop": "node scripts/checks/check-clean-oop.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.96.0",
+    "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0"
+  }
+}

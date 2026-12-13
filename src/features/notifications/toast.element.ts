@@ -1,0 +1,102 @@
+import { CoreElement, defineElement, t, type ToastType } from '../../core';
+
+const MAX_TOASTS = 3;
+const DURATIONS: Record<ToastType, number> = {
+    success: 3200,
+    info: 3500,
+    warn: 4500,
+    error: 5500
+};
+
+interface ToastEntry {
+    el: HTMLElement;
+    key: string;
+    remaining: number;
+    startedAt: number;
+    timer: ReturnType<typeof setTimeout> | null;
+}
+
+const activeToasts: ToastEntry[] = [];
+
+function dismiss(entry: ToastEntry): void {
+    const idx = activeToasts.indexOf(entry);
+    if (idx === -1) return;
+    activeToasts.splice(idx, 1);
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.el.classList.remove('is-visible');
+    entry.el.classList.add('is-leaving');
+    setTimeout(() => entry.el.remove(), 220);
+}
+
+function startTimer(entry: ToastEntry): void {
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.startedAt = Date.now();
+    entry.timer = setTimeout(() => dismiss(entry), entry.remaining);
+}
+
+export function showToast(msg: string, type: ToastType = 'success'): void {
+    const stack = document.getElementById('toast-stack');
+    const cleanMsg = String(msg || '').trim();
+    if (!stack || !cleanMsg) return;
+
+    const key = `${type}::${cleanMsg}`;
+    const existing = activeToasts.find(item => item.key === key);
+    if (existing) {
+        existing.remaining = DURATIONS[type];
+        startTimer(existing);
+        return;
+    }
+
+    while (activeToasts.length >= MAX_TOASTS) {
+        const oldest = activeToasts[0];
+        if (oldest) dismiss(oldest);
+        else break;
+    }
+
+    const item = document.createElement('div');
+    item.className = `toast-item toast-item--${type}`;
+    item.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+    const text = document.createElement('div');
+    text.className = 'toast-item-msg';
+    text.textContent = cleanMsg;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'toast-item-close';
+    closeBtn.setAttribute('aria-label', t('btn.close'));
+    closeBtn.textContent = '×';
+
+    item.appendChild(text);
+    item.appendChild(closeBtn);
+    stack.appendChild(item);
+
+    const entry: ToastEntry = {
+        el: item,
+        key,
+        remaining: DURATIONS[type],
+        startedAt: Date.now(),
+        timer: null
+    };
+    activeToasts.push(entry);
+
+    closeBtn.addEventListener('click', () => dismiss(entry));
+    item.addEventListener('mouseenter', () => {
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.remaining = Math.max(400, entry.remaining - (Date.now() - entry.startedAt));
+    });
+    item.addEventListener('mouseleave', () => startTimer(entry));
+
+    requestAnimationFrame(() => item.classList.add('is-visible'));
+    startTimer(entry);
+}
+
+export class AppToastElement extends CoreElement {
+    protected template(): string {
+        return `<div class="toast-stack" id="toast-stack" role="region" data-i18n-aria="toast.regionLabel" aria-label="Thông báo hệ thống" aria-live="polite"></div>`;
+    }
+}
+
+export function registerToastElement(): void {
+    defineElement('tp-toast', AppToastElement);
+}

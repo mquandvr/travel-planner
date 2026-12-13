@@ -1,0 +1,38 @@
+body[data-theme="retro-passport"] {
+    --brand-500: #991b1b;
+    --brand-600: #7f1d1d;
+    --brand-700: #631717;
+    --brand-soft: #fee2e2;
+    --accent-warm: #b45309;
+    --accent-warm-soft: #fef3c7;
+    --bg-canvas: #f6f1e4;
+    --card-bg: #fdfaf2;
+    --surface-100: #eee6d3;
+    --surface-200: #ded3bc;
+    --surface-300: #c7b89c;
+    --surface-500: #635744;
+    --surface-700: #3b3226;
+    --surface-900: #1c1711;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(153, 27, 27, 0.22);
+}
+
+html body[data-theme="retro-passport"][data-color-scheme="dark"] {
+    --bg-canvas: #13100e;
+    --card-bg: #1c1715;
+    --white: #251f1c;
+    --surface-100: #181412;
+    --surface-200: #322925;
+    --surface-300: #453933;
+    --surface-500: #ada094;
+    --surface-700: #dfd5cb;
+    --surface-900: #f9f5ef;
+    --brand-500: #f87171;
+    --brand-600: #dc2626;
+    --brand-700: #fca5a5;
+    --brand-soft: #361717;
+    --accent-warm: #f59e0b;
+    --accent-warm-soft: rgba(245, 158, 11, 0.15);
+}

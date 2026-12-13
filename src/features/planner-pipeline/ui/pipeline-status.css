@@ -1,0 +1,110 @@
+tp-pipeline-status {
+    display: contents;
+}
+
+.tp-pipe-card {
+    background: var(--card-bg);
+    border: 1px solid var(--surface-200);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-card);
+    max-width: 740px;
+    margin: 0 auto;
+}
+
+.tp-pipe-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.tp-pipe-item {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--white);
+    transition: border-color 180ms var(--ease-ios), opacity 180ms var(--ease-ios);
+}
+
+.tp-pipe-item.is-pending {
+    opacity: 0.65;
+}
+
+.tp-pipe-item.is-running {
+    border-color: var(--brand-500);
+}
+
+.tp-pipe-item.is-done {
+    border-color: var(--brand-600);
+}
+
+.tp-pipe-dot {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    background: var(--surface-100);
+    color: var(--surface-700);
+}
+
+.tp-pipe-item.is-running .tp-pipe-dot,
+.tp-pipe-item.is-done .tp-pipe-dot {
+    background: var(--brand-600);
+    color: var(--on-brand);
+}
+
+.tp-pipe-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.tp-pipe-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.tp-pipe-copy p {
+    margin: 4px 0 0;
+    font-size: 0.86rem;
+    color: var(--surface-500);
+}
+
+.tp-pipe-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: var(--radius-full);
+    background: var(--surface-100);
+    color: var(--surface-700);
+}
+
+.tp-pipe-badge.is-running {
+    background: var(--brand-soft);
+    color: var(--brand-700);
+}
+
+.tp-pipe-badge.is-done {
+    background: var(--brand-600);
+    color: var(--on-brand);
+}
+
+.tp-pipe-footer {
+    margin-top: 20px;
+    display: flex;
+    justify-content: flex-end;
+}
