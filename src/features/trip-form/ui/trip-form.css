@@ -133,6 +133,10 @@ html body[data-color-scheme="dark"] .tp-eyebrow {
     box-shadow: var(--focus-ring);
 }
 
+.tp-cal-backdrop {
+    display: none;
+}
+
 .tp-cal-popover {
     margin-top: 6px;
     padding: 14px 16px;
@@ -147,11 +151,33 @@ html body[data-color-scheme="dark"] .tp-eyebrow {
     box-sizing: border-box;
 }
 
+.tp-cal-popover:focus {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring), 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
 @media (max-width: 768px) {
+    .tp-cal-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.48);
+        z-index: 1490;
+    }
     .tp-cal-popover {
-        max-width: 100%;
-        width: 100%;
-        padding: 10px 12px;
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        max-width: none;
+        width: auto;
+        max-height: 76vh;
+        overflow-y: auto;
+        margin: 0;
+        padding: 12px 14px;
+        z-index: 1500;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.3);
     }
     .tp-cal-presets {
         flex-wrap: nowrap;

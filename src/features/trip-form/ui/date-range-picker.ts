@@ -93,7 +93,8 @@ export function renderCalendarPopover(
     ];
 
     return `
-    <div class="tp-cal-popover" id="tp-cal-popover" role="dialog" aria-label="${escapeHtml(t('form.calTitle'))}">
+    <div class="tp-cal-backdrop" id="tp-cal-backdrop" aria-hidden="true"></div>
+    <div class="tp-cal-popover" id="tp-cal-popover" role="dialog" tabindex="-1" aria-modal="true" aria-label="${escapeHtml(t('form.calTitle'))}">
         <div class="tp-cal-top">
             <div class="tp-cal-status">
                 <strong>${escapeHtml(t(hintKey))}</strong>

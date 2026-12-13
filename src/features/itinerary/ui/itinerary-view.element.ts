@@ -419,7 +419,7 @@ export class ItineraryViewElement extends CoreElement {
                         <label for="tp-inline-depart-display">${escapeHtml(t('wx.departLabel'))}</label>
                         <div class="tp-date-input-wrap tp-inline-date-wrap">
                             <input type="hidden" id="tp-inline-depart" value="${escapeHtml(plan.request.departDate)}">
-                            <input type="text" id="tp-inline-depart-display" inputmode="numeric" autocomplete="off"
+                            <input type="text" id="tp-inline-depart-display" inputmode="none" readonly autocomplete="off"
                                 value="${escapeHtml(formatDisplayDate(plan.request.departDate))}" placeholder="dd/MM/yyyy"
                                 aria-label="${escapeHtml(t('wx.departLabel'))} (dd/MM/yyyy)">
                             <button type="button" class="tp-date-trigger" data-inline-cal="depart" aria-label="${escapeHtml(t('form.calOpenDepart'))}">📅</button>
@@ -429,7 +429,7 @@ export class ItineraryViewElement extends CoreElement {
                         <label for="tp-inline-return-display">${escapeHtml(t('wx.returnLabel'))}</label>
                         <div class="tp-date-input-wrap tp-inline-date-wrap">
                             <input type="hidden" id="tp-inline-return" value="${escapeHtml(plan.request.returnDate)}">
-                            <input type="text" id="tp-inline-return-display" inputmode="numeric" autocomplete="off"
+                            <input type="text" id="tp-inline-return-display" inputmode="none" readonly autocomplete="off"
                                 value="${escapeHtml(formatDisplayDate(plan.request.returnDate))}" placeholder="dd/MM/yyyy"
                                 aria-label="${escapeHtml(t('wx.returnLabel'))} (dd/MM/yyyy)">
                             <button type="button" class="tp-date-trigger" data-inline-cal="return" aria-label="${escapeHtml(t('form.calOpenReturn'))}">📅</button>
@@ -1269,6 +1269,9 @@ export class ItineraryViewElement extends CoreElement {
 
     private bindInlineCalendarEvents(): void {
         const openCal = (picking: 'depart' | 'return') => {
+            if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+            }
             const targetIso = picking === 'return'
                 ? (this.querySelector<HTMLInputElement>('#tp-inline-return')?.value || this._plan?.request.returnDate || '')
                 : (this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value || this._plan?.request.departDate || '');
@@ -1276,6 +1279,13 @@ export class ItineraryViewElement extends CoreElement {
             const ref = Number.isNaN(dt.getTime()) ? new Date() : dt;
             this._inlineCal = { open: true, picking, viewYear: ref.getFullYear(), viewMonth: ref.getMonth() };
             this.renderInlineCalendarHost();
+            const pop = this.querySelector<HTMLElement>('#tp-cal-popover');
+            if (pop) {
+                pop.focus({ preventScroll: true });
+                if (window.innerWidth > 768) {
+                    pop.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
         };
 
         this.querySelectorAll<HTMLButtonElement>('[data-inline-cal]').forEach(btn => {
@@ -1337,6 +1347,16 @@ export class ItineraryViewElement extends CoreElement {
         host.querySelector<HTMLButtonElement>('#btn-cal-close')?.addEventListener('click', () => {
             this._inlineCal = { ...this._inlineCal, open: false };
             this.renderInlineCalendarHost();
+        });
+        host.querySelector<HTMLElement>('#tp-cal-backdrop')?.addEventListener('click', () => {
+            this._inlineCal = { ...this._inlineCal, open: false };
+            this.renderInlineCalendarHost();
+        });
+        host.querySelector<HTMLElement>('#tp-cal-popover')?.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                this._inlineCal = { ...this._inlineCal, open: false };
+                this.renderInlineCalendarHost();
+            }
         });
         host.querySelectorAll<HTMLButtonElement>('[data-cal-preset]').forEach(btn => {
             btn.addEventListener('click', () => {
