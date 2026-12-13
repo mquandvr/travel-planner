@@ -253,7 +253,7 @@ export const VI_DICT: Record<string, string> = {
     'flight.notesLabel': 'Hành lý & Lưu ý',
     'stay.subTabAria': 'Chọn mục Chuyến bay hoặc Khách sạn',
     'stay.subFlights': 'Chuyến bay',
-    'stay.subHotels': 'Khách sạn & Bản đồ giá',
+    'stay.subHotels': 'Khách sạn',
     'hotel.mapAria': 'Bản đồ ghim giá khách sạn',
     'hotel.btnShowMap': 'Hiện bản đồ giá',
     'hotel.btnHideMap': 'Ẩn bản đồ giá',

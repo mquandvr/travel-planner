@@ -1047,7 +1047,7 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 }
 
 .tp-hotels-split.has-map {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    grid-template-columns: minmax(0, 6fr) minmax(0, 4fr);
     gap: 0;
     align-items: stretch;
     border: 1px solid var(--surface-200);
@@ -1059,6 +1059,7 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 .tp-hotels-split.has-map .tp-hotels-list-col {
     padding: 12px;
     border-right: 1px solid var(--surface-200);
+    border-radius: 0;
     max-height: 680px;
     overflow-y: auto;
 }
@@ -1066,11 +1067,17 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 .tp-hotels-split.has-map .tp-hotels-map-col {
     position: sticky;
     top: 0;
+    border-radius: 0;
 }
 
+.tp-hotels-split.has-map .tp-hmap-shell,
 .tp-hotels-split.has-map .tp-hmap-stage {
     border: none;
     border-radius: 0;
+    box-shadow: none;
+}
+
+.tp-hotels-split.has-map .tp-hmap-stage {
     height: 680px;
 }
 

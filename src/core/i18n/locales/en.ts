@@ -253,7 +253,7 @@ export const EN_DICT: Record<string, string> = {
     'flight.notesLabel': 'Baggage & Notes',
     'stay.subTabAria': 'Switch between Flights and Hotels',
     'stay.subFlights': 'Flights',
-    'stay.subHotels': 'Hotels & Price Map',
+    'stay.subHotels': 'Hotels',
     'hotel.mapAria': 'Hotel price pin map',
     'hotel.btnShowMap': 'Show Price Map',
     'hotel.btnHideMap': 'Hide Price Map',
