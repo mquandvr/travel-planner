@@ -3,6 +3,8 @@ dist-web/
 dist-static/
 .env
 *.log
+*service-account*.json
+*firebase-adminsdk*.json
 
 .agents/
 .unslop-anything/
