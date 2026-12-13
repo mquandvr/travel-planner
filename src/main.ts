@@ -702,7 +702,7 @@ function boot(): void {
         const commitSave = (finalPlan: TripPlan, toastKey: string) => {
             saveTripPlan(finalPlan);
             syncHistoryViews();
-            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(finalPlan);
+            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.syncSavedPlanMeta(finalPlan);
             showToast(t(toastKey), 'success');
             autoPushCloud(false);
         };

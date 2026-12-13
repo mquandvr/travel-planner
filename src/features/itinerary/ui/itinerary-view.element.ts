@@ -81,6 +81,16 @@ export class ItineraryViewElement extends CoreElement {
     private _hotelLazyObserver: IntersectionObserver | null = null;
     private _weatherLoading = false;
 
+    public syncSavedPlanMeta(plan: TripPlan): void {
+        if (!this._plan) return;
+        this._plan = {
+            ...this._plan,
+            id: plan.id,
+            createdAt: plan.createdAt,
+            updatedAt: plan.updatedAt || new Date().toISOString()
+        };
+    }
+
     public setPlan(plan: TripPlan): void {
         this._plan = this.ensureReturnAirportPlace(plan);
         this._activeTab = plan.mode === 'manual' ? 'map' : 'stay';
@@ -1290,7 +1300,9 @@ export class ItineraryViewElement extends CoreElement {
 
         this.querySelector('#btn-res-save')?.addEventListener('click', () => {
             if (!this._plan) return;
-            this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: this._plan }));
+            const planToSave = this.mergeInlineInputsIntoPlan(this._plan);
+            this._plan = planToSave;
+            this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="md"]').forEach(btn => {
@@ -1697,6 +1709,56 @@ export class ItineraryViewElement extends CoreElement {
                 items: nextItems,
                 totalVnd,
                 perPersonVnd: Math.round(totalVnd / guests)
+            }
+        };
+    }
+
+    private mergeInlineInputsIntoPlan(base: TripPlan): TripPlan {
+        const origEl = this.querySelector<HTMLInputElement>('#tp-inline-origin');
+        const destEl = this.querySelector<HTMLInputElement>('#tp-inline-dest');
+        if (!origEl && !destEl) return base;
+        const nextOrigin = resolveValidCity(origEl?.value || '', base.request.origin, currentLang());
+        const nextDest = resolveValidCity(destEl?.value || '', base.request.destination, currentLang());
+        const depDisp = this.querySelector<HTMLInputElement>('#tp-inline-depart-display')?.value.trim() || '';
+        const retDisp = this.querySelector<HTMLInputElement>('#tp-inline-return-display')?.value.trim() || '';
+        const departInput = parseDisplayDate(depDisp) || this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value.trim() || base.request.departDate;
+        const returnInput = parseDisplayDate(retDisp) || this.querySelector<HTMLInputElement>('#tp-inline-return')?.value.trim() || base.request.returnDate;
+        const rawDays = calcDaysBetween(departInput, returnInput);
+        const days = rawDays >= 1 ? rawDays : base.request.days;
+        const adults = Math.max(1, Math.min(12, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || base.request.adults || 2)));
+        const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value ?? base.request.children ?? 0)));
+        const rooms = Math.max(1, Math.min(10, Number(this.querySelector<HTMLInputElement>('#tp-hotel-rooms')?.value || base.request.hotelRooms || 1)));
+        const flightCabin = this.querySelector<HTMLSelectElement>('#tp-inline-cabin')?.value || base.request.flightCabin || 'Economy';
+        const flightTime = (this.querySelector<HTMLSelectElement>('#tp-inline-flight-time')?.value || base.request.flightTime || 'any') as TripPlan['request']['flightTime'];
+        const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
+        const hotelStars = this.querySelector<HTMLSelectElement>('#tp-hotel-stars')?.value || base.request.hotelStars || 'any';
+        const hotelMinRating = this.querySelector<HTMLSelectElement>('#tp-hotel-rating')?.value || base.request.hotelMinRating || 'any';
+        const hotelBedType = this.querySelector<HTMLSelectElement>('#tp-hotel-bed')?.value || base.request.hotelBedType || 'any';
+        const hotelArea = this.querySelector<HTMLInputElement>('#tp-hotel-area')?.value.trim() ?? (base.request.hotelArea || '');
+        const hotelBudget = this.querySelector<HTMLInputElement>('#tp-hotel-budget')?.value.trim() ?? (base.request.hotelBudget || '');
+        const hotelAmenities = this.querySelector<HTMLInputElement>('#tp-hotel-amenities')?.value.trim() ?? (base.request.hotelAmenities || '');
+        return {
+            ...base,
+            updatedAt: new Date().toISOString(),
+            request: {
+                ...base.request,
+                origin: nextOrigin,
+                destination: nextDest,
+                departDate: rawDays >= 1 ? departInput : base.request.departDate,
+                returnDate: rawDays >= 1 ? returnInput : base.request.returnDate,
+                days,
+                adults,
+                children,
+                hotelRooms: rooms,
+                flightCabin,
+                flightTime,
+                directOnly,
+                hotelStars,
+                hotelMinRating,
+                hotelBedType,
+                hotelArea,
+                hotelBudget,
+                hotelAmenities
             }
         };
     }

@@ -83,4 +83,9 @@ test('export & import JSON round-trip preserves trips, handles single trip, reje
     assert.equal(merged.length, 2);
     assert.equal(merged[0].id, planA.id);
     assert.equal(merged[0].headline, 'Updated A');
+
+    const staleA = { ...planA, headline: 'Stale Cloud A', updatedAt: '2026-12-20T10:00:00.000Z' };
+    const mergedKeepNewer = transfer.mergeTrips([updatedA], [staleA]);
+    assert.equal(mergedKeepNewer.length, 1);
+    assert.equal(mergedKeepNewer[0].headline, 'Updated A');
 });

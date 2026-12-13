@@ -78,15 +78,15 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
 
 export function mergeTrips(existing: TripPlan[], incoming: TripPlan[]): TripPlan[] {
     const map = new Map<string, TripPlan>();
+    const stampOf = (item: TripPlan): number => new Date(item.updatedAt || item.createdAt || 0).getTime() || 0;
     for (const item of existing) {
         map.set(item.id, item);
     }
     for (const item of incoming) {
-        map.set(item.id, item);
+        const prev = map.get(item.id);
+        if (!prev || stampOf(item) >= stampOf(prev)) {
+            map.set(item.id, item);
+        }
     }
-    return Array.from(map.values()).sort((a, b) => {
-        const tA = new Date(a.updatedAt || a.createdAt || 0).getTime();
-        const tB = new Date(b.updatedAt || b.createdAt || 0).getTime();
-        return tB - tA;
-    });
+    return Array.from(map.values()).sort((a, b) => stampOf(b) - stampOf(a));
 }
