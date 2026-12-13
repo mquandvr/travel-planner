@@ -661,20 +661,29 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 .tp-stay-subtabs {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: 4px;
     border-radius: var(--radius-full);
     border: 1px solid var(--surface-200);
     background: var(--surface-100);
     width: fit-content;
     max-width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    box-sizing: border-box;
+}
+
+.tp-stay-subtabs::-webkit-scrollbar {
+    display: none;
 }
 
 .tp-stay-subtab {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    justify-content: center;
+    gap: 6px;
     padding: 7px 14px;
     border-radius: var(--radius-full);
     border: 1px solid transparent;
@@ -683,6 +692,8 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
     font-family: inherit;
     font-size: 0.84rem;
     font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
     cursor: pointer;
     transition: background-color 140ms var(--ease-ios), color 140ms var(--ease-ios);
 }
@@ -1258,10 +1269,17 @@ html body[data-color-scheme="dark"] .tp-gf-sort-tab.is-active {
 }
 
 @media (max-width: 820px) {
+    .tp-stay-subtabs {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        width: 100%;
+        gap: 4px;
+    }
     .tp-stay-subtab {
         min-height: 40px;
-        padding: 6px 12px;
-        font-size: 0.84rem;
+        padding: 6px 10px;
+        font-size: 0.78rem;
+        gap: 5px;
     }
     .tp-hotels-split.has-map .tp-hotel-card {
         grid-template-columns: 1fr;

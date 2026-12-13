@@ -270,6 +270,8 @@ export class ItineraryViewElement extends CoreElement {
 
     private renderView(focusSelector?: string): void {
         const applyDom = () => {
+            const prevWinX = window.scrollX;
+            const prevWinY = window.scrollY;
             const prevListScroll = this.querySelector<HTMLElement>('#tp-place-list')?.scrollTop ?? 0;
             const focusedSearch = this.querySelector('#tp-place-search') === document.activeElement;
             const focusedHotelSearch = this.querySelector('#tp-hotel-search') === document.activeElement;
@@ -284,12 +286,16 @@ export class ItineraryViewElement extends CoreElement {
             if (focusedSearch || focusedHotelSearch) {
                 const input = this.querySelector<HTMLInputElement>(focusedSearch ? '#tp-place-search' : '#tp-hotel-search');
                 if (input) {
-                    input.focus();
+                    input.focus({ preventScroll: true });
                     input.setSelectionRange(input.value.length, input.value.length);
                 }
             } else if (focusSelector) {
-                this.querySelector<HTMLElement>(focusSelector)?.focus();
+                this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
             }
+            window.scrollTo(prevWinX, prevWinY);
+            requestAnimationFrame(() => {
+                window.scrollTo(prevWinX, prevWinY);
+            });
         };
         if (focusSelector?.startsWith('#tp-tab-') || focusSelector === '[data-tab]') {
             runViewTransition(applyDom);
