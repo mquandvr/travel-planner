@@ -56,13 +56,34 @@ html body[data-color-scheme="dark"] {
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
-#tp-page-planner,
-#tp-page-history {
+.tp-header {
+    view-transition-name: tp-header;
+}
+
+app-bottom-nav {
+    view-transition-name: tp-bottom-nav;
+}
+
+#tp-page-planner:not([hidden]),
+#tp-page-history:not([hidden]) {
     view-transition-name: tp-main-view;
+}
+
+#tp-page-planner[hidden],
+#tp-page-history[hidden] {
+    view-transition-name: none;
 }
 
 #tp-tabpanel {
     view-transition-name: tp-tab-view;
+}
+
+::view-transition-group(tp-header) {
+    z-index: 200;
+}
+
+::view-transition-group(tp-bottom-nav) {
+    z-index: 210;
 }
 
 @media (prefers-reduced-motion: reduce) {

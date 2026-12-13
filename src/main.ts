@@ -53,12 +53,15 @@ let _runToken = 0;
 let _uiPrefs: UiPrefs = loadUiPrefs();
 
 function setVisiblePage(page: AppPage, pushHash = true): void {
+    const prevPage = _activePage;
     const apply = () => {
         _activePage = page;
         const plannerEl = document.getElementById('tp-page-planner');
         const historyEl = document.getElementById('tp-page-history');
         const btnPlanner = document.getElementById('btn-nav-planner');
         const btnHistory = document.getElementById('btn-nav-history');
+        const header = document.querySelector('.tp-header');
+        const prefsBtn = document.getElementById('btn-mobile-prefs');
 
         if (plannerEl) plannerEl.hidden = page !== 'planner';
         if (historyEl) historyEl.hidden = page !== 'history';
@@ -66,11 +69,17 @@ function setVisiblePage(page: AppPage, pushHash = true): void {
         btnHistory?.classList.toggle('is-active', page === 'history');
         btnPlanner?.setAttribute('aria-current', page === 'planner' ? 'page' : 'false');
         btnHistory?.setAttribute('aria-current', page === 'history' ? 'page' : 'false');
+        header?.classList.remove('is-prefs-open');
+        prefsBtn?.setAttribute('aria-expanded', 'false');
         const trips = loadSavedTrips();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
     };
-    if (_activePage !== page) runViewTransition(apply);
-    else apply();
+    if (prevPage !== page) {
+        runViewTransition(apply);
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } else {
+        apply();
+    }
     saveIntentState({ lastPage: page });
     if (pushHash) pushRouteHash(page === 'history' ? '#history' : '#planner');
 }
@@ -202,10 +211,73 @@ async function syncServerHealth(): Promise<void> {
     }
 }
 
+async function showBodyLoadingTransition(
+    routeLabel: string,
+    work: () => Promise<TripPlan>
+): Promise<TripPlan | null> {
+    const token = ++_runToken;
+    const scraperEl = document.getElementById('el-scraper') as AppScraperStage | null;
+
+    setVisiblePage('planner');
+    setPlannerStep('pipeline');
+    scraperEl?.setProgress({
+        routeLabel,
+        progress: 26,
+        channels: {
+            flights: 'running',
+            hotels: 'running',
+            food: 'running',
+            attractions: 'running',
+            images: 'pending'
+        },
+        report: null
+    });
+
+    const midTimer = window.setTimeout(() => {
+        if (token !== _runToken) return;
+        scraperEl?.setProgress({
+            routeLabel,
+            progress: 72,
+            channels: {
+                flights: 'done',
+                hotels: 'done',
+                food: 'running',
+                attractions: 'running',
+                images: 'running'
+            },
+            report: null
+        });
+    }, 320);
+
+    const minDelay = new Promise<void>(resolve => window.setTimeout(resolve, 680));
+    const [plan] = await Promise.all([work(), minDelay]);
+    window.clearTimeout(midTimer);
+    if (token !== _runToken) return null;
+
+    scraperEl?.setProgress({
+        routeLabel,
+        progress: 100,
+        channels: {
+            flights: 'done',
+            hotels: 'done',
+            food: 'done',
+            attractions: 'done',
+            images: 'done'
+        },
+        report: null
+    });
+    return plan;
+}
+
 async function runPlanningPipeline(req: TripRequest): Promise<void> {
     const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+    const routeLabel = `${req.origin} → ${req.destination} (${req.departDate} — ${req.returnDate})`;
+
     if (!isLocalApiHost()) {
-        const staticPlan = createServerlessTripPlan(req, currentLang());
+        const staticPlan = await showBodyLoadingTransition(routeLabel, async () =>
+            createServerlessTripPlan(req, currentLang())
+        );
+        if (!staticPlan) return;
         saveTripPlan(staticPlan);
         saveIntentState({
             lastTripId: staticPlan.id,
@@ -216,20 +288,20 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
         itineraryEl?.setPlan(staticPlan);
         setVisiblePage('planner');
         setPlannerStep('result');
+        showToast(t('scrape.successToast'), 'success');
         return;
     }
 
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     if (isOffline) {
         setVisiblePage('planner');
-        setPlannerStep('form');
+        setPlannerStep('result');
         showToast(t('scrape.errOffline'), 'error');
         return;
     }
 
     const token = ++_runToken;
     const scraperEl = document.getElementById('el-scraper') as AppScraperStage | null;
-    const routeLabel = `${req.origin} → ${req.destination} (${req.departDate} — ${req.returnDate})`;
 
     setVisiblePage('planner');
     setPlannerStep('pipeline');
@@ -485,9 +557,26 @@ function boot(): void {
         void runPlanningPipeline(req);
     });
 
+    document.addEventListener('tp:inline-loading-update', e => {
+        const detail = (e as CustomEvent<{ plan: TripPlan; toastMsg: string }>).detail;
+        if (!detail?.plan) return;
+        const req = detail.plan.request;
+        const routeLabel = `${req.origin} → ${req.destination} (${req.departDate} — ${req.returnDate})`;
+        const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+        void showBodyLoadingTransition(routeLabel, async () => detail.plan).then(readyPlan => {
+            if (!readyPlan) return;
+            saveTripPlan(readyPlan);
+            syncHistoryViews();
+            itineraryEl?.setPlan(readyPlan);
+            setVisiblePage('planner');
+            setPlannerStep('result');
+            showToast(detail.toastMsg, 'success');
+        });
+    });
+
     document.addEventListener('tp:cancel-pipeline', () => {
         _runToken++;
-        setPlannerStep('form');
+        setPlannerStep('result');
     });
 
     document.addEventListener('tp:edit-request', e => {

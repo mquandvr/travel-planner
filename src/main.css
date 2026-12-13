@@ -618,9 +618,11 @@ body[data-density="compact"] .tp-place-row {
 
     body[data-layout="sidebar"] .tp-header,
     body[data-layout="topbar"] .tp-header {
-        position: sticky;
+        position: fixed;
         top: 0;
-        z-index: 1100;
+        left: 0;
+        right: 0;
+        z-index: 1250;
         height: auto;
         border-right: none;
         border-bottom: 1px solid var(--surface-200);
@@ -694,7 +696,7 @@ body[data-density="compact"] .tp-place-row {
 
     body[data-layout="sidebar"] .tp-content-col,
     body[data-layout="topbar"] .tp-content-col {
-        padding: 14px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+        padding: calc(74px + env(safe-area-inset-top, 0px)) 12px calc(92px + env(safe-area-inset-bottom, 0px));
     }
 
     input:not([type="checkbox"]):not([type="radio"]),

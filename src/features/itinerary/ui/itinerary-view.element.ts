@@ -1509,15 +1509,11 @@ export class ItineraryViewElement extends CoreElement {
             budget: { ...this._plan.budget, items: scaledBudgetItems }
         });
 
-        this.persistPlan(updated);
-        this.recomputeRoutes();
-        this.renderView('#btn-inline-trip-apply');
-        showToast(`${t('res.inlineUpdated')} (${nextRequest.days} ${t('res.metaDays')} · ${nextGuests} ${t('res.metaGuests')})`, 'success');
-        void this.refreshWeather(false);
-        const isStatic = typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__;
-        if (!isStatic && typeof navigator !== 'undefined' && navigator.onLine !== false) {
-            void this.reloadFlights();
-        }
+        const toastMsg = `${t('res.inlineUpdated')} (${nextRequest.days} ${t('res.metaDays')} · ${nextGuests} ${t('res.metaGuests')})`;
+        this.dispatchEvent(new CustomEvent('tp:inline-loading-update', {
+            bubbles: true,
+            detail: { plan: updated, toastMsg }
+        }));
     }
 }
 
