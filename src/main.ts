@@ -18,7 +18,7 @@ import { registerLoadingStage } from './components/app-loading-stage';
 import { registerScraperStage, type AppScraperStage } from './components/app-scraper-stage';
 import { enhanceCustomSelects } from './components/app-select';
 import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync } from './services/db.service';
-import { isCloudDbConfigured, pushTripsToCloud } from './services/cloud-db.service';
+import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud } from './services/cloud-db.service';
 import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
 import { fetchServerHealth, scrapeTripApi } from './features/planner-pipeline/infrastructure/planner.api';
 import { deleteTripPlan, loadSavedTrips, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
@@ -149,12 +149,10 @@ function updateNetworkStatus(forceOnline?: boolean): void {
         : (typeof navigator === 'undefined' ? true : navigator.onLine);
     if (badge) {
         const label = t(online ? 'net.online' : 'net.offline');
-        badge.className = `tp-net-icon ${online ? 'is-online' : 'is-offline'}`;
+        badge.className = `tp-net-pill ${online ? 'is-online' : 'is-offline'}`;
         badge.setAttribute('aria-label', label);
         badge.setAttribute('title', label);
-        badge.innerHTML = online
-            ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"/></svg>'
-            : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"/></svg>';
+        badge.textContent = online ? 'Live' : 'Off';
     }
     (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!online);
 }
@@ -395,6 +393,15 @@ function boot(): void {
         if (dbTrips.length > 0 && loadSavedTrips().length === 0) {
             saveAllTrips(dbTrips);
             syncHistoryViews();
+        }
+        if (isCloudDbConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+            void pullTripsFromCloud().then(cloudTrips => {
+                if (cloudTrips && cloudTrips.length > 0) {
+                    const merged = mergeTrips(loadSavedTrips(), cloudTrips);
+                    saveAllTrips(merged);
+                    syncHistoryViews();
+                }
+            });
         }
     });
     subscribeSync(type => {

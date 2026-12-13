@@ -97,6 +97,34 @@ tp-itinerary-view {
     font-size: 0.82rem;
 }
 
+.tp-inline-adv-filters {
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    border: 1px solid var(--surface-200);
+    border-radius: var(--radius-sm);
+    background: var(--surface-100);
+    padding: 6px 12px;
+    margin-top: 2px;
+}
+
+.tp-inline-adv-summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--brand-700);
+    user-select: none;
+    padding: 4px 0;
+}
+
+.tp-inline-adv-body {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--surface-200);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
 .tp-inline-check {
     display: inline-flex;
     align-items: center;

@@ -95,7 +95,7 @@ export class HistoryPageElement extends CoreElement {
                     <div class="tp-cloud-fields">
                         <label class="tp-cloud-field">
                             <span>${escapeHtml(t('cloud.urlLabel'))}</span>
-                            <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.endpointUrl)}" placeholder="${escapeHtml(t('cloud.urlPh'))}">
+                            <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.databaseUrl)}" placeholder="${escapeHtml(t('cloud.urlPh'))}">
                         </label>
                         <label class="tp-cloud-field">
                             <span>${escapeHtml(t('cloud.tokenLabel'))}</span>
@@ -200,9 +200,9 @@ export class HistoryPageElement extends CoreElement {
         });
 
         this.querySelector('#btn-cloud-save')?.addEventListener('click', () => {
-            const endpointUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
+            const databaseUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
             const authToken = this.querySelector<HTMLInputElement>('#tp-cloud-token')?.value.trim() || '';
-            saveCloudDbConfig({ endpointUrl, authToken });
+            saveCloudDbConfig({ databaseUrl, authToken });
             this.renderView();
             showToast(t('cloud.savedCfg'), 'success');
         });

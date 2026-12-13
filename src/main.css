@@ -219,6 +219,40 @@ html body[data-color-scheme="dark"] .tp-net-icon.is-offline {
 
 .tp-brand-copy {
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+}
+
+.tp-net-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--radius-full);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.tp-net-pill.is-online {
+    background: var(--brand-soft);
+    color: var(--brand-700);
+}
+
+.tp-net-pill.is-offline {
+    background: var(--accent-warm-soft);
+    color: var(--accent-warm);
+}
+
+html body[data-color-scheme="dark"] .tp-net-pill.is-online {
+    background: #13233b;
+    color: #93c5fd;
+}
+
+html body[data-color-scheme="dark"] .tp-net-pill.is-offline {
+    background: rgba(248, 113, 113, 0.16);
+    color: #fca5a5;
 }
 
 .tp-brand h1 {

@@ -25,6 +25,7 @@ import {
     bindCityComboboxes,
     renderCityCombobox
 } from '../../trip-form/ui/city-combobox';
+import { renderHotelPrefsFieldset } from '../../trip-form/ui/hotel-prefs.renderer';
 import { findCityEntry, resolveValidCity } from '../../trip-form/domain/city-catalog';
 import {
     addDaysToIso,
@@ -470,46 +471,72 @@ export class ItineraryViewElement extends CoreElement {
                         <span>${escapeHtml(t('form.children'))}</span>
                         <input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}">
                     </label>
-                    <label class="tp-inline-field is-num">
-                        <span>${escapeHtml(t('res.inlineRooms'))}</span>
-                        <input type="number" id="tp-inline-rooms" min="1" max="6" value="${plan.request.hotelRooms || Math.max(1, Math.ceil(totalGuests / 2))}">
-                    </label>
-                    <label class="tp-inline-field is-filter">
-                        <span>${escapeHtml(t('res.inlineCabin'))}</span>
-                        <select id="tp-inline-cabin" aria-label="${escapeHtml(t('res.inlineCabin'))}">
-                            <option value="Economy"${(plan.request.flightCabin || 'Economy') === 'Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinEconomy'))}</option>
-                            <option value="Premium Economy"${plan.request.flightCabin === 'Premium Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinPremium'))}</option>
-                            <option value="Business"${plan.request.flightCabin === 'Business' ? ' selected' : ''}>${escapeHtml(t('flight.cabinBusiness'))}</option>
-                        </select>
-                    </label>
-                    <label class="tp-inline-field is-filter">
-                        <span>${escapeHtml(t('res.inlineStars'))}</span>
-                        <select id="tp-inline-stars" aria-label="${escapeHtml(t('res.inlineStars'))}">
-                            <option value="all"${!plan.request.hotelStars || plan.request.hotelStars === 'all' ? ' selected' : ''}>${escapeHtml(t('hotel.filterAllStars'))}</option>
-                            <option value="3★"${plan.request.hotelStars === '3★' ? ' selected' : ''}>3★</option>
-                            <option value="4★"${plan.request.hotelStars === '4★' ? ' selected' : ''}>4★</option>
-                            <option value="5★"${plan.request.hotelStars === '5★' ? ' selected' : ''}>5★</option>
-                        </select>
-                    </label>
-                    <label class="tp-inline-field is-filter">
-                        <span>${escapeHtml(t('res.inlinePropType'))}</span>
-                        <select id="tp-inline-prop-type" aria-label="${escapeHtml(t('res.inlinePropType'))}">
-                            <option value="all"${!plan.request.hotelPropertyType || plan.request.hotelPropertyType === 'all' ? ' selected' : ''}>${escapeHtml(t('hotel.typeAll'))}</option>
-                            <option value="hotel"${plan.request.hotelPropertyType === 'hotel' ? ' selected' : ''}>${escapeHtml(t('hotel.typeHotel'))}</option>
-                            <option value="resort"${plan.request.hotelPropertyType === 'resort' ? ' selected' : ''}>${escapeHtml(t('hotel.typeResort'))}</option>
-                            <option value="apartment"${plan.request.hotelPropertyType === 'apartment' ? ' selected' : ''}>${escapeHtml(t('hotel.typeApartment'))}</option>
-                        </select>
-                    </label>
-                    <label class="tp-inline-check" for="tp-inline-direct">
-                        <input type="checkbox" id="tp-inline-direct"${plan.request.directOnly ? ' checked' : ''}>
-                        <span>${escapeHtml(t('res.inlineDirect'))}</span>
-                    </label>
                     <span class="tp-inline-summary tp-mono" id="tp-inline-summary">${plan.request.days} ${escapeHtml(t('res.metaDays'))} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
                     <div class="tp-price-mode-toggle" role="group" aria-label="${escapeHtml(t('price.modeAria'))}">
                         <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
                         <button type="button" class="tp-price-mode-btn${this._priceMode === 'perPerson' ? ' is-active' : ''}" data-price-mode="perPerson">${escapeHtml(t('price.modePerPerson'))}</button>
                     </div>
                     <button type="submit" class="btn btn-sm btn-accent" id="btn-inline-trip-apply">${escapeHtml(t('res.inlineSearch'))}</button>
+                    <details class="tp-inline-adv-filters">
+                        <summary class="tp-inline-adv-summary">
+                            <span>${escapeHtml(t('form.advancedToggle'))}</span>
+                        </summary>
+                        <div class="tp-inline-adv-body">
+                            <fieldset class="tp-fieldset">
+                                <legend>${escapeHtml(t('form.sectionFlight'))}</legend>
+                                <div class="tp-grid tp-grid-3">
+                                    <label class="tp-field">
+                                        <span>${escapeHtml(t('form.flightCabin'))}</span>
+                                        <select id="tp-inline-cabin" name="flightCabin">
+                                            <option value="Economy"${(plan.request.flightCabin || 'Economy') === 'Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinEconomy'))}</option>
+                                            <option value="Premium Economy"${plan.request.flightCabin === 'Premium Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinPremium'))}</option>
+                                            <option value="Business"${plan.request.flightCabin === 'Business' ? ' selected' : ''}>${escapeHtml(t('flight.cabinBusiness'))}</option>
+                                        </select>
+                                    </label>
+                                    <label class="tp-field">
+                                        <span>${escapeHtml(t('form.flightTime'))}</span>
+                                        <select id="tp-inline-flight-time" name="flightTime">
+                                            <option value="any"${(plan.request.flightTime || 'any') === 'any' ? ' selected' : ''}>${escapeHtml(t('form.timeAny'))}</option>
+                                            <option value="morning"${plan.request.flightTime === 'morning' ? ' selected' : ''}>${escapeHtml(t('form.timeMorning'))}</option>
+                                            <option value="afternoon"${plan.request.flightTime === 'afternoon' ? ' selected' : ''}>${escapeHtml(t('form.timeAfternoon'))}</option>
+                                            <option value="evening"${plan.request.flightTime === 'evening' ? ' selected' : ''}>${escapeHtml(t('form.timeEvening'))}</option>
+                                        </select>
+                                    </label>
+                                    <label class="tp-field">
+                                        <span>${escapeHtml(t('form.flightNotes'))}</span>
+                                        <input type="text" id="tp-inline-flight-notes" name="flightNotes"
+                                            value="${escapeHtml(plan.request.flightNotes || '')}"
+                                            placeholder="${escapeHtml(t('form.flightNotesPh'))}">
+                                    </label>
+                                </div>
+                                <label class="tp-check">
+                                    <input type="checkbox" id="tp-inline-direct" name="directOnly"${plan.request.directOnly ? ' checked' : ''}>
+                                    <span>${escapeHtml(t('form.directOnly'))}</span>
+                                </label>
+                            </fieldset>
+                            ${renderHotelPrefsFieldset(plan.request)}
+                            <fieldset class="tp-fieldset">
+                                <legend>${escapeHtml(t('form.sectionStyle'))}</legend>
+                                <div class="tp-grid tp-grid-2">
+                                    <label class="tp-field">
+                                        <span>${escapeHtml(t('form.tripStyle'))}</span>
+                                        <select id="tp-inline-trip-style" name="tripStyle">
+                                            <option value="balanced"${(plan.request.tripStyle || 'balanced') === 'balanced' ? ' selected' : ''}>${escapeHtml(t('form.styleBalanced'))}</option>
+                                            <option value="relax"${plan.request.tripStyle === 'relax' ? ' selected' : ''}>${escapeHtml(t('form.styleRelax'))}</option>
+                                            <option value="food"${plan.request.tripStyle === 'food' ? ' selected' : ''}>${escapeHtml(t('form.styleFood'))}</option>
+                                            <option value="family"${plan.request.tripStyle === 'family' ? ' selected' : ''}>${escapeHtml(t('form.styleFamily'))}</option>
+                                        </select>
+                                    </label>
+                                    <label class="tp-field">
+                                        <span>${escapeHtml(t('form.extraNotes'))}</span>
+                                        <input type="text" id="tp-inline-extra-notes" name="extraNotes"
+                                            value="${escapeHtml(plan.request.extraNotes || '')}"
+                                            placeholder="${escapeHtml(t('form.extraNotesPh'))}">
+                                    </label>
+                                </div>
+                            </fieldset>
+                        </div>
+                    </details>
                 </form>
                 <div id="tp-inline-cal-host">${renderCalendarPopover(this._inlineCal, plan.request.departDate, plan.request.returnDate)}</div>
             </header>
@@ -590,6 +617,20 @@ export class ItineraryViewElement extends CoreElement {
                 el.setAttribute('aria-expanded', 'false');
             });
             this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-budget-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const budgetInput = this.querySelector<HTMLInputElement>('#tp-hotel-budget');
+                if (budgetInput) budgetInput.value = btn.dataset.budgetPreset || '';
+                this.querySelectorAll('[data-budget-preset]').forEach(el => el.classList.toggle('is-active', el === btn));
+            });
+        });
+
+        this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"], input[name="hotelPropertyTypes"]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                chk.closest('label')?.classList.toggle('is-active', chk.checked);
+            });
         });
 
         this.bindInlineCalendarEvents();
@@ -1618,11 +1659,24 @@ export class ItineraryViewElement extends CoreElement {
         const returnInput = parseDisplayDate(retDisp) || this.querySelector<HTMLInputElement>('#tp-inline-return')?.value.trim() || this._plan.request.returnDate;
         const adults = Math.max(1, Math.min(12, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || this._plan.request.adults || 2)));
         const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value || 0)));
-        const rooms = Math.max(1, Math.min(6, Number(this.querySelector<HTMLInputElement>('#tp-inline-rooms')?.value || this._plan.request.hotelRooms || 1)));
+        const rooms = Math.max(1, Math.min(10, Number(this.querySelector<HTMLInputElement>('#tp-hotel-rooms')?.value || this._plan.request.hotelRooms || 1)));
         const flightCabin = this.querySelector<HTMLSelectElement>('#tp-inline-cabin')?.value || this._plan.request.flightCabin || 'Economy';
-        const hotelStars = this.querySelector<HTMLSelectElement>('#tp-inline-stars')?.value || 'all';
-        const hotelPropertyType = this.querySelector<HTMLSelectElement>('#tp-inline-prop-type')?.value || 'all';
+        const flightTime = (this.querySelector<HTMLSelectElement>('#tp-inline-flight-time')?.value || this._plan.request.flightTime || 'any') as TripPlan['request']['flightTime'];
+        const flightNotes = this.querySelector<HTMLInputElement>('#tp-inline-flight-notes')?.value.trim() || '';
+        const hotelStars = this.querySelector<HTMLSelectElement>('#tp-hotel-stars')?.value || 'any';
+        const hotelMinRating = this.querySelector<HTMLSelectElement>('#tp-hotel-rating')?.value || 'any';
+        const hotelBedType = this.querySelector<HTMLSelectElement>('#tp-hotel-bed')?.value || 'any';
+        const hotelArea = this.querySelector<HTMLInputElement>('#tp-hotel-area')?.value.trim() || '';
+        const hotelBudget = this.querySelector<HTMLInputElement>('#tp-hotel-budget')?.value.trim() || '';
+        const hotelAmenities = this.querySelector<HTMLInputElement>('#tp-hotel-amenities')?.value.trim() || '';
+        const hotelPerks = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]:checked')).map(el => el.value);
+        const hotelPropertyTypes = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]:checked')).map(el => el.value);
+        const tripStyle = (this.querySelector<HTMLSelectElement>('#tp-inline-trip-style')?.value || this._plan.request.tripStyle || 'balanced') as TripPlan['request']['tripStyle'];
+        const extraNotes = this.querySelector<HTMLInputElement>('#tp-inline-extra-notes')?.value.trim() || '';
         const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
+        const mappedPropType = hotelPropertyTypes.length === 1
+            ? (hotelPropertyTypes[0] === 'homes' ? 'apartment' : 'hotel')
+            : 'all';
 
         const nextDays = calcDaysBetween(departInput, returnInput);
         if (!departInput || !returnInput || nextDays < 1) {
@@ -1641,9 +1695,15 @@ export class ItineraryViewElement extends CoreElement {
         const routeChanged = !sameCity(nextOrigin, this._plan.request.origin)
             || !sameCity(nextDest, this._plan.request.destination);
         const searchFiltersChanged = flightCabin !== (this._plan.request.flightCabin || 'Economy')
+            || flightTime !== (this._plan.request.flightTime || 'any')
             || directOnly !== Boolean(this._plan.request.directOnly)
-            || hotelStars !== (this._plan.request.hotelStars || 'all')
-            || hotelPropertyType !== (this._plan.request.hotelPropertyType || 'all');
+            || hotelStars !== (this._plan.request.hotelStars || 'any')
+            || hotelMinRating !== (this._plan.request.hotelMinRating || 'any')
+            || hotelBedType !== (this._plan.request.hotelBedType || 'any')
+            || hotelArea !== (this._plan.request.hotelArea || '')
+            || hotelBudget !== (this._plan.request.hotelBudget || '')
+            || hotelPerks.join(',') !== (this._plan.request.hotelPerks || []).join(',')
+            || hotelPropertyTypes.join(',') !== (this._plan.request.hotelPropertyTypes || []).join(',');
 
         const nextRequest = {
             ...this._plan.request,
@@ -1656,9 +1716,20 @@ export class ItineraryViewElement extends CoreElement {
             children,
             hotelRooms: rooms,
             flightCabin,
+            flightTime,
+            flightNotes,
             directOnly,
             hotelStars,
-            hotelPropertyType,
+            hotelMinRating,
+            hotelBedType,
+            hotelArea,
+            hotelBudget,
+            hotelAmenities,
+            hotelPerks,
+            hotelPropertyTypes,
+            hotelPropertyType: mappedPropType,
+            tripStyle,
+            extraNotes,
             lang: currentLang()
         };
 
