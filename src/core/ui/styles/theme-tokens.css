@@ -1,6 +1,7 @@
 :root {
     color-scheme: light;
     --white: light-dark(oklch(100% 0 0), oklch(25% 0.015 168));
+    --surface-600: light-dark(#4a453c, #b4c0cf);
     --on-brand: oklch(99% 0.004 168);
     --danger-500: light-dark(oklch(48% 0.2 26), oklch(72% 0.17 22));
     --warn-500: light-dark(oklch(55% 0.16 64), oklch(82% 0.16 84));
@@ -42,6 +43,7 @@ html body[data-color-scheme="dark"] {
     --surface-300: #2e3948;
     --surface-400: #6b788a;
     --surface-500: #8f9cad;
+    --surface-600: #b4c0cf;
     --surface-700: #d1d9e4;
     --surface-900: #f3f6fa;
     --brand-500: #3b82f6;

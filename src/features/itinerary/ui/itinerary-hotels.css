@@ -1269,6 +1269,11 @@ html body[data-color-scheme="dark"] .tp-gf-sort-tab.is-active {
 }
 
 @media (max-width: 820px) {
+    .tp-hotel-search {
+        max-width: none;
+        width: 100%;
+        min-height: 44px;
+    }
     .tp-stay-subtabs {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);

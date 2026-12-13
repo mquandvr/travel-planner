@@ -9,6 +9,7 @@ body[data-theme="default-theme"] {
     --surface-200: #e2ddd2;
     --surface-300: #cfc8ba;
     --surface-500: #5c574d;
+    --surface-600: #4a453c;
     --surface-700: #36332d;
     --surface-900: #1a1916;
     --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(15, 95, 88, 0.18);
@@ -23,6 +24,7 @@ html body[data-theme="default-theme"][data-color-scheme="dark"] {
     --surface-200: #212936;
     --surface-300: #2e3948;
     --surface-500: #8f9cad;
+    --surface-600: #b4c0cf;
     --surface-700: #d1d9e4;
     --surface-900: #f3f6fa;
     --brand-500: #3b82f6;

@@ -63,8 +63,9 @@ tp-itinerary-view {
 .tp-inline-field {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 0.72rem;
+    gap: 3px;
+    font-size: 0.78rem;
+    font-weight: 600;
     color: var(--surface-600);
 }
 
@@ -95,7 +96,8 @@ tp-itinerary-view {
 }
 
 .tp-city-combo > label {
-    font-size: 0.72rem;
+    font-size: 0.78rem;
+    font-weight: 600;
     color: var(--surface-600);
 }
 
@@ -1033,7 +1035,7 @@ html body[data-color-scheme="dark"] .tp-day-stat {
 }
 
 .tp-sig-label {
-    font-size: 0.7rem;
+    font-size: 0.78rem;
     font-weight: 700;
     color: var(--accent-warm);
 }
@@ -1041,9 +1043,9 @@ html body[data-color-scheme="dark"] .tp-day-stat {
 .tp-sig-chip {
     display: inline-block;
     max-width: 100%;
-    font-size: 0.7rem;
-    line-height: 1.4;
-    padding: 2px 8px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    padding: 3px 9px;
     border-radius: var(--radius-xs);
     background: var(--surface-100);
     border: 1px solid var(--surface-200);
@@ -1056,8 +1058,8 @@ html body[data-color-scheme="dark"] .tp-day-stat {
     margin: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 8px 10px;
+    gap: 10px;
+    padding: 10px 12px;
     border-radius: var(--radius-xs);
     background: var(--surface-100);
 }
@@ -1067,22 +1069,23 @@ html body[data-color-scheme="dark"] .tp-day-stat {
 }
 
 .tp-fact dt {
-    font-size: 0.7rem;
+    font-size: 0.76rem;
     font-weight: 700;
-    color: var(--surface-500);
-    margin: 0 0 2px;
+    color: var(--surface-600);
+    margin: 0 0 3px;
 }
 
 .tp-fact dd {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.86rem;
+    line-height: 1.45;
     color: var(--surface-900);
     word-break: break-word;
 }
 
 .tp-slot-addr-bar {
-    margin-top: 8px;
-    padding: 7px 10px;
+    margin-top: 10px;
+    padding: 9px 12px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
@@ -1094,7 +1097,8 @@ html body[data-color-scheme="dark"] .tp-day-stat {
 }
 
 .tp-slot-addr-text {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
     color: var(--surface-700);
     min-width: 0;
     flex: 1 1 200px;
@@ -1109,9 +1113,9 @@ html body[data-color-scheme="dark"] .tp-day-stat {
 }
 
 .tp-slot-addr-actions .btn-sm {
-    padding: 4px 10px;
-    font-size: 0.75rem;
-    min-height: 29px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    min-height: 36px;
     font-weight: 600;
 }
 
@@ -1480,13 +1484,20 @@ html body[data-color-scheme="dark"] .tp-place-price {
 
 .tp-slot-time-input {
     width: 100%;
-    padding: 3px 5px;
+    min-height: 36px;
+    padding: 6px 8px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--surface-300);
     background: var(--card-bg);
     color: var(--brand-600);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     font-weight: 700;
+    box-sizing: border-box;
+    transition: border-color 120ms var(--ease-ios);
+}
+
+.tp-slot-time-input:hover {
+    border-color: var(--brand-500);
 }
 
 html body[data-color-scheme="dark"] .tp-slot-time-input {
@@ -1502,12 +1513,13 @@ html body[data-color-scheme="dark"] .tp-slot-time-input {
 .tp-slot-actions {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
 }
 
 .tp-slot-order-btn {
-    min-width: 30px;
-    padding: 0 7px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0 8px;
 }
 
 .tp-day-route-opts {
@@ -1559,7 +1571,7 @@ html body[data-color-scheme="dark"] .tp-slot-time-input {
 }
 
 .tp-place-row.is-other-day {
-    opacity: 0.56;
+    opacity: 0.72;
     background: var(--surface-100);
 }
 
