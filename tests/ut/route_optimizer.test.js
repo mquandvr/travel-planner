@@ -54,9 +54,11 @@ test('demo plan generates rich places (airport, hotel, food, play) and detailed 
     assert.ok(plan.places.some(p => p.category === 'play'));
 
     const day1 = plan.itinerary[0];
-    assert.ok(day1.blocks.length >= 4);
+    assert.ok(day1.blocks.length >= 1);
     assert.ok(day1.blocks.every(b => Boolean(b.address && b.transport && b.dishOrActivity)));
-    assert.ok(typeof day1.totalDistanceKm === 'number' && day1.totalDistanceKm > 0);
+    assert.ok(plan.places.some(p => p.category === 'airport' && p.selected && p.day === input.days));
+    assert.ok(plan.places.some(p => p.category === 'hotel' && p.selected && p.day === 1));
+    assert.ok(plan.places.filter(p => p.category === 'food' || p.category === 'play').every(p => !p.selected));
 });
 
 test('optimizeTripRoutes orders stops from airport on Day 1 and hotel on Day 2+, reducing backtracking', () => {

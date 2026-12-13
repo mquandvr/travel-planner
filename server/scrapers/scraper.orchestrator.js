@@ -71,31 +71,19 @@ async function scrapeFullTrip(input) {
     plan.hotels = htRes.hotels;
 
     const totalDays = Math.max(1, Number(input.days || plan.request?.days || 4));
-    const isEnLang = input.lang === 'en';
-    const basePlaces = (plRes.places || []).map(p => ({
-        ...p,
-        selected: p.category === 'airport' || p.category === 'hotel' ? Boolean(p.selected) : false
-    }));
-    const arriveAirport = basePlaces.find(p => p.category === 'airport');
-    const hasReturnAirport = basePlaces.some(p => p.category === 'airport' && p.day === totalDays && totalDays >= 2);
-    if (arriveAirport && totalDays >= 2 && !hasReturnAirport) {
-        const retFl = plan.returnFlights[0];
-        basePlaces.push({
-            ...arriveAirport,
-            id: 'pl-airport-return',
-            name: isEnLang
-                ? `${arriveAirport.name} — Return Flight`
-                : `${arriveAirport.name} — Chiều về`,
-            day: totalDays,
-            selected: true,
-            recommendedPeriod: 'afternoon',
-            priceNote: isEnLang ? 'Return Flight' : 'Bay về',
-            highlight: retFl
-                ? (isEnLang ? `Return ${retFl.airline} (${retFl.departureTime} → ${retFl.arrivalTime})` : `Chuyến về ${retFl.airline} (${retFl.departureTime} → ${retFl.arrivalTime})`)
-                : arriveAirport.highlight
-        });
-    }
-    plan.places = basePlaces;
+    let pickedAirport = false;
+    let pickedHotel = false;
+    plan.places = (plRes.places || []).map(p => {
+        if (p.category === 'airport' && !pickedAirport) {
+            pickedAirport = true;
+            return { ...p, selected: true, day: totalDays, days: [totalDays] };
+        }
+        if (p.category === 'hotel' && !pickedHotel) {
+            pickedHotel = true;
+            return { ...p, selected: true, day: 1, days: [1] };
+        }
+        return { ...p, selected: false, days: [] };
+    });
 
     if (flRes.googleFlightsUrl) {
         plan.sources = [

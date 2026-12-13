@@ -244,15 +244,10 @@ export class ItineraryViewElement extends CoreElement {
         const places = Array.isArray(plan.places) ? plan.places : [];
         if (days < 2 || places.length === 0) return plan;
         const arriveAirport = places.find(p => p.category === 'airport');
-        if (!arriveAirport) return plan;
-        const hasAnyOnLastDay = places.some(p => p.category === 'airport' && getPlaceDays(p, days).includes(days));
-        if (hasAnyOnLastDay) return plan;
-        const nextPlaces = places.map(p => {
-            if (p.id !== arriveAirport.id) return p;
-            const cur = getPlaceDays(p, days);
-            const merged = [...new Set([...cur, 1, days])].sort((a, b) => a - b);
-            return { ...p, selected: true, day: merged[0] || 1, days: merged };
-        });
+        if (!arriveAirport || Array.isArray(arriveAirport.days)) return plan;
+        const nextPlaces = places.map(p => (p.id === arriveAirport.id
+            ? { ...p, selected: true, day: days, days: [days] }
+            : p));
         return { ...plan, places: nextPlaces };
     }
 

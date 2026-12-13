@@ -46,6 +46,14 @@ export class TripMapElement extends CoreElement {
     private _dragStartY = 0;
     private _dragMoved = false;
     private _mapStyle: 'minimal' | 'streets' = 'streets';
+    private _onDocPointerDown: ((e: PointerEvent) => void) | null = null;
+
+    public disconnectedCallback(): void {
+        if (this._onDocPointerDown) {
+            document.removeEventListener('pointerdown', this._onDocPointerDown);
+            this._onDocPointerDown = null;
+        }
+    }
 
     public setMapData(data: TripMapData, shouldFit = true): void {
         this._data = { ...data };
@@ -71,6 +79,16 @@ export class TripMapElement extends CoreElement {
         this.measureViewport();
         this.computeFitBounds();
         this.renderView();
+        if (!this._onDocPointerDown) {
+            this._onDocPointerDown = (e: PointerEvent) => {
+                if (!this._data.focusedPlaceId) return;
+                const target = e.target as HTMLElement | null;
+                if (target?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], .tp-map-controls')) return;
+                this._data.focusedPlaceId = null;
+                this.renderView();
+            };
+            document.addEventListener('pointerdown', this._onDocPointerDown);
+        }
     }
 
     private measureViewport(): void {
@@ -327,6 +345,9 @@ export class TripMapElement extends CoreElement {
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-pin-id]').forEach(btn => {
+            btn.addEventListener('pointerdown', () => {
+                this._dragMoved = false;
+            });
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (this._dragMoved) return;
@@ -360,8 +381,28 @@ export class TripMapElement extends CoreElement {
             this._centerLat = Math.max(-80, Math.min(80, this._centerLat + dy * latPerPx));
             this.renderView();
         });
-        stage?.addEventListener('pointerup', () => {
+        stage?.addEventListener('pointerup', e => {
+            const wasDragging = this._dragging;
+            const hadMoved = this._dragMoved;
             this._dragging = false;
+            this._dragMoved = false;
+            if (wasDragging && !hadMoved && this._data.focusedPlaceId) {
+                const target = e.target as HTMLElement | null;
+                if (!target?.closest('.tp-map-popup, [data-pin-id], .tp-map-controls')) {
+                    this._data.focusedPlaceId = null;
+                    this.renderView();
+                }
+            }
+        });
+        stage?.addEventListener('pointercancel', () => {
+            this._dragging = false;
+            this._dragMoved = false;
+        });
+        this.querySelector<HTMLElement>('.tp-map-popup')?.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                this._data.focusedPlaceId = null;
+                this.renderView();
+            }
         });
     }
 }

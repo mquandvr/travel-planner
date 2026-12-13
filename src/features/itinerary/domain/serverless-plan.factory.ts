@@ -149,41 +149,24 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
 
     const places: TripPlace[] = [
         {
-            id: 'pl-airport-arrive',
-            name: isEn ? `${dest} Airport (${destSeed.iata}) — Arrival` : `Sân bay ${dest} (${destSeed.iata}) — Chiều đến`,
+            id: 'pl-airport-1',
+            name: isEn ? `${dest} Airport (${destSeed.iata})` : `Sân bay ${dest} (${destSeed.iata})`,
             category: 'airport',
             address: `${dest} (${destSeed.iata})`,
             area: `${dest} Airport`,
             lat: Number((destSeed.lat - 0.032).toFixed(5)),
             lng: Number((destSeed.lng - 0.028).toFixed(5)),
             priceVnd: 0,
-            priceNote: isEn ? 'Arrival' : 'Hạ cánh',
-            highlight: isEn ? `Outbound flight ${flights[0].airline} (${flights[0].departureTime} → ${flights[0].arrivalTime}).` : `Chuyến đi ${flights[0].airline} (${flights[0].departureTime} → ${flights[0].arrivalTime}).`,
+            priceNote: isEn ? 'Flight' : 'Chuyến bay',
+            highlight: isEn ? `Return flight ${returnFlights[0].airline} (${returnFlights[0].departureTime} → ${returnFlights[0].arrivalTime}).` : `Chuyến bay về ${returnFlights[0].airline} (${returnFlights[0].departureTime} → ${returnFlights[0].arrivalTime}).`,
             openHours: '24/7',
             transportHint: isEn ? 'Airport Express / Taxi' : 'Tàu sân bay / Taxi',
-            durationMin: 45,
-            recommendedPeriod: 'morning',
-            selected: true,
-            day: 1
-        },
-        ...(days >= 2 ? [{
-            id: 'pl-airport-return',
-            name: isEn ? `${dest} Airport (${destSeed.iata}) — Return Flight` : `Sân bay ${dest} (${destSeed.iata}) — Chiều về`,
-            category: 'airport' as const,
-            address: `${dest} (${destSeed.iata})`,
-            area: `${dest} Airport`,
-            lat: Number((destSeed.lat - 0.032).toFixed(5)),
-            lng: Number((destSeed.lng - 0.028).toFixed(5)),
-            priceVnd: 0,
-            priceNote: isEn ? 'Departure' : 'Bay về',
-            highlight: isEn ? `Return flight ${returnFlights[0].airline} (${returnFlights[0].departureTime} → ${returnFlights[0].arrivalTime}).` : `Chuyến về ${returnFlights[0].airline} (${returnFlights[0].departureTime} → ${returnFlights[0].arrivalTime}).`,
-            openHours: '24/7',
-            transportHint: isEn ? 'Arrive 2–3h before flight' : 'Có mặt trước giờ bay 2–3 tiếng',
             durationMin: 60,
-            recommendedPeriod: 'afternoon' as const,
+            recommendedPeriod: 'afternoon',
             selected: true,
-            day: days
-        }] : []),
+            day: days,
+            days: [days]
+        },
         {
             id: 'pl-gh-1',
             name: hotels[0].name,
@@ -198,14 +181,15 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
             openHours: '24/7',
             transportHint: 'Taxi / Metro',
             durationMin: 30,
-            recommendedPeriod: 'afternoon',
+            recommendedPeriod: 'morning',
             selected: true,
-            day: 1
+            day: 1,
+            days: [1]
         },
-        { id: 'pl-gh-2', name: isEn ? `${dest} Old Quarter & Promenade` : `Phố cổ & Đại lộ trung tâm ${dest}`, category: 'play', address: dest, area: dest, lat: Number((destSeed.lat + 0.008).toFixed(5)), lng: Number((destSeed.lng + 0.006).toFixed(5)), priceVnd: 0, priceNote: isEn ? 'Free' : 'Miễn phí', highlight: isEn ? 'Iconic architecture and evening stroll.' : 'Kiến trúc biểu tượng và dạo phố buổi tối.', openHours: '07:00–22:00', transportHint: isEn ? 'Walk / Metro' : 'Đi bộ / Metro', durationMin: 90, recommendedPeriod: 'morning', selected: false, day: 1 },
-        { id: 'pl-gh-3', name: isEn ? `${dest} Local Signature Kitchen` : `Quán đặc sản bản địa ${dest}`, category: 'food', address: dest, area: dest, lat: Number((destSeed.lat - 0.005).toFixed(5)), lng: Number((destSeed.lng + 0.004).toFixed(5)), priceVnd: 250000, priceNote: '250.000đ', highlight: isEn ? 'Authentic regional specialties.' : 'Đặc sản địa phương được đánh giá cao.', openHours: '10:00–21:30', transportHint: isEn ? 'Walk / Taxi' : 'Đi bộ / Taxi', durationMin: 60, recommendedPeriod: 'lunch', selected: false, day: 1 },
-        { id: 'pl-gh-4', name: isEn ? `${dest} Cultural Museum & Park` : `Bảo tàng & Công viên văn hóa ${dest}`, category: 'play', address: dest, area: dest, lat: Number((destSeed.lat + 0.012).toFixed(5)), lng: Number((destSeed.lng - 0.009).toFixed(5)), priceVnd: 150000, priceNote: '150.000đ', highlight: isEn ? 'History, art, and scenic photo spots.' : 'Không gian văn hóa, lịch sử và điểm check-in nổi bật.', openHours: '08:30–17:30', transportHint: 'Metro / Taxi', durationMin: 120, recommendedPeriod: 'morning', selected: false, day: Math.min(2, days) },
-        { id: 'pl-gh-5', name: isEn ? `${dest} Night Food Street` : `Phố ẩm thực đêm ${dest}`, category: 'food', address: dest, area: dest, lat: Number((destSeed.lat - 0.009).toFixed(5)), lng: Number((destSeed.lng - 0.004).toFixed(5)), priceVnd: 300000, priceNote: '300.000đ', highlight: isEn ? 'Vibrant street food and local desserts.' : 'Ẩm thực đường phố sôi động buổi tối.', openHours: '17:00–23:30', transportHint: isEn ? 'Walk / Taxi' : 'Đi bộ / Taxi', durationMin: 90, recommendedPeriod: 'evening', selected: false, day: Math.min(2, days) }
+        { id: 'pl-gh-2', name: isEn ? `${dest} Old Quarter & Promenade` : `Phố cổ & Đại lộ trung tâm ${dest}`, category: 'play', address: dest, area: dest, lat: Number((destSeed.lat + 0.008).toFixed(5)), lng: Number((destSeed.lng + 0.006).toFixed(5)), priceVnd: 0, priceNote: isEn ? 'Free' : 'Miễn phí', highlight: isEn ? 'Iconic architecture and evening stroll.' : 'Kiến trúc biểu tượng và dạo phố buổi tối.', openHours: '07:00–22:00', transportHint: isEn ? 'Walk / Metro' : 'Đi bộ / Metro', durationMin: 90, recommendedPeriod: 'morning', selected: false, day: 1, days: [] },
+        { id: 'pl-gh-3', name: isEn ? `${dest} Local Signature Kitchen` : `Quán đặc sản bản địa ${dest}`, category: 'food', address: dest, area: dest, lat: Number((destSeed.lat - 0.005).toFixed(5)), lng: Number((destSeed.lng + 0.004).toFixed(5)), priceVnd: 250000, priceNote: '250.000đ', highlight: isEn ? 'Authentic regional specialties.' : 'Đặc sản địa phương được đánh giá cao.', openHours: '10:00–21:30', transportHint: isEn ? 'Walk / Taxi' : 'Đi bộ / Taxi', durationMin: 60, recommendedPeriod: 'lunch', selected: false, day: 1, days: [] },
+        { id: 'pl-gh-4', name: isEn ? `${dest} Cultural Museum & Park` : `Bảo tàng & Công viên văn hóa ${dest}`, category: 'play', address: dest, area: dest, lat: Number((destSeed.lat + 0.012).toFixed(5)), lng: Number((destSeed.lng - 0.009).toFixed(5)), priceVnd: 150000, priceNote: '150.000đ', highlight: isEn ? 'History, art, and scenic photo spots.' : 'Không gian văn hóa, lịch sử và điểm check-in nổi bật.', openHours: '08:30–17:30', transportHint: 'Metro / Taxi', durationMin: 120, recommendedPeriod: 'morning', selected: false, day: Math.min(2, days), days: [] },
+        { id: 'pl-gh-5', name: isEn ? `${dest} Night Food Street` : `Phố ẩm thực đêm ${dest}`, category: 'food', address: dest, area: dest, lat: Number((destSeed.lat - 0.009).toFixed(5)), lng: Number((destSeed.lng - 0.004).toFixed(5)), priceVnd: 300000, priceNote: '300.000đ', highlight: isEn ? 'Vibrant street food and local desserts.' : 'Ẩm thực đường phố sôi động buổi tối.', openHours: '17:00–23:30', transportHint: isEn ? 'Walk / Taxi' : 'Đi bộ / Taxi', durationMin: 90, recommendedPeriod: 'evening', selected: false, day: Math.min(2, days), days: [] }
     ];
 
     const flightSum = flights[0].estimatedPriceVnd + returnFlights[0].estimatedPriceVnd;

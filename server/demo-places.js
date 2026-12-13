@@ -376,22 +376,39 @@ function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, da
     return list;
 }
 
+function applyDefaultSelection(places, days) {
+    let pickedAirport = false;
+    let pickedHotel = false;
+    return places.map(p => {
+        if (p.category === 'airport' && !pickedAirport) {
+            pickedAirport = true;
+            return { ...p, selected: true, day: days, days: [days] };
+        }
+        if (p.category === 'hotel' && !pickedHotel) {
+            pickedHotel = true;
+            return { ...p, selected: true, day: 1, days: [1] };
+        }
+        return { ...p, selected: false, days: [] };
+    });
+}
+
 function buildDemoPlaces(input, hotelPerNight) {
     const isEn = input.lang === 'en';
     const dest = input.destination || 'Đà Nẵng';
     const days = Math.max(1, Math.min(14, Number(input.days || 3)));
     if (isShanghaiDestination(dest)) {
-        return buildShanghaiPlaces(input, isEn, days);
+        return applyDefaultSelection(buildShanghaiPlaces(input, isEn, days), days);
     }
     const isDaNang = normalizeKey(dest).includes('da nang');
 
     if (!isDaNang) {
-        return buildGenericPlaces(dest, isEn, input.hotelStars || '4★', input.hotelArea, hotelPerNight, days).map((p, idx) => ({
+        const generic = buildGenericPlaces(dest, isEn, input.hotelStars || '4★', input.hotelArea, hotelPerNight, days).map((p, idx) => ({
             ...p,
             openHours: deriveOpenHours(p.category, p.recommendedPeriod, isEn),
             signatureItems: deriveSignatureItems(p.highlight, isEn),
             imageUrl: derivePlacePhoto(p.category, idx)
         }));
+        return applyDefaultSelection(generic, days);
     }
 
     const core = DA_NANG_CORE.map((item, idx) => {
@@ -420,7 +437,7 @@ function buildDemoPlaces(input, hotelPerNight) {
 
     const extraFood = DA_NANG_EXTRA_FOOD.map((r, i) => mapTuple(r, 'food', isEn, i, days));
     const extraPlay = DA_NANG_EXTRA_PLAY.map((r, i) => mapTuple(r, 'play', isEn, i, days));
-    return [...core, ...extraFood, ...extraPlay];
+    return applyDefaultSelection([...core, ...extraFood, ...extraPlay], days);
 }
 
 module.exports = { buildDemoPlaces };
