@@ -341,8 +341,8 @@ export function renderHotelsSection(
                                         ${activePhoto
                                             ? `<img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(h.name)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async">`
                                             : `<div class="tp-hotel-media-fallback" aria-hidden="true">${escapeHtml(h.stars || '★')}</div>`}
-                                        ${h.badge ? `<span class="tp-hotel-badge">${escapeHtml(h.badge)}</span>` : ''}
-                                        ${photos.length > 1 ? `<span class="tp-hotel-photo-count tp-mono">${activeIdx + 1}/${photos.length} ${escapeHtml(t('hotel.photoCount'))}</span>` : ''}
+                                        ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
+                                        ${photos.length > 1 ? `<span class="tp-hotel-photo-count tp-mono" aria-hidden="true">${activeIdx + 1}/${photos.length} ${escapeHtml(t('hotel.photoCount'))}</span>` : ''}
                                     </button>
                                     ${photos.length > 1 ? `
                                         <div class="tp-hotel-thumbs" role="group" aria-label="${escapeHtml(t('hotel.viewGallery'))}">
@@ -363,11 +363,11 @@ export function renderHotelsSection(
                                 <div class="tp-hotel-body">
                                     <div class="tp-hotel-title-row">
                                         <div>
-                                            <h4>
+                                            <h3 class="tp-hotel-name-h">
                                                 ${escapeHtml(h.name)}
                                                 ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
                                                 ${h.propertyType && !/^hotel$/i.test(h.propertyType.trim()) ? `<span class="tp-hotel-type-pill">${escapeHtml(h.propertyType)}</span>` : ''}
-                                            </h4>
+                                            </h3>
                                             ${(() => {
                                                 const locParts = [h.area, h.address && h.address !== h.area ? h.address : ''].filter(Boolean);
                                                 const locText = locParts.join(' · ');

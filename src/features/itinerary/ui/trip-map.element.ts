@@ -3,7 +3,7 @@ import type { OptimizedDayRoute, PlaceCategory, TripPlace } from '../../../core'
 import { getPlaceDays } from '../domain/route-optimizer';
 
 const TILE_SIZE = 256;
-export const DAY_COLORS = ['#0f766e', '#2563eb', '#e11d48', '#d97706', '#7c3aed', '#0891b2', '#c026d3'];
+export const DAY_COLORS = ['#0f766e', '#2563eb', '#be123c', '#b45309', '#6d28d9', '#0e7490', '#a21caf'];
 
 function latLngToWorld(lat: number, lng: number, zoom: number): { x: number; y: number } {
     const scale = TILE_SIZE * Math.pow(2, zoom);
@@ -241,7 +241,7 @@ export class TripMapElement extends CoreElement {
                     aria-label="${escapeHtml(place.name)} — ${escapeHtml(place.area)}"
                     style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};">
                     <span class="tp-map-pin-icon">${categoryIconSvg(place.category)}</span>
-                    ${badge ? `<span class="tp-map-pin-badge tp-mono">${escapeHtml(badge)}</span>` : ''}
+                    ${badge ? `<span class="tp-map-pin-badge tp-mono" aria-hidden="true">${escapeHtml(badge)}</span>` : ''}
                     <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(place.name)}</span>
                 </button>`;
         }).join('');
