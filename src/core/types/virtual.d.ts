@@ -1,4 +1,5 @@
 declare const __TP_STATIC_MODE__: boolean;
+declare const __TP_CLOUD_PROXY_URL__: string | undefined;
 
 declare module 'virtual:theme-manifests' {
     export {};

@@ -1,0 +1,6 @@
+name = "du-hi-cloud-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://mquandvr.github.io,http://localhost:3730"

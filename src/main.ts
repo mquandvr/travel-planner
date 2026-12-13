@@ -1,6 +1,6 @@
 import 'virtual:theme-manifests';
 import 'virtual:event-manifests';
-import { applyLanguage, currentLang, onLanguageChange, setLanguage, t, ThemeRegistry } from './core';
+import { applyLanguage, currentLang, escapeHtml, formatDateDdMmYyyy, onLanguageChange, setLanguage, t, ThemeRegistry } from './core';
 import type { AppPage, PlannerStep, TripPlan, TripRequest } from './core';
 import { applyUiPrefsToDom, loadUiPrefs, saveUiPrefs, type UiPrefs } from './core/ui/ui-prefs.store';
 import { registerToastElement, showToast } from './features/notifications/toast.element';
@@ -21,7 +21,7 @@ import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync
 import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud } from './services/cloud-db.service';
 import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
 import { fetchServerHealth, scrapeTripApi } from './features/planner-pipeline/infrastructure/planner.api';
-import { deleteTripPlan, loadSavedTrips, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
+import { deleteTripPlan, findDuplicateTrip, loadSavedTrips, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
 import { mergeTrips } from './features/trip-history/domain/data-transfer';
 import { createServerlessTripPlan } from './features/itinerary/domain/serverless-plan.factory';
 import { createDefaultTripRequest } from './features/trip-form/domain/trip-form.validator';
@@ -277,7 +277,9 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
             createServerlessTripPlan(req, currentLang())
         );
         if (!staticPlan) return;
-        saveTripPlan(staticPlan);
+        if (!findDuplicateTrip(staticPlan)) {
+            saveTripPlan(staticPlan);
+        }
         saveIntentState({
             lastTripId: staticPlan.id,
             lastDestination: staticPlan.request.destination,
@@ -357,7 +359,9 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
             report: res.report?.stages || null
         });
 
-        saveTripPlan(plan);
+        if (!findDuplicateTrip(plan)) {
+            saveTripPlan(plan);
+        }
         saveIntentState({
             lastTripId: plan.id,
             lastDestination: plan.request.destination,
@@ -376,6 +380,56 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
         const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
         showToast(`${t('scrape.errFailed')}${detail}`, 'error');
     }
+}
+
+function askDuplicateTripAction(dup: TripPlan): Promise<'overwrite' | 'new' | 'cancel'> {
+    return new Promise(resolve => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'tp-dup-dialog';
+        dialog.setAttribute('aria-labelledby', 'tp-dup-title');
+        const routeText = `${dup.request.origin} → ${dup.request.destination}`;
+        const dateText = `${formatDateDdMmYyyy(dup.request.departDate)} — ${formatDateDdMmYyyy(dup.request.returnDate)}`;
+        dialog.innerHTML = `
+            <h3 id="tp-dup-title" class="tp-dup-title">${escapeHtml(t('dup.title'))}</h3>
+            <p class="tp-dup-desc">${escapeHtml(t('dup.desc'))}</p>
+            <div class="tp-dup-meta">
+                <strong>${escapeHtml(routeText)}</strong>
+                <span class="tp-muted tp-mono">${escapeHtml(dateText)}</span>
+            </div>
+            <div class="tp-dup-actions">
+                <button type="button" class="btn btn-sm" data-dup-act="cancel">${escapeHtml(t('dup.cancel'))}</button>
+                <button type="button" class="btn btn-sm" data-dup-act="new">${escapeHtml(t('dup.createNew'))}</button>
+                <button type="button" class="btn btn-sm btn-accent" data-dup-act="overwrite">${escapeHtml(t('dup.overwrite'))}</button>
+            </div>
+        `;
+        let settled = false;
+        const finish = (choice: 'overwrite' | 'new' | 'cancel') => {
+            if (settled) return;
+            settled = true;
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            resolve(choice);
+        };
+        dialog.addEventListener('cancel', ev => {
+            ev.preventDefault();
+            finish('cancel');
+        });
+        dialog.addEventListener('click', ev => {
+            if (ev.target === dialog) finish('cancel');
+        });
+        dialog.querySelectorAll<HTMLButtonElement>('[data-dup-act]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const act = btn.dataset.dupAct as 'overwrite' | 'new' | 'cancel';
+                finish(act || 'cancel');
+            });
+        });
+        document.body.appendChild(dialog);
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', 'true');
+        }
+    });
 }
 
 function boot(): void {
@@ -593,7 +647,9 @@ function boot(): void {
         const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
         void showBodyLoadingTransition(routeLabel, async () => detail.plan).then(readyPlan => {
             if (!readyPlan) return;
-            saveTripPlan(readyPlan);
+            if (!findDuplicateTrip(readyPlan)) {
+                saveTripPlan(readyPlan);
+            }
             syncHistoryViews();
             itineraryEl?.setPlan(readyPlan);
             setVisiblePage('planner');
@@ -616,12 +672,27 @@ function boot(): void {
 
     document.addEventListener('tp:save-plan', e => {
         const plan = (e as CustomEvent<TripPlan>).detail;
-        saveTripPlan(plan);
-        syncHistoryViews();
-        if (isCloudDbConfigured()) {
-            void pushTripsToCloud(loadSavedTrips());
+        const dup = findDuplicateTrip(plan);
+        const commitSave = (finalPlan: TripPlan, toastKey: string) => {
+            saveTripPlan(finalPlan);
+            syncHistoryViews();
+            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(finalPlan);
+            if (isCloudDbConfigured()) {
+                void pushTripsToCloud(loadSavedTrips());
+            }
+            showToast(t(toastKey), 'success');
+        };
+        if (!dup) {
+            commitSave(plan, 'toast.saved');
+            return;
         }
-        showToast(t('toast.saved'), 'success');
+        void askDuplicateTripAction(dup).then(choice => {
+            if (choice === 'overwrite') {
+                commitSave({ ...plan, id: dup.id, createdAt: dup.createdAt }, 'dup.overwrittenToast');
+            } else if (choice === 'new') {
+                commitSave({ ...plan, id: `trip-${Date.now()}` }, 'dup.createdNewToast');
+            }
+        });
     });
 
     document.addEventListener('tp:update-plan', e => {

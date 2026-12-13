@@ -87,3 +87,24 @@ test('history store saves, upserts, filters, and deletes plans cleanly', () => {
     assert.equal(trips.length, 1);
     assert.equal(trips[0].id, 't-2');
 });
+
+test('findDuplicateTrip detects same origin, destination, and departDate across different ids', () => {
+    const existing = [
+        makePlan('t-existing', 'Đà Nẵng'),
+        makePlan('t-tokyo', 'Tokyo')
+    ];
+
+    const duplicate = makePlan('t-new', '  đà nẵng ');
+    const found = store.findDuplicateTrip(duplicate, existing);
+    assert.ok(found);
+    assert.equal(found.id, 't-existing');
+
+    const sameId = makePlan('t-existing', 'Đà Nẵng');
+    assert.equal(store.findDuplicateTrip(sameId, existing), null);
+
+    const differentDate = {
+        ...makePlan('t-other-date', 'Đà Nẵng'),
+        request: { ...makePlan('t-other-date', 'Đà Nẵng').request, departDate: '2026-12-25' }
+    };
+    assert.equal(store.findDuplicateTrip(differentDate, existing), null);
+});

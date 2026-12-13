@@ -41,6 +41,8 @@ jobs:
         run: npm test
 
       - name: Build dist-web
+        env:
+          CLOUD_PROXY_URL: ${{ vars.CLOUD_PROXY_URL }}
         run: npm run build:web
 
       - name: Add .nojekyll for static assets

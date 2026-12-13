@@ -21,7 +21,10 @@ async function buildAll() {
         minify: true,
         format: 'iife',
         target: 'es2021',
-        define: { __TP_STATIC_MODE__: 'false' },
+        define: {
+            __TP_STATIC_MODE__: 'false',
+            __TP_CLOUD_PROXY_URL__: JSON.stringify(process.env.CLOUD_PROXY_URL || '')
+        },
         plugins: [createPluginDiscoveryPlugin(SRC)]
     });
 

@@ -16,6 +16,31 @@ export function loadSavedTrips(storage: Storage | null = typeof localStorage !==
     }
 }
 
+function normCityKey(val: string): string {
+    return String(val || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .trim();
+}
+
+export function findDuplicateTrip(
+    plan: TripPlan,
+    existing: TripPlan[] = loadSavedTrips()
+): TripPlan | null {
+    const destKey = normCityKey(plan.request.destination);
+    const origKey = normCityKey(plan.request.origin);
+    const dep = String(plan.request.departDate || '').trim();
+    if (!destKey || !dep) return null;
+    return existing.find(item =>
+        item.id !== plan.id
+        && normCityKey(item.request.destination) === destKey
+        && normCityKey(item.request.origin) === origKey
+        && String(item.request.departDate || '').trim() === dep
+    ) || null;
+}
+
 export function saveTripPlan(plan: TripPlan, storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): TripPlan[] {
     const existing = loadSavedTrips(storage);
     const stamped: TripPlan = {
