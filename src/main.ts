@@ -489,6 +489,26 @@ function boot(): void {
         showToast(t('net.offlineToast'), 'warn');
     });
 
+    const lockMobileZoom = (ev: Event) => {
+        if (!window.matchMedia('(max-width: 920px)').matches) return;
+        const target = ev.target as HTMLElement | null;
+        if (target?.closest('.tp-hmap-stage, .tp-map-canvas')) return;
+        ev.preventDefault();
+    };
+    document.addEventListener('gesturestart', lockMobileZoom, { passive: false });
+    document.addEventListener('gesturechange', lockMobileZoom, { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', ev => {
+        if (!window.matchMedia('(max-width: 920px)').matches) return;
+        const target = ev.target as HTMLElement | null;
+        if (target?.closest('.tp-hmap-stage, .tp-map-canvas, input, textarea, select')) return;
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+            ev.preventDefault();
+        }
+        lastTouchEnd = now;
+    }, { passive: false });
+
     document.getElementById('btn-mobile-prefs')?.addEventListener('click', () => {
         const header = document.querySelector('.tp-header');
         const btn = document.getElementById('btn-mobile-prefs');
