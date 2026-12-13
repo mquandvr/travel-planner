@@ -22,6 +22,11 @@ import {
     type CalendarViewState
 } from '../../trip-form/ui/date-range-picker';
 import {
+    bindCityComboboxes,
+    renderCityCombobox
+} from '../../trip-form/ui/city-combobox';
+import { resolveValidCity } from '../../trip-form/domain/city-catalog';
+import {
     addDaysToIso,
     calcDaysBetween,
     formatDisplayDate,
@@ -391,16 +396,21 @@ export class ItineraryViewElement extends CoreElement {
                 </div>
 
                 <form class="tp-inline-trip-bar" id="tp-inline-trip-form" novalidate>
-                    <label class="tp-inline-field is-city">
-                        <span>${escapeHtml(t('form.origin'))}</span>
-                        <input type="text" id="tp-inline-origin" value="${escapeHtml(plan.request.origin)}" placeholder="${escapeHtml(t('form.originPh'))}" required>
-                    </label>
-                    <label class="tp-inline-field is-city">
-                        <span>${escapeHtml(t('form.destination'))}</span>
-                        <input type="text" id="tp-inline-dest" value="${escapeHtml(plan.request.destination)}" placeholder="${escapeHtml(t('form.destinationPh'))}" required>
-                    </label>
-                    <label class="tp-inline-field is-date">
-                        <span>${escapeHtml(t('wx.departLabel'))}</span>
+                    ${renderCityCombobox({
+                        id: 'tp-inline-origin',
+                        label: t('form.origin'),
+                        value: plan.request.origin,
+                        placeholder: t('form.originPh')
+                    })}
+                    <button type="button" class="btn btn-sm tp-city-swap-btn" id="btn-inline-swap-city" aria-label="${escapeHtml(t('city.swapAria'))}" title="${escapeHtml(t('city.swapAria'))}">⇄</button>
+                    ${renderCityCombobox({
+                        id: 'tp-inline-dest',
+                        label: t('form.destination'),
+                        value: plan.request.destination,
+                        placeholder: t('form.destinationPh')
+                    })}
+                    <div class="tp-inline-field is-date">
+                        <label for="tp-inline-depart-display">${escapeHtml(t('wx.departLabel'))}</label>
                         <div class="tp-date-input-wrap tp-inline-date-wrap">
                             <input type="hidden" id="tp-inline-depart" value="${escapeHtml(plan.request.departDate)}">
                             <input type="text" id="tp-inline-depart-display" inputmode="numeric" autocomplete="off"
@@ -408,9 +418,9 @@ export class ItineraryViewElement extends CoreElement {
                                 aria-label="${escapeHtml(t('wx.departLabel'))} (dd/MM/yyyy)">
                             <button type="button" class="tp-date-trigger" data-inline-cal="depart" aria-label="${escapeHtml(t('form.calOpenDepart'))}">📅</button>
                         </div>
-                    </label>
-                    <label class="tp-inline-field is-date">
-                        <span>${escapeHtml(t('wx.returnLabel'))}</span>
+                    </div>
+                    <div class="tp-inline-field is-date">
+                        <label for="tp-inline-return-display">${escapeHtml(t('wx.returnLabel'))}</label>
                         <div class="tp-date-input-wrap tp-inline-date-wrap">
                             <input type="hidden" id="tp-inline-return" value="${escapeHtml(plan.request.returnDate)}">
                             <input type="text" id="tp-inline-return-display" inputmode="numeric" autocomplete="off"
@@ -418,7 +428,7 @@ export class ItineraryViewElement extends CoreElement {
                                 aria-label="${escapeHtml(t('wx.returnLabel'))} (dd/MM/yyyy)">
                             <button type="button" class="tp-date-trigger" data-inline-cal="return" aria-label="${escapeHtml(t('form.calOpenReturn'))}">📅</button>
                         </div>
-                    </label>
+                    </div>
                     <label class="tp-inline-field is-num">
                         <span>${escapeHtml(t('form.adults'))}</span>
                         <input type="number" id="tp-inline-adults" min="1" max="12" value="${plan.request.adults}">
@@ -427,7 +437,7 @@ export class ItineraryViewElement extends CoreElement {
                         <span>${escapeHtml(t('form.children'))}</span>
                         <input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}">
                     </label>
-                    <span class="tp-inline-summary tp-mono">${plan.request.days} ${escapeHtml(t('res.metaDays'))} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
+                    <span class="tp-inline-summary tp-mono" id="tp-inline-summary">${plan.request.days} ${escapeHtml(t('res.metaDays'))} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
                     <div class="tp-price-mode-toggle" role="group" aria-label="${escapeHtml(t('price.modeAria'))}">
                         <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
                         <button type="button" class="tp-price-mode-btn${this._priceMode === 'perPerson' ? ' is-active' : ''}" data-price-mode="perPerson">${escapeHtml(t('price.modePerPerson'))}</button>
@@ -491,6 +501,19 @@ export class ItineraryViewElement extends CoreElement {
         this.querySelector('#tp-inline-trip-form')?.addEventListener('submit', e => {
             e.preventDefault();
             this.applyInlineTripEdit();
+        });
+
+        bindCityComboboxes(this);
+        this.querySelector('#btn-inline-swap-city')?.addEventListener('click', () => {
+            const origEl = this.querySelector<HTMLInputElement>('#tp-inline-origin');
+            const destEl = this.querySelector<HTMLInputElement>('#tp-inline-dest');
+            if (!origEl || !destEl) return;
+            const tmp = origEl.value;
+            origEl.value = destEl.value;
+            destEl.value = tmp;
+            origEl.dispatchEvent(new Event('input', { bubbles: true }));
+            destEl.dispatchEvent(new Event('input', { bubbles: true }));
+            this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
         });
 
         this.bindInlineCalendarEvents();
@@ -1229,6 +1252,13 @@ export class ItineraryViewElement extends CoreElement {
         if (retEl) retEl.value = returnIso;
         if (depDisp) depDisp.value = formatDisplayDate(departIso);
         if (retDisp) retDisp.value = formatDisplayDate(returnIso);
+        const sumEl = this.querySelector<HTMLElement>('#tp-inline-summary');
+        if (sumEl) {
+            const days = Math.max(1, calcDaysBetween(departIso, returnIso));
+            const ad = Math.max(1, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || this._plan?.request.adults || 2));
+            const ch = Math.max(0, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value || this._plan?.request.children || 0));
+            sumEl.textContent = `${days} ${t('res.metaDays')} · ${ad + ch} ${t('res.metaGuests')}`;
+        }
     }
 
     private bindInlineCalendarEvents(): void {
@@ -1243,7 +1273,9 @@ export class ItineraryViewElement extends CoreElement {
         };
 
         this.querySelectorAll<HTMLButtonElement>('[data-inline-cal]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
                 const mode = btn.dataset.inlineCal === 'return' ? 'return' : 'depart';
                 if (this._inlineCal.open && this._inlineCal.picking === mode) {
                     this._inlineCal = { ...this._inlineCal, open: false };
@@ -1256,6 +1288,12 @@ export class ItineraryViewElement extends CoreElement {
 
         const depDisp = this.querySelector<HTMLInputElement>('#tp-inline-depart-display');
         const retDisp = this.querySelector<HTMLInputElement>('#tp-inline-return-display');
+        depDisp?.addEventListener('click', () => {
+            if (!this._inlineCal.open || this._inlineCal.picking !== 'depart') openCal('depart');
+        });
+        retDisp?.addEventListener('click', () => {
+            if (!this._inlineCal.open || this._inlineCal.picking !== 'return') openCal('return');
+        });
         depDisp?.addEventListener('blur', () => {
             const parsed = parseDisplayDate(depDisp.value);
             const curRet = this.querySelector<HTMLInputElement>('#tp-inline-return')?.value || '';
@@ -1290,13 +1328,13 @@ export class ItineraryViewElement extends CoreElement {
                 this.renderInlineCalendarHost();
             });
         });
-        host.querySelector<HTMLButtonElement>('[data-cal-close]')?.addEventListener('click', () => {
+        host.querySelector<HTMLButtonElement>('#btn-cal-close')?.addEventListener('click', () => {
             this._inlineCal = { ...this._inlineCal, open: false };
             this.renderInlineCalendarHost();
         });
         host.querySelectorAll<HTMLButtonElement>('[data-cal-preset]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const preset = btn.dataset.calPreset || '4d';
+                const preset = btn.dataset.calPreset || '3n';
                 const curDep = this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value || this._plan?.request.departDate || '';
                 const res = applyCalendarPreset(preset, curDep);
                 this.setInlineDatePair(res.departDate, res.returnDate);
@@ -1305,9 +1343,9 @@ export class ItineraryViewElement extends CoreElement {
                 this.renderInlineCalendarHost();
             });
         });
-        host.querySelectorAll<HTMLButtonElement>('[data-cal-day]').forEach(btn => {
+        host.querySelectorAll<HTMLButtonElement>('[data-cal-date]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const iso = btn.dataset.calDay || '';
+                const iso = btn.dataset.calDate || '';
                 if (!iso) return;
                 const curDep = this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value || '';
                 const curRet = this.querySelector<HTMLInputElement>('#tp-inline-return')?.value || '';
@@ -1373,8 +1411,16 @@ export class ItineraryViewElement extends CoreElement {
 
     private applyInlineTripEdit(): void {
         if (!this._plan) return;
-        const nextOrigin = this.querySelector<HTMLInputElement>('#tp-inline-origin')?.value.trim() || this._plan.request.origin;
-        const nextDest = this.querySelector<HTMLInputElement>('#tp-inline-dest')?.value.trim() || this._plan.request.destination;
+        const nextOrigin = resolveValidCity(
+            this.querySelector<HTMLInputElement>('#tp-inline-origin')?.value || '',
+            this._plan.request.origin,
+            currentLang()
+        );
+        const nextDest = resolveValidCity(
+            this.querySelector<HTMLInputElement>('#tp-inline-dest')?.value || '',
+            this._plan.request.destination,
+            currentLang()
+        );
         const depDisp = this.querySelector<HTMLInputElement>('#tp-inline-depart-display')?.value.trim() || '';
         const retDisp = this.querySelector<HTMLInputElement>('#tp-inline-return-display')?.value.trim() || '';
         const departInput = parseDisplayDate(depDisp) || this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value.trim() || this._plan.request.departDate;

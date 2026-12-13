@@ -87,6 +87,23 @@ test('date-range-picker builds 42-cell month grid and quick presets', () => {
     const p4 = picker.applyCalendarPreset('4n', '2026-06-10');
     assert.equal(p4.departDate, '2026-06-10');
     assert.equal(p4.returnDate, '2026-06-14');
+
+    const html = picker.renderCalendarPopover({ open: true, picking: 'depart', viewYear: 2026, viewMonth: 5 }, '2026-06-10', '2026-06-13');
+    assert.ok(html.includes('id="btn-cal-close"'));
+    assert.ok(html.includes('data-cal-date="2026-06-10"'));
+});
+
+test('city-catalog searches accent-insensitively by name, IATA, or country and canonicalizes', () => {
+    const catalog = loadTs('src/features/trip-form/domain/city-catalog.ts');
+    const sgn = catalog.searchCities('sgn');
+    assert.equal(sgn[0].iata, 'SGN');
+    const pvg = catalog.searchCities('thuong hai');
+    assert.equal(pvg[0].iata, 'PVG');
+    const jp = catalog.searchCities('nhat ban');
+    assert.ok(jp.some(c => c.iata === 'NRT'));
+    assert.equal(catalog.resolveValidCity('shanghai', 'Đà Nẵng', 'vi'), 'Thượng Hải');
+    assert.equal(catalog.resolveValidCity('shanghai', 'Da Nang', 'en'), 'Shanghai');
+    assert.equal(catalog.resolveValidCity('', 'Đà Nẵng', 'vi'), 'Đà Nẵng');
 });
 
 test('buildDemoHotels ranks hotels matching Trip.com preferences & room count', () => {
