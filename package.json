@@ -28,8 +28,5 @@
     "esbuild": "^0.28.2",
     "oxlint": "^1.96.0",
     "typescript": "^5.8.0"
-  },
-  "dependencies": {
-    "@google/genai": "^3.8.0"
   }
 }
