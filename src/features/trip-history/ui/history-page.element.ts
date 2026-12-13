@@ -97,10 +97,6 @@ export class HistoryPageElement extends CoreElement {
                             <span>${escapeHtml(t('cloud.urlLabel'))}</span>
                             <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.databaseUrl)}" placeholder="${escapeHtml(t('cloud.urlPh'))}">
                         </label>
-                        <label class="tp-cloud-field">
-                            <span>${escapeHtml(t('cloud.tokenLabel'))}</span>
-                            <input type="password" id="tp-cloud-token" value="${escapeHtml(cfg.authToken)}" placeholder="${escapeHtml(t('cloud.tokenPh'))}" autocomplete="off">
-                        </label>
                     </div>
                     <div class="tp-cloud-actions">
                         <button type="button" class="btn btn-sm btn-accent" id="btn-cloud-save">${escapeHtml(t('cloud.btnSaveCfg'))}</button>
@@ -199,12 +195,16 @@ export class HistoryPageElement extends CoreElement {
             }
         });
 
-        this.querySelector('#btn-cloud-save')?.addEventListener('click', () => {
+        this.querySelector('#btn-cloud-save')?.addEventListener('click', async () => {
             const databaseUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
-            const authToken = this.querySelector<HTMLInputElement>('#tp-cloud-token')?.value.trim() || '';
-            saveCloudDbConfig({ databaseUrl, authToken });
+            const savedCfg = saveCloudDbConfig({ databaseUrl });
             this.renderView();
-            showToast(t('cloud.savedCfg'), 'success');
+            if (isCloudDbConfigured(savedCfg) && this._trips.length > 0) {
+                const ok = await pushTripsToCloud(this._trips, savedCfg);
+                showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
+            } else {
+                showToast(t('cloud.savedCfg'), 'success');
+            }
         });
 
         this.querySelector('#btn-cloud-push')?.addEventListener('click', async () => {

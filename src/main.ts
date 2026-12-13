@@ -279,6 +279,7 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
         if (!staticPlan) return;
         if (!findDuplicateTrip(staticPlan)) {
             saveTripPlan(staticPlan);
+            autoPushCloud(false);
         }
         saveIntentState({
             lastTripId: staticPlan.id,
@@ -361,6 +362,7 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
 
         if (!findDuplicateTrip(plan)) {
             saveTripPlan(plan);
+            autoPushCloud(false);
         }
         saveIntentState({
             lastTripId: plan.id,
@@ -380,6 +382,29 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
         const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
         showToast(`${t('scrape.errFailed')}${detail}`, 'error');
     }
+}
+
+let _cloudSyncTimer: number | null = null;
+
+function autoPushCloud(notifySuccess = false): void {
+    if (!isCloudDbConfigured()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    void pushTripsToCloud(loadSavedTrips()).then(ok => {
+        if (ok && notifySuccess) {
+            showToast(t('cloud.pushOk'), 'success');
+        } else if (!ok) {
+            showToast(t('cloud.err'), 'warn');
+        }
+    });
+}
+
+function scheduleCloudAutoPush(): void {
+    if (!isCloudDbConfigured()) return;
+    if (_cloudSyncTimer !== null) window.clearTimeout(_cloudSyncTimer);
+    _cloudSyncTimer = window.setTimeout(() => {
+        _cloudSyncTimer = null;
+        autoPushCloud(false);
+    }, 1200);
 }
 
 function askDuplicateTripAction(dup: TripPlan): Promise<'overwrite' | 'new' | 'cancel'> {
@@ -649,6 +674,7 @@ function boot(): void {
             if (!readyPlan) return;
             if (!findDuplicateTrip(readyPlan)) {
                 saveTripPlan(readyPlan);
+                autoPushCloud(false);
             }
             syncHistoryViews();
             itineraryEl?.setPlan(readyPlan);
@@ -677,10 +703,8 @@ function boot(): void {
             saveTripPlan(finalPlan);
             syncHistoryViews();
             (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(finalPlan);
-            if (isCloudDbConfigured()) {
-                void pushTripsToCloud(loadSavedTrips());
-            }
             showToast(t(toastKey), 'success');
+            autoPushCloud(false);
         };
         if (!dup) {
             commitSave(plan, 'toast.saved');
@@ -699,6 +723,7 @@ function boot(): void {
         const plan = (e as CustomEvent<TripPlan>).detail;
         saveTripPlan(plan);
         syncHistoryViews();
+        scheduleCloudAutoPush();
     });
 
     document.addEventListener('tp:new-trip', () => {
@@ -732,6 +757,7 @@ function boot(): void {
         const id = (e as CustomEvent<string>).detail;
         deleteTripPlan(id);
         syncHistoryViews();
+        autoPushCloud(false);
         showToast(t('toast.deleted'), 'info');
     });
 
@@ -741,6 +767,7 @@ function boot(): void {
         const merged = mergeTrips(loadSavedTrips(), incoming);
         saveAllTrips(merged);
         syncHistoryViews();
+        autoPushCloud(false);
         showToast(`${t('toast.importedJson')} (${incoming.length})`, 'success');
     });
 }

@@ -2,7 +2,6 @@ import type { TripPlan } from '../core';
 
 export interface FirebaseConfig {
     databaseUrl: string;
-    authToken: string;
     lastSyncedAt?: string;
     usingProxy?: boolean;
 }
@@ -32,7 +31,6 @@ export function loadCloudDbConfig(): FirebaseConfig {
     if (typeof localStorage === 'undefined') {
         return {
             databaseUrl: BUILD_CLOUD_PROXY_URL,
-            authToken: '',
             usingProxy: Boolean(BUILD_CLOUD_PROXY_URL)
         };
     }
@@ -41,7 +39,6 @@ export function loadCloudDbConfig(): FirebaseConfig {
         if (!raw) {
             return {
                 databaseUrl: BUILD_CLOUD_PROXY_URL,
-                authToken: '',
                 usingProxy: Boolean(BUILD_CLOUD_PROXY_URL)
             };
         }
@@ -50,14 +47,12 @@ export function loadCloudDbConfig(): FirebaseConfig {
         const effectiveUrl = manualUrl || BUILD_CLOUD_PROXY_URL;
         return {
             databaseUrl: effectiveUrl,
-            authToken: String(parsed.authToken || '').trim(),
             lastSyncedAt: parsed.lastSyncedAt || '',
             usingProxy: !manualUrl && Boolean(BUILD_CLOUD_PROXY_URL)
         };
     } catch {
         return {
             databaseUrl: BUILD_CLOUD_PROXY_URL,
-            authToken: '',
             usingProxy: Boolean(BUILD_CLOUD_PROXY_URL)
         };
     }
@@ -65,10 +60,9 @@ export function loadCloudDbConfig(): FirebaseConfig {
 
 export function saveCloudDbConfig(cfg: Partial<FirebaseConfig>): FirebaseConfig {
     const prev = loadCloudDbConfig();
-    const nextUrl = cfg.databaseUrl !== undefined ? String(cfg.databaseUrl).trim() : prev.databaseUrl;
+    const nextUrl = cfg.databaseUrl !== undefined ? String(cfg.databaseUrl).trim() : (prev.usingProxy ? '' : prev.databaseUrl);
     const next: FirebaseConfig = {
         databaseUrl: nextUrl,
-        authToken: cfg.authToken !== undefined ? String(cfg.authToken).trim() : prev.authToken,
         lastSyncedAt: cfg.lastSyncedAt !== undefined ? cfg.lastSyncedAt : prev.lastSyncedAt
     };
     if (typeof localStorage !== 'undefined') {
@@ -89,29 +83,14 @@ export function isCloudDbConfigured(cfg: FirebaseConfig = loadCloudDbConfig()): 
     return Boolean(normalizeCloudEndpoint(cfg.databaseUrl));
 }
 
-function buildCloudRequest(cfg: FirebaseConfig): { url: string; headers: Record<string, string> } {
-    const base = normalizeCloudEndpoint(cfg.databaseUrl);
-    const headers: Record<string, string> = {};
-    if (!base) return { url: '', headers };
-    if (isDirectFirebaseUrl(base)) {
-        if (!cfg.authToken || base.includes('auth=')) return { url: base, headers };
-        const sep = base.includes('?') ? '&' : '?';
-        return { url: `${base}${sep}auth=${encodeURIComponent(cfg.authToken)}`, headers };
-    }
-    if (cfg.authToken) {
-        headers['X-Sync-Key'] = cfg.authToken;
-    }
-    return { url: base, headers };
-}
-
 export async function pushTripsToCloud(trips: TripPlan[], cfg: FirebaseConfig = loadCloudDbConfig()): Promise<boolean> {
     if (!isCloudDbConfigured(cfg) || typeof fetch !== 'function') return false;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     try {
-        const req = buildCloudRequest(cfg);
-        const res = await fetch(req.url, {
+        const url = normalizeCloudEndpoint(cfg.databaseUrl);
+        const res = await fetch(url, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', ...req.headers },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 updatedAt: new Date().toISOString(),
                 trips
@@ -130,8 +109,8 @@ export async function pullTripsFromCloud(cfg: FirebaseConfig = loadCloudDbConfig
     if (!isCloudDbConfigured(cfg) || typeof fetch !== 'function') return null;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     try {
-        const req = buildCloudRequest(cfg);
-        const res = await fetch(req.url, { method: 'GET', headers: req.headers });
+        const url = normalizeCloudEndpoint(cfg.databaseUrl);
+        const res = await fetch(url, { method: 'GET' });
         if (!res.ok) return null;
         const data = await res.json() as unknown;
         saveCloudDbConfig({ lastSyncedAt: new Date().toISOString() });
