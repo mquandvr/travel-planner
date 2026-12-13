@@ -13,52 +13,113 @@ navSheet.replaceSync(`
         left: 0;
         right: 0;
         bottom: 0;
-        z-index: 1200;
+        z-index: 1400;
+        transform: translateZ(0);
     }
 }
 .bar {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
-    padding: 0.45rem 0.75rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid var(--surface-200, #e5e1d8);
-    background: var(--glass-bg, rgba(252, 251, 248, 0.92));
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.08);
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.35rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--surface-200, #e2ddd3);
+    background: var(--card-bg, #ffffff);
+    box-shadow: 0 -2px 14px rgba(15, 23, 42, 0.08);
+    isolation: isolate;
+}
+:host-context(body[data-color-scheme="dark"]) .bar {
+    background: #131820;
+    border-top-color: #212936;
+    box-shadow: 0 -2px 18px rgba(0, 0, 0, 0.45);
 }
 .nav-btn {
-    min-height: 2.85rem;
-    padding: 0.25rem 0.5rem;
+    position: relative;
+    min-height: 3.15rem;
+    padding: 0.3rem 0.25rem;
     border: none;
-    border-radius: var(--radius-md, 0.75rem);
+    border-radius: var(--radius-sm, 0.5rem);
     background: transparent;
-    color: var(--surface-700, #45433e);
+    color: var(--surface-600, #4b5563);
     font-family: var(--font-sans, system-ui, sans-serif);
-    font-size: 0.82rem;
-    font-weight: 700;
-    display: inline-flex;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
+    gap: 0.22rem;
     cursor: pointer;
-    transition: background-color 120ms ease, color 120ms ease;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 120ms ease, background-color 120ms ease;
+}
+:host-context(body[data-color-scheme="dark"]) .nav-btn {
+    color: #9aa7b8;
 }
 .nav-btn.is-active {
-    background: var(--brand-soft, #e6f3f1);
-    color: var(--brand-700, #0a4640);
+    color: var(--brand-600, #0f5f58);
+    font-weight: 700;
+}
+:host-context(body[data-color-scheme="dark"]) .nav-btn.is-active {
+    color: #60a5fa;
+}
+.nav-btn.is-active::before {
+    content: '';
+    position: absolute;
+    top: -0.35rem;
+    left: 22%;
+    right: 22%;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: var(--brand-600, #0f5f58);
+}
+:host-context(body[data-color-scheme="dark"]) .nav-btn.is-active::before {
+    background: #60a5fa;
+}
+.nav-btn:active {
+    background: var(--surface-100, #f3f1ec);
+}
+:host-context(body[data-color-scheme="dark"]) .nav-btn:active {
+    background: #1c2430;
 }
 .nav-btn:focus-visible {
     outline: 2px solid transparent;
     outline-offset: 2px;
     box-shadow: var(--focus-ring);
 }
+.icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+}
+.icon-wrap svg {
+    width: 21px;
+    height: 21px;
+    display: block;
+}
 .badge {
-    font-size: 0.7rem;
-    padding: 0.08rem 0.42rem;
+    position: absolute;
+    top: -4px;
+    right: -10px;
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.28rem;
     border-radius: 9999px;
     background: var(--brand-600, #0f5f58);
     color: var(--on-brand, #ffffff);
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+    box-sizing: border-box;
+}
+:host-context(body[data-color-scheme="dark"]) .badge {
+    background: #2563eb;
+    color: #ffffff;
 }
 `);
 
@@ -95,16 +156,26 @@ export class AppBottomNav extends HTMLElement {
 
     private render(): void {
         if (!this.shadowRoot) return;
+        const badgeHtml = this._count > 0 ? `<span class="badge">${this._count}</span>` : '';
         this.shadowRoot.innerHTML = `
             <div class="bar">
                 <button type="button" class="nav-btn${this._active === 'planner' ? ' is-active' : ''}" data-act="planner" aria-current="${this._active === 'planner' ? 'page' : 'false'}">
+                    <span class="icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg>
+                    </span>
                     <span>${escapeHtml(t('nav.planner'))}</span>
                 </button>
                 <button type="button" class="nav-btn${this._active === 'history' ? ' is-active' : ''}" data-act="history" aria-current="${this._active === 'history' ? 'page' : 'false'}">
+                    <span class="icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        ${badgeHtml}
+                    </span>
                     <span>${escapeHtml(t('nav.history'))}</span>
-                    <span class="badge">${this._count}</span>
                 </button>
                 <button type="button" class="nav-btn" data-act="tools">
+                    <span class="icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    </span>
                     <span>${escapeHtml(t('ux.toolsBtn'))}</span>
                 </button>
             </div>
