@@ -1,5 +1,6 @@
 import { CoreElement, defineElement, escapeHtml, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace } from '../../../core';
+import { getPlaceDays } from '../domain/route-optimizer';
 
 const TILE_SIZE = 256;
 export const DAY_COLORS = ['#0f766e', '#2563eb', '#e11d48', '#d97706', '#7c3aed', '#0891b2', '#c026d3'];
@@ -85,8 +86,9 @@ export class TripMapElement extends CoreElement {
         if (activeDay > 0) {
             const route = routes.find(r => r.day === activeDay);
             if (route && route.stops.length > 0) return route.stops;
+            return places.filter(p => getPlaceDays(p).includes(activeDay));
         }
-        return places.filter(p => p.selected);
+        return places.filter(p => getPlaceDays(p).length > 0);
     }
 
     private computeFitBounds(): void {
@@ -230,7 +232,8 @@ export class TripMapElement extends CoreElement {
             const pos = toScreen(place.lat, place.lng);
             const badge = stopOrderMap.get(place.id) || '';
             const isFocused = this._data.focusedPlaceId === place.id;
-            const dayColor = DAY_COLORS[(Math.max(1, place.day || 1) - 1) % DAY_COLORS.length];
+            const pinDay = this._data.activeDay > 0 ? this._data.activeDay : (getPlaceDays(place)[0] || place.day || 1);
+            const dayColor = DAY_COLORS[(Math.max(1, pinDay) - 1) % DAY_COLORS.length];
             return `
                 <button type="button"
                     class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}"

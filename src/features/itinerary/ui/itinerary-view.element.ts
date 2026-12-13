@@ -4,7 +4,7 @@ import { exportPlanToMarkdown, formatVnd } from '../domain/itinerary-export';
 import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../domain/google-sheet-export';
 import { serializeSingleTripExport } from '../../trip-history/domain/data-transfer';
 import { fetchTripWeatherApi } from '../infrastructure/weather.api';
-import { buildItineraryFromRoutes, optimizeTripRoutes } from '../domain/route-optimizer';
+import { buildItineraryFromRoutes, getPlaceDays, optimizeTripRoutes } from '../domain/route-optimizer';
 import { createCustomHotelOption, createCustomPlace, validateCustomPlace, type CustomPlaceInput } from '../domain/custom-place.helper';
 import { renderAddPlaceDialog } from './add-place-dialog.renderer';
 import { renderBudgetTab, renderDaysTab, renderSourcesTab, renderStayTab, type StaySubTab } from './itinerary-tabs.renderer';
@@ -245,25 +245,15 @@ export class ItineraryViewElement extends CoreElement {
         if (days < 2 || places.length === 0) return plan;
         const arriveAirport = places.find(p => p.category === 'airport');
         if (!arriveAirport) return plan;
-        const hasReturn = places.some(p => p.category === 'airport' && p.id !== arriveAirport.id);
-        if (hasReturn) return plan;
-        const isEn = currentLang() === 'en';
-        const retFl = (plan.returnFlights || []).find(f => f.selected) || (plan.returnFlights || [])[0];
-        const returnAirport: TripPlace = {
-            ...arriveAirport,
-            id: 'pl-airport-return',
-            name: isEn
-                ? `${arriveAirport.name.replace(/\s*—\s*(Arrival|Chiều đến)$/i, '')} — Return Flight`
-                : `${arriveAirport.name.replace(/\s*—\s*(Arrival|Chiều đến)$/i, '')} — Chiều về`,
-            day: days,
-            selected: true,
-            recommendedPeriod: 'afternoon',
-            priceNote: isEn ? 'Return Flight' : 'Bay về',
-            highlight: retFl
-                ? (isEn ? `Return ${retFl.airline} (${retFl.departureTime} → ${retFl.arrivalTime})` : `Chuyến về ${retFl.airline} (${retFl.departureTime} → ${retFl.arrivalTime})`)
-                : arriveAirport.highlight
-        };
-        return { ...plan, places: [...places, returnAirport] };
+        const hasAnyOnLastDay = places.some(p => p.category === 'airport' && getPlaceDays(p, days).includes(days));
+        if (hasAnyOnLastDay) return plan;
+        const nextPlaces = places.map(p => {
+            if (p.id !== arriveAirport.id) return p;
+            const cur = getPlaceDays(p, days);
+            const merged = [...new Set([...cur, 1, days])].sort((a, b) => a - b);
+            return { ...p, selected: true, day: merged[0] || 1, days: merged };
+        });
+        return { ...plan, places: nextPlaces };
     }
 
     private getPlaces(): TripPlace[] {
@@ -1213,23 +1203,46 @@ export class ItineraryViewElement extends CoreElement {
                 const places = this.getPlaces();
                 const target = places.find(p => p.id === id);
                 if (!target) return;
-
-                const assignDay = input.checked && this._mapDay > 0 ? this._mapDay : target.day;
-                const nextPlaces = places.map(p => (p.id === id ? { ...p, selected: input.checked, day: assignDay } : p));
-                this._focusedPlaceId = input.checked ? target.id : null;
+                const maxDays = Math.max(1, this._plan.request.days || 1);
+                const curDays = getPlaceDays(target, maxDays);
+                let nextDays: number[];
+                if (this._mapDay > 0) {
+                    nextDays = input.checked
+                        ? [...new Set([...curDays, this._mapDay])].sort((a, b) => a - b)
+                        : curDays.filter(d => d !== this._mapDay);
+                } else {
+                    nextDays = input.checked ? [Math.min(maxDays, Math.max(1, target.day || 1))] : [];
+                }
+                const nextSelected = nextDays.length > 0;
+                const nextPlaces = places.map(p => (p.id === id
+                    ? { ...p, selected: nextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
+                    : p));
+                this._focusedPlaceId = nextSelected ? target.id : null;
                 this.syncPlacesAndItinerary(nextPlaces);
                 this.renderView(`[data-place-toggle="${id}"]`);
             });
         });
 
-        this.querySelectorAll<HTMLSelectElement>('[data-place-day]').forEach(sel => {
-            sel.addEventListener('change', () => {
+        this.querySelectorAll<HTMLButtonElement>('[data-place-day-chip]').forEach(btn => {
+            btn.addEventListener('click', () => {
                 if (!this._plan) return;
-                const id = sel.dataset.placeDay;
-                const nextDay = Math.max(1, Number(sel.value) || 1);
-                const nextPlaces = this.getPlaces().map(p => (p.id === id ? { ...p, day: nextDay } : p));
+                const id = btn.dataset.placeDayChip;
+                const dayNum = Math.max(1, Number(btn.dataset.dayNum || 1));
+                const places = this.getPlaces();
+                const target = places.find(p => p.id === id);
+                if (!target) return;
+                const maxDays = Math.max(1, this._plan.request.days || 1);
+                const curDays = getPlaceDays(target, maxDays);
+                const nextDays = curDays.includes(dayNum)
+                    ? curDays.filter(d => d !== dayNum)
+                    : [...curDays, dayNum].sort((a, b) => a - b);
+                const nextSelected = nextDays.length > 0;
+                const nextPlaces = places.map(p => (p.id === id
+                    ? { ...p, selected: nextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
+                    : p));
+                this._focusedPlaceId = nextSelected ? target.id : null;
                 this.syncPlacesAndItinerary(nextPlaces);
-                this.renderView(`[data-place-day="${id}"]`);
+                this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
             });
         });
 

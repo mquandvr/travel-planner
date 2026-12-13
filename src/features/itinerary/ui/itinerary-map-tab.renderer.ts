@@ -1,5 +1,6 @@
-import { escapeHtml, t } from '../../../core';
+import { currentLang, escapeHtml, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../core';
+import { getPlaceDays } from '../domain/route-optimizer';
 import { DAY_COLORS } from './trip-map.element';
 
 function dayColorFor(day: number): string {
@@ -114,21 +115,26 @@ export function renderMapPlannerTab(
                             <p class="tp-muted">${escapeHtml(t('map.emptyManual'))}</p>
                         </li>
                     ` : filteredPlaces.map(place => {
+                        const assignedDays = getPlaceDays(place, totalDays);
+                        const isSelectedAny = assignedDays.length > 0;
                         const isFocused = focusedPlaceId === place.id;
-                        const isCurrentDay = activeDay > 0 && place.selected && place.day === activeDay;
-                        const isOtherDay = activeDay > 0 && place.selected && place.day !== activeDay;
+                        const isCheckedForView = activeDay > 0 ? assignedDays.includes(activeDay) : isSelectedAny;
+                        const isCurrentDay = activeDay > 0 && assignedDays.includes(activeDay);
+                        const isOtherDay = activeDay > 0 && isSelectedAny && !assignedDays.includes(activeDay);
                         const rowCls = [
                             'tp-place-row',
-                            place.selected ? 'is-selected' : '',
+                            isSelectedAny ? 'is-selected' : '',
                             isFocused ? 'is-focused' : '',
                             isCurrentDay ? 'is-current-day' : '',
                             isOtherDay ? 'is-other-day' : ''
                         ].filter(Boolean).join(' ');
-                        const placeColor = place.selected ? dayColorFor(place.day) : '';
+                        const leadDay = isCurrentDay ? activeDay : (assignedDays[0] || place.day || 1);
+                        const placeColor = isSelectedAny ? dayColorFor(leadDay) : '';
+                        const dayShort = currentLang() === 'en' ? 'D' : 'N';
                         return `
                         <li class="${rowCls}"${placeColor ? ` style="--day-color:${placeColor};"` : ''}>
                             <label class="tp-place-check-wrap">
-                                <input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${place.selected ? ' checked' : ''}
+                                <input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${isCheckedForView ? ' checked' : ''}
                                     aria-label="${escapeHtml(place.name)}">
                             </label>
                             <div class="tp-place-row-content">
@@ -151,14 +157,14 @@ export function renderMapPlannerTab(
                                     ` : `<span class="tp-place-row-hl">${escapeHtml(place.highlight)}</span>`}
                                 </button>
                                 <div class="tp-place-row-controls">
-                                    ${place.selected ? `
-                                        <select name="place-day-${escapeHtml(place.id)}" class="tp-place-day-select${isOtherDay ? ' is-other-day' : ''}" data-place-day="${escapeHtml(place.id)}"
-                                            aria-label="${escapeHtml(t('map.assignDayAria'))}: ${escapeHtml(place.name)}">
-                                            ${Array.from({ length: totalDays }, (_, i) => `
-                                                <option value="${i + 1}"${place.day === i + 1 ? ' selected' : ''}>${escapeHtml(t('res.dayPrefix'))} ${i + 1}</option>
-                                            `).join('')}
-                                        </select>
-                                    ` : `<span class="tp-muted tp-place-unassigned">${activeDay > 0 ? `${escapeHtml(t('map.clickToAssign'))} ${escapeHtml(t('res.dayPrefix'))} ${activeDay}` : ''}</span>`}
+                                    <div class="tp-day-chips" role="group" aria-label="${escapeHtml(t('map.assignDayAria'))}: ${escapeHtml(place.name)}">
+                                        ${Array.from({ length: totalDays }, (_, i) => {
+                                            const dNum = i + 1;
+                                            const active = assignedDays.includes(dNum);
+                                            const dc = dayColorFor(dNum);
+                                            return `<button type="button" class="tp-day-chip tp-mono${active ? ' is-active' : ''}" data-place-day-chip="${escapeHtml(place.id)}" data-day-num="${dNum}" style="--day-color:${dc};" aria-pressed="${active ? 'true' : 'false'}" title="${escapeHtml(t('res.dayPrefix'))} ${dNum}">${dayShort}${dNum}</button>`;
+                                        }).join('')}
+                                    </div>
                                     <div class="tp-place-row-btns">
                                         <button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}"
                                             aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>

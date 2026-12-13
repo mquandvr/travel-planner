@@ -165,6 +165,7 @@ export interface TripPlace {
     recommendedPeriod: 'morning' | 'lunch' | 'afternoon' | 'evening';
     selected: boolean;
     day: number;
+    days?: number[];
     isCustom?: boolean;
 }
 

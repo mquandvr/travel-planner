@@ -127,17 +127,29 @@ export function optimizeDayStops(anchor: TripPlace | null, stops: TripPlace[]): 
     return ordered;
 }
 
+export function getPlaceDays(place: TripPlace, maxDays = 14): number[] {
+    if (Array.isArray(place.days)) {
+        const cleaned = place.days
+            .map(d => Math.min(maxDays, Math.max(1, Math.round(Number(d) || 1))))
+            .filter((d, i, arr) => Number.isFinite(d) && arr.indexOf(d) === i)
+            .sort((a, b) => a - b);
+        return cleaned;
+    }
+    if (!place.selected) return [];
+    return [Math.min(maxDays, Math.max(1, Math.round(Number(place.day) || 1)))];
+}
+
 export function optimizeTripRoutes(
     places: TripPlace[],
     totalDays: number,
     dayPrefs: Record<number, DayRoutePref> = {}
 ): { routes: OptimizedDayRoute[]; updatedPlaces: TripPlace[] } {
     const safeDays = Math.max(1, Math.min(14, Math.round(totalDays || 1)));
-    const selected = places.filter(p => p.selected);
+    const selected = places.filter(p => getPlaceDays(p, safeDays).length > 0);
     const selectedAirports = selected.filter(p => p.category === 'airport');
     const selectedHotels = selected
         .filter(p => p.category === 'hotel')
-        .sort((a, b) => (a.day || 1) - (b.day || 1));
+        .sort((a, b) => (getPlaceDays(a, safeDays)[0] || 1) - (getPlaceDays(b, safeDays)[0] || 1));
 
     const routes: OptimizedDayRoute[] = [];
 
@@ -145,13 +157,13 @@ export function optimizeTripRoutes(
         const dayNum = d + 1;
         const pref = dayPrefs[dayNum] || {};
 
-        const prevHotel = selectedHotels.filter(h => (h.day || 1) < dayNum).slice(-1)[0]
-            ?? selectedHotels.find(h => (h.day || 1) <= dayNum)
+        const prevHotel = selectedHotels.filter(h => (getPlaceDays(h, safeDays)[0] || 1) < dayNum).slice(-1)[0]
+            ?? selectedHotels.find(h => (getPlaceDays(h, safeDays)[0] || 1) <= dayNum)
             ?? (dayNum > 1 ? selectedHotels[0] : null)
             ?? null;
-        const checkInHotelsToday = selectedHotels.filter(h => (h.day || 1) === dayNum);
+        const checkInHotelsToday = selectedHotels.filter(h => getPlaceDays(h, safeDays).includes(dayNum));
         const endHotelForNight = checkInHotelsToday[checkInHotelsToday.length - 1] ?? prevHotel;
-        const dayAirports = selectedAirports.filter(a => (a.day || 1) === dayNum);
+        const dayAirports = selectedAirports.filter(a => getPlaceDays(a, safeDays).includes(dayNum));
         const isLastDayReturn = dayNum === safeDays && safeDays > 1 && dayAirports.length > 0;
 
         const customStart = pref.startPlaceId
@@ -166,7 +178,7 @@ export function optimizeTripRoutes(
             ?? null;
 
         const dayActivities = selected.filter(
-            p => (p.category === 'food' || p.category === 'play') && Math.min(safeDays, Math.max(1, p.day || 1)) === dayNum
+            p => (p.category === 'food' || p.category === 'play') && getPlaceDays(p, safeDays).includes(dayNum)
         );
 
         const dayStopsRaw: TripPlace[] = [];

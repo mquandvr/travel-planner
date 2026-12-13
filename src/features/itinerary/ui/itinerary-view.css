@@ -1695,6 +1695,44 @@ html body[data-color-scheme="dark"] .tp-slot-time-input {
     padding-left: 9px;
 }
 
+.tp-day-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tp-day-chip {
+    min-width: 28px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--surface-300);
+    background: var(--card-bg);
+    color: var(--surface-600);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-ios), border-color 120ms var(--ease-ios), color 120ms var(--ease-ios);
+}
+
+.tp-day-chip:hover {
+    border-color: var(--day-color, var(--brand-500));
+    color: var(--day-color, var(--brand-700));
+}
+
+.tp-day-chip.is-active {
+    background: var(--day-color, var(--brand-600));
+    border-color: var(--day-color, var(--brand-600));
+    color: #ffffff;
+}
+
+.tp-day-chip:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
 .tp-place-row.is-other-day {
     opacity: 0.72;
     background: var(--surface-100);
