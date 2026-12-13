@@ -5,10 +5,13 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
-test('Project has AGENTS.md with Gemini 4 roles, skills, and accessibility standards', () => {
-    const agents = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
-    assert.match(agents, /Hydrogen.*Neon.*Carbon.*Argon/);
-    assert.match(agents, /outline:\s*2px solid transparent/);
-    assert.ok(fs.existsSync(path.join(ROOT, '.agents/skills/project-engineering/SKILL.md')));
-    assert.ok(fs.existsSync(path.join(ROOT, '.agents/skills/project-browser-qa/SKILL.md')));
+test('Project has core entry points, PWA files, and accessibility/reduced-motion tokens', () => {
+    const tokens = fs.readFileSync(path.join(ROOT, 'src/core/ui/styles/theme-tokens.css'), 'utf8');
+    assert.match(tokens, /prefers-reduced-motion:\s*reduce/);
+    assert.match(tokens, /--focus-ring:/);
+    assert.ok(fs.existsSync(path.join(ROOT, 'src/index.html')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'src/main.ts')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'src/sw.js')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'src/manifest.webmanifest')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'scripts/plugin-discovery.js')));
 });
