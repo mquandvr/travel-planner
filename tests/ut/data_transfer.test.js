@@ -88,4 +88,7 @@ test('export & import JSON round-trip preserves trips, handles single trip, reje
     const mergedKeepNewer = transfer.mergeTrips([updatedA], [staleA]);
     assert.equal(mergedKeepNewer.length, 1);
     assert.equal(mergedKeepNewer[0].headline, 'Updated A');
+
+    const withTombstone = transfer.mergeTrips([], [updatedA], { [planA.id]: '2026-12-27T00:00:00.000Z' });
+    assert.equal(withTombstone.length, 0);
 });

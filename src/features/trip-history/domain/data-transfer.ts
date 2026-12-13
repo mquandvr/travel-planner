@@ -76,13 +76,24 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
     return { ok: true, trips: validTrips };
 }
 
-export function mergeTrips(existing: TripPlan[], incoming: TripPlan[]): TripPlan[] {
+export function mergeTrips(
+    existing: TripPlan[],
+    incoming: TripPlan[],
+    tombstones: Record<string, string> = {}
+): TripPlan[] {
     const map = new Map<string, TripPlan>();
     const stampOf = (item: TripPlan): number => new Date(item.updatedAt || item.createdAt || 0).getTime() || 0;
+    const isDeleted = (item: TripPlan): boolean => {
+        const delIso = tombstones[item.id];
+        if (!delIso) return false;
+        const delTs = Date.parse(delIso) || 0;
+        return delTs >= stampOf(item);
+    };
     for (const item of existing) {
-        map.set(item.id, item);
+        if (!isDeleted(item)) map.set(item.id, item);
     }
     for (const item of incoming) {
+        if (isDeleted(item)) continue;
         const prev = map.get(item.id);
         if (!prev || stampOf(item) >= stampOf(prev)) {
             map.set(item.id, item);

@@ -18,10 +18,10 @@ import { registerLoadingStage } from './components/app-loading-stage';
 import { registerScraperStage, type AppScraperStage } from './components/app-scraper-stage';
 import { enhanceCustomSelects } from './components/app-select';
 import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync } from './services/db.service';
-import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud } from './services/cloud-db.service';
+import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud, type CloudPullResult } from './services/cloud-db.service';
 import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
 import { fetchServerHealth, scrapeTripApi } from './features/planner-pipeline/infrastructure/planner.api';
-import { deleteTripPlan, findDuplicateTrip, loadSavedTrips, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
+import { deleteTripPlan, findDuplicateTrip, loadDeletedTombstones, loadSavedTrips, mergeDeletedTombstones, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
 import { mergeTrips } from './features/trip-history/domain/data-transfer';
 import { createServerlessTripPlan } from './features/itinerary/domain/serverless-plan.factory';
 import { createDefaultTripRequest } from './features/trip-form/domain/trip-form.validator';
@@ -268,7 +268,7 @@ async function showBodyLoadingTransition(
     return plan;
 }
 
-async function runPlanningPipeline(req: TripRequest): Promise<void> {
+async function runPlanningPipeline(req: TripRequest, isBootDefault = false): Promise<void> {
     const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
     const routeLabel = `${req.origin} → ${req.destination} (${req.departDate} — ${req.returnDate})`;
 
@@ -277,20 +277,23 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
             createServerlessTripPlan(req, currentLang())
         );
         if (!staticPlan) return;
-        if (!findDuplicateTrip(staticPlan)) {
+        const dup = findDuplicateTrip(staticPlan);
+        if (!dup && !isBootDefault) {
             saveTripPlan(staticPlan);
             autoPushCloud(false);
         }
-        saveIntentState({
-            lastTripId: staticPlan.id,
-            lastDestination: staticPlan.request.destination,
-            lastRoute: `${staticPlan.request.origin} → ${staticPlan.request.destination}`
-        });
+        if (!dup && !isBootDefault) {
+            saveIntentState({
+                lastTripId: staticPlan.id,
+                lastDestination: staticPlan.request.destination,
+                lastRoute: `${staticPlan.request.origin} → ${staticPlan.request.destination}`
+            });
+        }
         syncHistoryViews();
         itineraryEl?.setPlan(staticPlan);
         setVisiblePage('planner');
         setPlannerStep('result');
-        showToast(t('scrape.successToast'), 'success');
+        if (!isBootDefault) showToast(t('scrape.successToast'), 'success');
         return;
     }
 
@@ -360,20 +363,21 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
             report: res.report?.stages || null
         });
 
-        if (!findDuplicateTrip(plan)) {
+        const dup = findDuplicateTrip(plan);
+        if (!dup && !isBootDefault) {
             saveTripPlan(plan);
             autoPushCloud(false);
+            saveIntentState({
+                lastTripId: plan.id,
+                lastDestination: plan.request.destination,
+                lastRoute: `${plan.request.origin} → ${plan.request.destination}`
+            });
         }
-        saveIntentState({
-            lastTripId: plan.id,
-            lastDestination: plan.request.destination,
-            lastRoute: `${plan.request.origin} → ${plan.request.destination}`
-        });
         syncHistoryViews();
         itineraryEl?.setPlan(plan);
 
         setPlannerStep('result');
-        showToast(t('scrape.successToast'), 'success');
+        if (!isBootDefault) showToast(t('scrape.successToast'), 'success');
     } catch (err) {
         window.clearTimeout(tickTimer);
         if (token !== _runToken) return;
@@ -385,15 +389,25 @@ async function runPlanningPipeline(req: TripRequest): Promise<void> {
 }
 
 let _cloudSyncTimer: number | null = null;
+let _cloudDirty = false;
 
 function autoPushCloud(notifySuccess = false): void {
+    if (_cloudSyncTimer !== null) {
+        window.clearTimeout(_cloudSyncTimer);
+        _cloudSyncTimer = null;
+    }
     if (!isCloudDbConfigured()) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    void pushTripsToCloud(loadSavedTrips()).then(ok => {
-        if (ok && notifySuccess) {
-            showToast(t('cloud.pushOk'), 'success');
-        } else if (!ok) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        _cloudDirty = true;
+        return;
+    }
+    _cloudDirty = false;
+    void pushTripsToCloud(loadSavedTrips(), loadDeletedTombstones()).then(ok => {
+        if (!ok) {
+            _cloudDirty = true;
             showToast(t('cloud.err'), 'warn');
+        } else if (notifySuccess) {
+            showToast(t('cloud.pushOk'), 'success');
         }
     });
 }
@@ -469,16 +483,26 @@ function boot(): void {
     void syncServerHealth();
     void requestPersistentStorage();
     void loadTripsFromDb().then(dbTrips => {
-        if (dbTrips.length > 0 && loadSavedTrips().length === 0) {
-            saveAllTrips(dbTrips);
-            syncHistoryViews();
+        const hadLocalBefore = loadSavedTrips().length > 0;
+        if (dbTrips.length > 0 && !hadLocalBefore) {
+            const tombstones = loadDeletedTombstones();
+            const restored = mergeTrips([], dbTrips, tombstones);
+            if (restored.length > 0) {
+                saveAllTrips(restored);
+                syncHistoryViews();
+            }
         }
         if (isCloudDbConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-            void pullTripsFromCloud().then(cloudTrips => {
-                if (cloudTrips && cloudTrips.length > 0) {
-                    const merged = mergeTrips(loadSavedTrips(), cloudTrips);
-                    saveAllTrips(merged);
-                    syncHistoryViews();
+            void pullTripsFromCloud().then(cloudRes => {
+                if (!cloudRes) return;
+                const tombstones = mergeDeletedTombstones(loadDeletedTombstones(), cloudRes.tombstones);
+                const merged = mergeTrips(loadSavedTrips(), cloudRes.trips, tombstones);
+                saveAllTrips(merged);
+                syncHistoryViews();
+                if (!hadLocalBefore && merged.length > 0) {
+                    const el = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+                    el?.setPlan(merged[0]);
+                    setPlannerStep('result');
                 }
             });
         }
@@ -498,7 +522,7 @@ function boot(): void {
         itineraryAtBoot.setPlan(savedAtBoot[0]);
         setPlannerStep('result');
     } else {
-        void runPlanningPipeline(createDefaultTripRequest(currentLang()));
+        void runPlanningPipeline(createDefaultTripRequest(currentLang()), true);
     }
     initNavigationSync(hash => {
         if (hash === '#history') setVisiblePage('history', false);
@@ -570,6 +594,7 @@ function boot(): void {
     window.addEventListener('online', () => {
         updateNetworkStatus();
         void syncServerHealth();
+        if (_cloudDirty) autoPushCloud(false);
     });
     window.addEventListener('offline', () => {
         updateNetworkStatus();
@@ -672,7 +697,8 @@ function boot(): void {
         const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
         void showBodyLoadingTransition(routeLabel, async () => detail.plan).then(readyPlan => {
             if (!readyPlan) return;
-            if (!findDuplicateTrip(readyPlan)) {
+            const alreadySaved = loadSavedTrips().some(item => item.id === readyPlan.id);
+            if (alreadySaved || !findDuplicateTrip(readyPlan)) {
                 saveTripPlan(readyPlan);
                 autoPushCloud(false);
             }
@@ -761,10 +787,19 @@ function boot(): void {
         showToast(t('toast.deleted'), 'info');
     });
 
+    document.addEventListener('tp:cloud-pulled', e => {
+        const pulled = (e as CustomEvent<CloudPullResult>).detail;
+        if (!pulled) return;
+        const tombstones = mergeDeletedTombstones(loadDeletedTombstones(), pulled.tombstones || {});
+        const merged = mergeTrips(loadSavedTrips(), pulled.trips || [], tombstones);
+        saveAllTrips(merged);
+        syncHistoryViews();
+    });
+
     document.addEventListener('tp:import-trips', e => {
         const incoming = (e as CustomEvent<TripPlan[]>).detail;
         if (!Array.isArray(incoming) || incoming.length === 0) return;
-        const merged = mergeTrips(loadSavedTrips(), incoming);
+        const merged = mergeTrips(loadSavedTrips(), incoming, loadDeletedTombstones());
         saveAllTrips(merged);
         syncHistoryViews();
         autoPushCloud(false);

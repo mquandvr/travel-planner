@@ -65,7 +65,7 @@ export function createDefaultTripRequest(lang: LangCode = 'vi'): TripRequest {
         days,
         adults: 2,
         children: 0,
-        flightCabin: lang === 'en' ? 'Economy' : 'Phổ thông',
+        flightCabin: 'Economy',
         flightTime: 'morning',
         directOnly: false,
         flightNotes: '',

@@ -1,7 +1,7 @@
 import { CoreElement, currentLang, defineElement, escapeHtml, formatDateDdMmYyyy, t } from '../../../core';
 import type { TripPlan } from '../../../core';
 import { formatVnd } from '../../itinerary/domain/itinerary-export';
-import { filterSavedTrips } from '../infrastructure/history.store';
+import { filterSavedTrips, loadDeletedTombstones } from '../infrastructure/history.store';
 import { parseImportedTrips, serializeTripsExport } from '../domain/data-transfer';
 import { showToast } from '../../notifications/toast.element';
 import {
@@ -37,7 +37,8 @@ export class HistoryPageElement extends CoreElement {
 
     private renderView(): void {
         const focusedSearch = this.querySelector('#tp-hist-search') === document.activeElement;
-        this.innerHTML = this.buildMarkup();
+        const cloudOpen = Boolean(this.querySelector<HTMLDetailsElement>('.tp-cloud-card')?.open);
+        this.innerHTML = this.buildMarkup(cloudOpen);
         this.bindEvents();
         if (focusedSearch) {
             const input = this.querySelector<HTMLInputElement>('#tp-hist-search');
@@ -55,7 +56,7 @@ export class HistoryPageElement extends CoreElement {
         return d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
     }
 
-    private buildMarkup(): string {
+    private buildMarkup(cloudOpen = false): string {
         const filtered = filterSavedTrips(this._trips, this._query);
 
         return `
@@ -85,7 +86,7 @@ export class HistoryPageElement extends CoreElement {
                 const cfg = loadCloudDbConfig();
                 const ready = isCloudDbConfigured(cfg);
                 return `
-            <details class="tp-cloud-card"${ready ? '' : ''}>
+            <details class="tp-cloud-card"${cloudOpen ? ' open' : ''}>
                 <summary class="tp-cloud-summary">
                     <strong>${escapeHtml(t('cloud.title'))}</strong>
                     <span class="tp-cloud-status${ready ? ' is-ready' : ''}">${escapeHtml(t(ready ? 'cloud.statusReady' : 'cloud.statusOff'))}</span>
@@ -95,7 +96,7 @@ export class HistoryPageElement extends CoreElement {
                     <div class="tp-cloud-fields">
                         <label class="tp-cloud-field">
                             <span>${escapeHtml(t('cloud.urlLabel'))}</span>
-                            <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.databaseUrl)}" placeholder="${escapeHtml(t('cloud.urlPh'))}">
+                            <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.usingDefault ? '' : cfg.databaseUrl)}" placeholder="${escapeHtml(cfg.databaseUrl)}">
                         </label>
                     </div>
                     <div class="tp-cloud-actions">
@@ -122,7 +123,7 @@ export class HistoryPageElement extends CoreElement {
                         <article class="tp-hist-card">
                             <div class="tp-hist-card-top">
                                 <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(trip.request.departDate))} → ${escapeHtml(formatDateDdMmYyyy(trip.request.returnDate))}</span>
-                                <span class="tp-mode-chip is-${trip.mode}">${escapeHtml(t(trip.mode === 'live' ? 'mode.live' : trip.mode === 'manual' ? 'mode.manual' : 'mode.demo'))}</span>
+                                ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual">${escapeHtml(t('mode.manual'))}</span>` : ''}
                             </div>
                             <h3>${escapeHtml(trip.request.origin)} → ${escapeHtml(trip.request.destination)}</h3>
                             <p class="tp-hist-headline">${escapeHtml(trip.headline)}</p>
@@ -197,10 +198,10 @@ export class HistoryPageElement extends CoreElement {
 
         this.querySelector('#btn-cloud-save')?.addEventListener('click', async () => {
             const databaseUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
-            const savedCfg = saveCloudDbConfig({ databaseUrl });
+            const savedCfg = saveCloudDbConfig({ databaseUrl, disabled: false });
             this.renderView();
             if (isCloudDbConfigured(savedCfg) && this._trips.length > 0) {
-                const ok = await pushTripsToCloud(this._trips, savedCfg);
+                const ok = await pushTripsToCloud(this._trips, loadDeletedTombstones(), savedCfg);
                 showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
             } else {
                 showToast(t('cloud.savedCfg'), 'success');
@@ -208,7 +209,7 @@ export class HistoryPageElement extends CoreElement {
         });
 
         this.querySelector('#btn-cloud-push')?.addEventListener('click', async () => {
-            const ok = await pushTripsToCloud(this._trips);
+            const ok = await pushTripsToCloud(this._trips, loadDeletedTombstones());
             showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
         });
 
@@ -218,7 +219,7 @@ export class HistoryPageElement extends CoreElement {
                 showToast(t('cloud.err'), 'error');
                 return;
             }
-            this.dispatchEvent(new CustomEvent('tp:import-trips', { bubbles: true, detail: pulled }));
+            this.dispatchEvent(new CustomEvent('tp:cloud-pulled', { bubbles: true, detail: pulled }));
             showToast(t('cloud.pullOk'), 'success');
         });
 

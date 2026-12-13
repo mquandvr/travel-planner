@@ -19,7 +19,7 @@ export const EN_DICT: Record<string, string> = {
     'net.offline': 'Offline',
     'net.offlineToast': 'You are offline — History, manual edits, and JSON Export/Import continue working.',
     'net.offlineFallbackPlan': 'Weak signal or offline — switched to offline manual mode so you can keep planning immediately.',
-    'mode.live': 'Free APIs Ready',
+    'mode.live': 'Online',
     'mode.demo': 'Sample Mode',
     'res.checkGoogleFlights': 'Google Flights',
     'res.btnCopyAddr': 'Copy Address',

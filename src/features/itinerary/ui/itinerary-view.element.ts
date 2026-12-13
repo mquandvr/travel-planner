@@ -110,11 +110,15 @@ export class ItineraryViewElement extends CoreElement {
         const ref = Number.isNaN(dt.getTime()) ? new Date() : dt;
         this._inlineCal = { open: false, picking: 'depart', viewYear: ref.getFullYear(), viewMonth: ref.getMonth() };
         this._expandedFlightId = null;
-        const starVal = (plan.request.hotelStars || 'all') as HotelStarFilter;
-        const propVal = (plan.request.hotelPropertyType || 'all') as HotelPropTypeFilter;
+        const rawStar = String(plan.request.hotelStars || 'all').replace(/★/g, '').trim();
+        const normalizedStar: HotelStarFilter = (rawStar === '3' || rawStar === '4' || rawStar === '5') ? rawStar : 'all';
+        const rawProp = String(plan.request.hotelPropertyType || 'all').toLowerCase();
+        const normalizedProp: HotelPropTypeFilter = rawProp === 'hotel' || rawProp === 'resort' || rawProp === 'hotels'
+            ? 'hotels'
+            : (rawProp === 'apartment' || rawProp === 'homes' ? 'homes' : (rawProp === 'hostels' ? 'hostels' : 'all'));
         this._hotelFilter = {
-            star: (['all', '3★', '4★', '5★'].includes(starVal) ? starVal : 'all') as HotelStarFilter,
-            propType: (['all', 'hotel', 'resort', 'apartment'].includes(propVal) ? propVal : 'all') as HotelPropTypeFilter,
+            star: normalizedStar,
+            propType: normalizedProp,
             quick: 'all',
             sort: 'recommended'
         };
@@ -1018,7 +1022,8 @@ export class ItineraryViewElement extends CoreElement {
                 let nextPlaces = this.getPlaces().map(p => {
                     if (p.category === 'hotel' && (p.name.trim().toLowerCase() === chosenNorm || p.id === `pl-ht-${chosen.id}`)) {
                         matchedPlace = true;
-                        return { ...p, selected: nextSelected };
+                        const existingDays = Array.isArray(p.days) && p.days.length > 0 ? p.days : [Math.max(1, p.day || 1)];
+                        return { ...p, selected: nextSelected, days: nextSelected ? existingDays : [] };
                     }
                     return p;
                 });
@@ -1034,6 +1039,7 @@ export class ItineraryViewElement extends CoreElement {
                         lat: baseLat,
                         lng: baseLng,
                         day: 1,
+                        days: [1],
                         selected: true,
                         priceVnd: chosen.estimatedNightlyVnd,
                         priceNote: formatVnd(chosen.estimatedNightlyVnd),
@@ -1737,8 +1743,11 @@ export class ItineraryViewElement extends CoreElement {
         const hotelArea = this.querySelector<HTMLInputElement>('#tp-hotel-area')?.value.trim() ?? (base.request.hotelArea || '');
         const hotelBudget = this.querySelector<HTMLInputElement>('#tp-hotel-budget')?.value.trim() ?? (base.request.hotelBudget || '');
         const hotelAmenities = this.querySelector<HTMLInputElement>('#tp-hotel-amenities')?.value.trim() ?? (base.request.hotelAmenities || '');
+        const routeChanged = nextOrigin.trim().toLowerCase() !== base.request.origin.trim().toLowerCase()
+            || nextDest.trim().toLowerCase() !== base.request.destination.trim().toLowerCase();
         return {
             ...base,
+            id: routeChanged ? `trip-${Date.now()}` : base.id,
             updatedAt: new Date().toISOString(),
             request: {
                 ...base.request,
@@ -1816,7 +1825,13 @@ export class ItineraryViewElement extends CoreElement {
 
         const routeChanged = !sameCity(nextOrigin, this._plan.request.origin)
             || !sameCity(nextDest, this._plan.request.destination);
-        const searchFiltersChanged = flightCabin !== (this._plan.request.flightCabin || 'Economy')
+        const normCabin = (raw: string | undefined): string => {
+            const low = String(raw || '').trim().toLowerCase();
+            if (low.includes('thương gia') || low === 'business') return 'Business';
+            if (low.includes('đặc biệt') || low.includes('premium')) return 'Premium Economy';
+            return 'Economy';
+        };
+        const searchFiltersChanged = normCabin(flightCabin) !== normCabin(this._plan.request.flightCabin)
             || flightTime !== (this._plan.request.flightTime || 'any')
             || directOnly !== Boolean(this._plan.request.directOnly)
             || hotelStars !== (this._plan.request.hotelStars || 'any')
@@ -1888,12 +1903,30 @@ export class ItineraryViewElement extends CoreElement {
                 : { ...item, amountVnd: scaled };
         });
 
-        const clampedPlaces = this.getPlaces().map(p => ({
-            ...p,
-            day: p.category === 'airport' && p.id.includes('return')
-                ? nextRequest.days
-                : Math.min(nextRequest.days, Math.max(1, p.day))
-        }));
+        const prevLastDay = Math.max(1, this._plan.request.days || 1);
+        const clampedPlaces = this.getPlaces().map(p => {
+            const isReturnAirport = p.category === 'airport' && (
+                p.id.includes('return')
+                || p.day === prevLastDay
+                || (Array.isArray(p.days) && p.days.includes(prevLastDay))
+            );
+            if (isReturnAirport) {
+                return {
+                    ...p,
+                    day: nextRequest.days,
+                    days: p.selected ? [nextRequest.days] : []
+                };
+            }
+            const nextDay = Math.min(nextRequest.days, Math.max(1, p.day || 1));
+            const nextDays = Array.isArray(p.days)
+                ? [...new Set(p.days.map(d => Math.min(nextRequest.days, Math.max(1, d))))].sort((a, b) => a - b)
+                : (p.selected ? [nextDay] : []);
+            return {
+                ...p,
+                day: nextDays[0] || nextDay,
+                days: p.selected ? nextDays : []
+            };
+        });
         const { routes, updatedPlaces } = optimizeTripRoutes(clampedPlaces, nextRequest.days, this._plan.dayRoutePrefs || {});
         this._routes = routes;
         const basePlan: TripPlan = {

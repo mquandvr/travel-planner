@@ -19,7 +19,7 @@ export const VI_DICT: Record<string, string> = {
     'net.offline': 'Ngoại tuyến',
     'net.offlineToast': 'Đang ngoại tuyến — bạn vẫn có thể xem Lịch sử, chỉnh sửa và xuất/nhập JSON.',
     'net.offlineFallbackPlan': 'Mạng yếu hoặc ngoại tuyến — đã tự chuyển sang chế độ Lập lịch ngoại tuyến để bạn dùng ngay.',
-    'mode.live': 'Free APIs · Sẵn sàng',
+    'mode.live': 'Trực tuyến',
     'mode.demo': 'Chế độ Mẫu',
     'res.checkGoogleFlights': 'Google Flights',
     'res.btnCopyAddr': 'Sao chép địa chỉ',

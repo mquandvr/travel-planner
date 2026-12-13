@@ -744,7 +744,7 @@ body[data-density="compact"] .tp-place-row {
 
     body[data-layout="sidebar"] .tp-content-col,
     body[data-layout="topbar"] .tp-content-col {
-        padding: calc(74px + env(safe-area-inset-top, 0px)) 12px calc(92px + env(safe-area-inset-bottom, 0px));
+        padding: calc(86px + env(safe-area-inset-top, 0px)) 12px calc(92px + env(safe-area-inset-bottom, 0px));
     }
 
     input:not([type="checkbox"]):not([type="radio"]),
