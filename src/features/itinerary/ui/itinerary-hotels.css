@@ -95,15 +95,25 @@
 
 .tp-hotel-filters {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
     align-items: center;
-    justify-content: space-between;
     gap: 10px;
-    margin-bottom: 16px;
-    padding: 10px 12px;
+    margin-bottom: 12px;
+    padding: 8px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
+}
+
+.tp-hotel-filters .tp-cat-filters {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+}
+
+.tp-hotel-filters .tp-cat-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .tp-hotel-list {
@@ -1057,17 +1067,19 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 }
 
 .tp-hotels-split.has-map .tp-hotels-list-col {
-    padding: 12px;
+    padding: 12px 14px;
     border-right: 1px solid var(--surface-200);
     border-radius: 0;
-    max-height: 680px;
+    max-height: 700px;
     overflow-y: auto;
 }
 
 .tp-hotels-split.has-map .tp-hotels-map-col {
     position: sticky;
     top: 0;
+    border: none;
     border-radius: 0;
+    box-shadow: none;
 }
 
 .tp-hotels-split.has-map .tp-hmap-shell,
@@ -1078,7 +1090,7 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 }
 
 .tp-hotels-split.has-map .tp-hmap-stage {
-    height: 680px;
+    height: 700px;
 }
 
 .tp-hotel-lazy-sentinel {
@@ -1088,35 +1100,76 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 }
 
 .tp-hotels-split.has-map .tp-hotel-card {
-    grid-template-columns: 152px minmax(0, 1fr);
-    padding: 10px 12px;
-    gap: 10px 12px;
+    grid-template-columns: 184px minmax(0, 1fr);
+    padding: 12px 14px;
+    gap: 10px 14px;
+    border-radius: var(--radius-sm);
+    box-shadow: none;
+    transition: border-color 140ms var(--ease-ios), background-color 140ms var(--ease-ios);
+}
+
+.tp-hotels-split.has-map .tp-hotel-card:hover {
+    border-color: var(--brand-500);
 }
 
 .tp-hotels-split.has-map .tp-hotel-media {
-    height: 112px;
+    height: 146px;
+    border-radius: var(--radius-xs);
+}
+
+.tp-hotels-split.has-map .tp-hotel-thumbs {
+    display: none;
+}
+
+.tp-hotels-split.has-map .tp-option-reason {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.8rem;
 }
 
 .tp-hotel-room-line {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--surface-700);
 }
 
 .tp-hotels-split.has-map .tp-hotel-aside {
     grid-column: 1 / -1;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    gap: 8px 14px;
     padding-left: 0;
     padding-top: 10px;
     border-left: none;
     border-top: 1px solid var(--surface-200);
 }
 
+.tp-hotels-split.has-map .tp-hotel-policies {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+}
+
 .tp-hotels-split.has-map .tp-hotel-price-box {
     text-align: left;
+}
+
+.tp-hotels-split.has-map .tp-hotel-cta-stack {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.tp-hotels-split.has-map .tp-hotel-cta-stack .btn {
+    width: auto;
 }
 
 .tp-hotel-card.is-map-focused {
@@ -1139,9 +1192,12 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 .tp-hotels-map-col {
     position: sticky;
     top: 16px;
+    overflow: hidden;
+}
+
+.tp-hotels-split:not(.has-map) .tp-hotels-map-col {
     border-radius: var(--radius-md);
     border: 1px solid var(--surface-200);
-    overflow: hidden;
     box-shadow: var(--shadow-card);
 }
 

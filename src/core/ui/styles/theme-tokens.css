@@ -29,6 +29,44 @@
 
 html {
     font-size: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(140, 134, 122, 0.42) transparent;
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(140, 134, 122, 0.38) transparent;
+}
+
+*::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    background: rgba(140, 134, 122, 0.38);
+    border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 95, 86, 0.62);
+}
+
+html body[data-color-scheme="dark"],
+html body[data-color-scheme="dark"] * {
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+
+html body[data-color-scheme="dark"] *::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+}
+
+html body[data-color-scheme="dark"] *::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
 }
 
 :root:has(body[data-color-scheme="dark"]),

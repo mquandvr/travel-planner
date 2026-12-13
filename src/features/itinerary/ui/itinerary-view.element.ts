@@ -82,7 +82,7 @@ export class ItineraryViewElement extends CoreElement {
     private _weatherLoading = false;
 
     public setPlan(plan: TripPlan): void {
-        this._plan = plan;
+        this._plan = this.ensureReturnAirportPlace(plan);
         this._activeTab = plan.mode === 'manual' ? 'map' : 'stay';
         this._activeDay = 0;
         this._mapDay = 0;
@@ -237,6 +237,33 @@ export class ItineraryViewElement extends CoreElement {
     protected onMount(): void {
         this.bindEvents();
         this.syncMapElement();
+    }
+
+    private ensureReturnAirportPlace(plan: TripPlan): TripPlan {
+        const days = Math.max(1, plan.request.days || 1);
+        const places = Array.isArray(plan.places) ? plan.places : [];
+        if (days < 2 || places.length === 0) return plan;
+        const arriveAirport = places.find(p => p.category === 'airport');
+        if (!arriveAirport) return plan;
+        const hasReturn = places.some(p => p.category === 'airport' && p.id !== arriveAirport.id);
+        if (hasReturn) return plan;
+        const isEn = currentLang() === 'en';
+        const retFl = (plan.returnFlights || []).find(f => f.selected) || (plan.returnFlights || [])[0];
+        const returnAirport: TripPlace = {
+            ...arriveAirport,
+            id: 'pl-airport-return',
+            name: isEn
+                ? `${arriveAirport.name.replace(/\s*—\s*(Arrival|Chiều đến)$/i, '')} — Return Flight`
+                : `${arriveAirport.name.replace(/\s*—\s*(Arrival|Chiều đến)$/i, '')} — Chiều về`,
+            day: days,
+            selected: true,
+            recommendedPeriod: 'afternoon',
+            priceNote: isEn ? 'Return Flight' : 'Bay về',
+            highlight: retFl
+                ? (isEn ? `Return ${retFl.airline} (${retFl.departureTime} → ${retFl.arrivalTime})` : `Chuyến về ${retFl.airline} (${retFl.departureTime} → ${retFl.arrivalTime})`)
+                : arriveAirport.highlight
+        };
+        return { ...plan, places: [...places, returnAirport] };
     }
 
     private getPlaces(): TripPlace[] {
