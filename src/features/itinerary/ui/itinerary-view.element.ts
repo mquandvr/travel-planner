@@ -1,4 +1,4 @@
-import { CoreElement, currentLang, defineElement, escapeHtml, t } from '../../../core';
+import { CoreElement, currentLang, defineElement, escapeHtml, formatDateDdMmYyyy, t } from '../../../core';
 import type { DayRoutePref, HotelOption, OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../core';
 import { exportPlanToMarkdown, formatVnd } from '../domain/itinerary-export';
 import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../domain/google-sheet-export';
@@ -1306,8 +1306,20 @@ export class ItineraryViewElement extends CoreElement {
 
         this.querySelector('#btn-res-save')?.addEventListener('click', () => {
             if (!this._plan) return;
-            const planToSave = this.mergeInlineInputsIntoPlan(this._plan);
+            const prev = this._plan;
+            const planToSave = this.mergeInlineInputsIntoPlan(prev);
             this._plan = planToSave;
+            const changedDisplay = planToSave.budget.totalVnd !== prev.budget.totalVnd
+                || planToSave.request.days !== prev.request.days
+                || planToSave.request.adults !== prev.request.adults
+                || planToSave.request.children !== prev.request.children
+                || planToSave.request.departDate !== prev.request.departDate
+                || planToSave.request.returnDate !== prev.request.returnDate
+                || planToSave.request.origin !== prev.request.origin
+                || planToSave.request.destination !== prev.request.destination;
+            if (changedDisplay) {
+                this.renderView('#btn-res-save');
+            }
             this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
         });
 
@@ -1725,6 +1737,15 @@ export class ItineraryViewElement extends CoreElement {
             : `Hành trình ${days} ngày khám phá ${destination}`;
     }
 
+    private buildTripSummary(req: TripPlan['request']): string {
+        const guests = Math.max(1, (req.adults || 0) + (req.children || 0));
+        const dep = formatDateDdMmYyyy(req.departDate);
+        const ret = formatDateDdMmYyyy(req.returnDate);
+        return currentLang() === 'en'
+            ? `${req.origin} → ${req.destination} · ${req.days} days, ${guests} guests (${dep} — ${ret})`
+            : `${req.origin} → ${req.destination} · ${req.days} ngày, ${guests} khách (${dep} — ${ret})`;
+    }
+
     private mergeInlineInputsIntoPlan(base: TripPlan): TripPlan {
         const origEl = this.querySelector<HTMLInputElement>('#tp-inline-origin');
         const destEl = this.querySelector<HTMLInputElement>('#tp-inline-dest');
@@ -1742,6 +1763,7 @@ export class ItineraryViewElement extends CoreElement {
         const rooms = Math.max(1, Math.min(10, Number(this.querySelector<HTMLInputElement>('#tp-hotel-rooms')?.value || base.request.hotelRooms || 1)));
         const flightCabin = this.querySelector<HTMLSelectElement>('#tp-inline-cabin')?.value || base.request.flightCabin || 'Economy';
         const flightTime = (this.querySelector<HTMLSelectElement>('#tp-inline-flight-time')?.value || base.request.flightTime || 'any') as TripPlan['request']['flightTime'];
+        const flightNotes = this.querySelector<HTMLInputElement>('#tp-inline-flight-notes')?.value.trim() ?? (base.request.flightNotes || '');
         const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
         const hotelStars = this.querySelector<HTMLSelectElement>('#tp-hotel-stars')?.value || base.request.hotelStars || 'any';
         const hotelMinRating = this.querySelector<HTMLSelectElement>('#tp-hotel-rating')?.value || base.request.hotelMinRating || 'any';
@@ -1749,11 +1771,22 @@ export class ItineraryViewElement extends CoreElement {
         const hotelArea = this.querySelector<HTMLInputElement>('#tp-hotel-area')?.value.trim() ?? (base.request.hotelArea || '');
         const hotelBudget = this.querySelector<HTMLInputElement>('#tp-hotel-budget')?.value.trim() ?? (base.request.hotelBudget || '');
         const hotelAmenities = this.querySelector<HTMLInputElement>('#tp-hotel-amenities')?.value.trim() ?? (base.request.hotelAmenities || '');
+        const hotelPerks = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]:checked')).map(el => el.value);
+        const hotelPropertyTypes = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]:checked')).map(el => el.value);
+        const mappedPropType = hotelPropertyTypes.length === 1
+            ? (hotelPropertyTypes[0] === 'homes' ? 'apartment' : 'hotel')
+            : 'all';
+        const tripStyle = (this.querySelector<HTMLSelectElement>('#tp-inline-trip-style')?.value || base.request.tripStyle || 'balanced') as TripPlan['request']['tripStyle'];
+        const extraNotes = this.querySelector<HTMLInputElement>('#tp-inline-extra-notes')?.value.trim() ?? (base.request.extraNotes || '');
         const routeChanged = nextOrigin.trim().toLowerCase() !== base.request.origin.trim().toLowerCase()
             || nextDest.trim().toLowerCase() !== base.request.destination.trim().toLowerCase();
         const nextDepart = rawDays >= 1 ? departInput : base.request.departDate;
         const nextReturn = rawDays >= 1 ? returnInput : base.request.returnDate;
         const datesChanged = days !== base.request.days || nextDepart !== base.request.departDate || nextReturn !== base.request.returnDate;
+        const prevGuests = Math.max(1, (base.request.adults || 0) + (base.request.children || 0));
+        const nextGuests = Math.max(1, adults + children);
+        const guestsChanged = nextGuests !== prevGuests;
+        const roomsChanged = rooms !== (base.request.hotelRooms || 1);
         const nextRequest: TripPlan['request'] = {
             ...base.request,
             origin: nextOrigin,
@@ -1766,58 +1799,86 @@ export class ItineraryViewElement extends CoreElement {
             hotelRooms: rooms,
             flightCabin,
             flightTime,
+            flightNotes,
             directOnly,
             hotelStars,
             hotelMinRating,
             hotelBedType,
             hotelArea,
             hotelBudget,
-            hotelAmenities
+            hotelAmenities,
+            hotelPerks,
+            hotelPropertyTypes,
+            hotelPropertyType: mappedPropType,
+            tripStyle,
+            extraNotes
         };
         let nextPlan: TripPlan = {
             ...base,
             id: routeChanged ? `trip-${Date.now()}` : base.id,
             headline: this.buildTripHeadline(days, nextDest),
+            summary: this.buildTripSummary(nextRequest),
             updatedAt: new Date().toISOString(),
             request: nextRequest
         };
-        if (datesChanged) {
+        if (datesChanged || guestsChanged || roomsChanged) {
             const startMs = Date.parse(`${nextDepart}T00:00:00Z`);
             const nextNights = Math.max(1, days - 1);
-            const prevLastDay = Math.max(1, base.request.days || 1);
+            const guestRatio = nextGuests / prevGuests;
+            const dayRatio = days / Math.max(1, base.request.days);
+            const nextFlights = guestsChanged
+                ? base.flights.map(f => ({ ...f, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio) }))
+                : base.flights;
+            const nextReturnFlights = guestsChanged
+                ? (base.returnFlights || []).map(f => ({ ...f, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio) }))
+                : (base.returnFlights || []);
             const nextHotels = base.hotels.map(h => ({
                 ...h,
                 totalEstimatedVnd: h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nextNights * rooms : h.totalEstimatedVnd
             }));
-            const clampedPlaces = this.getPlaces().map(p => {
-                const isReturnAirport = p.category === 'airport' && (
-                    p.id.includes('return')
-                    || p.day === prevLastDay
-                    || (Array.isArray(p.days) && p.days.includes(prevLastDay))
-                );
-                if (isReturnAirport) {
-                    return { ...p, day: days, days: p.selected ? [days] : [] };
-                }
-                const nextDay = Math.min(days, Math.max(1, p.day || 1));
-                const nextDays = Array.isArray(p.days)
-                    ? [...new Set(p.days.map(d => Math.min(days, Math.max(1, d))))].sort((a, b) => a - b)
-                    : (p.selected ? [nextDay] : []);
-                return { ...p, day: nextDays[0] || nextDay, days: p.selected ? nextDays : [] };
+            const scaledBudgetItems = (base.budget.items || []).map(item => {
+                if (/máy bay|flight|vé bay|khách sạn|hotel|lưu trú|stay/i.test(item.label)) return item;
+                const scaled = Math.round(item.amountVnd * dayRatio * guestRatio);
+                return /di chuyển|transport/i.test(item.label)
+                    ? { ...item, amountVnd: Math.ceil(scaled / 100000) * 100000 }
+                    : { ...item, amountVnd: scaled };
             });
-            const { routes, updatedPlaces } = optimizeTripRoutes(clampedPlaces, days, base.dayRoutePrefs || {});
-            this._routes = routes;
-            const draft: TripPlan = {
-                ...nextPlan,
-                hotels: nextHotels,
-                places: updatedPlaces
-            };
-            const syncedItinerary = buildItineraryFromRoutes(draft, routes, currentLang()).map((d, idx) => ({
-                ...d,
-                date: Number.isFinite(startMs) ? new Date(startMs + idx * 86400000).toISOString().slice(0, 10) : d.date
-            }));
+            let nextPlaces = this.getPlaces();
+            let nextItinerary = base.itinerary;
+            if (datesChanged) {
+                const prevLastDay = Math.max(1, base.request.days || 1);
+                const clampedPlaces = nextPlaces.map(p => {
+                    const isReturnAirport = p.category === 'airport' && (
+                        p.id.includes('return')
+                        || p.day === prevLastDay
+                        || (Array.isArray(p.days) && p.days.includes(prevLastDay))
+                    );
+                    if (isReturnAirport) {
+                        return { ...p, day: days, days: p.selected ? [days] : [] };
+                    }
+                    const nextDay = Math.min(days, Math.max(1, p.day || 1));
+                    const nextDays = Array.isArray(p.days)
+                        ? [...new Set(p.days.map(d => Math.min(days, Math.max(1, d))))].sort((a, b) => a - b)
+                        : (p.selected ? [nextDay] : []);
+                    return { ...p, day: nextDays[0] || nextDay, days: p.selected ? nextDays : [] };
+                });
+                const { routes, updatedPlaces } = optimizeTripRoutes(clampedPlaces, days, base.dayRoutePrefs || {});
+                this._routes = routes;
+                nextPlaces = updatedPlaces;
+                const draftForItin: TripPlan = { ...nextPlan, hotels: nextHotels, places: updatedPlaces };
+                nextItinerary = buildItineraryFromRoutes(draftForItin, routes, currentLang()).map((d, idx) => ({
+                    ...d,
+                    date: Number.isFinite(startMs) ? new Date(startMs + idx * 86400000).toISOString().slice(0, 10) : d.date
+                }));
+            }
             nextPlan = this.recalcFlightHotelBudget({
-                ...draft,
-                itinerary: syncedItinerary
+                ...nextPlan,
+                flights: nextFlights,
+                returnFlights: nextReturnFlights,
+                hotels: nextHotels,
+                places: nextPlaces,
+                itinerary: nextItinerary,
+                budget: { ...base.budget, items: scaledBudgetItems }
             });
         }
         return nextPlan;
@@ -1983,6 +2044,7 @@ export class ItineraryViewElement extends CoreElement {
         const basePlan: TripPlan = {
             ...this._plan,
             headline: this.buildTripHeadline(nextRequest.days, nextRequest.destination),
+            summary: this.buildTripSummary(nextRequest),
             updatedAt: new Date().toISOString(),
             request: nextRequest,
             flights: nextFlights,
