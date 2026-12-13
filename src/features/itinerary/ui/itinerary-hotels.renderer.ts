@@ -187,10 +187,9 @@ export function renderHotelsSection(
     const allHotels = plan.hotels || [];
     const guests = Math.max(1, Number(plan.request?.adults || 1) + Number(plan.request?.children || 0));
     const scaleHotelPrice = (vnd: number) => (priceMode === 'perPerson' ? Math.round(vnd / guests) : vnd);
-    const totalPages = Math.max(1, Math.ceil(groupedHotels.length / HOTELS_PER_PAGE));
-    const safePage = Math.min(Math.max(1, hotelPage), totalPages);
-    const startIdx = (safePage - 1) * HOTELS_PER_PAGE;
-    const pagedGroups = groupedHotels.slice(startIdx, startIdx + HOTELS_PER_PAGE);
+    const visibleGroupCount = Math.min(groupedHotels.length, Math.max(1, hotelPage) * HOTELS_PER_PAGE);
+    const pagedGroups = groupedHotels.slice(0, visibleGroupCount);
+    const hasMoreHotels = visibleGroupCount < groupedHotels.length;
     const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__)
         || (typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname));
 
@@ -427,16 +426,12 @@ export function renderHotelsSection(
                             </article>`;
                         }).join('')}
                     </div>
-                    ${totalPages > 1 ? `
-                        <nav class="tp-flight-pager" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
-                            <button type="button" class="btn btn-sm" data-hotel-page="${safePage - 1}"${safePage <= 1 ? ' disabled' : ''}>
-                                ‹ ${escapeHtml(t('flight.prevPage'))}
+                    ${hasMoreHotels ? `
+                        <div class="tp-hotel-lazy-sentinel" id="tp-hotel-load-sentinel" data-hotel-next-page="${hotelPage + 1}">
+                            <button type="button" class="btn btn-sm" data-hotel-page="${hotelPage + 1}">
+                                ${escapeHtml(t('flight.nextPage'))} (${visibleGroupCount}/${groupedHotels.length})
                             </button>
-                            <span class="tp-muted tp-mono">${escapeHtml(t('flight.pageLabel'))} ${safePage} / ${totalPages}</span>
-                            <button type="button" class="btn btn-sm" data-hotel-page="${safePage + 1}"${safePage >= totalPages ? ' disabled' : ''}>
-                                ${escapeHtml(t('flight.nextPage'))} ›
-                            </button>
-                        </nav>
+                        </div>
                     ` : ''}
                 </div>
                 ${showHotelMap ? `

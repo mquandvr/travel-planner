@@ -2,7 +2,7 @@ import { CoreElement, defineElement, escapeHtml, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace } from '../../../core';
 
 const TILE_SIZE = 256;
-const DAY_COLORS = ['#0f5f58', '#b4532a', '#2563eb', '#7c3aed', '#b45309', '#be185d'];
+export const DAY_COLORS = ['#0f766e', '#2563eb', '#e11d48', '#d97706', '#7c3aed', '#0891b2', '#c026d3'];
 
 function latLngToWorld(lat: number, lng: number, zoom: number): { x: number; y: number } {
     const scale = TILE_SIZE * Math.pow(2, zoom);
@@ -230,12 +230,13 @@ export class TripMapElement extends CoreElement {
             const pos = toScreen(place.lat, place.lng);
             const badge = stopOrderMap.get(place.id) || '';
             const isFocused = this._data.focusedPlaceId === place.id;
+            const dayColor = DAY_COLORS[(Math.max(1, place.day || 1) - 1) % DAY_COLORS.length];
             return `
                 <button type="button"
                     class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}"
                     data-pin-id="${escapeHtml(place.id)}"
                     aria-label="${escapeHtml(place.name)} — ${escapeHtml(place.area)}"
-                    style="left:${pos.x}px;top:${pos.y}px;">
+                    style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};">
                     <span class="tp-map-pin-icon">${categoryIconSvg(place.category)}</span>
                     ${badge ? `<span class="tp-map-pin-badge tp-mono">${escapeHtml(badge)}</span>` : ''}
                     <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(place.name)}</span>

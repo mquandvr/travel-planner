@@ -1674,8 +1674,24 @@ html body[data-color-scheme="dark"] .tp-slot-time-input {
     margin-left: auto;
 }
 
+.tp-pill.has-day-color {
+    border-color: var(--day-color, var(--surface-300));
+    border-left-width: 4px;
+}
+
+.tp-pill.has-day-color.is-active {
+    background: var(--day-color, var(--brand-600));
+    border-color: var(--day-color, var(--brand-600));
+    color: #ffffff;
+}
+
+.tp-place-row.is-selected {
+    border-left: 4px solid var(--day-color, var(--brand-600));
+    padding-left: 9px;
+}
+
 .tp-place-row.is-current-day {
-    border-left: 3px solid var(--brand-600);
+    border-left: 4px solid var(--day-color, var(--brand-600));
     padding-left: 9px;
 }
 
@@ -1940,14 +1956,19 @@ html body[data-color-scheme="dark"] .tp-slot-time-input {
     width: 18px;
     height: 18px;
     border-radius: var(--radius-full);
-    background: var(--brand-600);
-    color: var(--on-brand);
+    background: var(--day-color, var(--brand-600));
+    color: #ffffff;
     font-size: 0.68rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+.tp-route-row .tp-route-day-pill {
+    background: var(--day-color, var(--brand-600));
+    color: #ffffff;
 }
 
 .tp-route-arrow {

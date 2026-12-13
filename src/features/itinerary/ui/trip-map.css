@@ -160,14 +160,15 @@ html body[data-color-scheme="dark"] .tp-map-stage.is-minimal .tp-map-tiles {
     height: 17px;
     padding: 0 4px;
     border-radius: var(--radius-full);
-    background: var(--surface-900);
-    color: var(--card-bg);
+    background: var(--day-color, var(--brand-600));
+    color: #ffffff;
     font-size: 0.64rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1.5px solid var(--card-bg);
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 
 .tp-map-controls {

@@ -1081,6 +1081,12 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
     height: 680px;
 }
 
+.tp-hotel-lazy-sentinel {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 4px;
+}
+
 .tp-hotels-split.has-map .tp-hotel-card {
     grid-template-columns: 152px minmax(0, 1fr);
     padding: 10px 12px;

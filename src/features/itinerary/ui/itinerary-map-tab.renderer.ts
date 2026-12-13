@@ -1,5 +1,10 @@
 import { escapeHtml, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../core';
+import { DAY_COLORS } from './trip-map.element';
+
+function dayColorFor(day: number): string {
+    return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
+}
 
 export type PlaceFilter = 'all' | PlaceCategory;
 
@@ -44,11 +49,13 @@ export function renderMapPlannerTab(
         <header class="tp-atlas-bar">
             <div class="tp-day-pills" role="group" aria-label="${escapeHtml(t('map.dayFilterAria'))}">
                 <button type="button" class="tp-pill${activeDay === 0 ? ' is-active' : ''}" data-map-day="0">${escapeHtml(t('res.allDays'))}</button>
-                ${routes.map(r => `
-                    <button type="button" class="tp-pill${activeDay === r.day ? ' is-active' : ''}" data-map-day="${r.day}">
+                ${routes.map(r => {
+                    const dc = dayColorFor(r.day);
+                    return `
+                    <button type="button" class="tp-pill has-day-color${activeDay === r.day ? ' is-active' : ''}" data-map-day="${r.day}" style="--day-color:${dc};">
                         ${escapeHtml(t('res.dayPrefix'))} ${r.day} (${r.stops.length})
-                    </button>
-                `).join('')}
+                    </button>`;
+                }).join('')}
             </div>
 
             <div class="tp-atlas-bar-right">
@@ -117,8 +124,9 @@ export function renderMapPlannerTab(
                             isCurrentDay ? 'is-current-day' : '',
                             isOtherDay ? 'is-other-day' : ''
                         ].filter(Boolean).join(' ');
+                        const placeColor = place.selected ? dayColorFor(place.day) : '';
                         return `
-                        <li class="${rowCls}">
+                        <li class="${rowCls}"${placeColor ? ` style="--day-color:${placeColor};"` : ''}>
                             <label class="tp-place-check-wrap">
                                 <input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${place.selected ? ' checked' : ''}
                                     aria-label="${escapeHtml(place.name)}">
@@ -171,8 +179,10 @@ export function renderMapPlannerTab(
 
         ${visibleRoutes.length > 0 ? `
             <section class="tp-route-strip" aria-label="${escapeHtml(t('map.routeSummaryTitle'))}">
-                ${visibleRoutes.map(r => `
-                    <article class="tp-route-row">
+                ${visibleRoutes.map(r => {
+                    const dc = dayColorFor(r.day);
+                    return `
+                    <article class="tp-route-row" style="--day-color:${dc};">
                         <div class="tp-route-row-meta">
                             <span class="tp-route-day-pill tp-mono">${escapeHtml(t('res.dayPrefix'))} ${r.day}</span>
                             <span class="tp-muted tp-mono">${r.stops.length} ${escapeHtml(t('map.stopsUnit'))} · ${r.totalDistanceKm} km · ~${r.totalDurationMin} ${escapeHtml(t('map.minUnit'))}</span>
@@ -188,8 +198,8 @@ export function renderMapPlannerTab(
                                 </li>
                             `).join('')}
                         </ol>
-                    </article>
-                `).join('')}
+                    </article>`;
+                }).join('')}
             </section>
         ` : ''}
     </div>`;

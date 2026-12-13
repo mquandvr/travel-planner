@@ -78,6 +78,7 @@ export class ItineraryViewElement extends CoreElement {
     private _galleryIdx = 0;
     private _addPlaceOpen = false;
     private _editingPlaceId: string | null = null;
+    private _hotelLazyObserver: IntersectionObserver | null = null;
     private _weatherLoading = false;
 
     public setPlan(plan: TripPlan): void {
@@ -281,6 +282,7 @@ export class ItineraryViewElement extends CoreElement {
             const prevWinX = window.scrollX;
             const prevWinY = window.scrollY;
             const prevListScroll = this.querySelector<HTMLElement>('#tp-place-list')?.scrollTop ?? 0;
+            const prevHotelListScroll = this.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
             const prevTabsScroll = this.querySelector<HTMLElement>('.tp-tabs')?.scrollLeft ?? 0;
             const prevDayPillsScroll = this.querySelector<HTMLElement>('.tp-day-pills')?.scrollLeft ?? 0;
             const focusedSearch = this.querySelector('#tp-place-search') === document.activeElement;
@@ -293,6 +295,8 @@ export class ItineraryViewElement extends CoreElement {
             this.syncGalleryDialog();
             const nextList = this.querySelector<HTMLElement>('#tp-place-list');
             if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+            const nextHotelList = this.querySelector<HTMLElement>('.tp-hotels-list-col');
+            if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
             const nextTabs = this.querySelector<HTMLElement>('.tp-tabs');
             if (nextTabs) {
                 nextTabs.scrollLeft = prevTabsScroll;
@@ -826,9 +830,30 @@ export class ItineraryViewElement extends CoreElement {
                 const next = Number(btn.dataset.hotelPage || 1);
                 if (!Number.isFinite(next) || next < 1) return;
                 this._hotelPage = next;
-                this.renderView('#tp-hotels-title');
+                this.renderView();
             });
         });
+
+        this._hotelLazyObserver?.disconnect();
+        this._hotelLazyObserver = null;
+        const sentinel = this.querySelector<HTMLElement>('#tp-hotel-load-sentinel');
+        if (sentinel && typeof IntersectionObserver !== 'undefined') {
+            const listCol = this.querySelector<HTMLElement>('.tp-hotels-list-col');
+            const isScrollBox = listCol && listCol.scrollHeight > listCol.clientHeight + 8;
+            this._hotelLazyObserver = new IntersectionObserver(entries => {
+                if (entries.some(en => en.isIntersecting)) {
+                    const nextPage = Number(sentinel.dataset.hotelNextPage || (this._hotelPage + 1));
+                    this._hotelLazyObserver?.disconnect();
+                    this._hotelLazyObserver = null;
+                    this._hotelPage = nextPage;
+                    this.renderView();
+                }
+            }, {
+                root: isScrollBox ? listCol : null,
+                rootMargin: '120px'
+            });
+            this._hotelLazyObserver.observe(sentinel);
+        }
 
         this.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
             const id = card.dataset.hotelCardId || null;
