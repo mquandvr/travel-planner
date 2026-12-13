@@ -144,6 +144,39 @@ html body[data-color-scheme="dark"] .tp-eyebrow {
     flex-direction: column;
     gap: 10px;
     max-width: 460px;
+    box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+    .tp-cal-popover {
+        max-width: 100%;
+        width: 100%;
+        padding: 10px 12px;
+    }
+    .tp-cal-presets {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+    }
+    .tp-cal-presets::-webkit-scrollbar {
+        display: none;
+    }
+    .tp-cal-preset {
+        flex-shrink: 0;
+        height: 36px;
+        padding: 0 12px;
+        font-size: 0.8rem;
+    }
+    .tp-cal-day {
+        height: 42px;
+        font-size: 0.88rem;
+    }
+    .tp-cal-nav-btn {
+        min-width: 40px;
+        min-height: 40px;
+    }
 }
 
 .tp-cal-top {

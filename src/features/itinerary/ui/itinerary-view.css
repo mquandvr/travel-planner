@@ -69,24 +69,25 @@ tp-itinerary-view {
 }
 
 .tp-inline-field input {
-    height: 30px;
-    padding: 0 8px;
+    height: 34px;
+    padding: 0 10px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--surface-300);
     background: var(--white);
     color: var(--surface-900);
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: 0.84rem;
+    box-sizing: border-box;
 }
 
 .tp-inline-field.is-num input {
-    width: 58px;
+    width: 62px;
     text-align: center;
 }
 
 .tp-inline-field.is-city input {
-    width: 164px;
-    padding-right: 54px;
+    width: 196px;
+    padding-right: 58px;
 }
 
 .tp-city-combo {
@@ -142,8 +143,8 @@ tp-itinerary-view {
 }
 
 .tp-city-swap-btn {
-    height: 30px;
-    min-width: 30px;
+    height: 34px;
+    min-width: 34px;
     padding: 0 6px;
     display: inline-flex;
     align-items: center;
@@ -277,8 +278,8 @@ body[data-color-scheme="dark"] .tp-city-iata {
 }
 
 .tp-inline-field.is-date input[type="text"] {
-    width: 122px;
-    padding-right: 28px;
+    width: 136px;
+    padding-right: 30px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -287,12 +288,12 @@ body[data-color-scheme="dark"] .tp-city-iata {
     right: 2px;
     top: 50%;
     transform: translateY(-50%);
-    height: 24px;
-    width: 24px;
+    height: 28px;
+    width: 28px;
     border: none;
     background: transparent;
     cursor: pointer;
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     padding: 0;
 }
 
@@ -306,6 +307,90 @@ body[data-color-scheme="dark"] .tp-city-iata {
     }
     .tp-hero-actions .tp-mobile-more-menu {
         display: block;
+    }
+    .tp-inline-trip-bar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        align-items: end;
+    }
+    .tp-inline-field.is-city {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .tp-city-input-wrap,
+    .tp-inline-field.is-date .tp-inline-date-wrap {
+        width: 100%;
+        display: flex;
+    }
+    .tp-inline-field input,
+    .tp-inline-field.is-city input,
+    .tp-inline-field.is-date input[type="text"],
+    .tp-inline-field.is-num input {
+        width: 100%;
+        min-height: 44px;
+        height: 44px;
+    }
+    .tp-inline-field.is-city input {
+        padding-right: 78px;
+    }
+    .tp-inline-field.is-date input[type="text"] {
+        padding-right: 40px;
+    }
+    .tp-inline-field.is-date .tp-date-trigger {
+        width: 38px;
+        height: 38px;
+        right: 3px;
+        font-size: 1rem;
+    }
+    .tp-city-iata {
+        right: 40px;
+        font-size: 0.72rem;
+        padding: 2px 5px;
+    }
+    .tp-city-toggle {
+        width: 36px;
+        height: 38px;
+        right: 2px;
+        font-size: 0.9rem;
+    }
+    .tp-city-swap-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-height: 38px;
+        height: 38px;
+    }
+    .tp-city-dropdown {
+        left: 0;
+        right: 0;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .tp-city-opt {
+        min-height: 44px;
+        padding: 8px 10px;
+    }
+    .tp-inline-summary {
+        grid-column: 1 / -1;
+        height: auto;
+        padding: 2px 0;
+    }
+    .tp-price-mode-toggle {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .tp-price-mode-btn {
+        min-height: 40px;
+        justify-content: center;
+    }
+    #btn-inline-trip-apply {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-height: 44px;
     }
 }
 
@@ -1980,7 +2065,11 @@ html body[data-color-scheme="dark"] .tp-wx-role {
         grid-template-columns: 1fr;
     }
     .tp-hero-card {
-        padding: 18px;
+        padding: 12px;
+    }
+    .tp-hero-card h2 {
+        font-size: 1.04rem;
+        overflow-wrap: anywhere;
     }
     .tp-slot {
         grid-template-columns: 1fr;
@@ -1994,6 +2083,11 @@ html body[data-color-scheme="dark"] .tp-wx-role {
         scrollbar-width: none;
         padding-bottom: 6px;
     }
+    .tp-tabs-group,
+    .tp-tabs-tools {
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+    }
     .tp-tabs::-webkit-scrollbar,
     .tp-day-pills::-webkit-scrollbar {
         display: none;
@@ -2002,6 +2096,7 @@ html body[data-color-scheme="dark"] .tp-wx-role {
     .tp-pill {
         flex-shrink: 0;
         white-space: nowrap;
+        min-height: 40px;
     }
     .tp-atlas-sidebar {
         border-right: none;
