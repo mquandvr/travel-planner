@@ -165,15 +165,17 @@ export default {
             return jsonResponse({ error: 'Worker missing FIREBASE_DB_URL secret' }, 500, cors);
         }
 
+        if (!env.FIREBASE_SERVICE_ACCOUNT) {
+            return jsonResponse({ error: 'Worker missing FIREBASE_SERVICE_ACCOUNT secret' }, 500, cors);
+        }
+
         const upstreamHeaders = {};
-        if (env.FIREBASE_SERVICE_ACCOUNT) {
-            try {
-                const token = await getGoogleAccessToken(env.FIREBASE_SERVICE_ACCOUNT);
-                upstreamHeaders['Authorization'] = `Bearer ${token}`;
-            } catch (err) {
-                const msg = err instanceof Error ? err.message : 'OAuth2 error';
-                return jsonResponse({ error: msg }, 500, cors);
-            }
+        try {
+            const token = await getGoogleAccessToken(env.FIREBASE_SERVICE_ACCOUNT);
+            upstreamHeaders['Authorization'] = `Bearer ${token}`;
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'OAuth2 error';
+            return jsonResponse({ error: msg }, 500, cors);
         }
 
         if (request.method === 'GET') {
