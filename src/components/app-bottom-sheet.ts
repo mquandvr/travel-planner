@@ -123,7 +123,7 @@ export class AppBottomSheet extends HTMLElement {
 
     private render(): void {
         if (!this.shadowRoot) return;
-        const themes = listRegisteredThemes();
+        const themes = listRegisteredThemes(currentLang());
         const wakeSupported = isWakeLockSupported();
         const wakeActive = isWakeLockActive();
 

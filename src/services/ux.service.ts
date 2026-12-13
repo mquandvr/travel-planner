@@ -154,6 +154,6 @@ export function pushRouteHash(hash: string): void {
     }
 }
 
-export function listRegisteredThemes(): Array<{ id: string; label: string }> {
-    return ThemeRegistry.list().map(m => ({ id: m.id, label: m.name.vi || m.id }));
+export function listRegisteredThemes(lang: 'vi' | 'en' = 'vi'): Array<{ id: string; label: string }> {
+    return ThemeRegistry.list().map(m => ({ id: m.id, label: m.name[lang] || m.name.vi || m.id }));
 }

@@ -4,6 +4,13 @@ import { formatVnd } from '../../itinerary/domain/itinerary-export';
 import { filterSavedTrips } from '../infrastructure/history.store';
 import { parseImportedTrips, serializeTripsExport } from '../domain/data-transfer';
 import { showToast } from '../../notifications/toast.element';
+import {
+    isCloudDbConfigured,
+    loadCloudDbConfig,
+    pullTripsFromCloud,
+    pushTripsToCloud,
+    saveCloudDbConfig
+} from '../../../services/cloud-db.service';
 
 export class HistoryPageElement extends CoreElement {
     private _trips: TripPlan[] = [];
@@ -73,6 +80,36 @@ export class HistoryPageElement extends CoreElement {
                     <input type="file" id="tp-hist-import-file" accept=".json,application/json" hidden>
                 </div>
             </div>
+
+            ${(() => {
+                const cfg = loadCloudDbConfig();
+                const ready = isCloudDbConfigured(cfg);
+                return `
+            <details class="tp-cloud-card"${ready ? '' : ''}>
+                <summary class="tp-cloud-summary">
+                    <strong>${escapeHtml(t('cloud.title'))}</strong>
+                    <span class="tp-cloud-status${ready ? ' is-ready' : ''}">${escapeHtml(t(ready ? 'cloud.statusReady' : 'cloud.statusOff'))}</span>
+                </summary>
+                <div class="tp-cloud-body">
+                    <p class="tp-muted">${escapeHtml(t('cloud.desc'))}</p>
+                    <div class="tp-cloud-fields">
+                        <label class="tp-cloud-field">
+                            <span>${escapeHtml(t('cloud.urlLabel'))}</span>
+                            <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.endpointUrl)}" placeholder="${escapeHtml(t('cloud.urlPh'))}">
+                        </label>
+                        <label class="tp-cloud-field">
+                            <span>${escapeHtml(t('cloud.tokenLabel'))}</span>
+                            <input type="password" id="tp-cloud-token" value="${escapeHtml(cfg.authToken)}" placeholder="${escapeHtml(t('cloud.tokenPh'))}" autocomplete="off">
+                        </label>
+                    </div>
+                    <div class="tp-cloud-actions">
+                        <button type="button" class="btn btn-sm btn-accent" id="btn-cloud-save">${escapeHtml(t('cloud.btnSaveCfg'))}</button>
+                        <button type="button" class="btn btn-sm" id="btn-cloud-push"${ready ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPush'))}</button>
+                        <button type="button" class="btn btn-sm" id="btn-cloud-pull"${ready ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPull'))}</button>
+                    </div>
+                </div>
+            </details>`;
+            })()}
 
             ${filtered.length === 0 ? `
                 <div class="tp-empty-card">
@@ -160,6 +197,29 @@ export class HistoryPageElement extends CoreElement {
             } finally {
                 fileInput.value = '';
             }
+        });
+
+        this.querySelector('#btn-cloud-save')?.addEventListener('click', () => {
+            const endpointUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
+            const authToken = this.querySelector<HTMLInputElement>('#tp-cloud-token')?.value.trim() || '';
+            saveCloudDbConfig({ endpointUrl, authToken });
+            this.renderView();
+            showToast(t('cloud.savedCfg'), 'success');
+        });
+
+        this.querySelector('#btn-cloud-push')?.addEventListener('click', async () => {
+            const ok = await pushTripsToCloud(this._trips);
+            showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
+        });
+
+        this.querySelector('#btn-cloud-pull')?.addEventListener('click', async () => {
+            const pulled = await pullTripsFromCloud();
+            if (!pulled) {
+                showToast(t('cloud.err'), 'error');
+                return;
+            }
+            this.dispatchEvent(new CustomEvent('tp:import-trips', { bubbles: true, detail: pulled }));
+            showToast(t('cloud.pullOk'), 'success');
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-open-id]').forEach(btn => {

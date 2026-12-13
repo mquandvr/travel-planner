@@ -108,9 +108,12 @@ export function optimizeDayStops(anchor: TripPlace | null, stops: TripPlace[]): 
         guard++;
         for (let i = startIdx; i < ordered.length - 1; i++) {
             for (let j = i + 1; j < ordered.length; j++) {
+                const seg = ordered.slice(i, j + 1);
+                const revSeg: TripPlace[] = [];
+                for (let k = seg.length - 1; k >= 0; k--) revSeg.push(seg[k]);
                 const candidate = [
                     ...ordered.slice(0, i),
-                    ...ordered.slice(i, j + 1).reverse(),
+                    ...revSeg,
                     ...ordered.slice(j + 1)
                 ];
                 if (calcPathDistance(candidate) + 0.05 < calcPathDistance(ordered)) {
@@ -142,26 +145,26 @@ export function optimizeTripRoutes(
         const dayNum = d + 1;
         const pref = dayPrefs[dayNum] || {};
 
-        const prevHotel = [...selectedHotels].reverse().find(h => (h.day || 1) < dayNum)
+        const prevHotel = selectedHotels.filter(h => (h.day || 1) < dayNum).slice(-1)[0]
             ?? selectedHotels.find(h => (h.day || 1) <= dayNum)
-            ?? selectedHotels[0]
+            ?? (dayNum > 1 ? selectedHotels[0] : null)
             ?? null;
         const checkInHotelsToday = selectedHotels.filter(h => (h.day || 1) === dayNum);
         const endHotelForNight = checkInHotelsToday[checkInHotelsToday.length - 1] ?? prevHotel;
         const dayAirports = selectedAirports.filter(a => (a.day || 1) === dayNum);
+        const isLastDayReturn = dayNum === safeDays && safeDays > 1 && dayAirports.length > 0;
 
-        // User-chosen start place overrides default anchor if still selected
         const customStart = pref.startPlaceId
             ? selected.find(p => p.id === pref.startPlaceId) ?? null
             : null;
 
         const startAnchor: TripPlace | null = customStart
-            ?? dayAirports[0]
+            ?? (!isLastDayReturn ? dayAirports[0] : null)
             ?? prevHotel
             ?? checkInHotelsToday[0]
+            ?? dayAirports[0]
             ?? null;
 
-        // All food & play stops explicitly assigned to this day (no cap!)
         const dayActivities = selected.filter(
             p => (p.category === 'food' || p.category === 'play') && Math.min(safeDays, Math.max(1, p.day || 1)) === dayNum
         );
@@ -172,9 +175,11 @@ export function optimizeTripRoutes(
                 dayStopsRaw.push(h);
             }
         }
-        for (const a of dayAirports) {
-            if (!startAnchor || a.id !== startAnchor.id) {
-                dayStopsRaw.push(a);
+        if (!isLastDayReturn) {
+            for (const a of dayAirports) {
+                if (!startAnchor || a.id !== startAnchor.id) {
+                    dayStopsRaw.push(a);
+                }
             }
         }
         for (const act of dayActivities) {
@@ -185,8 +190,13 @@ export function optimizeTripRoutes(
 
         const stops = optimizeDayStops(startAnchor, dayStopsRaw);
 
-        // Optional end-of-day return to hotel leg
-        if (pref.returnToHotel && endHotelForNight && stops.length > 0 && stops[stops.length - 1].id !== endHotelForNight.id) {
+        if (isLastDayReturn) {
+            for (const a of dayAirports) {
+                if (!stops.some(s => s.id === a.id)) {
+                    stops.push(a);
+                }
+            }
+        } else if (pref.returnToHotel && endHotelForNight && stops.length > 0 && stops[stops.length - 1].id !== endHotelForNight.id) {
             stops.push(endHotelForNight);
         }
 
@@ -225,22 +235,25 @@ function addIsoDays(isoDate: string, offset: number): string {
     return d.toISOString().slice(0, 10);
 }
 
-function timeForSlot(idx: number, total: number): string {
-    const startMin = 8 * 60 + 30; // 08:30
-    const endMin = 21 * 60;       // 21:00
-    const step = total > 1 ? Math.min(120, Math.floor((endMin - startMin) / (total - 1))) : 0;
-    const mins = Math.min(22 * 60 + 30, startMin + idx * Math.max(45, step));
-    const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-    const mm = String(mins % 60).padStart(2, '0');
+function formatMins(mins: number): string {
+    const clamped = Math.max(0, Math.min(23 * 60 + 45, Math.round(mins)));
+    const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+    const mm = String(clamped % 60).padStart(2, '0');
     return `${hh}:${mm}`;
 }
 
-function periodForSlot(idx: number, total: number, lang: LangCode): string {
+function timeForSlot(idx: number, total: number): string {
+    const startMin = 8 * 60 + 30;
+    const endMin = 21 * 60;
+    const step = total > 1 ? Math.min(120, Math.max(30, Math.floor((endMin - startMin) / (total - 1)))) : 0;
+    return formatMins(startMin + idx * step);
+}
+
+function periodForMins(mins: number, lang: LangCode): string {
     const isEn = lang === 'en';
-    const ratio = total > 1 ? idx / (total - 1) : 0;
-    if (ratio < 0.3) return isEn ? 'Morning' : 'Sáng';
-    if (ratio < 0.52) return isEn ? 'Lunch' : 'Trưa';
-    if (ratio < 0.78) return isEn ? 'Afternoon' : 'Chiều';
+    if (mins < 11 * 60 + 30) return isEn ? 'Morning' : 'Sáng';
+    if (mins < 14 * 60) return isEn ? 'Lunch' : 'Trưa';
+    if (mins < 17 * 60 + 30) return isEn ? 'Afternoon' : 'Chiều';
     return isEn ? 'Evening' : 'Tối';
 }
 
@@ -280,8 +293,11 @@ export function buildItineraryFromRoutes(
                 && prevMin >= 0
                 && prevMin > lastAssignedMin
                 && (stopIdx === 0 ? prevMin <= 11 * 60 : prevMin <= defaultMin + 120);
-            const time = canKeepPrev ? prevTime! : defaultTime;
-            lastAssignedMin = Math.max(lastAssignedMin, toMins(time));
+            const assignedMin = canKeepPrev
+                ? prevMin
+                : (lastAssignedMin >= 0 ? Math.max(defaultMin, lastAssignedMin + 30) : defaultMin);
+            const time = canKeepPrev ? prevTime! : formatMins(assignedMin);
+            lastAssignedMin = Math.max(lastAssignedMin, assignedMin);
             const placeLabel = isReturnHotel
                 ? (isEn ? `Return to ${stop.name}` : `Quay về ${stop.name}`)
                 : stop.name;
@@ -289,7 +305,7 @@ export function buildItineraryFromRoutes(
                 ? (isEn ? 'End of day — return to hotel to rest.' : 'Kết thúc ngày tham quan, quay về khách sạn nghỉ ngơi.')
                 : stop.highlight;
             return {
-                period: periodForSlot(stopIdx, total, lang),
+                period: periodForMins(assignedMin, lang),
                 time,
                 place: placeLabel,
                 category: stop.category,

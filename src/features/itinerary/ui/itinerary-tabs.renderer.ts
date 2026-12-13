@@ -102,7 +102,7 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
                 </button>
             `).join('')}
         </div>
-        <p class="tp-muted tp-days-hint">${escapeHtml(t('res.daysEditHint'))}</p>
+        <p class="tp-muted tp-days-hint">${escapeHtml(t('res.dragHint'))}</p>
 
         <div class="tp-days-list">
             ${visibleDays.map(day => {
@@ -126,16 +126,32 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
                     <ol class="tp-timeline">
                         ${day.blocks.map((b, bIdx) => {
                             const hrWx = findHourlyWeather(dayWx, b.time);
+                            const cleanCost = b.costNote && !/chưa có giá|chưa nêu|tùy món/i.test(b.costNote)
+                                ? b.costNote
+                                : (typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0 ? formatVnd(b.estimatedCostVnd) : (b.costNote || ''));
+                            const cleanAddr = (b.address || '').replace(/\s*\(nguồn không ghi số nhà\)\s*/gi, '').trim();
+                            const addrText = cleanAddr ? `${b.place}, ${cleanAddr}` : `${b.place}, ${plan.request.destination}`;
+                            const qEnc = encodeURIComponent(addrText);
+                            const facts: Array<{ label: string; value: string; mono?: boolean }> = [];
+                            if (b.openHours) facts.push({ label: t('place.openHoursLabel'), value: b.openHours, mono: true });
+                            if (cleanCost) facts.push({ label: t('res.metaCost'), value: cleanCost, mono: true });
+                            if (b.transport) facts.push({ label: t('res.metaTransport'), value: b.transport });
+
                             return `
-                            <li class="tp-slot">
+                            <li class="tp-slot" draggable="true" data-slot-day="${day.day}" data-slot-idx="${bIdx}">
                                 <div class="tp-slot-time">
-                                    <input type="time" name="slot-time-${day.day}-${bIdx}" class="tp-slot-time-input tp-mono"
-                                        data-block-time-day="${day.day}"
-                                        data-block-time-idx="${bIdx}"
-                                        value="${escapeHtml(b.time)}"
-                                        aria-label="${escapeHtml(t('res.editTimeAria'))}: ${escapeHtml(b.place)}">
-                                    <small>${escapeHtml(b.period)}</small>
-                                    ${b.category ? `<span class="tp-cat-pill is-${b.category}">${escapeHtml(t(`map.cat.${b.category}`))}</span>` : ''}
+                                    <div class="tp-slot-time-top">
+                                        <span class="tp-slot-drag-handle" aria-label="${escapeHtml(t('res.dragAria'))}" title="${escapeHtml(t('res.dragAria'))}">⋮⋮</span>
+                                        <input type="time" name="slot-time-${day.day}-${bIdx}" class="tp-slot-time-input tp-mono"
+                                            data-block-time-day="${day.day}"
+                                            data-block-time-idx="${bIdx}"
+                                            value="${escapeHtml(b.time)}"
+                                            aria-label="${escapeHtml(t('res.editTimeAria'))}: ${escapeHtml(b.place)}">
+                                    </div>
+                                    <div class="tp-slot-time-badges">
+                                        <small>${escapeHtml(b.period)}</small>
+                                        ${b.category ? `<span class="tp-cat-pill is-${b.category}">${escapeHtml(t(`map.cat.${b.category}`))}</span>` : ''}
+                                    </div>
                                     ${hrWx ? `<span class="tp-slot-wx tp-mono" title="${escapeHtml(hrWx.condition)}">${hrWx.icon} ${hrWx.tempC}°C · ${hrWx.rainProb}%</span>` : ''}
                                 </div>
                                 <div class="tp-slot-body">
@@ -147,41 +163,23 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
                                             ${b.placeId ? `<button type="button" class="btn btn-sm tp-slot-map-btn tp-btn-map-jump" data-jump-map-id="${escapeHtml(b.placeId)}" data-jump-map-day="${day.day}">${escapeHtml(t('res.btnViewOnMap'))}</button>` : ''}
                                         </div>
                                     </div>
-                                    <p class="tp-slot-desc">${escapeHtml(b.dishOrActivity || b.detail)}</p>
+                                    ${(b.dishOrActivity || b.detail) ? `<p class="tp-slot-desc">${escapeHtml(b.dishOrActivity || b.detail)}</p>` : ''}
                                     ${Array.isArray(b.signatureItems) && b.signatureItems.length > 0 ? `
                                         <div class="tp-sig-row tp-slot-sigs">
                                             <span class="tp-sig-label">${escapeHtml(t('place.signatureLabel'))}:</span>
                                             ${b.signatureItems.slice(0, 3).map(sig => `<span class="tp-sig-chip">${escapeHtml(sig)}</span>`).join('')}
                                         </div>
                                     ` : ''}
-                                    <dl class="tp-slot-facts">
-                                        ${b.openHours ? `
-                                            <div class="tp-fact">
-                                                <dt>${escapeHtml(t('place.openHoursLabel'))}</dt>
-                                                <dd class="tp-mono">${escapeHtml(b.openHours)}</dd>
-                                            </div>` : ''}
-                                        ${b.address ? `
-                                            <div class="tp-fact">
-                                                <dt>${escapeHtml(t('res.metaWhere'))}</dt>
-                                                <dd>${escapeHtml(b.address)}</dd>
-                                            </div>` : ''}
-                                        ${b.costNote || (typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0) ? `
-                                            <div class="tp-fact">
-                                                <dt>${escapeHtml(t('res.metaCost'))}</dt>
-                                                <dd class="tp-mono">${escapeHtml(b.costNote || formatVnd(b.estimatedCostVnd || 0))}</dd>
-                                            </div>` : ''}
-                                        ${b.transport ? `
-                                            <div class="tp-fact">
-                                                <dt>${escapeHtml(t('res.metaTransport'))}</dt>
-                                                <dd>${escapeHtml(b.transport)}</dd>
-                                            </div>` : ''}
-                                    </dl>
-                                    ${(() => {
-                                        const addrText = (b.address && b.address.trim())
-                                            ? `${b.place}, ${b.address}`
-                                            : `${b.place}, ${plan.request.destination}`;
-                                        const qEnc = encodeURIComponent(addrText);
-                                        return `
+                                    ${facts.length > 0 ? `
+                                        <dl class="tp-slot-facts is-compact">
+                                            ${facts.map(f => `
+                                                <div class="tp-fact">
+                                                    <dt>${escapeHtml(f.label)}</dt>
+                                                    <dd${f.mono ? ' class="tp-mono"' : ''}>${escapeHtml(f.value)}</dd>
+                                                </div>
+                                            `).join('')}
+                                        </dl>
+                                    ` : ''}
                                     <div class="tp-slot-addr-bar">
                                         <span class="tp-slot-addr-text" title="${escapeHtml(addrText)}">${escapeHtml(addrText)}</span>
                                         <div class="tp-slot-addr-actions">
@@ -189,8 +187,7 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
                                             <a class="btn btn-sm tp-btn-gmaps" href="https://www.google.com/maps/search/?api=1&amp;query=${qEnc}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('res.btnGoogleMaps'))} ↗</a>
                                             <a class="btn btn-sm tp-btn-amap" href="https://ditu.amap.com/search?query=${qEnc}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('res.btnAmap'))} ↗</a>
                                         </div>
-                                    </div>`;
-                                    })()}
+                                    </div>
                                     ${b.tip && b.tip !== b.transport ? `<p class="tp-slot-tip"><span>${escapeHtml(t('res.tipLabel'))}:</span> ${escapeHtml(b.tip)}</p>` : ''}
                                 </div>
                             </li>`;

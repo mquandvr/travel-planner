@@ -1,7 +1,7 @@
 import { CoreElement, currentLang, defineElement, escapeHtml, t } from '../../../core';
 import type { DayRoutePref, HotelOption, OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../core';
 import { exportPlanToMarkdown, formatVnd } from '../domain/itinerary-export';
-import { buildGoogleSheetXlsx } from '../domain/google-sheet-export';
+import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../domain/google-sheet-export';
 import { serializeSingleTripExport } from '../../trip-history/domain/data-transfer';
 import { fetchTripWeatherApi } from '../infrastructure/weather.api';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from '../domain/route-optimizer';
@@ -25,7 +25,7 @@ import {
     bindCityComboboxes,
     renderCityCombobox
 } from '../../trip-form/ui/city-combobox';
-import { resolveValidCity } from '../../trip-form/domain/city-catalog';
+import { findCityEntry, resolveValidCity } from '../../trip-form/domain/city-catalog';
 import {
     addDaysToIso,
     calcDaysBetween,
@@ -98,7 +98,14 @@ export class ItineraryViewElement extends CoreElement {
         const ref = Number.isNaN(dt.getTime()) ? new Date() : dt;
         this._inlineCal = { open: false, picking: 'depart', viewYear: ref.getFullYear(), viewMonth: ref.getMonth() };
         this._expandedFlightId = null;
-        this._hotelFilter = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
+        const starVal = (plan.request.hotelStars || 'all') as HotelStarFilter;
+        const propVal = (plan.request.hotelPropertyType || 'all') as HotelPropTypeFilter;
+        this._hotelFilter = {
+            star: (['all', '3★', '4★', '5★'].includes(starVal) ? starVal : 'all') as HotelStarFilter,
+            propType: (['all', 'hotel', 'resort', 'apartment'].includes(propVal) ? propVal : 'all') as HotelPropTypeFilter,
+            quick: 'all',
+            sort: 'recommended'
+        };
         this._flightPage = 1;
         this._flightsLoading = false;
         this._hotelPage = 1;
@@ -463,6 +470,40 @@ export class ItineraryViewElement extends CoreElement {
                         <span>${escapeHtml(t('form.children'))}</span>
                         <input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}">
                     </label>
+                    <label class="tp-inline-field is-num">
+                        <span>${escapeHtml(t('res.inlineRooms'))}</span>
+                        <input type="number" id="tp-inline-rooms" min="1" max="6" value="${plan.request.hotelRooms || Math.max(1, Math.ceil(totalGuests / 2))}">
+                    </label>
+                    <label class="tp-inline-field is-filter">
+                        <span>${escapeHtml(t('res.inlineCabin'))}</span>
+                        <select id="tp-inline-cabin" aria-label="${escapeHtml(t('res.inlineCabin'))}">
+                            <option value="Economy"${(plan.request.flightCabin || 'Economy') === 'Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinEconomy'))}</option>
+                            <option value="Premium Economy"${plan.request.flightCabin === 'Premium Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinPremium'))}</option>
+                            <option value="Business"${plan.request.flightCabin === 'Business' ? ' selected' : ''}>${escapeHtml(t('flight.cabinBusiness'))}</option>
+                        </select>
+                    </label>
+                    <label class="tp-inline-field is-filter">
+                        <span>${escapeHtml(t('res.inlineStars'))}</span>
+                        <select id="tp-inline-stars" aria-label="${escapeHtml(t('res.inlineStars'))}">
+                            <option value="all"${!plan.request.hotelStars || plan.request.hotelStars === 'all' ? ' selected' : ''}>${escapeHtml(t('hotel.filterAllStars'))}</option>
+                            <option value="3★"${plan.request.hotelStars === '3★' ? ' selected' : ''}>3★</option>
+                            <option value="4★"${plan.request.hotelStars === '4★' ? ' selected' : ''}>4★</option>
+                            <option value="5★"${plan.request.hotelStars === '5★' ? ' selected' : ''}>5★</option>
+                        </select>
+                    </label>
+                    <label class="tp-inline-field is-filter">
+                        <span>${escapeHtml(t('res.inlinePropType'))}</span>
+                        <select id="tp-inline-prop-type" aria-label="${escapeHtml(t('res.inlinePropType'))}">
+                            <option value="all"${!plan.request.hotelPropertyType || plan.request.hotelPropertyType === 'all' ? ' selected' : ''}>${escapeHtml(t('hotel.typeAll'))}</option>
+                            <option value="hotel"${plan.request.hotelPropertyType === 'hotel' ? ' selected' : ''}>${escapeHtml(t('hotel.typeHotel'))}</option>
+                            <option value="resort"${plan.request.hotelPropertyType === 'resort' ? ' selected' : ''}>${escapeHtml(t('hotel.typeResort'))}</option>
+                            <option value="apartment"${plan.request.hotelPropertyType === 'apartment' ? ' selected' : ''}>${escapeHtml(t('hotel.typeApartment'))}</option>
+                        </select>
+                    </label>
+                    <label class="tp-inline-check" for="tp-inline-direct">
+                        <input type="checkbox" id="tp-inline-direct"${plan.request.directOnly ? ' checked' : ''}>
+                        <span>${escapeHtml(t('res.inlineDirect'))}</span>
+                    </label>
                     <span class="tp-inline-summary tp-mono" id="tp-inline-summary">${plan.request.days} ${escapeHtml(t('res.metaDays'))} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
                     <div class="tp-price-mode-toggle" role="group" aria-label="${escapeHtml(t('price.modeAria'))}">
                         <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
@@ -537,8 +578,17 @@ export class ItineraryViewElement extends CoreElement {
             const tmp = origEl.value;
             origEl.value = destEl.value;
             destEl.value = tmp;
-            origEl.dispatchEvent(new Event('input', { bubbles: true }));
-            destEl.dispatchEvent(new Event('input', { bubbles: true }));
+            [origEl, destEl].forEach(el => {
+                const box = el.closest<HTMLElement>('[data-city-combo]');
+                const iata = box?.querySelector<HTMLElement>('[data-city-iata]');
+                const hit = findCityEntry(el.value);
+                if (iata) {
+                    iata.textContent = hit?.iata || '';
+                    iata.hidden = !hit;
+                }
+                box?.classList.remove('is-open');
+                el.setAttribute('aria-expanded', 'false');
+            });
             this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
         });
 
@@ -569,10 +619,21 @@ export class ItineraryViewElement extends CoreElement {
             const cabin = (e.target as HTMLSelectElement).value || 'Economy';
             this._flightFilter = { ...this._flightFilter, cabin };
             this._plan = { ...this._plan, request: { ...this._plan.request, flightCabin: cabin } };
-            const isStatic = typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__;
+            const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+            const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || !isLocal;
             if (!isStatic && typeof navigator !== 'undefined' && navigator.onLine !== false) {
                 void this.reloadFlights();
             } else {
+                const mult = cabin === 'Business' ? 2.15 : cabin === 'Premium Economy' ? 1.4 : 1;
+                const prevMult = this._plan.flights[0]?.cabin === 'Business' ? 2.15 : this._plan.flights[0]?.cabin === 'Premium Economy' ? 1.4 : 1;
+                const ratio = mult / prevMult;
+                const nextPlan = this.recalcFlightHotelBudget({
+                    ...this._plan,
+                    updatedAt: new Date().toISOString(),
+                    flights: this._plan.flights.map(f => ({ ...f, cabin, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * ratio) })),
+                    returnFlights: (this._plan.returnFlights || []).map(f => ({ ...f, cabin, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * ratio) }))
+                });
+                this.persistPlan(nextPlan);
                 this.renderView('#tp-flight-cabin-select');
             }
         });
@@ -864,19 +925,47 @@ export class ItineraryViewElement extends CoreElement {
                 const nextHotels = this._plan.hotels.map(h =>
                     h.id === hotelId ? { ...h, selected: nextSelected } : h
                 );
-                const firstWord = chosen.name.split(' ')[0].toLowerCase();
-                const nextPlaces = this.getPlaces().map(p =>
-                    p.category === 'hotel' && p.name.toLowerCase().includes(firstWord)
-                        ? { ...p, selected: nextSelected }
-                        : p
-                );
-                this.persistPlan({
+                const chosenNorm = chosen.name.trim().toLowerCase();
+                let matchedPlace = false;
+                let nextPlaces = this.getPlaces().map(p => {
+                    if (p.category === 'hotel' && (p.name.trim().toLowerCase() === chosenNorm || p.id === `pl-ht-${chosen.id}`)) {
+                        matchedPlace = true;
+                        return { ...p, selected: nextSelected };
+                    }
+                    return p;
+                });
+                if (!matchedPlace && nextSelected) {
+                    const baseLat = chosen.lat ?? this.getPlaces()[0]?.lat ?? 16.0544;
+                    const baseLng = chosen.lng ?? this.getPlaces()[0]?.lng ?? 108.2222;
+                    nextPlaces = [{
+                        id: `pl-ht-${chosen.id}`,
+                        name: chosen.name,
+                        category: 'hotel',
+                        area: chosen.area,
+                        address: chosen.address || chosen.area,
+                        lat: baseLat,
+                        lng: baseLng,
+                        day: 1,
+                        selected: true,
+                        priceVnd: chosen.estimatedNightlyVnd,
+                        priceNote: formatVnd(chosen.estimatedNightlyVnd),
+                        highlight: chosen.reason || chosen.area,
+                        transportHint: chosen.area,
+                        durationMin: 30,
+                        recommendedPeriod: 'afternoon'
+                    }, ...nextPlaces];
+                }
+                const dayPrefs = this._plan.dayRoutePrefs ?? {};
+                const { routes, updatedPlaces } = optimizeTripRoutes(nextPlaces, this._plan.request.days, dayPrefs);
+                this._routes = routes;
+                const withHotels: TripPlan = {
                     ...this._plan,
                     updatedAt: new Date().toISOString(),
                     hotels: nextHotels,
-                    places: nextPlaces
-                });
-                this.recomputeRoutes();
+                    places: updatedPlaces,
+                    itinerary: buildItineraryFromRoutes(this._plan, routes, currentLang())
+                };
+                this.persistPlan(this.recalcFlightHotelBudget(withHotels));
                 this.renderView(`[data-select-hotel-id="${hotelId}"]`);
                 showToast(t('toast.hotelSelected'), 'success');
             });
@@ -918,18 +1007,11 @@ export class ItineraryViewElement extends CoreElement {
                 const dayNum = Number(btn.dataset.blockMoveDay || 0);
                 const bIdx = Number(btn.dataset.blockMoveIdx || -1);
                 const dir = Number(btn.dataset.blockMoveDir || 0);
-                const targetIdx = bIdx + dir;
-                const nextItinerary = this._plan.itinerary.map(d => {
-                    if (d.day !== dayNum || targetIdx < 0 || targetIdx >= d.blocks.length) return d;
-                    const copy = [...d.blocks];
-                    const [moved] = copy.splice(bIdx, 1);
-                    copy.splice(targetIdx, 0, moved);
-                    return { ...d, blocks: copy };
-                });
-                this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), itinerary: nextItinerary });
-                this.renderView();
+                this.reorderItineraryBlock(dayNum, bIdx, bIdx + dir);
             });
         });
+
+        this.bindItineraryDragAndDrop();
 
         this.querySelectorAll<HTMLButtonElement>('[data-jump-map-id]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1131,10 +1213,13 @@ export class ItineraryViewElement extends CoreElement {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `travel-planner-${this._plan.request.departDate || 'sheet'}.xlsx`;
+            a.download = `du-hi-${this._plan.request.departDate || 'sheet'}.xlsx`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast(t('toast.exportedSheet'), 'success');
+            const tsv = buildGoogleSheetsTsv(this._plan, currentLang());
+            void navigator.clipboard?.writeText(tsv).catch(() => undefined);
+            window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
+            showToast(t('toast.openedGSheets'), 'success');
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="json"]').forEach(btn => {
@@ -1217,7 +1302,8 @@ export class ItineraryViewElement extends CoreElement {
                 return;
             }
 
-            const isStaticMode = typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__;
+            const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+            const isStaticMode = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || !isLocal;
             if (!isStaticMode && (input.lat === null || input.lng === null)) {
                 const q = [input.name, input.address || input.area, this._plan.request.destination].filter(Boolean).join(', ');
                 try {
@@ -1409,13 +1495,70 @@ export class ItineraryViewElement extends CoreElement {
         });
     }
 
+    private reorderItineraryBlock(dayNum: number, fromIdx: number, toIdx: number): void {
+        if (!this._plan || fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+        const nextItinerary = this._plan.itinerary.map(d => {
+            if (d.day !== dayNum || toIdx >= d.blocks.length) return d;
+            const copy = [...d.blocks];
+            const [moved] = copy.splice(fromIdx, 1);
+            copy.splice(toIdx, 0, moved);
+            return { ...d, blocks: copy };
+        });
+        this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), itinerary: nextItinerary });
+        this.renderView();
+    }
+
+    private bindItineraryDragAndDrop(): void {
+        let dragDay = 0;
+        let dragFromIdx = -1;
+        this.querySelectorAll<HTMLLIElement>('.tp-slot[draggable="true"]').forEach(item => {
+            item.addEventListener('dragstart', e => {
+                dragDay = Number(item.dataset.slotDay || 0);
+                dragFromIdx = Number(item.dataset.slotIdx || -1);
+                item.classList.add('is-dragging');
+                e.dataTransfer?.setData('text/plain', `${dragDay}:${dragFromIdx}`);
+                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+            });
+            item.addEventListener('dragover', e => {
+                const overDay = Number(item.dataset.slotDay || 0);
+                if (overDay !== dragDay || dragFromIdx < 0) return;
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                item.classList.add('is-drag-over');
+            });
+            item.addEventListener('dragleave', () => {
+                item.classList.remove('is-drag-over');
+            });
+            item.addEventListener('drop', e => {
+                e.preventDefault();
+                item.classList.remove('is-drag-over');
+                const dropDay = Number(item.dataset.slotDay || 0);
+                const dropIdx = Number(item.dataset.slotIdx || -1);
+                if (dropDay === dragDay && dragFromIdx >= 0 && dropIdx >= 0 && dragFromIdx !== dropIdx) {
+                    this.reorderItineraryBlock(dropDay, dragFromIdx, dropIdx);
+                }
+                dragDay = 0;
+                dragFromIdx = -1;
+            });
+            item.addEventListener('dragend', () => {
+                item.classList.remove('is-dragging');
+                this.querySelectorAll('.tp-slot.is-drag-over').forEach(el => el.classList.remove('is-drag-over'));
+                dragDay = 0;
+                dragFromIdx = -1;
+            });
+        });
+    }
+
     private recalcFlightHotelBudget(plan: TripPlan): TripPlan {
+        const isEn = currentLang() === 'en';
         const guests = Math.max(1, (plan.request.adults || 1) + (plan.request.children || 0));
         const nights = Math.max(1, (plan.request.days || 2) - 1);
         const rooms = Math.max(1, plan.request.hotelRooms || Math.ceil(guests / 2));
         const outFl = plan.flights.find(f => f.selected) || plan.flights[0] || null;
         const retFl = (plan.returnFlights || []).find(f => f.selected) || (plan.returnFlights || [])[0] || null;
-        const chosenHotel = plan.hotels.find(h => h.selected) || plan.hotels[0] || null;
+        const chosenHotels = plan.hotels.filter(h => h.selected);
+        const nightUnit = isEn ? 'nights' : 'đêm';
+        const roomUnit = isEn ? 'rooms' : 'phòng';
 
         const nextItems = (plan.budget.items || []).map(item => {
             if (/máy bay|flight|vé bay/i.test(item.label) && outFl) {
@@ -1429,13 +1572,15 @@ export class ItineraryViewElement extends CoreElement {
                     ]
                 };
             }
-            if (/khách sạn|hotel|lưu trú|stay/i.test(item.label) && chosenHotel && chosenHotel.totalEstimatedVnd > 0) {
+            if (/khách sạn|hotel|lưu trú|stay/i.test(item.label)) {
+                const hotelSum = chosenHotels.reduce((s, h) => s + Number(h.totalEstimatedVnd || 0), 0);
                 return {
                     ...item,
-                    amountVnd: chosenHotel.totalEstimatedVnd,
-                    subItems: [
-                        { label: `${chosenHotel.name} (${nights} đêm × ${rooms} phòng)`, amountVnd: chosenHotel.totalEstimatedVnd }
-                    ]
+                    amountVnd: hotelSum,
+                    subItems: chosenHotels.map(h => ({
+                        label: `${h.name} (${nights} ${nightUnit} × ${rooms} ${roomUnit})`,
+                        amountVnd: Number(h.totalEstimatedVnd || 0)
+                    }))
                 };
             }
             if (/di chuyển|transport/i.test(item.label)) {
@@ -1443,7 +1588,7 @@ export class ItineraryViewElement extends CoreElement {
             }
             return item;
         });
-        const totalVnd = nextItems.reduce((sum, it) => sum + Number(it.amountVnd || 0), 0) || plan.budget.totalVnd;
+        const totalVnd = nextItems.reduce((sum, it) => sum + Number(it.amountVnd || 0), 0);
         return {
             ...plan,
             budget: {
@@ -1473,6 +1618,11 @@ export class ItineraryViewElement extends CoreElement {
         const returnInput = parseDisplayDate(retDisp) || this.querySelector<HTMLInputElement>('#tp-inline-return')?.value.trim() || this._plan.request.returnDate;
         const adults = Math.max(1, Math.min(12, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || this._plan.request.adults || 2)));
         const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value || 0)));
+        const rooms = Math.max(1, Math.min(6, Number(this.querySelector<HTMLInputElement>('#tp-inline-rooms')?.value || this._plan.request.hotelRooms || 1)));
+        const flightCabin = this.querySelector<HTMLSelectElement>('#tp-inline-cabin')?.value || this._plan.request.flightCabin || 'Economy';
+        const hotelStars = this.querySelector<HTMLSelectElement>('#tp-inline-stars')?.value || 'all';
+        const hotelPropertyType = this.querySelector<HTMLSelectElement>('#tp-inline-prop-type')?.value || 'all';
+        const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
 
         const nextDays = calcDaysBetween(departInput, returnInput);
         if (!departInput || !returnInput || nextDays < 1) {
@@ -1481,8 +1631,19 @@ export class ItineraryViewElement extends CoreElement {
         }
         this._inlineCal = { ...this._inlineCal, open: false };
 
-        const routeChanged = nextOrigin.toLowerCase() !== this._plan.request.origin.toLowerCase()
-            || nextDest.toLowerCase() !== this._plan.request.destination.toLowerCase();
+        const sameCity = (a: string, b: string): boolean => {
+            const ca = findCityEntry(a);
+            const cb = findCityEntry(b);
+            if (ca && cb) return ca.iata === cb.iata;
+            return a.trim().toLowerCase() === b.trim().toLowerCase();
+        };
+
+        const routeChanged = !sameCity(nextOrigin, this._plan.request.origin)
+            || !sameCity(nextDest, this._plan.request.destination);
+        const searchFiltersChanged = flightCabin !== (this._plan.request.flightCabin || 'Economy')
+            || directOnly !== Boolean(this._plan.request.directOnly)
+            || hotelStars !== (this._plan.request.hotelStars || 'all')
+            || hotelPropertyType !== (this._plan.request.hotelPropertyType || 'all');
 
         const nextRequest = {
             ...this._plan.request,
@@ -1490,13 +1651,18 @@ export class ItineraryViewElement extends CoreElement {
             destination: nextDest,
             departDate: departInput,
             returnDate: returnInput,
-            days: Math.min(21, nextDays),
+            days: Math.min(14, nextDays),
             adults,
             children,
+            hotelRooms: rooms,
+            flightCabin,
+            directOnly,
+            hotelStars,
+            hotelPropertyType,
             lang: currentLang()
         };
 
-        if (routeChanged) {
+        if (routeChanged || searchFiltersChanged) {
             this.dispatchEvent(new CustomEvent('tp:submit-trip', { bubbles: true, detail: nextRequest }));
             return;
         }
@@ -1517,7 +1683,7 @@ export class ItineraryViewElement extends CoreElement {
         }));
         const nextHotels = this._plan.hotels.map(h => ({
             ...h,
-            totalEstimatedVnd: h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nextNights : h.totalEstimatedVnd
+            totalEstimatedVnd: h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nextNights * rooms : h.totalEstimatedVnd
         }));
 
         const dayRatio = nextRequest.days / Math.max(1, this._plan.request.days);
@@ -1529,24 +1695,31 @@ export class ItineraryViewElement extends CoreElement {
                 : { ...item, amountVnd: scaled };
         });
 
-        const nextItinerary = Array.from({ length: nextRequest.days }, (_, idx) => {
-            const dNum = idx + 1;
-            const dateStr = new Date(startMs + idx * 86400000).toISOString().slice(0, 10);
-            const existing = this._plan!.itinerary[idx];
-            return existing
-                ? { ...existing, day: dNum, date: dateStr }
-                : { day: dNum, date: dateStr, title: `${t('res.dayPrefix')} ${dNum}`, blocks: [] };
-        });
-
-        const updated = this.recalcFlightHotelBudget({
+        const clampedPlaces = this.getPlaces().map(p => ({
+            ...p,
+            day: p.category === 'airport' && p.id.includes('return')
+                ? nextRequest.days
+                : Math.min(nextRequest.days, Math.max(1, p.day))
+        }));
+        const { routes, updatedPlaces } = optimizeTripRoutes(clampedPlaces, nextRequest.days, this._plan.dayRoutePrefs || {});
+        this._routes = routes;
+        const basePlan: TripPlan = {
             ...this._plan,
             updatedAt: new Date().toISOString(),
             request: nextRequest,
             flights: nextFlights,
             returnFlights: nextReturnFlights,
             hotels: nextHotels,
-            itinerary: nextItinerary,
+            places: updatedPlaces,
             budget: { ...this._plan.budget, items: scaledBudgetItems }
+        };
+        const syncedItinerary = buildItineraryFromRoutes(basePlan, routes, currentLang()).map((d, idx) => ({
+            ...d,
+            date: new Date(startMs + idx * 86400000).toISOString().slice(0, 10)
+        }));
+        const updated = this.recalcFlightHotelBudget({
+            ...basePlan,
+            itinerary: syncedItinerary
         });
 
         const toastMsg = `${t('res.inlineUpdated')} (${nextRequest.days} ${t('res.metaDays')} · ${nextGuests} ${t('res.metaGuests')})`;

@@ -106,7 +106,6 @@ export function createCustomHotelOption(
     const rooms = Math.max(1, Math.ceil(guests / 2));
     const nightly = place.priceVnd > 0 ? place.priceVnd : 1500000;
     const hasBidet = input.hasBidet !== false;
-    const keyword = encodeURIComponent(`${place.name} ${plan.request.destination}`);
 
     return {
         id: `ht-custom-${place.id}`,

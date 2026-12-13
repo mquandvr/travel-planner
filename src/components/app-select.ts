@@ -1,3 +1,5 @@
+import { escapeHtml } from '../core';
+
 function closeAllSelectMenus(except?: HTMLElement): void {
     document.querySelectorAll<HTMLElement>('.tp-cselect-wrap.is-open').forEach(wrap => {
         if (wrap === except) return;
@@ -28,7 +30,7 @@ function bindGlobalClose(): void {
 function buildOptionsMarkup(selectEl: HTMLSelectElement): string {
     return Array.from(selectEl.options).map(opt => {
         const active = opt.value === selectEl.value;
-        return `<button type="button" class="tp-cselect-opt${active ? ' is-selected' : ''}" role="option" aria-selected="${active ? 'true' : 'false'}" data-cval="${opt.value.replace(/"/g, '&quot;')}">${opt.textContent || opt.value}</button>`;
+        return `<button type="button" class="tp-cselect-opt${active ? ' is-selected' : ''}" role="option" aria-selected="${active ? 'true' : 'false'}" data-cval="${escapeHtml(opt.value)}">${escapeHtml(opt.textContent || opt.value)}</button>`;
     }).join('');
 }
 

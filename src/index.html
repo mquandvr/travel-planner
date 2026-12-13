@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111514" media="(prefers-color-scheme: dark)">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://mt1.google.com https://tile.openstreetmap.org; font-src 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://mt1.google.com https://tile.openstreetmap.org; font-src 'self';">
     <meta name="description" content="Lập kế hoạch du lịch ngoại tuyến: chọn chuyến bay, khách sạn chuẩn Trip.com, tối ưu bản đồ và lịch trình từng ngày kèm thời tiết và ngân sách.">
     <title>Du Hí</title>
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
@@ -120,6 +120,6 @@
     </div>
 
     <tp-toast></tp-toast>
-    <script type="module" src="main.ts"></script>
+    <script type="module" defer src="main.ts"></script>
 </body>
 </html>

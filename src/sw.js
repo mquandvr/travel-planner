@@ -66,8 +66,12 @@ self.addEventListener('fetch', event => {
             return res;
         } catch {
             if (timer) clearTimeout(timer);
-            const cached = await caches.match(req);
-            return cached || caches.match('./index.html') || new Response('', { status: 503 });
+            const cached = await caches.match(req, { ignoreSearch: true });
+            if (cached) return cached;
+            if (req.mode === 'navigate') {
+                return (await caches.match('./index.html', { ignoreSearch: true })) || new Response('', { status: 503 });
+            }
+            return new Response('', { status: 503 });
         }
     })());
 });

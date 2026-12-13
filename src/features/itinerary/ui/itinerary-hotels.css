@@ -735,7 +735,7 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
-    color: var(--surface-800);
+    color: var(--surface-700);
     font-family: inherit;
     text-align: left;
     cursor: pointer;
@@ -1047,7 +1047,31 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 }
 
 .tp-hotels-split.has-map {
-    grid-template-columns: minmax(360px, 0.92fr) minmax(0, 1.38fr);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    gap: 0;
+    align-items: stretch;
+    border: 1px solid var(--surface-200);
+    border-radius: var(--radius-md);
+    background: var(--card-bg);
+    overflow: hidden;
+}
+
+.tp-hotels-split.has-map .tp-hotels-list-col {
+    padding: 12px;
+    border-right: 1px solid var(--surface-200);
+    max-height: 680px;
+    overflow-y: auto;
+}
+
+.tp-hotels-split.has-map .tp-hotels-map-col {
+    position: sticky;
+    top: 0;
+}
+
+.tp-hotels-split.has-map .tp-hmap-stage {
+    border: none;
+    border-radius: 0;
+    height: 680px;
 }
 
 .tp-hotels-split.has-map .tp-hotel-card {
@@ -1063,7 +1087,7 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 .tp-hotel-room-line {
     margin: 0;
     font-size: 0.78rem;
-    color: var(--surface-800);
+    color: var(--surface-700);
 }
 
 .tp-hotels-split.has-map .tp-hotel-aside {

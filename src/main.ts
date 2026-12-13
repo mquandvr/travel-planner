@@ -18,6 +18,7 @@ import { registerLoadingStage } from './components/app-loading-stage';
 import { registerScraperStage, type AppScraperStage } from './components/app-scraper-stage';
 import { enhanceCustomSelects } from './components/app-select';
 import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync } from './services/db.service';
+import { isCloudDbConfigured, pushTripsToCloud } from './services/cloud-db.service';
 import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
 import { fetchServerHealth, scrapeTripApi } from './features/planner-pipeline/infrastructure/planner.api';
 import { deleteTripPlan, loadSavedTrips, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
@@ -610,6 +611,9 @@ function boot(): void {
         const plan = (e as CustomEvent<TripPlan>).detail;
         saveTripPlan(plan);
         syncHistoryViews();
+        if (isCloudDbConfigured()) {
+            void pushTripsToCloud(loadSavedTrips());
+        }
         showToast(t('toast.saved'), 'success');
     });
 

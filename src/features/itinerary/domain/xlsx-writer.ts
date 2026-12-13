@@ -7,6 +7,7 @@ export type CellValue =
 export interface XlsxSheet {
     name: string;
     colWidths?: number[];
+    checkboxRanges?: string[];
     rows: CellValue[][];
 }
 
@@ -63,10 +64,17 @@ function buildWorksheetXml(sheet: XlsxSheet): string {
         return `<row r="${rNum}">${cells}</row>`;
     }).join('');
 
+    const validationsXml = sheet.checkboxRanges && sheet.checkboxRanges.length > 0
+        ? `<dataValidations count="${sheet.checkboxRanges.length}">${sheet.checkboxRanges.map(sqref =>
+            `<dataValidation type="list" allowBlank="1" showInputMessage="1" sqref="${escapeXml(sqref)}"><formula1>&quot;TRUE,FALSE&quot;</formula1></dataValidation>`
+        ).join('')}</dataValidations>`
+        : '';
+
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
         + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
         + colsXml
         + `<sheetData>${rowsXml}</sheetData>`
+        + validationsXml
         + `</worksheet>`;
 }
 
