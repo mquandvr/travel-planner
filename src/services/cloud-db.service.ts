@@ -186,7 +186,6 @@ export async function pushTripsToCloud(
             const url = normalizeCloudEndpoint(cfg.databaseUrl);
             const res = await fetch(url, {
                 method: 'PUT',
-                keepalive: true,
                 headers: buildCloudHeaders(url, { 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                     updatedAt: new Date().toISOString(),
