@@ -179,6 +179,52 @@ function ensureMinReviews(h: HotelOption): NonNullable<HotelOption['reviews']> {
     return combined;
 }
 
+interface AmenityGroup {
+    labelKey: string;
+    items: string[];
+}
+
+function groupRoomAmenities(amenities: string[]): AmenityGroup[] {
+    const bath: string[] = [];
+    const room: string[] = [];
+    const services: string[] = [];
+    const seen = new Set<string>();
+    const bathRe = /bàn chải|đồ vệ sinh|máy sấy|bồn tắm|vòi xịt|khăn|tắm|bath|shower|hair\s*dryer|toiletries|bidet|towel/i;
+    const minibarRe = /mini\s*bar/i;
+    const serviceRe = /lễ tân|hồ bơi|gym|đỗ xe|đậu xe|xe đạp|giặt|bữa sáng|đưa đón|hành lý|robot|trà chiều|nhà hàng|pool|parking|front desk|reception|laundry|breakfast|shuttle|airport\s*(?:transfer|limousine|pickup)|luggage|fitness|\brooftop\s+bar\b|\blounge\s+bar\b/i;
+    for (const raw of amenities) {
+        const item = String(raw || '').trim();
+        if (!item) continue;
+        const norm = item.toLowerCase();
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        if (bathRe.test(item)) bath.push(item);
+        else if (!minibarRe.test(item) && serviceRe.test(item)) services.push(item);
+        else room.push(item);
+    }
+    const groups: AmenityGroup[] = [];
+    if (room.length > 0) groups.push({ labelKey: 'hotel.amenGroupRoom', items: room });
+    if (bath.length > 0) groups.push({ labelKey: 'hotel.amenGroupBath', items: bath });
+    if (services.length > 0) groups.push({ labelKey: 'hotel.amenGroupService', items: services });
+    return groups;
+}
+
+function renderGroupedAmenities(amenities: string[]): string {
+    const groups = groupRoomAmenities(amenities);
+    if (groups.length === 0) return '';
+    return `
+    <div class="tp-hotel-media-amenities">
+        ${groups.map(g => `
+            <div class="tp-amen-group">
+                <span class="tp-amen-group-title">${escapeHtml(t(g.labelKey))}</span>
+                <ul class="tp-hotel-media-amenity-list">
+                    ${g.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+                </ul>
+            </div>
+        `).join('')}
+    </div>`;
+}
+
 function renderReviews(h: HotelOption, openByDefault = false): string {
     const list = ensureMinReviews(h);
     const breakdownHtml = renderBreakdown(h);
@@ -410,7 +456,7 @@ export function renderHotelsSection(
                     <div class="tp-hotel-list">
                         ${pagedGroups.map(group => {
                             const h = group.lead;
-                            const amenities = h.amenities && h.amenities.length > 0 ? h.amenities : h.highlights;
+                            const amenities = (h.amenities && h.amenities.length > 0 ? h.amenities : h.highlights) || [];
                             const photos = getHotelImages(h);
                             const activeIdx = Math.min(Math.max(0, activePhotoByHotel[h.id] || 0), Math.max(0, photos.length - 1));
                             const activePhoto = photos[activeIdx] || '';
@@ -467,13 +513,7 @@ export function renderHotelsSection(
                                             `).join('')}
                                         </div>
                                     ` : ''}
-                                    ${!showHotelMap && amenities.length > 0 ? `
-                                        <div class="tp-hotel-media-amenities">
-                                            <ul class="tp-hotel-media-amenity-list">
-                                                ${amenities.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
-                                            </ul>
-                                        </div>
-                                    ` : ''}
+                                    ${!showHotelMap && amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
                                 </div>
 
                                 <div class="tp-hotel-body">
