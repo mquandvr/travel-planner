@@ -111,9 +111,13 @@ function syncHistoryViews(): void {
 }
 
 function updatePrefButtons(): void {
-    const schemeBtn = document.getElementById('btn-scheme');
-    if (schemeBtn) {
-        schemeBtn.textContent = t(_uiPrefs.colorScheme === 'dark' ? 'btn.lightMode' : 'btn.darkMode');
+    const schemeInput = document.getElementById('btn-scheme') as HTMLInputElement | null;
+    if (schemeInput) {
+        const isDark = _uiPrefs.colorScheme === 'dark';
+        schemeInput.checked = isDark;
+        const lbl = t(isDark ? 'btn.lightMode' : 'btn.darkMode');
+        schemeInput.setAttribute('aria-label', lbl);
+        schemeInput.closest('.tp-theme-switch')?.setAttribute('title', lbl);
     }
     const layoutBtn = document.getElementById('btn-layout');
     if (layoutBtn) {
@@ -152,7 +156,10 @@ function updateNetworkStatus(forceOnline?: boolean): void {
         badge.className = `tp-net-pill ${online ? 'is-online' : 'is-offline'}`;
         badge.setAttribute('aria-label', label);
         badge.setAttribute('title', label);
-        badge.textContent = online ? 'Live' : 'Off';
+        const ico = online
+            ? '<svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6.5a8 8 0 0 1 11 0"/><path d="M4.8 9.2a4.8 4.8 0 0 1 6.4 0"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>'
+            : '<svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12"/><path d="M4.8 9.2a4.8 4.8 0 0 1 4.2-.8"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>';
+        badge.innerHTML = `${ico}<span>${online ? 'Live' : 'Off'}</span>`;
     }
     (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!online);
 }
@@ -663,10 +670,12 @@ function boot(): void {
         updatePrefButtons();
     });
 
-    document.getElementById('btn-scheme')?.addEventListener('click', () => {
-        _uiPrefs = { ..._uiPrefs, colorScheme: _uiPrefs.colorScheme === 'dark' ? 'light' : 'dark' };
+    document.getElementById('btn-scheme')?.addEventListener('change', e => {
+        const checked = (e.target as HTMLInputElement).checked;
+        _uiPrefs = { ..._uiPrefs, colorScheme: checked ? 'dark' : 'light' };
         applyUiPrefsToDom(_uiPrefs);
         saveUiPrefs(_uiPrefs);
+        broadcastSync('prefs-updated');
         updatePrefButtons();
         (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage();
     });

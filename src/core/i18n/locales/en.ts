@@ -483,6 +483,8 @@ export const EN_DICT: Record<string, string> = {
     'dup.cancel': 'Cancel',
     'dup.overwrittenToast': 'Overwrote existing trip.',
     'dup.createdNewToast': 'Saved as a new trip.',
+    'res.btnEditTrip': 'Edit',
+    'res.btnCloseEdit': 'Close',
     'res.moreActions': 'More ▾',
     'hotel.detailsToggle': 'Ratings & Reviews',
     'flight.departingLeg': 'Departing flight',

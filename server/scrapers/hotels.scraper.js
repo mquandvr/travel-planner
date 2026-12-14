@@ -355,33 +355,45 @@ async function scrapeLiveHotelsForCity(input, refresh = false) {
     const rooms = Math.max(1, Math.ceil(guests / 2));
     const cacheKey = `${dest}:${input?.departDate}:${input?.returnDate}:${nights}:${rooms}:${input?.lang || 'vi'}`.toLowerCase();
 
-    if (!refresh) {
-        const hit = LIVE_HOTELS_CACHE.get(cacheKey);
-        if (hit) return hit;
-    }
-
     const center = resolveCityCenter(dest, []);
     const base = buildDemoHotels(input, nights, rooms);
-    const [enrichedBase, osmExtras] = await Promise.all([
-        scrapeHotelsAndImages(input, base, [], nights, rooms, refresh),
-        fetchOsmCityHotels(dest, center, input, nights, rooms)
-    ]);
+    try {
+        const [enrichedBase, osmExtras] = await Promise.all([
+            scrapeHotelsAndImages(input, base, [], nights, rooms, true),
+            fetchOsmCityHotels(dest, center, input, nights, rooms)
+        ]);
 
-    const merged = [...(enrichedBase.hotels || [])];
-    for (const extra of osmExtras) {
-        const dup = merged.some(m => m.name.toLowerCase() === extra.name.toLowerCase());
-        if (!dup && merged.length < 18) merged.push(extra);
+        const merged = [...(enrichedBase.hotels || [])];
+        for (const extra of osmExtras) {
+            const dup = merged.some(m => m.name.toLowerCase() === extra.name.toLowerCase());
+            if (!dup && merged.length < 18) merged.push(extra);
+        }
+
+        if (merged.length > 0) {
+            const result = {
+                ok: true,
+                destination: dest,
+                center,
+                fetchedAt: new Date().toISOString(),
+                hotels: merged
+            };
+            LIVE_HOTELS_CACHE.set(cacheKey, result);
+            return result;
+        }
+    } catch {
+
     }
 
-    const result = {
-        ok: merged.length > 0,
+    const fallbackCached = LIVE_HOTELS_CACHE.get(cacheKey);
+    if (fallbackCached) return fallbackCached;
+
+    return {
+        ok: base.length > 0,
         destination: dest,
         center,
         fetchedAt: new Date().toISOString(),
-        hotels: merged
+        hotels: base
     };
-    LIVE_HOTELS_CACHE.set(cacheKey, result);
-    return result;
 }
 
 module.exports = { scrapeHotelsAndImages, scrapeLiveHotelsForCity, extractExplicitStar, buildOtaLinks };

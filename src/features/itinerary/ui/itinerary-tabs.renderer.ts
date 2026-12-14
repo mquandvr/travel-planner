@@ -4,6 +4,11 @@ import { formatVnd } from '../domain/itinerary-export';
 import { renderFlightsSection, type FlightFilterState, type FlightLegTab, type PriceDisplayMode } from './itinerary-flights.renderer';
 import { renderHotelsSection, type HotelFilterState } from './itinerary-hotels.renderer';
 import { renderWeatherPanel } from './itinerary-weather.renderer';
+import { DAY_COLORS } from './trip-map.element';
+
+function dayColorFor(day: number): string {
+    return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
+}
 import { findDayWeather, findHourlyWeather } from '../infrastructure/weather.api';
 
 const DEFAULT_HOTEL_FILTER: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
@@ -96,19 +101,22 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
 
         <div class="tp-day-pills" role="group" aria-label="${escapeHtml(t('res.tabDays'))}">
             <button type="button" class="tp-pill${activeDay === 0 ? ' is-active' : ''}" data-day-filter="0">${escapeHtml(t('res.allDays'))}</button>
-            ${plan.itinerary.map(d => `
-                <button type="button" class="tp-pill${activeDay === d.day ? ' is-active' : ''}" data-day-filter="${d.day}">
+            ${plan.itinerary.map(d => {
+                const dc = dayColorFor(d.day);
+                return `
+                <button type="button" class="tp-pill has-day-color${activeDay === d.day ? ' is-active' : ''}" data-day-filter="${d.day}" style="--day-color:${dc};">
                     ${escapeHtml(t('res.dayPrefix'))} ${d.day} (${d.blocks.length})
-                </button>
-            `).join('')}
+                </button>`;
+            }).join('')}
         </div>
         <p class="tp-muted tp-days-hint">${escapeHtml(t('res.dragHint'))}</p>
 
         <div class="tp-days-list">
             ${visibleDays.map(day => {
                 const dayWx = findDayWeather(plan.weather, day.date);
+                const dc = dayColorFor(day.day);
                 return `
-                <article class="tp-day-card">
+                <article class="tp-day-card has-day-color" style="--day-color:${dc};">
                     <header class="tp-day-head">
                         <span class="tp-day-num tp-mono">${escapeHtml(t('res.dayPrefix'))} ${day.day}</span>
                         <div class="tp-day-head-main">

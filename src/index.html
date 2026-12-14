@@ -45,8 +45,13 @@
                         </svg>
                     </span>
                     <div class="tp-brand-copy">
-                        <span class="tp-net-pill is-online" id="tp-net-badge" role="status" aria-label="Trực tuyến" title="Trực tuyến">Live</span>
-                        <h1 data-i18n="app.title">Du Hí</h1>
+                        <div class="tp-brand-title-row">
+                            <h1 data-i18n="app.title">Du Hí</h1>
+                            <span class="tp-net-pill is-online" id="tp-net-badge" role="status" aria-label="Trực tuyến" title="Trực tuyến">
+                                <svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6.5a8 8 0 0 1 11 0"/><path d="M4.8 9.2a4.8 4.8 0 0 1 6.4 0"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>
+                                <span>Live</span>
+                            </span>
+                        </div>
                         <p class="tp-brand-slogan" data-i18n="app.slogan">Đi đâu cũng được, miễn là cùng nhau.</p>
                     </div>
                 </div>
@@ -77,8 +82,18 @@
                     <button type="button" class="btn btn-sm tp-pref-btn" id="btn-density" data-i18n="pref.densityCompact">Gọn</button>
                 </div>
 
-                <div class="tp-pref-row">
-                    <button type="button" class="btn btn-sm tp-pref-btn" id="btn-scheme" data-i18n="btn.darkMode">Chế độ tối</button>
+                <div class="tp-pref-row tp-pref-row-switch">
+                    <label class="tp-theme-switch" title="Chế độ sáng / tối">
+                        <input type="checkbox" class="tp-switch-input" id="btn-scheme" role="switch" aria-label="Chế độ tối">
+                        <span class="tp-switch-slider" aria-hidden="true">
+                            <span class="tp-switch-sun">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                            </span>
+                            <span class="tp-switch-moon">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                            </span>
+                        </span>
+                    </label>
                     <button type="button" class="btn btn-sm tp-pref-btn" id="btn-lang" data-i18n="btn.langToggle">EN</button>
                 </div>
             </div>

@@ -483,6 +483,8 @@ export const VI_DICT: Record<string, string> = {
     'dup.cancel': 'Hủy',
     'dup.overwrittenToast': 'Đã ghi đè lịch trình cũ thành công.',
     'dup.createdNewToast': 'Đã lưu thành bản lịch trình mới.',
+    'res.btnEditTrip': 'Sửa',
+    'res.btnCloseEdit': 'Đóng',
     'res.moreActions': 'Khác ▾',
     'hotel.detailsToggle': 'Điểm chi tiết & Đánh giá',
     'flight.departingLeg': 'Chuyến đi',

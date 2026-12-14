@@ -80,6 +80,7 @@ export class ItineraryViewElement extends CoreElement {
     private _editingPlaceId: string | null = null;
     private _hotelLazyObserver: IntersectionObserver | null = null;
     private _weatherLoading = false;
+    private _editingTripBar = false;
 
     public syncSavedPlanMeta(plan: TripPlan): void {
         if (!this._plan) return;
@@ -130,6 +131,7 @@ export class ItineraryViewElement extends CoreElement {
         this._focusedPlaceId = null;
         this._addPlaceOpen = false;
         this._editingPlaceId = null;
+        this._editingTripBar = false;
         this.recomputeRoutes();
         this.renderView();
         if (!plan.weather) {
@@ -433,15 +435,37 @@ export class ItineraryViewElement extends CoreElement {
                         : renderSourcesTab(plan);
 
         const shownBudgetVnd = this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
+        const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
 
         return `
         <section class="tp-result-shell" aria-labelledby="tp-res-headline">
+            <div class="tp-trip-sticky-bar${this._editingTripBar ? ' is-editing' : ''}">
+                <div class="tp-trip-summary-row">
+                    <div class="tp-trip-summary-text">
+                        <h2 id="tp-res-headline">${escapeHtml(plan.request.origin)} → ${escapeHtml(plan.request.destination)}</h2>
+                        <p class="tp-trip-summary-meta tp-mono">
+                            <span>${escapeHtml(summaryDates)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>${plan.request.days} ${escapeHtml(t('res.metaDays'))}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
+                        </p>
+                    </div>
+                    <div class="tp-trip-summary-right">
+                        <span class="tp-hero-budget-pill tp-mono">${escapeHtml(formatVnd(shownBudgetVnd))}${this._priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}</span>
+                        <div class="tp-price-mode-toggle is-display-bar" role="group" aria-label="${escapeHtml(t('price.modeAria'))}">
+                            <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
+                            <button type="button" class="tp-price-mode-btn${this._priceMode === 'perPerson' ? ' is-active' : ''}" data-price-mode="perPerson">${escapeHtml(t('price.modePerPerson'))}</button>
+                        </div>
+                        <button type="button" class="btn btn-sm tp-btn-edit-trip${this._editingTripBar ? ' is-open' : ''}" id="btn-toggle-trip-edit" aria-expanded="${this._editingTripBar ? 'true' : 'false'}">
+                            ${escapeHtml(t(this._editingTripBar ? 'res.btnCloseEdit' : 'res.btnEditTrip'))}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <header class="tp-hero-card is-compact">
                 <div class="tp-hero-bar-top">
-                    <div class="tp-hero-title-wrap">
-                        <h2 id="tp-res-headline">${escapeHtml(plan.request.origin)} → ${escapeHtml(plan.request.destination)}</h2>
-                        <span class="tp-hero-budget-pill tp-mono">${escapeHtml(formatVnd(shownBudgetVnd))}${this._priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}</span>
-                    </div>
                     <div class="tp-hero-actions is-compact">
                         <button type="button" class="btn btn-sm btn-accent" id="btn-res-save">${escapeHtml(t('res.btnSave'))}</button>
                         <button type="button" class="btn btn-sm" id="btn-res-gsheet">${escapeHtml(t('io.btnExportSheet'))}</button>
@@ -459,7 +483,7 @@ export class ItineraryViewElement extends CoreElement {
                     </div>
                 </div>
 
-                <form class="tp-inline-trip-bar" id="tp-inline-trip-form" novalidate>
+                <form class="tp-inline-trip-bar" id="tp-inline-trip-form" novalidate${this._editingTripBar ? '' : ' hidden'}>
                     ${renderCityCombobox({
                         id: 'tp-inline-origin',
                         label: t('form.origin'),
@@ -502,10 +526,6 @@ export class ItineraryViewElement extends CoreElement {
                         <input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}">
                     </label>
                     <span class="tp-inline-summary tp-mono" id="tp-inline-summary">${plan.request.days} ${escapeHtml(t('res.metaDays'))} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
-                    <div class="tp-price-mode-toggle" role="group" aria-label="${escapeHtml(t('price.modeAria'))}">
-                        <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
-                        <button type="button" class="tp-price-mode-btn${this._priceMode === 'perPerson' ? ' is-active' : ''}" data-price-mode="perPerson">${escapeHtml(t('price.modePerPerson'))}</button>
-                    </div>
                     <button type="submit" class="btn btn-sm btn-accent" id="btn-inline-trip-apply">${escapeHtml(t('res.inlineSearch'))}</button>
                     <details class="tp-inline-adv-filters">
                         <summary class="tp-inline-adv-summary">
@@ -622,8 +642,14 @@ export class ItineraryViewElement extends CoreElement {
     private bindEvents(): void {
         if (!this._plan) return;
 
+        this.querySelector('#btn-toggle-trip-edit')?.addEventListener('click', () => {
+            this._editingTripBar = !this._editingTripBar;
+            this.renderView('#btn-toggle-trip-edit');
+        });
+
         this.querySelector('#tp-inline-trip-form')?.addEventListener('submit', e => {
             e.preventDefault();
+            this._editingTripBar = false;
             this.applyInlineTripEdit();
         });
 
@@ -670,7 +696,7 @@ export class ItineraryViewElement extends CoreElement {
                 const mode = btn.dataset.priceMode as PriceDisplayMode | undefined;
                 if (!mode || mode === this._priceMode) return;
                 this._priceMode = mode;
-                this.renderView(`[data-price-mode="${mode}"]`);
+                this.renderView();
             });
         });
 

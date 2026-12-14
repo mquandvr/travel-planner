@@ -274,13 +274,14 @@ async function fetchFreeFlightOptions(input, fallbackFlights = [], refresh = fal
     const tripUrl = buildTripComFlightUrl(origCode, destCode, input.departDate, input.returnDate, guests);
 
     const cacheKey = `${origCode}:${destCode}:${input.departDate}:${input.returnDate}:${cabin}:${guests}`;
-    let liveRows = [];
-    const cached = !refresh ? FLIGHT_CACHE.get(cacheKey) : undefined;
-    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-        liveRows = cached.rows;
-    } else {
-        liveRows = await fetchPublicAviasalesPrices(origCode, destCode, input.departDate, input.returnDate);
+    let liveRows = await fetchPublicAviasalesPrices(origCode, destCode, input.departDate, input.returnDate);
+    if (liveRows.length > 0) {
         FLIGHT_CACHE.set(cacheKey, { ts: Date.now(), rows: liveRows });
+    } else if (!refresh) {
+        const cached = FLIGHT_CACHE.get(cacheKey);
+        if (cached && Date.now() - cached.ts < CACHE_TTL_MS && Array.isArray(cached.rows)) {
+            liveRows = cached.rows;
+        }
     }
 
     const mappedLive = liveRows.map((r, idx) => {

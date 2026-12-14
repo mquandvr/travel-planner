@@ -147,7 +147,7 @@ function normHotelKey(str: string): string {
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-function groupHotelsByArea(hotels: HotelOption[]): HotelGroup[] {
+function groupHotelsByAddress(hotels: HotelOption[], destination = ''): HotelGroup[] {
     const seenNames = new Set<string>();
     const deduped: HotelOption[] = [];
     for (const h of hotels) {
@@ -156,12 +156,24 @@ function groupHotelsByArea(hotels: HotelOption[]): HotelGroup[] {
         if (nk) seenNames.add(nk);
         deduped.push(h);
     }
+    const destKey = normHotelKey(destination);
     const groups = new Map<string, HotelGroup>();
     for (const h of deduped) {
-        const areaKey = normHotelKey(h.area || h.name);
-        const existing = groups.get(areaKey);
+        const rawAddr = String(h.address || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+        const addrKey = normHotelKey(rawAddr);
+        const areaKey = normHotelKey(h.area || '');
+        const hasStreetSignal = /\d/.test(rawAddr)
+            || /\b(duong|pho|so|road|rd|street|st|avenue|ave|blvd|lane|alley|no|lu|jie)\b/i.test(addrKey)
+            || addrKey.split(' ').length >= 4;
+        const hasSpecificAddress = addrKey.length >= 10
+            && addrKey !== areaKey
+            && addrKey !== destKey
+            && !areaKey.includes(addrKey)
+            && hasStreetSignal;
+        const groupKey = hasSpecificAddress ? `addr:${addrKey}` : `id:${h.id || normHotelKey(h.name)}`;
+        const existing = groups.get(groupKey);
         if (!existing) {
-            groups.set(areaKey, { lead: h, areaLabel: h.area || '', siblings: [] });
+            groups.set(groupKey, { lead: h, areaLabel: rawAddr || h.area || '', siblings: [] });
         } else if (h.selected && !existing.lead.selected) {
             existing.siblings.unshift(existing.lead);
             existing.lead = h;
@@ -183,7 +195,7 @@ export function renderHotelsSection(
     priceMode: 'group' | 'perPerson' = 'group'
 ): string {
     const visibleHotels = filterAndSortHotels(plan.hotels, state);
-    const groupedHotels = groupHotelsByArea(visibleHotels);
+    const groupedHotels = groupHotelsByAddress(visibleHotels, plan.request?.destination || '');
     const allHotels = plan.hotels || [];
     const guests = Math.max(1, Number(plan.request?.adults || 1) + Number(plan.request?.children || 0));
     const scaleHotelPrice = (vnd: number) => (priceMode === 'perPerson' ? Math.round(vnd / guests) : vnd);

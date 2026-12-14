@@ -31,8 +31,8 @@ async function scrapeFullTrip(input) {
     const plan = buildDemoPlan(input, baseResearch);
 
     const [flSettled, htSettled, plSettled] = await Promise.allSettled([
-        scrapeFlights(input, plan.flights, false),
-        scrapeHotelsAndImages(input, plan.hotels, parsed?.hotels || [], nights, rooms),
+        scrapeFlights(input, plan.flights, true),
+        scrapeHotelsAndImages(input, plan.hotels, parsed?.hotels || [], nights, rooms, true),
         scrapeFoodAndAttractions(input, plan.places, parsed)
     ]);
 
