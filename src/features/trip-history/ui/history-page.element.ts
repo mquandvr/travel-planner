@@ -200,7 +200,11 @@ export class HistoryPageElement extends CoreElement {
             const databaseUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
             const savedCfg = saveCloudDbConfig({ databaseUrl, disabled: false });
             this.renderView();
-            if (isCloudDbConfigured(savedCfg) && this._trips.length > 0) {
+            if (isCloudDbConfigured(savedCfg)) {
+                const pulled = await pullTripsFromCloud(savedCfg);
+                if (pulled) {
+                    this.dispatchEvent(new CustomEvent('tp:cloud-pulled', { bubbles: true, detail: pulled }));
+                }
                 const ok = await pushTripsToCloud(this._trips, loadDeletedTombstones(), savedCfg);
                 showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
             } else {

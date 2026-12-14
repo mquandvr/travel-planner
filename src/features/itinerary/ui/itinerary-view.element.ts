@@ -1803,7 +1803,7 @@ export class ItineraryViewElement extends CoreElement {
         const hotelPerks = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]:checked')).map(el => el.value);
         const hotelPropertyTypes = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]:checked')).map(el => el.value);
         const mappedPropType = hotelPropertyTypes.length === 1
-            ? (hotelPropertyTypes[0] === 'homes' ? 'apartment' : 'hotel')
+            ? (hotelPropertyTypes[0] === 'homes' ? 'homes' : (hotelPropertyTypes[0] === 'hostels' ? 'hostels' : 'hotels'))
             : 'all';
         const tripStyle = (this.querySelector<HTMLSelectElement>('#tp-inline-trip-style')?.value || base.request.tripStyle || 'balanced') as TripPlan['request']['tripStyle'];
         const extraNotes = this.querySelector<HTMLInputElement>('#tp-inline-extra-notes')?.value.trim() ?? (base.request.extraNotes || '');
@@ -1947,7 +1947,7 @@ export class ItineraryViewElement extends CoreElement {
         const extraNotes = this.querySelector<HTMLInputElement>('#tp-inline-extra-notes')?.value.trim() || '';
         const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
         const mappedPropType = hotelPropertyTypes.length === 1
-            ? (hotelPropertyTypes[0] === 'homes' ? 'apartment' : 'hotel')
+            ? (hotelPropertyTypes[0] === 'homes' ? 'homes' : (hotelPropertyTypes[0] === 'hostels' ? 'hostels' : 'hotels'))
             : 'all';
 
         const nextDays = calcDaysBetween(departInput, returnInput);

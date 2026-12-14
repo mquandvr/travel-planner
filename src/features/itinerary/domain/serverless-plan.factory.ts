@@ -103,9 +103,19 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
         [`${dest} Skyline Serviced Apartment`, '4★', 'apartment', '9.3 / 10', 1680000, 'assets/hotels/hotel-family-suite.webp', 0.007, 0.009]
     ];
 
+    const reqStar = String(req.hotelStars || 'all').replace(/★/g, '').trim();
+    const reqProp = String(req.hotelPropertyType || 'all').toLowerCase();
     const filteredHotels = hotelSpecs.filter(h => {
-        if (req.hotelStars && req.hotelStars !== 'all' && h[1] !== req.hotelStars) return false;
-        if (req.hotelPropertyType && req.hotelPropertyType !== 'all' && h[2] !== req.hotelPropertyType) return false;
+        if (reqStar && reqStar !== 'all' && reqStar !== 'any' && h[1].replace(/★/g, '') !== reqStar) return false;
+        if (reqProp && reqProp !== 'all' && reqProp !== 'any') {
+            if (reqProp === 'hotels' || reqProp === 'hotel') {
+                if (h[2] !== 'hotel' && h[2] !== 'resort') return false;
+            } else if (reqProp === 'homes' || reqProp === 'apartment') {
+                if (h[2] !== 'apartment') return false;
+            } else if (h[2] !== reqProp) {
+                return false;
+            }
+        }
         return true;
     });
     const activeHotelSpecs = filteredHotels.length > 0 ? filteredHotels : hotelSpecs;

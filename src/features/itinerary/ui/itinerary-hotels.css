@@ -537,7 +537,7 @@ html body[data-color-scheme="dark"] .tp-review-score {
     padding: 8px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-200);
-    background: var(--surface-50);
+    background: var(--surface-100);
 }
 
 .tp-hotel-media-amenity-list {

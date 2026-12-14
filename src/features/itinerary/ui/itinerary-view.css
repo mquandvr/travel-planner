@@ -521,7 +521,7 @@ body[data-color-scheme="dark"] .tp-city-iata {
     font-size: 1.05rem;
     font-weight: 800;
     line-height: 1.25;
-    color: var(--ink-900);
+    color: var(--surface-900);
 }
 
 .tp-trip-summary-meta {
@@ -1774,7 +1774,7 @@ html body[data-color-scheme="dark"] .tp-slot-time-input {
 .tp-pill.has-day-color {
     background: color-mix(in srgb, var(--day-color, var(--brand-600)) 14%, var(--card-bg));
     border-color: color-mix(in srgb, var(--day-color, var(--brand-600)) 38%, transparent);
-    color: var(--ink-900);
+    color: var(--surface-900);
     font-weight: 700;
 }
 

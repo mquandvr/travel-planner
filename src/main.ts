@@ -97,6 +97,9 @@ function setPlannerStep(step: PlannerStep): void {
         if (formWrap) formWrap.hidden = step !== 'form';
         if (pipeWrap) pipeWrap.hidden = step !== 'pipeline';
         if (resWrap) resWrap.hidden = step !== 'result';
+        if (step === 'result') {
+            requestAnimationFrame(() => syncGliders(document));
+        }
     };
     if (_activeStep !== step) runViewTransition(apply);
     else apply();
@@ -411,7 +414,10 @@ function autoPushCloud(notifySuccess = false): void {
         return;
     }
     _cloudDirty = false;
-    void pushTripsToCloud(loadSavedTrips(), loadDeletedTombstones()).then(ok => {
+    void pushTripsToCloud(() => ({
+        trips: loadSavedTrips(),
+        tombstones: loadDeletedTombstones()
+    })).then(ok => {
         if (!ok) {
             _cloudDirty = true;
             showToast(t('cloud.err'), 'warn');
@@ -605,6 +611,9 @@ function boot(): void {
     window.addEventListener('online', () => {
         updateNetworkStatus();
         void syncServerHealth();
+        if (_cloudDirty) autoPushCloud(false);
+    });
+    window.addEventListener('pagehide', () => {
         if (_cloudDirty) autoPushCloud(false);
     });
     window.addEventListener('offline', () => {

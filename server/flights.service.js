@@ -277,7 +277,7 @@ async function fetchFreeFlightOptions(input, fallbackFlights = [], refresh = fal
     let liveRows = await fetchPublicAviasalesPrices(origCode, destCode, input.departDate, input.returnDate);
     if (liveRows.length > 0) {
         FLIGHT_CACHE.set(cacheKey, { ts: Date.now(), rows: liveRows });
-    } else if (!refresh) {
+    } else {
         const cached = FLIGHT_CACHE.get(cacheKey);
         if (cached && Date.now() - cached.ts < CACHE_TTL_MS && Array.isArray(cached.rows)) {
             liveRows = cached.rows;

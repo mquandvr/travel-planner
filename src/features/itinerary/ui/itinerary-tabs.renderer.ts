@@ -6,6 +6,11 @@ import { renderHotelsSection, type HotelFilterState } from './itinerary-hotels.r
 import { renderWeatherPanel } from './itinerary-weather.renderer';
 import { DAY_COLORS } from './trip-map.element';
 
+function sanitizeHttpUrl(raw: string): string {
+    const trimmed = String(raw || '').trim();
+    return /^https?:\/\//i.test(trimmed) ? trimmed : '#';
+}
+
 function dayColorFor(day: number): string {
     return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
 }
@@ -123,7 +128,7 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
                             <h4>${escapeHtml(day.title)}</h4>
                             <div class="tp-day-submeta">
                                 <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(day.date))}</span>
-                                ${dayWx ? `<span class="tp-day-wx tp-mono">${dayWx.icon} ${dayWx.minC}–${dayWx.maxC}°C · ${dayWx.rainProb}% ${escapeHtml(t('wx.rainShort'))}</span>` : ''}
+                                ${dayWx ? `<span class="tp-day-wx tp-mono">${escapeHtml(dayWx.icon)} ${dayWx.minC}–${dayWx.maxC}°C · ${dayWx.rainProb}% ${escapeHtml(t('wx.rainShort'))}</span>` : ''}
                                 ${typeof day.totalDistanceKm === 'number' && day.totalDistanceKm > 0
                                     ? `<span class="tp-day-stat tp-mono">${escapeHtml(t('res.dayDistance'))}: ${day.totalDistanceKm} km</span>` : ''}
                                 ${typeof day.estimatedDayCostVnd === 'number' && day.estimatedDayCostVnd > 0
@@ -160,7 +165,7 @@ export function renderDaysTab(plan: TripPlan, activeDay: number, weatherLoading 
                                         <small>${escapeHtml(b.period)}</small>
                                         ${b.category ? `<span class="tp-cat-pill is-${b.category}">${escapeHtml(t(`map.cat.${b.category}`))}</span>` : ''}
                                     </div>
-                                    ${hrWx ? `<span class="tp-slot-wx tp-mono" title="${escapeHtml(hrWx.condition)}">${hrWx.icon} ${hrWx.tempC}°C · ${hrWx.rainProb}%</span>` : ''}
+                                    ${hrWx ? `<span class="tp-slot-wx tp-mono" title="${escapeHtml(hrWx.condition)}">${escapeHtml(hrWx.icon)} ${hrWx.tempC}°C · ${hrWx.rainProb}%</span>` : ''}
                                 </div>
                                 <div class="tp-slot-body">
                                     <div class="tp-slot-title-row">
@@ -365,7 +370,7 @@ export function renderSourcesTab(plan: TripPlan): string {
             <ul class="tp-source-list">
                 ${plan.sources.map(src => `
                     <li>
-                        <a href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer">
+                        <a href="${escapeHtml(sanitizeHttpUrl(src.url))}" target="_blank" rel="noopener noreferrer">
                             <span class="tp-source-title">${escapeHtml(src.title)}</span>
                             <span class="tp-source-host">${escapeHtml(src.source)} ↗</span>
                         </a>

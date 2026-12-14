@@ -156,8 +156,12 @@ function enqueueSync<T>(fn: () => Promise<T>): Promise<T> {
     return run;
 }
 
+export type CloudPushPayloadSource =
+    | TripPlan[]
+    | (() => { trips: TripPlan[]; tombstones: Record<string, string> });
+
 export async function pushTripsToCloud(
-    trips: TripPlan[],
+    tripsOrGetter: CloudPushPayloadSource,
     tombstones: Record<string, string> = {},
     cfg: FirebaseConfig = loadCloudDbConfig()
 ): Promise<boolean> {
@@ -165,14 +169,18 @@ export async function pushTripsToCloud(
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     return enqueueSync(async () => {
         try {
+            const payload = typeof tripsOrGetter === 'function'
+                ? tripsOrGetter()
+                : { trips: tripsOrGetter, tombstones };
             const url = normalizeCloudEndpoint(cfg.databaseUrl);
             const res = await fetch(url, {
                 method: 'PUT',
+                keepalive: true,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     updatedAt: new Date().toISOString(),
-                    trips,
-                    tombstones
+                    trips: payload.trips,
+                    tombstones: payload.tombstones
                 })
             });
             if (res.ok) {

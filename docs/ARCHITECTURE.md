@@ -15,7 +15,7 @@ src/
 ├── services/     # Infrastructure services: IndexedDB + BroadcastChannel (db.service.ts), Cloud Sync (cloud-db.service.ts), View Transitions & Wake Lock (ux.service.ts)
 ├── features/
 │   ├── trip-form/         # City catalog, combobox, date/calendar picker, TripRequest validation
-│   ├── planner-pipeline/  # API client (/api/scrape-trip, /api/flights, /api/hotels) & pipeline status UI
+│   ├── planner-pipeline/  # API client (/api/scrape/trip, /api/flights, /api/hotels) & pipeline status UI
 │   ├── itinerary/         # Domain (route-optimizer, budget, export .xlsx/MD/JSON) + UI (Flights, Hotels 6:4 Map, Day Builder Map, Day Detail Timeline, Budget, Guide)
 │   ├── trip-history/      # localStorage + IndexedDB + Tombstones store, duplicate detection, JSON import/export, Cloud Sync UI
 │   └── notifications/     # <tp-toast> stacked toast notification system

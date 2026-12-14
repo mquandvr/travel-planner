@@ -1,7 +1,7 @@
 # Source Code Map — Du Hí (Travel Planner)
 
 ## Root & Config
-- [package.json](../package.json) — Scripts (`check`, `check:fast`, `typecheck`, `test`, `build:web`, `start`), zero runtime dependencies.
+- [package.json](../package.json) — Scripts (`check`, `check:fast`, `typecheck`, `test`, `build:web`, `web`), zero runtime dependencies.
 - [server.js](../server.js) — Local dev server (`http://localhost:3730`), on-the-fly esbuild bundling, `/api/*` endpoints.
 - [scripts/build.js](../scripts/build.js) — Production `dist-web/` bundler, cache-version generator, `__TP_CLOUD_PROXY_URL__` injection.
 - [scripts/check-all.js](../scripts/check-all.js) — 15-stage Pre-Flight Gate (`rules`, `patterns`, `clean-oop`, `deps`, `i18n`, `css-tokens`, `dead-code`, `security`, `dom`, `a11y-perf`, `perf`, `oxlint`, `unslop-detect`, `typecheck`, `unit-cft-tests`).
@@ -25,7 +25,7 @@
 - [app-select.ts](../src/components/app-select.ts) — Custom accessible dropdown replacement for native `<select>`.
 
 ## Features (`src/features/`)
-- **Trip Form (`trip-form/`)**: `domain/city-catalog.ts` (28 cities + IATA + coords), `domain/trip-form.validator.ts`, `ui/city-combobox.ts`, `ui/date-calendar.helper.ts`, `ui/trip-form.element.ts`.
+- **Trip Form (`trip-form/`)**: `domain/city-catalog.ts` (28 cities + IATA + coords), `domain/trip-form.validator.ts`, `ui/city-combobox.ts`, `ui/date-range-picker.ts`, `ui/trip-form.element.ts`.
 - **Itinerary (`itinerary/`)**:
   - `domain/route-optimizer.ts` — Multi-day (`days?: number[]`) route optimization & itinerary builder.
   - `domain/serverless-plan.factory.ts` — Static/GitHub Pages plan generator.

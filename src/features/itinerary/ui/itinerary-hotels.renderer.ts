@@ -222,7 +222,9 @@ function buildLiveHotelLinks(h: HotelOption, plan: TripPlan) {
 }
 
 function normalizeWebAssetUrl(url: string): string {
-    return String(url || '').replace(/^(assets\/hotels\/[a-z0-9-]+)\.jpg$/i, '$1.webp');
+    return String(url || '')
+        .replace(/^(assets\/hotels\/)hotel-balcony-sea\.(?:jpg|webp)$/i, '$1hotel-family-suite.webp')
+        .replace(/^(assets\/hotels\/[a-z0-9-]+)\.jpg$/i, '$1.webp');
 }
 
 export function getHotelImages(h: HotelOption): string[] {
