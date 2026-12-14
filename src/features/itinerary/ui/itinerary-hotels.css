@@ -124,8 +124,9 @@
 
 .tp-hotel-card {
     display: grid;
-    grid-template-columns: 260px minmax(0, 1fr) 196px;
-    gap: 16px;
+    grid-template-columns: 244px minmax(0, 1fr) 236px;
+    align-items: start;
+    gap: 14px 16px;
     background: var(--card-bg);
     border: 1px solid var(--surface-200);
     border-radius: var(--radius-md);
@@ -524,8 +525,8 @@ html body[data-color-scheme="dark"] .tp-review-score {
 .tp-hotel-aside {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 8px;
     padding-left: 14px;
     border-left: 1px solid var(--surface-200);
 }
@@ -1230,15 +1231,28 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 }
 
 .tp-hotel-ota-links {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
+    width: 100%;
 }
 
 .tp-hotel-ota-links .btn-sm {
     padding: 3px 8px;
     font-size: 0.72rem;
-    min-height: 26px;
+    min-height: 28px;
+    width: 100%;
+    justify-content: center;
+}
+
+.tp-hotels-split.has-map .tp-hotel-ota-links {
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+}
+
+.tp-hotels-split.has-map .tp-hotel-ota-links .btn-sm {
+    width: auto;
 }
 
 .tp-hotels-map-col {

@@ -48,6 +48,7 @@ import { HotelMapElement } from './hotel-map.element';
 import { showToast } from '../../notifications/toast.element';
 import { hapticTap, runViewTransition } from '../../../services/ux.service';
 import { enhanceCustomSelects } from '../../../components/app-select';
+import { syncGliders } from '../../../core/ui/glider.helper';
 
 type TabKey = 'stay' | 'days' | 'map' | 'budget' | 'sources';
 
@@ -253,6 +254,7 @@ export class ItineraryViewElement extends CoreElement {
     protected onMount(): void {
         this.bindEvents();
         this.syncMapElement();
+        syncGliders(this);
     }
 
     private ensureReturnAirportPlace(plan: TripPlan): TripPlan {
@@ -321,6 +323,7 @@ export class ItineraryViewElement extends CoreElement {
             this.syncMapElement();
             this.syncHotelMapElement();
             this.syncGalleryDialog();
+            syncGliders(this);
             const nextList = this.querySelector<HTMLElement>('#tp-place-list');
             if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
             const nextHotelList = this.querySelector<HTMLElement>('.tp-hotels-list-col');

@@ -17,6 +17,7 @@ import { registerIntentPanel, type AppIntentPanel } from './components/app-inten
 import { registerLoadingStage } from './components/app-loading-stage';
 import { registerScraperStage, type AppScraperStage } from './components/app-scraper-stage';
 import { enhanceCustomSelects } from './components/app-select';
+import { syncGliders } from './core/ui/glider.helper';
 import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync } from './services/db.service';
 import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud, type CloudPullResult } from './services/cloud-db.service';
 import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
@@ -74,6 +75,7 @@ function setVisiblePage(page: AppPage, pushHash = true): void {
         prefsBtn?.setAttribute('aria-expanded', 'false');
         const trips = loadSavedTrips();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
+        syncGliders(document);
     };
     if (prevPage !== page) {
         runViewTransition(apply);
@@ -486,6 +488,8 @@ function boot(): void {
     updatePrefButtons();
     updateNetworkStatus();
     enhanceCustomSelects(document);
+    syncGliders(document);
+    window.addEventListener('resize', () => syncGliders(document), { passive: true });
     registerOfflineServiceWorker();
     void syncServerHealth();
     void requestPersistentStorage();

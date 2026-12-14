@@ -834,11 +834,82 @@ input[type="radio"]:checked {
     .tp-switch-slider::before,
     .tp-switch-sun,
     .tp-switch-moon,
+    .tp-glider-pill,
     input[type="checkbox"]:not(.tp-switch-input),
     input[type="radio"] {
         transition: none !important;
         animation: none !important;
     }
+}
+
+.tp-glider-track {
+    position: relative;
+}
+
+.tp-glider-track > button {
+    position: relative;
+    z-index: 1;
+}
+
+.tp-glider-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    opacity: 0;
+    will-change: transform, width, height;
+    transition: transform 320ms cubic-bezier(0.34, 1.32, 0.64, 1),
+        width 320ms cubic-bezier(0.34, 1.32, 0.64, 1),
+        height 320ms cubic-bezier(0.34, 1.32, 0.64, 1),
+        opacity 180ms ease;
+}
+
+.tp-glider-pill.is-nav {
+    border-radius: var(--radius-sm);
+    background: var(--brand-soft);
+}
+
+.tp-nav.tp-glider-track .tp-nav-btn.is-active {
+    background: transparent;
+}
+
+.tp-glider-pill.is-price {
+    background: #d97706;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+html body[data-color-scheme="dark"] .tp-glider-pill.is-price {
+    background: #f59e0b;
+}
+
+.tp-price-mode-toggle.tp-glider-track .tp-price-mode-btn.is-active {
+    background: transparent;
+    box-shadow: none;
+}
+
+.tp-glider-pill.is-subtab {
+    background: var(--card-bg);
+    border: 1px solid var(--brand-600);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.tp-stay-subtabs.tp-glider-track .tp-stay-subtab.is-active {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.tp-glider-pill.is-tab {
+    background: var(--brand-600);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.tp-tabs-group.tp-glider-track .tp-tab.is-active,
+.tp-tabs-tools.tp-glider-track .tp-tab.is-active {
+    background: transparent;
+    border-color: transparent;
 }
 
 body[data-density="compact"] .tp-form-card,
