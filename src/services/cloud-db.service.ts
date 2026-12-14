@@ -17,6 +17,17 @@ const DEFAULT_CLOUD_PROXY_URL = 'https://du-hi-cloud-proxy.mquandvr.workers.dev'
 const BUILD_CLOUD_PROXY_URL = typeof __TP_CLOUD_PROXY_URL__ !== 'undefined' && String(__TP_CLOUD_PROXY_URL__ || '').trim()
     ? String(__TP_CLOUD_PROXY_URL__).trim()
     : DEFAULT_CLOUD_PROXY_URL;
+const BUILD_CLOUD_SYNC_KEY = typeof __TP_CLOUD_SYNC_KEY__ !== 'undefined'
+    ? String(__TP_CLOUD_SYNC_KEY__ || '').trim()
+    : '';
+
+function buildCloudHeaders(url: string, extra: Record<string, string> = {}): Record<string, string> {
+    const headers: Record<string, string> = { ...extra };
+    if (BUILD_CLOUD_SYNC_KEY && !isDirectFirebaseUrl(url)) {
+        headers['X-Sync-Key'] = BUILD_CLOUD_SYNC_KEY;
+    }
+    return headers;
+}
 
 function isDirectFirebaseUrl(url: string): boolean {
     return /firebaseio\.com|firebasedatabase\.app|\.json(\?|$)/i.test(url);
@@ -176,7 +187,7 @@ export async function pushTripsToCloud(
             const res = await fetch(url, {
                 method: 'PUT',
                 keepalive: true,
-                headers: { 'Content-Type': 'application/json' },
+                headers: buildCloudHeaders(url, { 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                     updatedAt: new Date().toISOString(),
                     trips: payload.trips,
@@ -199,7 +210,7 @@ export async function pullTripsFromCloud(cfg: FirebaseConfig = loadCloudDbConfig
     return enqueueSync(async () => {
         try {
             const url = normalizeCloudEndpoint(cfg.databaseUrl);
-            const res = await fetch(url, { method: 'GET' });
+            const res = await fetch(url, { method: 'GET', headers: buildCloudHeaders(url) });
             if (!res.ok) return null;
             const data = await res.json() as unknown;
             saveCloudDbConfig({ lastSyncedAt: new Date().toISOString() });

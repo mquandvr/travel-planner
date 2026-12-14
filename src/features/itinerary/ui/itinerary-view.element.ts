@@ -2011,7 +2011,10 @@ export class ItineraryViewElement extends CoreElement {
             lang: currentLang()
         };
 
-        if (routeChanged || searchFiltersChanged) {
+        const datesChanged = departInput !== this._plan.request.departDate
+            || returnInput !== this._plan.request.returnDate;
+
+        if (routeChanged || searchFiltersChanged || datesChanged) {
             this.dispatchEvent(new CustomEvent('tp:submit-trip', { bubbles: true, detail: nextRequest }));
             return;
         }

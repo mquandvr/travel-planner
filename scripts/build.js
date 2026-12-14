@@ -23,7 +23,8 @@ async function buildAll() {
         target: 'es2021',
         define: {
             __TP_STATIC_MODE__: 'false',
-            __TP_CLOUD_PROXY_URL__: JSON.stringify(process.env.CLOUD_PROXY_URL || '')
+            __TP_CLOUD_PROXY_URL__: JSON.stringify(process.env.CLOUD_PROXY_URL || ''),
+            __TP_CLOUD_SYNC_KEY__: JSON.stringify(process.env.CLOUD_SYNC_KEY || '')
         },
         plugins: [createPluginDiscoveryPlugin(SRC)]
     });

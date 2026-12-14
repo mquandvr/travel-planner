@@ -10,6 +10,25 @@ function resolveCitySeed(cityName: string, fallbackIata: string): { iata: string
     return { iata: fallbackIata, lat: 16.0544, lng: 108.2222, isIntl: false };
 }
 
+function computeDatePriceFactor(isoDate: string): number {
+    const dt = new Date(`${isoDate}T00:00:00Z`);
+    if (Number.isNaN(dt.getTime())) return 1;
+    const dow = dt.getUTCDay();
+    const month = dt.getUTCMonth() + 1;
+    const day = dt.getUTCDate();
+    const weekendFactor = (dow === 5 || dow === 6 || dow === 0) ? 1.13 : (dow === 2 || dow === 3 ? 0.93 : 1.0);
+    const peakSeason = (month === 1 || month === 2 || month === 6 || month === 7 || month === 12) ? 1.12 : 0.98;
+    const dayWave = 0.96 + ((day * 7 + month * 3) % 11) * 0.012;
+    return Math.round(weekendFactor * peakSeason * dayWave * 100) / 100;
+}
+
+function buildGoogleFlightsDeepLink(origIata: string, destIata: string, dep: string, ret: string, airline: string): string {
+    const q = ret
+        ? `Flights from ${origIata} to ${destIata} on ${dep} through ${ret} ${airline}`
+        : `Flights from ${origIata} to ${destIata} on ${dep} ${airline}`;
+    return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&curr=VND`;
+}
+
 export function createServerlessTripPlan(req: TripRequest, lang: LangCode): TripPlan {
     const isEn = lang === 'en';
     const days = Math.max(1, Math.min(14, Math.round(req.days || 4)));
@@ -26,14 +45,22 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
     const directLabel = isEn ? 'Direct' : 'Bay thẳng';
     const stopLabel = isEn ? '1 stop' : '1 điểm dừng';
 
+    const depDateFactor = computeDatePriceFactor(req.departDate);
+    const retDateFactor = computeDatePriceFactor(req.returnDate || req.departDate);
     const rawSpecs: Array<[string, string, string, string, string, string, string, number, string]> = isIntlRoute
         ? [
             ['Vietnam Airlines', 'VN', 'VN 522', 'Boeing 787', '08:40', '13:15', '3h 35m', 4680000, directLabel],
             ['VietJet Air', 'VJ', 'VJ 3900', 'Airbus A321', '14:15', '19:15', '4h 00m', 3180000, directLabel],
-            ['Cathay / Regional Express', 'CX', 'CX 766', 'Airbus A330', '11:20', '16:10', '3h 50m', 4120000, directLabel],
-            ['Singapore / Partner Air', 'SQ', 'SQ 178', 'Boeing 787', '19:30', '00:15', '3h 45m', 4420000, directLabel],
-            ['Regional Air', 'MU', 'MU 282', 'Airbus A320neo', '23:05', '04:05', '4h 00m', 2890000, directLabel],
-            ['Connecting Carrier', 'CZ', 'CZ 3070', 'Airbus A321neo', '10:50', '16:40', '4h 50m', 3350000, stopLabel]
+            ['Spring Airlines', '9C', '9C 7558', 'Airbus A320', '23:05', '04:05', '4h 00m', 2690000, directLabel],
+            ['China Eastern Airlines', 'MU', 'MU 282', 'Airbus A320neo', '02:00', '07:15', '3h 15m', 4150000, directLabel],
+            ['Juneyao Air', 'HO', 'HO 1328', 'Airbus A321neo', '13:15', '18:20', '4h 05m', 3690000, directLabel],
+            ['Vietnam Airlines', 'VN', 'VN 524', 'Airbus A350', '16:50', '21:35', '3h 45m', 4920000, directLabel],
+            ['Air China', 'CA', 'CA 904', 'Airbus A330', '18:30', '23:35', '4h 05m', 4280000, directLabel],
+            ['VietJet Air', 'VJ', 'VJ 3902', 'Airbus A321neo', '21:25', '02:25', '4h 00m', 2980000, directLabel],
+            ['Cathay Pacific', 'CX', 'CX 766', 'Airbus A330', '11:20', '17:55', '5h 35m', 4850000, stopLabel],
+            ['China Southern Airlines', 'CZ', 'CZ 3070', 'Airbus A321neo', '10:50', '16:40', '4h 50m', 3350000, stopLabel],
+            ['EVA Air', 'BR', 'BR 392', 'Boeing 787', '12:50', '19:40', '5h 50m', 4420000, stopLabel],
+            ['Singapore Airlines', 'SQ', 'SQ 178', 'Boeing 787', '15:55', '23:50', '6h 55m', 5350000, stopLabel]
         ]
         : [
             ['Vietnam Airlines', 'VN', 'VN 118', 'Airbus A321', '08:15', '09:45', '1h 30m', 1530000, directLabel],
@@ -41,7 +68,13 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
             ['Bamboo Airways', 'QH', 'QH 152', 'Airbus A320neo', '13:30', '15:00', '1h 30m', 1270000, directLabel],
             ['Vietravel Airlines', 'VU', 'VU 608', 'Airbus A321', '16:20', '17:50', '1h 30m', 1190000, directLabel],
             ['Vietnam Airlines', 'VN', 'VN 134', 'Airbus A321', '19:45', '21:15', '1h 30m', 1390000, directLabel],
-            ['VietJet Air', 'VJ', 'VJ 620', 'Airbus A320', '06:05', '07:35', '1h 30m', 1030000, directLabel]
+            ['VietJet Air', 'VJ', 'VJ 620', 'Airbus A320', '06:05', '07:35', '1h 30m', 1030000, directLabel],
+            ['Vietnam Airlines', 'VN', 'VN 112', 'Boeing 787', '07:00', '08:30', '1h 30m', 1620000, directLabel],
+            ['Bamboo Airways', 'QH', 'QH 156', 'Airbus A321', '09:20', '10:50', '1h 30m', 1310000, directLabel],
+            ['Pacific Airlines', 'BL', 'BL 6024', 'Airbus A320', '12:25', '13:55', '1h 30m', 1140000, directLabel],
+            ['Vietnam Airlines', 'VN', 'VN 126', 'Airbus A321', '14:40', '16:10', '1h 30m', 1480000, directLabel],
+            ['VietJet Air', 'VJ', 'VJ 648', 'Airbus A321neo', '17:45', '19:15', '1h 30m', 1090000, directLabel],
+            ['Bamboo Airways', 'QH', 'QH 168', 'Airbus A320neo', '20:30', '22:00', '1h 30m', 1240000, directLabel]
         ];
 
     const outSpecs = req.directOnly
@@ -63,10 +96,10 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
         duration: s[6],
         stops: s[8],
         cabin,
-        estimatedPriceVnd: Math.round(s[7] * cabinMult) * guests,
+        estimatedPriceVnd: Math.round((s[7] * cabinMult * depDateFactor) / 10000) * 10000 * guests,
         badge: i === 0 ? (isEn ? 'Best Balance' : 'Cân bằng nhất') : (i === 1 ? (isEn ? 'Best Value' : 'Giá tốt') : ''),
         reason: isEn ? 'Reference schedule with direct Google Flights & Trip.com links.' : 'Lịch bay tham khảo kèm liên kết tra giá trực tiếp Google Flights & Trip.com.',
-        bookingUrl: 'https://www.google.com/travel/flights',
+        bookingUrl: buildGoogleFlightsDeepLink(origSeed.iata, destSeed.iata, req.departDate, req.returnDate, s[0]),
         selected: i === 0
     }));
 
@@ -80,27 +113,32 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
         originAirport: `${dest} (${destSeed.iata})`,
         destinationAirport: `${orig} (${origSeed.iata})`,
         route: `${dest} (${destSeed.iata}) → ${orig} (${origSeed.iata})`,
-        departureTime: ['14:25', '17:50', '20:15', '09:30', '12:10', '16:40'][i % 6],
-        arrivalTime: ['18:10', '21:45', '00:05', '13:20', '16:05', '20:30'][i % 6],
+        departureTime: ['14:25', '17:50', '20:15', '09:30', '12:10', '16:40', '22:15', '08:05', '11:40', '15:20', '18:55', '21:10'][i % 12],
+        arrivalTime: ['18:10', '21:45', '00:05', '13:20', '16:05', '20:30', '02:10', '11:55', '15:30', '19:10', '22:45', '01:05'][i % 12],
         duration: s[6],
         stops: s[8],
         cabin,
-        estimatedPriceVnd: Math.round(s[7] * 0.92 * cabinMult) * guests,
+        estimatedPriceVnd: Math.round((s[7] * 0.94 * cabinMult * retDateFactor) / 10000) * 10000 * guests,
         badge: i === 0 ? (isEn ? 'Best Balance' : 'Cân bằng nhất') : '',
         reason: isEn ? 'Return leg schedule with direct Google Flights & Trip.com links.' : 'Chuyến chiều về kèm liên kết tra giá trực tiếp Google Flights & Trip.com.',
-        bookingUrl: 'https://www.google.com/travel/flights',
+        bookingUrl: buildGoogleFlightsDeepLink(destSeed.iata, origSeed.iata, req.returnDate || req.departDate, '', s[0]),
         selected: i === 0
     }));
 
     const coastalIatas = new Set(['DAD', 'PQC', 'CXR', 'UIH', 'HKT', 'DPS', 'PUS', 'SYD']);
     const isCoastal = coastalIatas.has(destSeed.iata);
 
-    const hotelSpecs: Array<[string, string, 'hotel' | 'resort' | 'apartment', string, number, string, number, number]> = [
-        [`${dest} Central Signature Hotel`, '4★', 'hotel', '9.4 / 10', 1950000, 'assets/hotels/hotel-city-design.webp', 0.004, 0.003],
-        [`${dest} Grand Riverside Hotel`, '5★', 'hotel', '9.5 / 10', 2950000, 'assets/hotels/hotel-river-tower.webp', -0.006, 0.008],
-        [`${dest} Boutique Old Quarter`, '3★', 'hotel', '9.2 / 10', 1280000, 'assets/hotels/hotel-boutique-oldtown.webp', 0.009, -0.005],
-        [`${dest} Panorama Resort & Spa`, '5★', 'resort', '9.6 / 10', 3650000, 'assets/hotels/hotel-beach-infinity.webp', -0.011, 0.012],
-        [`${dest} Skyline Serviced Apartment`, '4★', 'apartment', '9.3 / 10', 1680000, 'assets/hotels/hotel-family-suite.webp', 0.007, 0.009]
+    const hotelSpecs: Array<[string, string, 'hotel' | 'resort' | 'apartment', string, number, string, number, number, string]> = [
+        [`${dest} Central Signature Hotel`, '4★', 'hotel', '9.4 / 10', 1950000, 'assets/hotels/hotel-city-design.webp', 0.004, 0.003, `18 Central Avenue, ${dest}`],
+        [`${dest} Grand Riverside Hotel`, '5★', 'hotel', '9.5 / 10', 2950000, 'assets/hotels/hotel-river-tower.webp', -0.006, 0.008, `88 Riverside Blvd, ${dest}`],
+        [`${dest} Boutique Old Quarter`, '3★', 'hotel', '9.2 / 10', 1280000, 'assets/hotels/hotel-boutique-oldtown.webp', 0.009, -0.005, `42 Heritage Street, ${dest}`],
+        [`${dest} Panorama Resort & Spa`, '5★', 'resort', '9.6 / 10', 3650000, 'assets/hotels/hotel-beach-infinity.webp', -0.011, 0.012, `105 Panorama Road, ${dest}`],
+        [`${dest} Skyline Serviced Apartment`, '4★', 'apartment', '9.3 / 10', 1680000, 'assets/hotels/hotel-family-suite.webp', 0.007, 0.009, `62 Skyline Tower, ${dest}`],
+        [`${dest} Metropolo Heritage Hotel`, '4★', 'hotel', '9.4 / 10', 2180000, 'assets/hotels/hotel-lobby-lounge.webp', 0.002, -0.008, `120 East Boulevard, ${dest}`],
+        [`${dest} Garden Residence Suites`, '4★', 'apartment', '9.1 / 10', 1540000, 'assets/hotels/hotel-luxury-bath.webp', -0.008, -0.006, `75 Park Lane, ${dest}`],
+        [`${dest} Urban Comfort Inn`, '3★', 'hotel', '8.9 / 10', 1120000, 'assets/hotels/hotel-breakfast-buffet.webp', 0.012, 0.004, `29 Metro Road, ${dest}`],
+        [`${dest} Horizon Executive Hotel`, '5★', 'hotel', '9.6 / 10', 3280000, 'assets/hotels/hotel-rooftop-bar.webp', -0.004, 0.014, `210 Financial Street, ${dest}`],
+        [`${dest} Oasis Villa & Retreat`, '4★', 'resort', '9.3 / 10', 2490000, 'assets/hotels/hotel-resort-villa.webp', 0.014, -0.011, `55 Bayview Road, ${dest}`]
     ];
 
     const reqStar = String(req.hotelStars || 'all').replace(/★/g, '').trim();
@@ -120,42 +158,45 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
     });
     const activeHotelSpecs = filteredHotels.length > 0 ? filteredHotels : hotelSpecs;
 
-    const hotels: HotelOption[] = activeHotelSpecs.map((h, i) => ({
-        id: `ht-gh-${i + 1}`,
-        name: h[0],
-        stars: h[1],
-        area: isEn ? `${dest} Center` : `Trung tâm ${dest}`,
-        address: `${dest}`,
-        distanceNote: isEn ? 'Central transit access' : 'Trung tâm, thuận tiện di chuyển',
-        rating: h[3],
-        ratingLabel: isEn ? 'Superb' : 'Xuất sắc',
-        reviewCountLabel: isEn ? 'Reviews from Trip.com / Google' : 'Đánh giá từ Trip.com / Google',
-        imageUrl: h[5],
-        images: [h[5], 'assets/hotels/hotel-lobby-lounge.webp', 'assets/hotels/hotel-luxury-bath.webp'],
-        propertyType: h[2],
-        roomType: isEn ? 'Superior King / Twin' : 'Phòng Superior King / Twin',
-        checkInTime: '14:00',
-        checkOutTime: '12:00',
-        freeCancellation: true,
-        breakfastIncluded: i !== 2,
-        hasPool: i === 1 || i === 3,
-        nearBeach: isCoastal,
-        hasBidet: true,
-        estimatedNightlyVnd: h[4],
-        totalEstimatedVnd: h[4] * nights * rooms,
-        highlights: [isEn ? 'Central location' : 'Vị trí trung tâm'],
-        amenities: isEn
-            ? ['Free Wi-Fi', 'Room slippers', 'Toothbrush kit', 'Hair dryer', 'Kettle', 'AC']
-            : ['Wi-Fi miễn phí', 'Dép đi trong phòng', 'Bàn chải & đồ vệ sinh', 'Máy sấy tóc', 'Ấm đun nước', 'Điều hòa'],
-        ratingsBreakdown: { location: 9.5, cleanliness: 9.4, service: 9.3, facilities: 9.2 },
-        reviews: [{ author: 'Trip.com / Google', travelerType: isEn ? 'Verified Guest' : 'Khách lưu trú', score: '9.4', date: '2026-12', comment: isEn ? 'Clean rooms and very convenient central location.' : 'Phòng sạch đẹp, vị trí trung tâm rất tiện di chuyển.' }],
-        badge: i === 0 ? (isEn ? 'Top Pick' : 'Đề xuất hàng đầu') : '',
-        reason: isEn ? 'Well-located stay with high guest satisfaction and easy transit access.' : 'Vị trí trung tâm thuận tiện, điểm đánh giá khách lưu trú cao.',
-        bookingUrl: 'https://www.google.com/travel/hotels',
-        lat: Number((destSeed.lat + h[6]).toFixed(5)),
-        lng: Number((destSeed.lng + h[7]).toFixed(5)),
-        selected: i === 0
-    }));
+    const hotels: HotelOption[] = activeHotelSpecs.map((h, i) => {
+        const nightly = Math.round((h[4] * depDateFactor) / 10000) * 10000;
+        return {
+            id: `ht-gh-${i + 1}`,
+            name: h[0],
+            stars: h[1],
+            area: isEn ? `${dest} Center` : `Trung tâm ${dest}`,
+            address: h[8],
+            distanceNote: isEn ? 'Central transit access' : 'Trung tâm, thuận tiện di chuyển',
+            rating: h[3],
+            ratingLabel: isEn ? 'Superb' : 'Xuất sắc',
+            reviewCountLabel: isEn ? 'Reviews from Trip.com / Google' : 'Đánh giá từ Trip.com / Google',
+            imageUrl: h[5],
+            images: [h[5], 'assets/hotels/hotel-lobby-lounge.webp', 'assets/hotels/hotel-luxury-bath.webp'],
+            propertyType: h[2],
+            roomType: isEn ? 'Superior King / Twin' : 'Phòng Superior King / Twin',
+            checkInTime: '14:00',
+            checkOutTime: '12:00',
+            freeCancellation: true,
+            breakfastIncluded: i !== 2,
+            hasPool: i === 1 || i === 3,
+            nearBeach: isCoastal,
+            hasBidet: true,
+            estimatedNightlyVnd: nightly,
+            totalEstimatedVnd: nightly * nights * rooms,
+            highlights: [isEn ? 'Central location' : 'Vị trí trung tâm'],
+            amenities: isEn
+                ? ['Free Wi-Fi', 'Room slippers', 'Toothbrush kit', 'Hair dryer', 'Kettle', 'AC']
+                : ['Wi-Fi miễn phí', 'Dép đi trong phòng', 'Bàn chải & đồ vệ sinh', 'Máy sấy tóc', 'Ấm đun nước', 'Điều hòa'],
+            ratingsBreakdown: { location: 9.5, cleanliness: 9.4, service: 9.3, facilities: 9.2 },
+            reviews: [{ author: 'Trip.com / Google', travelerType: isEn ? 'Verified Guest' : 'Khách lưu trú', score: '9.4', date: '2026-12', comment: isEn ? 'Clean rooms and very convenient central location.' : 'Phòng sạch đẹp, vị trí trung tâm rất tiện di chuyển.' }],
+            badge: i === 0 ? (isEn ? 'Top Pick' : 'Đề xuất hàng đầu') : '',
+            reason: isEn ? 'Well-located stay with high guest satisfaction and easy transit access.' : 'Vị trí trung tâm thuận tiện, điểm đánh giá khách lưu trú cao.',
+            bookingUrl: 'https://www.google.com/travel/hotels',
+            lat: Number((destSeed.lat + h[6]).toFixed(5)),
+            lng: Number((destSeed.lng + h[7]).toFixed(5)),
+            selected: i === 0
+        };
+    });
 
     const places: TripPlace[] = [
         {

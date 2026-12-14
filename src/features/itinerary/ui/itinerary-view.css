@@ -590,27 +590,73 @@ html body[data-color-scheme="dark"] .tp-price-mode-btn.is-active {
 }
 
 @media (max-width: 920px) {
-    .tp-inline-trip-bar[hidden] {
-    display: none !important;
-}
-
-.tp-trip-sticky-bar {
+    .tp-trip-sticky-bar {
         position: sticky;
         top: 0;
         z-index: 950;
         border-radius: 0 0 var(--radius-md) var(--radius-md);
-        margin: -10px -12px 10px;
+        margin: -10px -12px 8px;
         padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
         border-left: none;
         border-right: none;
         border-top: none;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
     }
+    .tp-trip-summary-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
     .tp-trip-summary-text h2 {
-        font-size: 0.94rem;
+        font-size: 0.92rem;
     }
     .tp-trip-summary-meta {
+        font-size: 0.72rem;
+        gap: 4px;
+    }
+    .tp-trip-summary-right {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+    }
+    .tp-trip-sticky-bar .tp-hero-budget-pill {
+        font-size: 0.76rem;
+        padding: 3px 8px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .tp-trip-sticky-bar .tp-price-mode-toggle {
+        flex: 0 0 auto;
+        width: auto;
+        margin-left: auto;
+    }
+    .tp-trip-sticky-bar .tp-price-mode-btn {
+        min-height: 26px;
+        height: 26px;
+        padding: 0 9px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+    }
+    .tp-trip-sticky-bar .tp-btn-edit-trip {
+        min-height: 30px;
+        height: 30px;
+        padding: 0 10px;
         font-size: 0.74rem;
+        flex-shrink: 0;
+    }
+    .tp-hero-card.is-compact {
+        padding: 8px 10px;
+        margin-bottom: 8px;
+    }
+    .tp-hero-actions.is-compact {
+        gap: 6px;
+    }
+    .tp-hero-actions.is-compact .btn {
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 0.78rem;
     }
 }
 

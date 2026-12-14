@@ -127,6 +127,29 @@ async function getGoogleAccessToken(serviceAccountJson) {
     return cachedToken.value;
 }
 
+function timingSafeEqualStr(a, b) {
+    const enc = new TextEncoder();
+    const ba = enc.encode(String(a || ''));
+    const bb = enc.encode(String(b || ''));
+    const len = Math.max(ba.length, bb.length);
+    let diff = ba.length ^ bb.length;
+    for (let i = 0; i < len; i++) {
+        diff |= (ba[i] || 0) ^ (bb[i] || 0);
+    }
+    return diff === 0;
+}
+
+function isValidPutPayload(parsed) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    if (!Array.isArray(parsed.trips)) return false;
+    if (parsed.tombstones !== undefined) {
+        if (!parsed.tombstones || typeof parsed.tombstones !== 'object' || Array.isArray(parsed.tombstones)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function buildFirebaseUrl(dbUrl) {
     const clean = String(dbUrl || '').trim().replace(/\/+$/, '');
     if (!clean) return '';
@@ -155,7 +178,7 @@ export default {
 
         if (env.SYNC_API_KEY) {
             const provided = request.headers.get('X-Sync-Key') || '';
-            if (provided !== env.SYNC_API_KEY) {
+            if (!timingSafeEqualStr(provided, env.SYNC_API_KEY)) {
                 return jsonResponse({ error: 'Unauthorized' }, 401, cors);
             }
         }
@@ -183,6 +206,9 @@ export default {
                 method: 'GET',
                 headers: upstreamHeaders
             });
+            if (upstream.status === 401) {
+                cachedToken = { value: '', expiresAt: 0 };
+            }
             const text = await upstream.text();
             return new Response(text || 'null', {
                 status: upstream.status,
@@ -196,19 +222,26 @@ export default {
 
         if (request.method === 'PUT') {
             const rawBody = await request.text();
-            if (rawBody.length > 2 * 1024 * 1024) {
+            if (new TextEncoder().encode(rawBody).length > 2 * 1024 * 1024) {
                 return jsonResponse({ error: 'Payload too large' }, 413, cors);
             }
+            let parsedBody;
             try {
-                JSON.parse(rawBody);
+                parsedBody = JSON.parse(rawBody);
             } catch {
                 return jsonResponse({ error: 'Invalid JSON body' }, 400, cors);
+            }
+            if (!isValidPutPayload(parsedBody)) {
+                return jsonResponse({ error: 'Invalid payload schema: expected { trips: [] }' }, 400, cors);
             }
             const upstream = await fetch(targetUrl, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...upstreamHeaders },
                 body: rawBody
             });
+            if (upstream.status === 401) {
+                cachedToken = { value: '', expiresAt: 0 };
+            }
             const text = await upstream.text();
             return new Response(text || '{}', {
                 status: upstream.status,

@@ -157,6 +157,8 @@ export class TripMapElement extends CoreElement {
     }
 
     private renderView(): void {
+        this._dragging = false;
+        this._dragMoved = false;
         this.innerHTML = this.buildMarkup();
         this.bindEvents();
     }
@@ -358,42 +360,59 @@ export class TripMapElement extends CoreElement {
         });
 
         const stage = this.querySelector<HTMLElement>('.tp-map-stage');
+        const panLayers = (): HTMLElement[] => Array.from(
+            this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')
+        );
+        let dragDx = 0;
+        let dragDy = 0;
         stage?.addEventListener('pointerdown', e => {
             if ((e.target as HTMLElement).closest('button, .tp-map-popup')) return;
             this._dragging = true;
             this._dragMoved = false;
             this._dragStartX = e.clientX;
             this._dragStartY = e.clientY;
+            dragDx = 0;
+            dragDy = 0;
             stage.setPointerCapture(e.pointerId);
         });
         stage?.addEventListener('pointermove', e => {
             if (!this._dragging) return;
             const dx = e.clientX - this._dragStartX;
             const dy = e.clientY - this._dragStartY;
-            if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+            if (!this._dragMoved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
             this._dragMoved = true;
-            this._dragStartX = e.clientX;
-            this._dragStartY = e.clientY;
-            const scale = TILE_SIZE * Math.pow(2, Math.round(this._zoom));
-            const lngPerPx = 360 / scale;
-            const latPerPx = (360 / scale) * Math.cos((this._centerLat * Math.PI) / 180);
-            this._centerLng -= dx * lngPerPx;
-            this._centerLat = Math.max(-80, Math.min(80, this._centerLat + dy * latPerPx));
-            this.renderView();
+            dragDx = dx;
+            dragDy = dy;
+            for (const layer of panLayers()) {
+                layer.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+            }
         });
-        stage?.addEventListener('pointerup', e => {
+        const commitPan = (e: PointerEvent, allowPopupClose: boolean) => {
             const wasDragging = this._dragging;
             const hadMoved = this._dragMoved;
             this._dragging = false;
             this._dragMoved = false;
-            if (wasDragging && !hadMoved && this._data.focusedPlaceId) {
+            if (wasDragging && hadMoved) {
+                const scale = TILE_SIZE * Math.pow(2, Math.round(this._zoom));
+                const lngPerPx = 360 / scale;
+                const latPerPx = (360 / scale) * Math.cos((this._centerLat * Math.PI) / 180);
+                this._centerLng -= dragDx * lngPerPx;
+                this._centerLat = Math.max(-80, Math.min(80, this._centerLat + dragDy * latPerPx));
+                dragDx = 0;
+                dragDy = 0;
+                this.renderView();
+                return;
+            }
+            if (allowPopupClose && wasDragging && !hadMoved && this._data.focusedPlaceId) {
                 const target = e.target as HTMLElement | null;
                 if (!target?.closest('.tp-map-popup, [data-pin-id], .tp-map-controls')) {
                     this._data.focusedPlaceId = null;
                     this.renderView();
                 }
             }
-        });
+        };
+        stage?.addEventListener('pointerup', e => commitPan(e, true));
+        stage?.addEventListener('pointercancel', e => commitPan(e, false));
         stage?.addEventListener('pointercancel', () => {
             this._dragging = false;
             this._dragMoved = false;

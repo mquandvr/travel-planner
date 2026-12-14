@@ -117,6 +117,8 @@ export class HotelMapElement extends CoreElement {
     }
 
     private renderView(): void {
+        this._dragging = false;
+        this._dragMoved = false;
         this.innerHTML = this.buildMarkup();
         this.bindEvents();
     }
@@ -211,32 +213,52 @@ export class HotelMapElement extends CoreElement {
 
         const stage = this.querySelector<HTMLElement>('.tp-hmap-stage');
         if (!stage) return;
+        const panLayers = (): HTMLElement[] => Array.from(
+            this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-pins')
+        );
+        let dragDx = 0;
+        let dragDy = 0;
         stage.addEventListener('pointerdown', e => {
             if ((e.target as HTMLElement).closest('button')) return;
             this._dragging = true;
             this._dragMoved = false;
             this._dragStartX = e.clientX;
             this._dragStartY = e.clientY;
+            dragDx = 0;
+            dragDy = 0;
             stage.setPointerCapture(e.pointerId);
         });
         stage.addEventListener('pointermove', e => {
             if (!this._dragging) return;
             const dx = e.clientX - this._dragStartX;
             const dy = e.clientY - this._dragStartY;
-            if (Math.abs(dx) + Math.abs(dy) > 4) this._dragMoved = true;
-            this._dragStartX = e.clientX;
-            this._dragStartY = e.clientY;
-            const z = Math.round(this._zoom);
-            const scale = TILE_SIZE * Math.pow(2, z);
-            const world = latLngToWorld(this._centerLat, this._centerLng, z);
-            const nextX = world.x - dx;
-            const nextY = Math.max(0, Math.min(scale, world.y - dy));
-            this._centerLng = (nextX / scale) * 360 - 180;
-            const n = Math.PI - (2 * Math.PI * nextY) / scale;
-            this._centerLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-            this.renderView();
+            if (!this._dragMoved && Math.abs(dx) + Math.abs(dy) <= 4) return;
+            this._dragMoved = true;
+            dragDx = dx;
+            dragDy = dy;
+            for (const layer of panLayers()) {
+                layer.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+            }
         });
-        const endDrag = () => { this._dragging = false; };
+        const endDrag = () => {
+            const wasDragging = this._dragging;
+            const hadMoved = this._dragMoved;
+            this._dragging = false;
+            this._dragMoved = false;
+            if (wasDragging && hadMoved) {
+                const z = Math.round(this._zoom);
+                const scale = TILE_SIZE * Math.pow(2, z);
+                const world = latLngToWorld(this._centerLat, this._centerLng, z);
+                const nextX = world.x - dragDx;
+                const nextY = Math.max(0, Math.min(scale, world.y - dragDy));
+                this._centerLng = (nextX / scale) * 360 - 180;
+                const n = Math.PI - (2 * Math.PI * nextY) / scale;
+                this._centerLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+                dragDx = 0;
+                dragDy = 0;
+                this.renderView();
+            }
+        };
         stage.addEventListener('pointerup', endDrag);
         stage.addEventListener('pointercancel', endDrag);
     }
