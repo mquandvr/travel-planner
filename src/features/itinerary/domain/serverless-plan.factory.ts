@@ -100,7 +100,7 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
         [`${dest} Grand Riverside Hotel`, '5★', 'hotel', '9.5 / 10', 2950000, 'assets/hotels/hotel-river-tower.webp', -0.006, 0.008],
         [`${dest} Boutique Old Quarter`, '3★', 'hotel', '9.2 / 10', 1280000, 'assets/hotels/hotel-boutique-oldtown.webp', 0.009, -0.005],
         [`${dest} Panorama Resort & Spa`, '5★', 'resort', '9.6 / 10', 3650000, 'assets/hotels/hotel-beach-infinity.webp', -0.011, 0.012],
-        [`${dest} Skyline Serviced Apartment`, '4★', 'apartment', '9.3 / 10', 1680000, 'assets/hotels/hotel-balcony-sea.webp', 0.007, 0.009]
+        [`${dest} Skyline Serviced Apartment`, '4★', 'apartment', '9.3 / 10', 1680000, 'assets/hotels/hotel-family-suite.webp', 0.007, 0.009]
     ];
 
     const filteredHotels = hotelSpecs.filter(h => {

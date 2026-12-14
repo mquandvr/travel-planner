@@ -522,6 +522,55 @@ html body[data-color-scheme="dark"] .tp-review-score {
     color: var(--surface-700);
 }
 
+.tp-hotel-review-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 196px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-top: 8px;
+}
+
+.tp-hotel-media-amenities {
+    margin-top: 4px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-50);
+}
+
+.tp-hotel-media-amenity-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.tp-hotel-media-amenity-list li {
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--surface-700);
+    background: var(--card-bg);
+    border: 1px solid var(--surface-200);
+    border-radius: var(--radius-xs);
+    padding: 2px 7px;
+}
+
+html body[data-color-scheme="dark"] .tp-hotel-media-amenities {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+html body[data-color-scheme="dark"] .tp-hotel-media-amenity-list li {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #dbe4ec;
+}
+
 .tp-hotel-aside {
     display: flex;
     flex-direction: column;
