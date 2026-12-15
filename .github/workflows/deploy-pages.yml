@@ -54,8 +54,14 @@ jobs:
       - name: Upload dist-web artifact
         uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages
           path: dist-web
+
+      - name: Wait for artifact metadata
+        run: sleep 10
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages
