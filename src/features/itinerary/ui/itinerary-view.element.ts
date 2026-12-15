@@ -4,10 +4,11 @@ import { exportPlanToMarkdown, formatVnd } from '../domain/itinerary-export';
 import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../domain/google-sheet-export';
 import { serializeSingleTripExport } from '../../trip-history/domain/data-transfer';
 import { fetchTripWeatherApi } from '../infrastructure/weather.api';
+import { ensureVariedTripWeather } from '../domain/weather-sim.helper';
 import { buildItineraryFromRoutes, getPlaceDays, optimizeTripRoutes } from '../domain/route-optimizer';
 import { createCustomHotelOption, createCustomPlace, validateCustomPlace, type CustomPlaceInput } from '../domain/custom-place.helper';
 import { renderAddPlaceDialog } from './add-place-dialog.renderer';
-import { renderBudgetTab, renderDaysTab, renderSourcesTab, renderStayTab, type StaySubTab } from './itinerary-tabs.renderer';
+import { renderBudgetTab, renderDaysTab, renderFlightsStep, renderHotelsStep, renderSourcesTab } from './itinerary-tabs.renderer';
 import {
     type FlightFilterState,
     type FlightLegTab,
@@ -50,18 +51,17 @@ import { hapticTap, runViewTransition } from '../../../services/ux.service';
 import { enhanceCustomSelects } from '../../../components/app-select';
 import { syncGliders } from '../../../core/ui/glider.helper';
 
-type TabKey = 'stay' | 'days' | 'map' | 'budget' | 'sources';
+type TabKey = 'flights' | 'hotels' | 'days' | 'map' | 'budget' | 'sources';
 
 export class ItineraryViewElement extends CoreElement {
     private _plan: TripPlan | null = null;
-    private _activeTab: TabKey = 'stay';
+    private _activeTab: TabKey = 'flights';
     private _activeDay = 0;
     private _mapDay = 0;
     private _activeCategory: PlaceFilter = 'all';
     private _placeSearch = '';
     private _focusedPlaceId: string | null = null;
     private _routes: OptimizedDayRoute[] = [];
-    private _staySubTab: StaySubTab = 'flights';
     private _activeFlightLeg: FlightLegTab = 'outbound';
     private _flightFilter: FlightFilterState = { sort: 'best', stops: 'all', airline: 'all', timeWindow: 'all' };
     private _expandedFlightId: string | null = null;
@@ -82,6 +82,49 @@ export class ItineraryViewElement extends CoreElement {
     private _hotelLazyObserver: IntersectionObserver | null = null;
     private _weatherLoading = false;
     private _editingTripBar = false;
+    private _viewMode: 'workspace' | 'timeline' = 'workspace';
+    private _mobileMapMode = false;
+
+    public hasPlan(): boolean {
+        return Boolean(this._plan);
+    }
+
+    public clearPlan(): void {
+        this._plan = null;
+        this._routes = [];
+        this._focusedPlaceId = null;
+        this._focusedHotelId = null;
+        this._editingTripBar = false;
+        this._mobileMapMode = false;
+        this._activeTab = 'flights';
+        this.renderView(undefined, true);
+    }
+
+    public setViewMode(mode: 'workspace' | 'timeline'): void {
+        const changed = this._viewMode !== mode;
+        this._viewMode = mode;
+        if (mode === 'timeline') {
+            if (this._activeTab !== 'days' && this._activeTab !== 'budget' && this._activeTab !== 'sources') {
+                this._activeTab = 'days';
+            }
+            this._editingTripBar = false;
+            this._mobileMapMode = false;
+        } else if (this._activeTab === 'days') {
+            this._activeTab = 'flights';
+        }
+        if (changed || !this._plan) {
+            this.renderView(undefined, true);
+        }
+    }
+
+    public openTripEditor(): void {
+        this._viewMode = 'workspace';
+        if (this._activeTab === 'days') this._activeTab = 'flights';
+        this._editingTripBar = true;
+        if (this._plan) {
+            this.renderView('#tp-inline-origin');
+        }
+    }
 
     public syncSavedPlanMeta(plan: TripPlan): void {
         if (!this._plan) return;
@@ -94,12 +137,24 @@ export class ItineraryViewElement extends CoreElement {
     }
 
     public setPlan(plan: TripPlan): void {
-        this._plan = this.ensureReturnAirportPlace(plan);
-        this._activeTab = plan.mode === 'manual' ? 'map' : 'stay';
+        const origCity = findCityEntry(plan.request.origin || '');
+        const destCity = findCityEntry(plan.request.destination || '');
+        const wxCheck = ensureVariedTripWeather(
+            plan.weather,
+            plan.request.origin || '',
+            plan.request.destination || '',
+            plan.request.departDate || '',
+            plan.request.returnDate || '',
+            destCity?.lat ?? 16.05,
+            origCity?.lat ?? 10.82,
+            currentLang()
+        );
+        const prepared = wxCheck.changed ? { ...plan, weather: wxCheck.weather } : plan;
+        this._plan = this.ensureReturnAirportPlace(prepared);
+        this._activeTab = plan.mode === 'manual' ? 'map' : (this._viewMode === 'timeline' ? 'days' : 'flights');
         this._activeDay = 0;
         this._mapDay = 0;
         this._activeCategory = 'all';
-        this._staySubTab = 'flights';
         this._activeFlightLeg = 'outbound';
         this._flightFilter = {
             sort: 'best',
@@ -228,8 +283,20 @@ export class ItineraryViewElement extends CoreElement {
         this._weatherLoading = true;
         if (notify) this.renderView('#btn-refresh-weather');
         try {
-            const weather = await fetchTripWeatherApi(this._plan.request, currentLang());
+            const rawWeather = await fetchTripWeatherApi(this._plan.request, currentLang());
             if (!this._plan || this._plan.id !== targetId) return;
+            const origCity = findCityEntry(this._plan.request.origin || '');
+            const destCity = findCityEntry(this._plan.request.destination || '');
+            const { weather } = ensureVariedTripWeather(
+                rawWeather,
+                this._plan.request.origin || '',
+                this._plan.request.destination || '',
+                this._plan.request.departDate || '',
+                this._plan.request.returnDate || '',
+                destCity?.lat ?? 16.05,
+                origCity?.lat ?? 10.82,
+                currentLang()
+            );
             this._weatherLoading = false;
             this.persistPlan({ ...this._plan, weather });
             this.renderView(notify ? '#btn-refresh-weather' : undefined);
@@ -307,7 +374,7 @@ export class ItineraryViewElement extends CoreElement {
         });
     }
 
-    private renderView(focusSelector?: string): void {
+    private renderView(focusSelector?: string, skipScrollRestore = false): void {
         const applyDom = () => {
             const prevWinX = window.scrollX;
             const prevWinY = window.scrollY;
@@ -355,10 +422,12 @@ export class ItineraryViewElement extends CoreElement {
             } else if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
             }
-            window.scrollTo(prevWinX, prevWinY);
-            requestAnimationFrame(() => {
+            if (!skipScrollRestore) {
                 window.scrollTo(prevWinX, prevWinY);
-            });
+                requestAnimationFrame(() => {
+                    window.scrollTo(prevWinX, prevWinY);
+                });
+            }
         };
         if (focusSelector?.startsWith('#tp-tab-') || focusSelector === '[data-tab]') {
             runViewTransition(applyDom);
@@ -368,7 +437,7 @@ export class ItineraryViewElement extends CoreElement {
     }
 
     private syncHotelMapElement(): void {
-        if (!this._plan || this._activeTab !== 'stay' || this._staySubTab !== 'hotels' || !this._showHotelMap) return;
+        if (!this._plan || this._activeTab !== 'hotels' || !this._showHotelMap) return;
         const mapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
         if (!mapEl) return;
         const visible = filterAndSortHotels(this._plan.hotels, this._hotelFilter);
@@ -402,46 +471,81 @@ export class ItineraryViewElement extends CoreElement {
 
     private buildMarkup(): string {
         const plan = this._plan;
-        if (!plan) return '';
+        if (!plan) {
+            return `
+            <section class="tp-result-shell tp-empty-timeline-shell">
+                <div class="tp-view-back-row">
+                    <button type="button" class="btn btn-sm tp-back-home-btn" id="btn-back-home">${escapeHtml(t('res.btnBackHome'))}</button>
+                </div>
+                <div class="tp-empty-state">
+                    <h3>${escapeHtml(t('timeline.emptyTitle'))}</h3>
+                    <p class="tp-muted">${escapeHtml(t('timeline.emptyDesc'))}</p>
+                    <div class="tp-empty-actions">
+                        <button type="button" class="btn btn-accent btn-sm" id="btn-empty-go-home">${escapeHtml(t('timeline.btnGoHome'))}</button>
+                        <button type="button" class="btn btn-sm" id="btn-empty-new-trip">${escapeHtml(t('timeline.btnStartNew'))}</button>
+                    </div>
+                </div>
+            </section>`;
+        }
 
         const totalGuests = plan.request.adults + plan.request.children;
-        const tabs: Array<{ key: TabKey; label: string }> = [
-            { key: 'stay', label: t('res.tabStay') },
-            { key: 'map', label: t('res.tabMap') },
-            { key: 'days', label: t('res.tabDays') },
+        const isTimelineView = this._viewMode === 'timeline';
+        const effectiveTab: TabKey = isTimelineView
+            ? (this._activeTab === 'budget' || this._activeTab === 'sources' ? this._activeTab : 'days')
+            : (this._activeTab === 'days' ? 'flights' : this._activeTab);
+        const workspaceSteps: Array<{ key: TabKey; label: string }> = [
+            { key: 'flights', label: t('res.tabFlights') },
+            { key: 'hotels', label: t('res.tabHotels') },
+            { key: 'map', label: t('res.tabMap') }
+        ];
+        const utilityTabs: Array<{ key: TabKey; label: string }> = [
             { key: 'budget', label: t('res.tabBudget') },
             { key: 'sources', label: t('res.tabSources') }
         ];
+        const timelinePrimaryTabs: Array<{ key: TabKey; label: string }> = [
+            { key: 'days', label: t('res.tabDays') }
+        ];
 
-        const panelHtml = this._activeTab === 'days'
+        const stayOpts = {
+            flightFilter: this._flightFilter,
+            expandedFlightId: this._expandedFlightId,
+            flightPage: this._flightPage,
+            flightsLoading: this._flightsLoading,
+            hotelFilter: this._hotelFilter,
+            activePhotoByHotel: this._activePhotoByHotel,
+            hotelPage: this._hotelPage,
+            hotelsLoading: this._hotelsLoading,
+            focusedHotelId: this._focusedHotelId,
+            showHotelMap: this._showHotelMap,
+            priceMode: this._priceMode,
+            activeFlightLeg: this._activeFlightLeg
+        };
+
+        const panelHtml = effectiveTab === 'days'
             ? renderDaysTab(plan, this._activeDay, this._weatherLoading)
-            : this._activeTab === 'map'
+            : effectiveTab === 'map'
                 ? renderMapPlannerTab(plan, this.getPlaces(), this._routes, this._mapDay, this._activeCategory, this._focusedPlaceId, this._placeSearch)
-                : this._activeTab === 'stay'
-                    ? renderStayTab(plan, {
-                        subTab: this._staySubTab,
-                        flightFilter: this._flightFilter,
-                        expandedFlightId: this._expandedFlightId,
-                        flightPage: this._flightPage,
-                        flightsLoading: this._flightsLoading,
-                        hotelFilter: this._hotelFilter,
-                        activePhotoByHotel: this._activePhotoByHotel,
-                        hotelPage: this._hotelPage,
-                        hotelsLoading: this._hotelsLoading,
-                        focusedHotelId: this._focusedHotelId,
-                        showHotelMap: this._showHotelMap,
-                        priceMode: this._priceMode,
-                        activeFlightLeg: this._activeFlightLeg
-                    })
-                    : this._activeTab === 'budget'
-                        ? renderBudgetTab(plan, this._priceMode)
-                        : renderSourcesTab(plan);
+                : effectiveTab === 'flights'
+                    ? renderFlightsStep(plan, stayOpts)
+                    : effectiveTab === 'hotels'
+                        ? renderHotelsStep(plan, stayOpts)
+                        : effectiveTab === 'budget'
+                            ? renderBudgetTab(plan, this._priceMode)
+                            : renderSourcesTab(plan);
 
         const shownBudgetVnd = this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
         const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
+        const showMobileMapFab = !isTimelineView && (
+            effectiveTab === 'map'
+            || (effectiveTab === 'hotels' && this._showHotelMap)
+        );
+        const leftTabs = isTimelineView ? timelinePrimaryTabs : workspaceSteps;
 
         return `
-        <section class="tp-result-shell" aria-labelledby="tp-res-headline">
+        <section class="tp-result-shell${isTimelineView ? ' is-timeline-view' : ''}" aria-labelledby="tp-res-headline">
+            <div class="tp-view-back-row">
+                <button type="button" class="btn btn-sm tp-back-home-btn" id="btn-back-home">${escapeHtml(t('res.btnBackHome'))}</button>
+            </div>
             <div class="tp-trip-sticky-bar${this._editingTripBar ? ' is-editing' : ''}">
                 <div class="tp-trip-summary-row">
                     <div class="tp-trip-summary-text">
@@ -463,21 +567,11 @@ export class ItineraryViewElement extends CoreElement {
                         <button type="button" class="btn btn-sm tp-btn-edit-trip${this._editingTripBar ? ' is-open' : ''}" id="btn-toggle-trip-edit" aria-expanded="${this._editingTripBar ? 'true' : 'false'}">
                             ${escapeHtml(t(this._editingTripBar ? 'res.btnCloseEdit' : 'res.btnEditTrip'))}
                         </button>
-                    </div>
-                </div>
-            </div>
-
-            <header class="tp-hero-card is-compact">
-                <div class="tp-hero-bar-top">
-                    <div class="tp-hero-actions is-compact">
-                        <button type="button" class="btn btn-sm btn-accent" id="btn-res-save">${escapeHtml(t('res.btnSave'))}</button>
-                        <button type="button" class="btn btn-sm" id="btn-res-gsheet">${escapeHtml(t('io.btnExportSheet'))}</button>
-                        <button type="button" class="btn btn-sm tp-desktop-only-act" id="btn-res-md" data-res-action="md">${escapeHtml(t('res.btnCopyMd'))}</button>
-                        <button type="button" class="btn btn-sm tp-desktop-only-act" id="btn-res-json" data-res-action="json">${escapeHtml(t('io.btnExportJson'))}</button>
-                        <button type="button" class="btn btn-sm tp-desktop-only-act" id="btn-res-print" data-res-action="print">${escapeHtml(t('res.btnPrint'))}</button>
-                        <details class="tp-more-menu tp-mobile-more-menu">
-                            <summary class="btn btn-sm">${escapeHtml(t('res.moreActions'))}</summary>
+                        <button type="button" class="btn btn-sm btn-accent tp-bar-save-btn" id="btn-res-save">${escapeHtml(t('res.btnSave'))}</button>
+                        <details class="tp-more-menu tp-export-dropdown">
+                            <summary class="btn btn-sm">${escapeHtml(t('res.btnExportMenu'))}</summary>
                             <div class="tp-more-menu-pop">
+                                <button type="button" class="btn btn-sm" id="btn-res-gsheet">${escapeHtml(t('io.btnExportSheet'))}</button>
                                 <button type="button" class="btn btn-sm" data-res-action="md">${escapeHtml(t('res.btnCopyMd'))}</button>
                                 <button type="button" class="btn btn-sm" data-res-action="json">${escapeHtml(t('io.btnExportJson'))}</button>
                                 <button type="button" class="btn btn-sm" data-res-action="print">${escapeHtml(t('res.btnPrint'))}</button>
@@ -485,8 +579,10 @@ export class ItineraryViewElement extends CoreElement {
                         </details>
                     </div>
                 </div>
+            </div>
 
-                <form class="tp-inline-trip-bar" id="tp-inline-trip-form" novalidate${this._editingTripBar ? '' : ' hidden'}>
+            <header class="tp-hero-card is-compact"${this._editingTripBar ? '' : ' hidden'}>
+                <form class="tp-inline-trip-bar" id="tp-inline-trip-form" novalidate>
                     ${renderCityCombobox({
                         id: 'tp-inline-origin',
                         label: t('form.origin'),
@@ -596,10 +692,10 @@ export class ItineraryViewElement extends CoreElement {
 
             <div class="tp-tabs" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
                 <div class="tp-tabs-group">
-                    ${tabs.slice(0, 3).map(tab => `
+                    ${leftTabs.map(tab => `
                         <button type="button" role="tab" id="tp-tab-${tab.key}"
-                            class="tp-tab${this._activeTab === tab.key ? ' is-active' : ''}"
-                            aria-selected="${this._activeTab === tab.key ? 'true' : 'false'}"
+                            class="tp-tab${effectiveTab === tab.key ? ' is-active' : ''}"
+                            aria-selected="${effectiveTab === tab.key ? 'true' : 'false'}"
                             aria-controls="tp-tabpanel"
                             data-tab="${tab.key}">
                             ${escapeHtml(tab.label)}
@@ -608,10 +704,10 @@ export class ItineraryViewElement extends CoreElement {
                 </div>
                 <span class="tp-tabs-divider" aria-hidden="true"></span>
                 <div class="tp-tabs-tools">
-                    ${tabs.slice(3).map(tab => `
+                    ${utilityTabs.map(tab => `
                         <button type="button" role="tab" id="tp-tab-${tab.key}"
-                            class="tp-tab is-tool${this._activeTab === tab.key ? ' is-active' : ''}"
-                            aria-selected="${this._activeTab === tab.key ? 'true' : 'false'}"
+                            class="tp-tab is-tool${effectiveTab === tab.key ? ' is-active' : ''}"
+                            aria-selected="${effectiveTab === tab.key ? 'true' : 'false'}"
                             aria-controls="tp-tabpanel"
                             data-tab="${tab.key}">
                             ${escapeHtml(tab.label)}
@@ -620,9 +716,13 @@ export class ItineraryViewElement extends CoreElement {
                 </div>
             </div>
 
-            <div class="tp-tab-panel" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${this._activeTab}">
+            <div class="tp-tab-panel${this._mobileMapMode && showMobileMapFab ? ' is-mobile-map-mode' : ''}" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${effectiveTab}">
                 ${panelHtml}
             </div>
+            ${showMobileMapFab ? `
+                <button type="button" class="tp-mobile-map-fab" id="btn-mobile-map-fab" aria-pressed="${this._mobileMapMode ? 'true' : 'false'}">
+                    ${escapeHtml(t(this._mobileMapMode ? 'mob.fabList' : 'mob.fabMap'))}
+                </button>` : ''}
             ${renderHotelGalleryDialog(
                 this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null,
                 this._galleryIdx
@@ -643,11 +743,32 @@ export class ItineraryViewElement extends CoreElement {
     }
 
     private bindEvents(): void {
+        this.querySelector('#btn-back-home')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
+        });
+        this.querySelector('#btn-empty-go-home')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
+        });
+        this.querySelector('#btn-empty-new-trip')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true }));
+        });
         if (!this._plan) return;
 
         this.querySelector('#btn-toggle-trip-edit')?.addEventListener('click', () => {
             this._editingTripBar = !this._editingTripBar;
             this.renderView('#btn-toggle-trip-edit');
+        });
+
+        this.querySelector('#btn-mobile-map-fab')?.addEventListener('click', () => {
+            hapticTap(8);
+            this._mobileMapMode = !this._mobileMapMode;
+            this.renderView('#btn-mobile-map-fab');
+            if (this._mobileMapMode) {
+                requestAnimationFrame(() => {
+                    this.syncHotelMapElement();
+                    this.syncMapElement();
+                });
+            }
         });
 
         this.querySelector('#tp-inline-trip-form')?.addEventListener('submit', e => {
@@ -800,15 +921,6 @@ export class ItineraryViewElement extends CoreElement {
                 });
             });
         }
-
-        this.querySelectorAll<HTMLButtonElement>('[data-stay-sub]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const sub = btn.dataset.staySub as StaySubTab | undefined;
-                if (!sub || sub === this._staySubTab) return;
-                this._staySubTab = sub;
-                this.renderView(`[data-stay-sub="${sub}"]`);
-            });
-        });
 
         this.querySelector('#btn-reload-flights')?.addEventListener('click', () => {
             void this.reloadFlights();
@@ -1000,7 +1112,7 @@ export class ItineraryViewElement extends CoreElement {
 
         this.querySelector('#btn-hotel-reset-filter')?.addEventListener('click', () => {
             this._hotelFilter = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
-            this.renderView('#tp-tab-stay');
+            this.renderView('#tp-tab-hotels');
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-next-tab]').forEach(btn => {
@@ -1008,7 +1120,8 @@ export class ItineraryViewElement extends CoreElement {
                 const next = btn.dataset.nextTab as TabKey | undefined;
                 if (!next) return;
                 this._activeTab = next;
-                this.renderView(`#tp-tab-${next}`);
+                this.renderView(`#tp-tab-${next}`, true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             });
         });
 
@@ -1140,9 +1253,11 @@ export class ItineraryViewElement extends CoreElement {
             btn.addEventListener('click', () => {
                 const placeId = btn.dataset.jumpMapId || null;
                 const day = Number(btn.dataset.jumpMapDay || 0);
+                this._viewMode = 'workspace';
                 this._activeTab = 'map';
                 this._mapDay = day;
                 this._focusedPlaceId = placeId;
+                this.dispatchEvent(new CustomEvent('tp:open-planner-view', { bubbles: true }));
                 this.renderView('#tp-tab-map');
             });
         });
@@ -1311,9 +1426,12 @@ export class ItineraryViewElement extends CoreElement {
         this.querySelector('#btn-map-apply')?.addEventListener('click', () => {
             if (!this._plan) return;
             this.syncPlacesAndItinerary(this.getPlaces());
-            this._activeTab = 'days';
             this._activeDay = this._mapDay;
-            this.renderView('#tp-tab-days');
+            this._viewMode = 'timeline';
+            this._activeTab = 'days';
+            this._mobileMapMode = false;
+            this.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true }));
+            this.renderView();
             showToast(t('toast.routeApplied'), 'success');
         });
 
@@ -1352,9 +1470,14 @@ export class ItineraryViewElement extends CoreElement {
             this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
         });
 
+        const closeExportMenu = () => {
+            this.querySelectorAll<HTMLDetailsElement>('.tp-export-dropdown').forEach(d => { d.open = false; });
+        };
+
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="md"]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 if (!this._plan) return;
+                closeExportMenu();
                 try {
                     await navigator.clipboard.writeText(exportPlanToMarkdown(this._plan));
                     showToast(t('toast.copiedMd'), 'success');
@@ -1366,6 +1489,7 @@ export class ItineraryViewElement extends CoreElement {
 
         this.querySelector('#btn-res-gsheet')?.addEventListener('click', () => {
             if (!this._plan) return;
+            closeExportMenu();
             const bytes = buildGoogleSheetXlsx(this._plan, currentLang());
             const blob = new Blob([bytes.buffer as ArrayBuffer], {
                 type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -1385,6 +1509,7 @@ export class ItineraryViewElement extends CoreElement {
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="json"]').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (!this._plan) return;
+                closeExportMenu();
                 const json = serializeSingleTripExport(this._plan);
                 const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
@@ -1399,6 +1524,7 @@ export class ItineraryViewElement extends CoreElement {
 
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="print"]').forEach(btn => {
             btn.addEventListener('click', () => {
+                closeExportMenu();
                 window.print();
             });
         });

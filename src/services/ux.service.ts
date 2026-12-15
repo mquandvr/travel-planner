@@ -1,7 +1,7 @@
 import { ThemeRegistry } from '../core';
 
 export interface IntentState {
-    lastPage: 'planner' | 'history';
+    lastPage: 'home' | 'planner' | 'timeline' | 'history';
     lastTripId?: string;
     lastDestination?: string;
     lastRoute?: string;
@@ -128,7 +128,7 @@ export function initNavigationSync(onRoute: (hash: string) => void): () => void 
             try {
                 const url = new URL(ev.destination?.url || window.location.href);
                 if (url.origin === window.location.origin) {
-                    onRoute(url.hash || '#planner');
+                    onRoute(url.hash || '#home');
                 }
             } catch {
 
@@ -138,7 +138,7 @@ export function initNavigationSync(onRoute: (hash: string) => void): () => void 
         return () => nav.removeEventListener('navigate', onNav);
     }
 
-    const onHash = () => onRoute(window.location.hash || '#planner');
+    const onHash = () => onRoute(window.location.hash || '#home');
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
 }

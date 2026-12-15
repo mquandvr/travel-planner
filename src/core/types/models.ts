@@ -1,6 +1,6 @@
 export type LangCode = 'vi' | 'en';
 export type ToastType = 'success' | 'info' | 'warn' | 'error';
-export type AppPage = 'planner' | 'history';
+export type AppPage = 'home' | 'planner' | 'timeline';
 export type PlannerStep = 'form' | 'pipeline' | 'result';
 
 export interface ThemeManifest {

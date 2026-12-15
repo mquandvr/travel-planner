@@ -46,6 +46,15 @@ export function saveUiPrefs(prefs: UiPrefs, storage: Storage | null = typeof loc
     }
 }
 
+const DEFAULT_THEME_CSS = './themes/default-theme/theme.css';
+
+function normalizeThemeCssPath(rawCss: string): string {
+    const clean = String(rawCss || '').trim().replace(/^https?:\/\/[^/]+/i, '');
+    if (!clean) return DEFAULT_THEME_CSS;
+    if (clean.startsWith('./') || clean.startsWith('../')) return clean;
+    return `./${clean.replace(/^\/+/, '')}`;
+}
+
 export function applyUiPrefsToDom(prefs: UiPrefs): void {
     const manifest = ThemeRegistry.get(prefs.theme) ?? ThemeRegistry.list()[0];
     const resolvedTheme = manifest ? manifest.id : prefs.theme;
@@ -56,7 +65,17 @@ export function applyUiPrefsToDom(prefs: UiPrefs): void {
     document.body.dataset.colorScheme = prefs.colorScheme;
 
     const linkEl = document.getElementById('tp-theme-stylesheet') as HTMLLinkElement | null;
-    if (linkEl && manifest?.css && linkEl.getAttribute('href') !== manifest.css) {
-        linkEl.setAttribute('href', manifest.css);
+    if (linkEl && manifest?.css) {
+        const nextHref = normalizeThemeCssPath(manifest.css);
+        const curHref = (linkEl.getAttribute('href') || '').split('?')[0];
+        linkEl.onerror = () => {
+            if ((linkEl.getAttribute('href') || '').split('?')[0] !== DEFAULT_THEME_CSS) {
+                linkEl.setAttribute('href', DEFAULT_THEME_CSS);
+                document.body.dataset.theme = 'default-theme';
+            }
+        };
+        if (curHref !== nextHref) {
+            linkEl.setAttribute('href', nextHref);
+        }
     }
 }

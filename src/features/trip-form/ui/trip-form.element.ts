@@ -42,6 +42,20 @@ export class TripFormElement extends CoreElement {
         this.renderView();
     }
 
+    public resetForNewTrip(): void {
+        const fresh = createDefaultTripRequest(currentLang());
+        this._state = {
+            ...fresh,
+            destination: '',
+            flightNotes: '',
+            extraNotes: '',
+            notebookNotes: ''
+        };
+        const ym = parseIsoYearMonth(this._state.departDate);
+        this._cal = { open: false, picking: 'depart', viewYear: ym.year, viewMonth: ym.month };
+        this.renderView();
+    }
+
     public refreshLanguage(): void {
         this._state = { ...this.readFormValues(), lang: currentLang() };
         this.renderView();
@@ -74,6 +88,9 @@ export class TripFormElement extends CoreElement {
         const s = this._state;
         return `
         <section class="tp-form-card" aria-labelledby="tp-form-heading">
+            <div class="tp-view-back-row">
+                <button type="button" class="btn btn-sm tp-back-home-btn" id="btn-form-back-home">${escapeHtml(t('res.btnBackHome'))}</button>
+            </div>
             <header class="tp-section-head">
                 <h2 id="tp-form-heading">${escapeHtml(t('form.heading'))}</h2>
                 <p class="tp-lead">${escapeHtml(t('form.lead'))}</p>
@@ -341,6 +358,10 @@ export class TripFormElement extends CoreElement {
         const returnDisp = this.querySelector<HTMLInputElement>('#tp-return-display');
         const daysEl = this.querySelector<HTMLInputElement>('#tp-days');
         const errBox = this.querySelector<HTMLElement>('#tp-form-error');
+
+        this.querySelector('#btn-form-back-home')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
+        });
 
         departDisp?.addEventListener('click', () => this.openCalendar('depart'));
         returnDisp?.addEventListener('click', () => this.openCalendar('return'));

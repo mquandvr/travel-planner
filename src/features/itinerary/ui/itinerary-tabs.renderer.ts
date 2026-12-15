@@ -37,6 +37,61 @@ export interface StayTabViewOpts {
     activeFlightLeg: FlightLegTab;
 }
 
+export function renderFlightsStep(
+    plan: TripPlan,
+    opts: Partial<StayTabViewOpts> = {}
+): string {
+    const chosenFlight = plan.flights.find(f => f.selected) || plan.flights[0];
+    return `
+    <div class="tp-tab-stack">
+        ${renderFlightsSection(
+            plan,
+            opts.flightFilter || DEFAULT_FLIGHT_FILTER,
+            opts.expandedFlightId ?? null,
+            opts.flightPage || 1,
+            Boolean(opts.flightsLoading),
+            opts.priceMode || 'group',
+            opts.activeFlightLeg || 'outbound'
+        )}
+        <div class="tp-step-footer-cta">
+            <span class="tp-muted tp-stay-picked">
+                ${chosenFlight ? `✈ ${escapeHtml(chosenFlight.airline)} (${escapeHtml(chosenFlight.departureTime)})` : ''}
+            </span>
+            <button type="button" class="btn btn-accent btn-sm" data-next-tab="hotels">
+                ${escapeHtml(t('stay.btnNextHotels'))}
+            </button>
+        </div>
+    </div>`;
+}
+
+export function renderHotelsStep(
+    plan: TripPlan,
+    opts: Partial<StayTabViewOpts> = {}
+): string {
+    const chosenHotel = plan.hotels.find(h => h.selected) || plan.hotels[0];
+    return `
+    <div class="tp-tab-stack">
+        ${renderHotelsSection(
+            plan,
+            opts.hotelFilter || DEFAULT_HOTEL_FILTER,
+            opts.activePhotoByHotel || {},
+            opts.hotelPage || 1,
+            Boolean(opts.hotelsLoading),
+            opts.focusedHotelId ?? null,
+            opts.showHotelMap !== false,
+            opts.priceMode || 'group'
+        )}
+        <div class="tp-step-footer-cta">
+            <span class="tp-muted tp-stay-picked">
+                ${chosenHotel ? `🏨 ${escapeHtml(chosenHotel.name)}` : ''}
+            </span>
+            <button type="button" class="btn btn-accent btn-sm" data-next-tab="map">
+                ${escapeHtml(t('stay.btnNextMap'))}
+            </button>
+        </div>
+    </div>`;
+}
+
 export function renderStayTab(
     plan: TripPlan,
     opts: Partial<StayTabViewOpts> = {}

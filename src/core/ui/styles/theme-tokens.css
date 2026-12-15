@@ -48,25 +48,38 @@ html {
 }
 
 *::-webkit-scrollbar-thumb {
-    background: rgba(140, 134, 122, 0.38);
+    background-color: rgba(130, 130, 130, 0);
     border-radius: 9999px;
+    transition: background-color 0.3s ease;
+}
+
+.is-scrolling::-webkit-scrollbar-thumb,
+*:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(130, 130, 130, 0.45);
 }
 
 *::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 95, 86, 0.62);
+    background-color: rgba(130, 130, 130, 0.68);
 }
 
 html body[data-color-scheme="dark"],
 html body[data-color-scheme="dark"] * {
-    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0) transparent;
 }
 
-html body[data-color-scheme="dark"] *::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.3);
+html body[data-color-scheme="dark"].is-scrolling,
+html body[data-color-scheme="dark"] .is-scrolling,
+html body[data-color-scheme="dark"] *:hover {
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+html body[data-color-scheme="dark"] .is-scrolling::-webkit-scrollbar-thumb,
+html body[data-color-scheme="dark"] *:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.45);
 }
 
 html body[data-color-scheme="dark"] *::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.55);
+    background-color: rgba(148, 163, 184, 0.68);
 }
 
 :root:has(body[data-color-scheme="dark"]),

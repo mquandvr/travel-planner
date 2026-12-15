@@ -19,10 +19,10 @@ navSheet.replaceSync(`
 }
 .bar {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
-    gap: 0.25rem;
-    padding: 0.35rem 0.5rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.2rem;
+    padding: 0.35rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--surface-200, #e2ddd3);
     background: var(--card-bg, #ffffff);
     box-shadow: 0 -2px 14px rgba(15, 23, 42, 0.08);
@@ -125,7 +125,7 @@ navSheet.replaceSync(`
 
 export class AppBottomNav extends HTMLElement {
     private _internals: ElementInternals | null = null;
-    private _active: 'planner' | 'history' = 'planner';
+    private _active: 'home' | 'planner' | 'timeline' = 'home';
     private _count = 0;
 
     constructor() {
@@ -139,7 +139,7 @@ export class AppBottomNav extends HTMLElement {
         }
     }
 
-    public setState(active: 'planner' | 'history', count: number): void {
+    public setState(active: 'home' | 'planner' | 'timeline', count: number): void {
         this._active = active;
         this._count = count;
         this.render();
@@ -159,18 +159,24 @@ export class AppBottomNav extends HTMLElement {
         const badgeHtml = this._count > 0 ? `<span class="badge">${this._count}</span>` : '';
         this.shadowRoot.innerHTML = `
             <div class="bar">
+                <button type="button" class="nav-btn${this._active === 'home' ? ' is-active' : ''}" data-act="home" aria-current="${this._active === 'home' ? 'page' : 'false'}">
+                    <span class="icon-wrap" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
+                        ${badgeHtml}
+                    </span>
+                    <span>${escapeHtml(t('nav.homeShort'))}</span>
+                </button>
                 <button type="button" class="nav-btn${this._active === 'planner' ? ' is-active' : ''}" data-act="planner" aria-current="${this._active === 'planner' ? 'page' : 'false'}">
                     <span class="icon-wrap" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg>
                     </span>
                     <span>${escapeHtml(t('nav.planner'))}</span>
                 </button>
-                <button type="button" class="nav-btn${this._active === 'history' ? ' is-active' : ''}" data-act="history" aria-current="${this._active === 'history' ? 'page' : 'false'}">
+                <button type="button" class="nav-btn${this._active === 'timeline' ? ' is-active' : ''}" data-act="timeline" aria-current="${this._active === 'timeline' ? 'page' : 'false'}">
                     <span class="icon-wrap" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                        ${badgeHtml}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4M8 18h8"/></svg>
                     </span>
-                    <span>${escapeHtml(t('nav.history'))}</span>
+                    <span>${escapeHtml(t('nav.timelineShort'))}</span>
                 </button>
                 <button type="button" class="nav-btn" data-act="tools">
                     <span class="icon-wrap" aria-hidden="true">

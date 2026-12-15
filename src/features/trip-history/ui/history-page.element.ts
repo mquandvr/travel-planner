@@ -113,14 +113,43 @@ export class HistoryPageElement extends CoreElement {
                     <h3>${escapeHtml(t('hist.emptyTitle'))}</h3>
                     <p class="tp-muted">${escapeHtml(t('hist.emptyDesc'))}</p>
                     <button type="button" class="btn btn-accent" id="btn-hist-empty-new">${escapeHtml(t('hist.btnNew'))}</button>
+                    <div class="tp-demo-section">
+                        <p class="tp-demo-heading">${escapeHtml(t('hist.demoHeading'))}</p>
+                        <div class="tp-demo-grid">
+                            <article class="tp-demo-card">
+                                <img class="tp-hist-cover" src="assets/hotels/hotel-city-design.webp" alt="${escapeHtml(t('hist.demoOpen'))}" width="320" height="128" loading="lazy" decoding="async">
+                                <div class="tp-demo-card-body">
+                                    <strong>${escapeHtml(t('nav.home') === 'My Trips' ? 'Ho Chi Minh City → Shanghai' : 'TP. Hồ Chí Minh → Thượng Hải')}</strong>
+                                    <span class="tp-muted tp-mono">5 ${escapeHtml(t('res.metaDays'))} · 2 ${escapeHtml(t('res.metaGuests'))}</span>
+                                    <button type="button" class="btn btn-sm btn-accent" data-demo-dest="shanghai">${escapeHtml(t('hist.demoOpen'))}</button>
+                                </div>
+                            </article>
+                            <article class="tp-demo-card">
+                                <img class="tp-hist-cover" src="assets/hotels/hotel-beach-infinity.webp" alt="${escapeHtml(t('hist.demoOpen'))}" width="320" height="128" loading="lazy" decoding="async">
+                                <div class="tp-demo-card-body">
+                                    <strong>${escapeHtml(t('nav.home') === 'My Trips' ? 'Ho Chi Minh City → Da Nang' : 'TP. Hồ Chí Minh → Đà Nẵng')}</strong>
+                                    <span class="tp-muted tp-mono">4 ${escapeHtml(t('res.metaDays'))} · 2 ${escapeHtml(t('res.metaGuests'))}</span>
+                                    <button type="button" class="btn btn-sm btn-accent" data-demo-dest="danang">${escapeHtml(t('hist.demoOpen'))}</button>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
                 </div>
             ` : `
                 <div class="tp-hist-grid">
                     ${filtered.map(trip => {
                         const guests = trip.request.adults + trip.request.children;
                         const isConfirming = this._confirmDeleteId === trip.id;
+                        const candidateCover = String(trip.hotels?.[0]?.imageUrl || '').trim();
+                        const rawCover = /^(https?:\/\/|\.?\/?assets\/)/i.test(candidateCover)
+                            ? candidateCover
+                            : 'assets/hotels/hotel-city-design.webp';
+                        const coverSrc = rawCover
+                            .replace(/^(assets\/hotels\/)hotel-balcony-sea\.(?:jpg|webp)$/i, '$1hotel-family-suite.webp')
+                            .replace(/^(assets\/hotels\/[a-z0-9-]+)\.jpg$/i, '$1.webp');
                         return `
                         <article class="tp-hist-card">
+                            <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" loading="lazy" decoding="async">
                             <div class="tp-hist-card-top">
                                 <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(trip.request.departDate))} → ${escapeHtml(formatDateDdMmYyyy(trip.request.returnDate))}</span>
                                 ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual">${escapeHtml(t('mode.manual'))}</span>` : ''}
@@ -139,8 +168,8 @@ export class HistoryPageElement extends CoreElement {
                                     <button type="button" class="btn btn-danger btn-sm" data-confirm-yes="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmYes'))}</button>
                                     <button type="button" class="btn btn-sm" data-confirm-no="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmCancel'))}</button>
                                 ` : `
-                                    <button type="button" class="btn btn-accent btn-sm" data-open-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnOpen'))}</button>
-                                    <button type="button" class="btn btn-sm" data-reuse-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnReuse'))}</button>
+                                    <button type="button" class="btn btn-accent btn-sm" data-timeline-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnViewTimeline'))}</button>
+                                    <button type="button" class="btn btn-sm" data-open-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnOpen'))}</button>
                                     <button type="button" class="btn btn-sm" data-ask-delete-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnDelete'))}</button>
                                 `}
                             </div>
@@ -231,6 +260,20 @@ export class HistoryPageElement extends CoreElement {
             btn.addEventListener('click', () => {
                 const trip = this._trips.find(item => item.id === btn.dataset.openId);
                 if (trip) this.dispatchEvent(new CustomEvent('tp:open-saved-trip', { bubbles: true, detail: trip }));
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-timeline-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const trip = this._trips.find(item => item.id === btn.dataset.timelineId);
+                if (trip) this.dispatchEvent(new CustomEvent('tp:open-saved-timeline', { bubbles: true, detail: trip }));
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-demo-dest]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const destKey = btn.dataset.demoDest || 'shanghai';
+                this.dispatchEvent(new CustomEvent('tp:open-demo-trip', { bubbles: true, detail: destKey }));
             });
         });
 

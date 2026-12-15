@@ -8,11 +8,7 @@ interface GliderRect {
 const _lastRects = new Map<string, GliderRect>();
 
 const GLIDER_TARGETS: Array<{ selector: string; key: string; variant: string }> = [
-    { selector: '.tp-nav', key: 'main-nav', variant: 'is-nav' },
-    { selector: '.tp-price-mode-toggle', key: 'price-mode', variant: 'is-price' },
-    { selector: '.tp-stay-subtabs', key: 'stay-subtabs', variant: 'is-subtab' },
-    { selector: '.tp-tabs-group', key: 'tabs-main', variant: 'is-tab' },
-    { selector: '.tp-tabs-tools', key: 'tabs-tools', variant: 'is-tab' }
+    { selector: '.tp-price-mode-toggle', key: 'price-mode', variant: 'is-price' }
 ];
 
 function applyRect(pill: HTMLElement, rect: GliderRect, instant: boolean): void {

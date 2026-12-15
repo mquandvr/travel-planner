@@ -77,8 +77,14 @@ body[data-layout="sidebar"] .tp-nav-btn {
 
 body[data-layout="sidebar"] .tp-nav-btn.is-active {
     background: var(--brand-soft);
+    border-color: transparent;
     color: var(--brand-700);
     box-shadow: none;
+}
+
+body[data-layout="sidebar"] .tp-nav-btn.is-active .tp-nav-count {
+    background: var(--card-bg);
+    color: var(--brand-700);
 }
 
 body[data-layout="sidebar"] .tp-nav-count {
@@ -109,26 +115,44 @@ body[data-layout="sidebar"] .tp-status-foot {
 }
 
 body[data-layout="topbar"] .tp-shell {
-    max-width: 1140px;
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 18px 20px 56px;
+    padding: 0 20px 56px;
 }
 
 body[data-layout="topbar"] .tp-content-col {
     min-width: 0;
+    padding-top: 14px;
     container-type: inline-size;
     container-name: tp-main;
 }
 
 body[data-layout="topbar"] .tp-header {
+    position: relative;
+    z-index: 80;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
-    padding-bottom: 16px;
-    margin-bottom: 18px;
+    flex-wrap: nowrap;
+    min-height: 56px;
+    padding: 6px 0;
     border-bottom: 1px solid var(--surface-200);
+}
+
+body[data-layout="topbar"] .tp-theme-select {
+    min-width: 148px;
+}
+
+body[data-layout="topbar"] .tp-brand-slogan {
+    display: none;
+}
+
+@media (max-width: 1120px) and (min-width: 921px) {
+    body[data-layout="topbar"] .tp-header {
+        flex-wrap: wrap;
+        padding: 8px 0;
+    }
 }
 
 body[data-layout="topbar"] .tp-nav {
@@ -270,9 +294,11 @@ html body[data-color-scheme="dark"] .tp-net-pill.is-offline {
 }
 
 .tp-nav-btn {
+    width: auto;
+    white-space: nowrap;
     height: 34px;
     padding: 0 14px;
-    border: none;
+    border: 1px solid transparent;
     border-radius: var(--radius-full);
     background: transparent;
     color: var(--surface-700);
@@ -283,11 +309,11 @@ html body[data-color-scheme="dark"] .tp-net-pill.is-offline {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    transition: background-color 120ms var(--ease-ios), color 120ms var(--ease-ios);
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 
 .tp-nav-btn:hover {
-    background: var(--surface-100);
+    background: var(--surface-200);
     color: var(--surface-900);
 }
 
@@ -302,9 +328,31 @@ html body[data-color-scheme="dark"] .tp-net-pill.is-offline {
 }
 
 .tp-nav-btn.is-active {
-    background: var(--card-bg);
-    color: var(--surface-900);
+    background: var(--brand-600);
+    border-color: var(--brand-600);
+    color: var(--on-brand);
     box-shadow: var(--shadow-card);
+}
+
+body[data-layout="topbar"] .tp-nav-btn.is-active .tp-nav-count,
+html body[data-color-scheme="dark"] .tp-nav-btn.is-active .tp-nav-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+html body[data-color-scheme="dark"] .tp-nav-btn {
+    color: #cbd5e1;
+}
+
+html body[data-color-scheme="dark"] .tp-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+}
+
+html body[data-color-scheme="dark"] .tp-nav-btn.is-active {
+    background: var(--brand-600);
+    border-color: var(--brand-600);
+    color: #ffffff;
 }
 
 .tp-nav-count {
@@ -1099,4 +1147,48 @@ body[data-color-scheme="dark"] .tp-dup-meta {
     background: #1e2730;
     border-color: rgba(255, 255, 255, 0.12);
     color: #f2f5f7;
+}
+
+html,
+body,
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(130, 130, 130, 0) transparent;
+}
+
+html.is-scrolling,
+body.is-scrolling,
+.is-scrolling,
+html:hover,
+*:hover {
+    scrollbar-color: rgba(130, 130, 130, 0.45) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+    background: transparent;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: rgba(130, 130, 130, 0);
+    border-radius: 999px;
+    transition: background-color 0.3s ease;
+}
+
+.is-scrolling::-webkit-scrollbar-thumb,
+*:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(130, 130, 130, 0.45);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(130, 130, 130, 0.68);
+}
+
+.tp-offline-banner {
+    display: none !important;
 }

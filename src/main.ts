@@ -18,6 +18,7 @@ import { registerLoadingStage } from './components/app-loading-stage';
 import { registerScraperStage, type AppScraperStage } from './components/app-scraper-stage';
 import { enhanceCustomSelects } from './components/app-select';
 import { syncGliders } from './core/ui/glider.helper';
+import { attachAutoHideScrollbars } from './core/ui/scrollbar.helper';
 import { broadcastSync, loadTripsFromDb, requestPersistentStorage, subscribeSync } from './services/db.service';
 import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud, type CloudPullResult } from './services/cloud-db.service';
 import { initNavigationSync, loadIntentState, pushRouteHash, runViewTransition, saveIntentState, toggleWakeLock } from './services/ux.service';
@@ -25,7 +26,7 @@ import { fetchServerHealth, scrapeTripApi } from './features/planner-pipeline/in
 import { deleteTripPlan, findDuplicateTrip, loadDeletedTombstones, loadSavedTrips, mergeDeletedTombstones, saveAllTrips, saveTripPlan } from './features/trip-history/infrastructure/history.store';
 import { mergeTrips } from './features/trip-history/domain/data-transfer';
 import { createServerlessTripPlan } from './features/itinerary/domain/serverless-plan.factory';
-import { createDefaultTripRequest } from './features/trip-form/domain/trip-form.validator';
+import { addDaysToIso, createDefaultTripRequest } from './features/trip-form/domain/trip-form.validator';
 
 const IS_STATIC_MODE = typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__;
 
@@ -49,8 +50,8 @@ registerIntentPanel();
 registerLoadingStage();
 registerScraperStage();
 
-let _activePage: AppPage = 'planner';
-let _activeStep: PlannerStep = 'form';
+let _activePage: AppPage = 'home';
+let _activeStep: PlannerStep = 'result';
 let _runToken = 0;
 let _uiPrefs: UiPrefs = loadUiPrefs();
 
@@ -60,22 +61,37 @@ function setVisiblePage(page: AppPage, pushHash = true): void {
         _activePage = page;
         const plannerEl = document.getElementById('tp-page-planner');
         const historyEl = document.getElementById('tp-page-history');
+        const btnHome = document.getElementById('btn-nav-home');
         const btnPlanner = document.getElementById('btn-nav-planner');
-        const btnHistory = document.getElementById('btn-nav-history');
+        const btnTimeline = document.getElementById('btn-nav-timeline');
         const header = document.querySelector('.tp-header');
         const prefsBtn = document.getElementById('btn-mobile-prefs');
+        const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
 
-        if (plannerEl) plannerEl.hidden = page !== 'planner';
-        if (historyEl) historyEl.hidden = page !== 'history';
+        if (page === 'timeline') {
+            itineraryEl?.setViewMode('timeline');
+            setPlannerStep('result');
+        } else if (page === 'planner') {
+            itineraryEl?.setViewMode('workspace');
+            if (!itineraryEl?.hasPlan()) {
+                setPlannerStep('form');
+            } else if (_activeStep === 'form') {
+                setPlannerStep('result');
+            }
+        }
+        if (plannerEl) plannerEl.hidden = page === 'home';
+        if (historyEl) historyEl.hidden = page !== 'home';
+        btnHome?.classList.toggle('is-active', page === 'home');
         btnPlanner?.classList.toggle('is-active', page === 'planner');
-        btnHistory?.classList.toggle('is-active', page === 'history');
+        btnTimeline?.classList.toggle('is-active', page === 'timeline');
+        btnHome?.setAttribute('aria-current', page === 'home' ? 'page' : 'false');
         btnPlanner?.setAttribute('aria-current', page === 'planner' ? 'page' : 'false');
-        btnHistory?.setAttribute('aria-current', page === 'history' ? 'page' : 'false');
+        btnTimeline?.setAttribute('aria-current', page === 'timeline' ? 'page' : 'false');
         header?.classList.remove('is-prefs-open');
         prefsBtn?.setAttribute('aria-expanded', 'false');
         const trips = loadSavedTrips();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
-        syncGliders(document);
+        requestAnimationFrame(() => syncGliders(document));
     };
     if (prevPage !== page) {
         runViewTransition(apply);
@@ -84,7 +100,7 @@ function setVisiblePage(page: AppPage, pushHash = true): void {
         apply();
     }
     saveIntentState({ lastPage: page });
-    if (pushHash) pushRouteHash(page === 'history' ? '#history' : '#planner');
+    if (pushHash) pushRouteHash(page === 'home' ? '#home' : (page === 'timeline' ? '#timeline' : '#planner'));
 }
 
 function setPlannerStep(step: PlannerStep): void {
@@ -157,16 +173,16 @@ function updateNetworkStatus(forceOnline?: boolean): void {
         ? forceOnline
         : (typeof navigator === 'undefined' ? true : navigator.onLine);
     if (badge) {
-        const label = t(online ? 'net.online' : 'net.offline');
+        const label = t(online ? 'net.online' : 'net.offlineTip');
         badge.className = `tp-net-pill ${online ? 'is-online' : 'is-offline'}`;
         badge.setAttribute('aria-label', label);
         badge.setAttribute('title', label);
         const ico = online
             ? '<svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6.5a8 8 0 0 1 11 0"/><path d="M4.8 9.2a4.8 4.8 0 0 1 6.4 0"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>'
             : '<svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12"/><path d="M4.8 9.2a4.8 4.8 0 0 1 4.2-.8"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>';
-        badge.innerHTML = `${ico}<span>${online ? 'Live' : 'Off'}</span>`;
+        badge.innerHTML = `${ico}<span>${online ? 'Live' : escapeHtml(t('net.offlineBadge'))}</span>`;
     }
-    (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!online);
+    (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(false);
 }
 
 function registerOfflineServiceWorker(): void {
@@ -494,36 +510,51 @@ function boot(): void {
     updatePrefButtons();
     updateNetworkStatus();
     enhanceCustomSelects(document);
+    attachAutoHideScrollbars();
     syncGliders(document);
     window.addEventListener('resize', () => syncGliders(document), { passive: true });
     registerOfflineServiceWorker();
-    void syncServerHealth();
-    void requestPersistentStorage();
-    void loadTripsFromDb().then(dbTrips => {
-        const hadLocalBefore = loadSavedTrips().length > 0;
-        if (dbTrips.length > 0 && !hadLocalBefore) {
-            const tombstones = loadDeletedTombstones();
-            const restored = mergeTrips([], dbTrips, tombstones);
-            if (restored.length > 0) {
-                saveAllTrips(restored);
-                syncHistoryViews();
-            }
-        }
-        if (isCloudDbConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-            void pullTripsFromCloud().then(cloudRes => {
-                if (!cloudRes) return;
-                const tombstones = mergeDeletedTombstones(loadDeletedTombstones(), cloudRes.tombstones);
-                const merged = mergeTrips(loadSavedTrips(), cloudRes.trips, tombstones);
-                saveAllTrips(merged);
-                syncHistoryViews();
-                if (!hadLocalBefore && merged.length > 0) {
-                    const el = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-                    el?.setPlan(merged[0]);
-                    setPlannerStep('result');
-                }
-            });
-        }
+
+    const initialHash = typeof location !== 'undefined' ? location.hash : '';
+    if (initialHash === '#planner') setVisiblePage('planner', false);
+    else if (initialHash === '#timeline') setVisiblePage('timeline', false);
+    else setVisiblePage('home', false);
+
+    initNavigationSync(hash => {
+        if (hash === '#planner') setVisiblePage('planner', false);
+        else if (hash === '#timeline') setVisiblePage('timeline', false);
+        else setVisiblePage('home', false);
     });
+
+    const scheduleIdle = typeof window !== 'undefined' && typeof (window as unknown as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback === 'function'
+        ? (cb: () => void) => (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(cb)
+        : (cb: () => void) => window.setTimeout(cb, 0);
+
+    scheduleIdle(() => {
+        void syncServerHealth();
+        void requestPersistentStorage();
+        void loadTripsFromDb().then(dbTrips => {
+            const hadLocalBefore = loadSavedTrips().length > 0;
+            if (dbTrips.length > 0 && !hadLocalBefore) {
+                const tombstones = loadDeletedTombstones();
+                const restored = mergeTrips([], dbTrips, tombstones);
+                if (restored.length > 0) {
+                    saveAllTrips(restored);
+                    syncHistoryViews();
+                }
+            }
+            if (isCloudDbConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+                void pullTripsFromCloud().then(cloudRes => {
+                    if (!cloudRes) return;
+                    const tombstones = mergeDeletedTombstones(loadDeletedTombstones(), cloudRes.tombstones);
+                    const merged = mergeTrips(loadSavedTrips(), cloudRes.trips, tombstones);
+                    saveAllTrips(merged);
+                    syncHistoryViews();
+                });
+            }
+        });
+    });
+
     subscribeSync(type => {
         if (type === 'trips-updated') syncHistoryViews();
         if (type === 'prefs-updated') {
@@ -533,25 +564,15 @@ function boot(): void {
         }
     });
 
-    const savedAtBoot = loadSavedTrips();
-    const itineraryAtBoot = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-    if (savedAtBoot.length > 0 && itineraryAtBoot) {
-        itineraryAtBoot.setPlan(savedAtBoot[0]);
-        setPlannerStep('result');
-    } else {
-        void runPlanningPipeline(createDefaultTripRequest(currentLang()), true);
-    }
-    initNavigationSync(hash => {
-        if (hash === '#history') setVisiblePage('history', false);
-        else setVisiblePage('planner', false);
-    });
-
     document.addEventListener('app:nav', e => {
         const act = (e as CustomEvent<{ action?: string }>).detail?.action;
-        if (act === 'planner') setVisiblePage('planner');
-        else if (act === 'history') {
+        if (act === 'home' || act === 'history') {
             syncHistoryViews();
-            setVisiblePage('history');
+            setVisiblePage('home');
+        } else if (act === 'planner') {
+            setVisiblePage('planner');
+        } else if (act === 'timeline') {
+            setVisiblePage('timeline');
         } else if (act === 'tools') {
             (document.getElementById('el-bottom-sheet') as AppBottomSheet | null)?.openSheet(_uiPrefs, IS_STATIC_MODE);
         }
@@ -601,11 +622,11 @@ function boot(): void {
         if (!plan) return;
         const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
         itineraryEl?.setPlan(plan);
+        setVisiblePage('planner');
+        setPlannerStep('result');
         if (detail?.tab === 'map') {
             itineraryEl?.querySelector<HTMLButtonElement>('#tp-tab-map')?.click();
         }
-        setVisiblePage('planner');
-        setPlannerStep('result');
     });
 
     window.addEventListener('online', () => {
@@ -649,13 +670,17 @@ function boot(): void {
         btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     });
 
+    document.getElementById('btn-nav-home')?.addEventListener('click', () => {
+        syncHistoryViews();
+        setVisiblePage('home');
+    });
+
     document.getElementById('btn-nav-planner')?.addEventListener('click', () => {
         setVisiblePage('planner');
     });
 
-    document.getElementById('btn-nav-history')?.addEventListener('click', () => {
-        syncHistoryViews();
-        setVisiblePage('history');
+    document.getElementById('btn-nav-timeline')?.addEventListener('click', () => {
+        setVisiblePage('timeline');
     });
 
     document.getElementById('btn-lang')?.addEventListener('click', () => {
@@ -774,10 +799,57 @@ function boot(): void {
         scheduleCloudAutoPush();
     });
 
-    document.addEventListener('tp:new-trip', () => {
+    document.addEventListener('tp:open-timeline-view', () => {
+        setVisiblePage('timeline');
+        setPlannerStep('result');
+    });
+
+    document.addEventListener('tp:open-planner-view', () => {
         setVisiblePage('planner');
         setPlannerStep('result');
-        document.getElementById('tp-inline-dest')?.focus();
+    });
+
+    document.addEventListener('tp:open-saved-timeline', e => {
+        const plan = (e as CustomEvent<TripPlan>).detail;
+        saveIntentState({
+            lastTripId: plan.id,
+            lastDestination: plan.request.destination,
+            lastRoute: `${plan.request.origin} → ${plan.request.destination}`
+        });
+        (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(plan);
+        setPlannerStep('result');
+        setVisiblePage('timeline');
+    });
+
+    document.addEventListener('tp:open-demo-trip', e => {
+        const key = (e as CustomEvent<string>).detail;
+        const lang = currentLang();
+        const base = createDefaultTripRequest(lang);
+        const demoReq: TripRequest = key === 'shanghai'
+            ? {
+                ...base,
+                destination: lang === 'en' ? 'Shanghai' : 'Thượng Hải',
+                days: 5,
+                returnDate: addDaysToIso(base.departDate, 4)
+            }
+            : base;
+        const plan = createServerlessTripPlan(demoReq, lang);
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(plan);
+        setPlannerStep('result');
+        setVisiblePage('planner');
+    });
+
+    document.addEventListener('tp:go-home', () => {
+        setVisiblePage('home');
+    });
+
+    document.addEventListener('tp:new-trip', () => {
+        const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+        itineraryEl?.clearPlan();
+        (document.getElementById('el-trip-form') as TripFormElement | null)?.resetForNewTrip();
+        setPlannerStep('form');
+        setVisiblePage('planner');
     });
 
     document.addEventListener('tp:open-saved-trip', e => {

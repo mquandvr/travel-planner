@@ -14,6 +14,9 @@
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
     <link rel="apple-touch-icon" href="./assets/logo.svg">
     <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="preconnect" href="https://du-hi-cloud-proxy.mquandvr.workers.dev" crossorigin>
+    <link rel="preload" as="style" href="./core/ui/styles/theme-tokens.css">
+    <link rel="preload" as="style" href="./themes/default-theme/theme.css">
     <link rel="stylesheet" href="./core/ui/styles/theme-tokens.css">
     <link id="tp-theme-stylesheet" rel="stylesheet" href="./themes/default-theme/theme.css">
     <link rel="stylesheet" href="./main.css">
@@ -60,14 +63,18 @@
             </div>
 
             <nav class="tp-nav" data-i18n-aria="nav.mainAria" aria-label="Điều hướng chính">
-                <button type="button" class="tp-nav-btn is-active" id="btn-nav-planner" aria-current="page">
+                <button type="button" class="tp-nav-btn is-active" id="btn-nav-home" aria-current="page">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
+                    <span data-i18n="nav.home">Chuyến đi của tôi</span>
+                    <span class="tp-nav-count tp-mono" id="tp-history-count">0</span>
+                </button>
+                <button type="button" class="tp-nav-btn" id="btn-nav-planner">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg>
                     <span data-i18n="nav.planner">Lập kế hoạch</span>
                 </button>
-                <button type="button" class="tp-nav-btn" id="btn-nav-history">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                    <span data-i18n="nav.history">Lịch sử</span>
-                    <span class="tp-nav-count tp-mono" id="tp-history-count">0</span>
+                <button type="button" class="tp-nav-btn" id="btn-nav-timeline">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4M8 18h8"/></svg>
+                    <span data-i18n="nav.timeline">Lịch trình chi tiết</span>
                 </button>
             </nav>
 
@@ -103,7 +110,11 @@
             <app-offline-banner id="el-offline-banner"></app-offline-banner>
 
             <main id="tp-main-content">
-                <div id="tp-page-planner">
+                <div id="tp-page-history">
+                    <tp-history-page id="el-history"></tp-history-page>
+                </div>
+
+                <div id="tp-page-planner" hidden>
                     <div id="tp-step-form" hidden>
                         <app-intent-panel id="el-intent-panel"></app-intent-panel>
                         <tp-trip-form id="el-trip-form"></tp-trip-form>
@@ -114,10 +125,6 @@
                     <div id="tp-step-result">
                         <tp-itinerary-view id="el-itinerary"></tp-itinerary-view>
                     </div>
-                </div>
-
-                <div id="tp-page-history" hidden>
-                    <tp-history-page id="el-history"></tp-history-page>
                 </div>
             </main>
         </div>

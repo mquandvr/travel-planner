@@ -1,6 +1,7 @@
 import type { FlightOption, HotelOption, LangCode, TripPlace, TripPlan, TripRequest } from '../../../core';
 import { findCityEntry } from '../../trip-form/domain/city-catalog';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from './route-optimizer';
+import { generateSimulatedTripWeather } from './weather-sim.helper';
 
 function resolveCitySeed(cityName: string, fallbackIata: string): { iata: string; lat: number; lng: number; isIntl: boolean } {
     const hit = findCityEntry(cityName);
@@ -300,6 +301,7 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
             { title: `Google Flights — ${orig} (${origSeed.iata}) → ${dest} (${destSeed.iata})`, url: 'https://www.google.com/travel/flights', source: 'Google Flights' },
             { title: `Trip.com — ${dest}`, url: 'https://www.trip.com/', source: 'Trip.com' }
         ],
+        weather: generateSimulatedTripWeather(orig, dest, req.departDate, req.returnDate, destSeed.lat, origSeed.lat, lang),
         notebookSummary: ''
     };
 

@@ -1414,67 +1414,135 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
     cursor: grabbing;
 }
 
+.tp-option-reason {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 .tp-hmap-pin {
     position: absolute;
     transform: translate(-50%, -50%);
+    z-index: 2;
+}
+
+.tp-hmap-pin-btn {
     padding: 4px 10px;
     border-radius: var(--radius-full);
     border: 2px solid #ffffff;
     background: #0f172a;
     color: #ffffff;
+    font-family: inherit;
     font-size: 0.74rem;
     font-weight: 800;
     letter-spacing: -0.01em;
     white-space: nowrap;
     cursor: pointer;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.45);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.42);
     transition: transform 130ms var(--ease-pop), background-color 130ms var(--ease-ios);
-    z-index: 2;
 }
 
 .tp-hmap-pin:hover,
-.tp-hmap-pin:focus-visible,
+.tp-hmap-pin:focus-within,
 .tp-hmap-pin.is-focused,
 .tp-hmap-pin.is-hovered {
+    z-index: 45;
+}
+
+.tp-hmap-pin:hover .tp-hmap-pin-btn,
+.tp-hmap-pin:focus-within .tp-hmap-pin-btn,
+.tp-hmap-pin.is-focused .tp-hmap-pin-btn,
+.tp-hmap-pin.is-hovered .tp-hmap-pin-btn {
     background: #1d4ed8;
     color: #ffffff;
     border-color: #ffffff;
-    transform: translate(-50%, -50%) scale(1.24);
-    box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.3), 0 6px 14px rgba(15, 23, 42, 0.45);
-    z-index: 30;
+    transform: scale(1.16);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.45);
 }
 
 .tp-hmap-pin.is-selected {
-    background: #e11d48;
-    color: #ffffff;
-    border-color: #ffffff;
-    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.35), 0 4px 12px rgba(15, 23, 42, 0.5);
     z-index: 15;
 }
 
-.tp-hmap-pin.is-selected.is-hovered {
-    transform: translate(-50%, -50%) scale(1.26);
-    z-index: 35;
+.tp-hmap-pin.is-selected .tp-hmap-pin-btn {
+    background: #e11d48;
+    color: #ffffff;
+    border-color: #ffffff;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.48);
+}
+
+.tp-hmap-pin.is-selected.is-hovered,
+.tp-hmap-pin.is-selected:hover {
+    z-index: 50;
+}
+
+.tp-hmap-pin .tp-map-pin-tip {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    min-width: 170px;
+    max-width: 240px;
+    padding: 8px 10px;
+    text-align: left;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: opacity 150ms ease, visibility 150ms ease;
 }
 
 .tp-hmap-pin:hover .tp-map-pin-tip,
-.tp-hmap-pin:focus-visible .tp-map-pin-tip,
+.tp-hmap-pin:focus-within .tp-map-pin-tip,
 .tp-hmap-pin.is-focused .tp-map-pin-tip,
 .tp-hmap-pin.is-hovered .tp-map-pin-tip {
     opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.tp-hmap-pin .tp-map-pin-tip strong {
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.tp-hmap-tip-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: normal;
+}
+
+.tp-hmap-live-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #93c5fd;
+    text-decoration: none;
+}
+
+.tp-hmap-live-link:hover {
+    text-decoration: underline;
 }
 
 html body[data-color-scheme="dark"] .tp-hmap-stage {
     background-color: #16202e;
 }
 
-html body[data-color-scheme="dark"] .tp-hmap-pin {
+html body[data-color-scheme="dark"] .tp-hmap-pin-btn {
     background: #0f172a;
     color: #f8fafc;
     border-color: #e2e8f0;
 }
 
-html body[data-color-scheme="dark"] .tp-hmap-pin.is-selected {
+html body[data-color-scheme="dark"] .tp-hmap-pin.is-selected .tp-hmap-pin-btn {
     background: #e11d48;
     color: #ffffff;
     border-color: #ffffff;
@@ -1492,8 +1560,18 @@ html body[data-color-scheme="dark"] .tp-gf-sort-tab.is-active {
         position: static;
         order: -1;
     }
+    .tp-tab-panel:not(.is-mobile-map-mode) .tp-hotels-map-col {
+        display: none;
+    }
+    .tp-tab-panel.is-mobile-map-mode .tp-hotels-list-col {
+        display: none;
+    }
+    .tp-tab-panel.is-mobile-map-mode .tp-hotels-map-col {
+        display: block;
+    }
     .tp-hmap-stage {
-        height: 240px;
+        height: 60vh;
+        min-height: 360px;
     }
 }
 

@@ -57,8 +57,10 @@ export class HotelMapElement extends CoreElement {
     }
 
     public setHoveredHotel(hotelId: string | null): void {
-        this.querySelectorAll<HTMLElement>('[data-hmap-pin]').forEach(pin => {
-            pin.classList.toggle('is-hovered', Boolean(hotelId) && pin.dataset.hmapPin === hotelId);
+        this.querySelectorAll<HTMLElement>('[data-hmap-pin]').forEach(btn => {
+            const match = Boolean(hotelId) && btn.dataset.hmapPin === hotelId;
+            btn.classList.toggle('is-hovered', match);
+            btn.closest<HTMLElement>('.tp-hmap-pin')?.classList.toggle('is-hovered', match);
         });
     }
 
@@ -164,14 +166,19 @@ export class HotelMapElement extends CoreElement {
             const isFocused = this._focusedId === h.id;
             const cls = ['tp-hmap-pin', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : ''].filter(Boolean).join(' ');
             const shownVnd = h.estimatedNightlyVnd > 0 ? Math.round(h.estimatedNightlyVnd / this._priceDivisor) : 0;
-            const label = formatShortPrice(shownVnd);
+            const label = shownVnd > 0 ? formatShortPrice(shownVnd) : (t('hotel.viewLivePrice').startsWith('View') ? 'Price ↗' : 'Giá ↗');
+            const liveUrl = h.otaLinks?.googleHotels || h.bookingUrl || '#';
             return `
-                <button type="button" class="${cls}" data-hmap-pin="${escapeHtml(h.id)}"
-                    style="left:${x}px;top:${y}px;"
-                    aria-label="${escapeHtml(h.name)} — ${escapeHtml(label)}">
-                    <span class="tp-mono">${escapeHtml(label)}</span>
-                    <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(h.name)}${h.stars ? ` · ${escapeHtml(h.stars)}` : ''}</span>
-                </button>`;
+                <div class="${cls}" style="left:${x}px;top:${y}px;">
+                    <button type="button" class="tp-hmap-pin-btn" data-hmap-pin="${escapeHtml(h.id)}"
+                        aria-label="${escapeHtml(h.name)} — ${escapeHtml(label)}">
+                        <span class="tp-mono">${escapeHtml(label)}</span>
+                    </button>
+                    <div class="tp-map-pin-tip">
+                        <strong>${escapeHtml(h.name)}${h.stars ? ` · ${escapeHtml(h.stars)}` : ''}</strong>
+                        ${/^https?:\/\//i.test(liveUrl) ? `<a class="tp-hmap-live-link" href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('hotel.viewLivePrice'))}</a>` : ''}
+                    </div>
+                </div>`;
         }).join('');
 
         return `
@@ -219,7 +226,7 @@ export class HotelMapElement extends CoreElement {
         let dragDx = 0;
         let dragDy = 0;
         stage.addEventListener('pointerdown', e => {
-            if ((e.target as HTMLElement).closest('button')) return;
+            if ((e.target as HTMLElement).closest('button, a')) return;
             this._dragging = true;
             this._dragMoved = false;
             this._dragStartX = e.clientX;

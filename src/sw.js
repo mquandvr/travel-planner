@@ -38,7 +38,8 @@ self.addEventListener('fetch', event => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
-    if (url.pathname.startsWith('/api/map-tile/') || /\.(png|jpe?g|webp|svg|ico)$/i.test(url.pathname)) {
+    const isVersionedAsset = url.searchParams.has('v') && /\.(css|js|woff2?|svg|png|jpe?g|webp)$/i.test(url.pathname);
+    if (isVersionedAsset || url.pathname.startsWith('/api/map-tile/') || /\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
         event.respondWith(
             caches.match(req).then(cached => cached || fetch(req).then(res => {
                 if (res && res.ok) {

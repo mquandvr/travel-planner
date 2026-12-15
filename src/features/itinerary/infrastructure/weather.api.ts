@@ -1,6 +1,28 @@
 import type { DailyWeatherSummary, HourlyWeatherPoint, LangCode, TripRequest, TripWeatherData } from '../../../core';
+import { generateSimulatedTripWeather } from '../domain/weather-sim.helper';
+import { findCityEntry } from '../../trip-form/domain/city-catalog';
+
+function isLocalWeatherHost(): boolean {
+    return typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+}
 
 export async function fetchTripWeatherApi(req: TripRequest, lang: LangCode): Promise<TripWeatherData> {
+    const origEntry = findCityEntry(req.origin || '');
+    const destEntry = findCityEntry(req.destination || '');
+    const fallback = () => generateSimulatedTripWeather(
+        req.origin || '',
+        req.destination || '',
+        req.departDate || '',
+        req.returnDate || '',
+        destEntry?.lat ?? 16.05,
+        origEntry?.lat ?? 10.82,
+        lang
+    );
+
+    if (!isLocalWeatherHost() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        return fallback();
+    }
+
     const params = new URLSearchParams({
         origin: req.origin || '',
         destination: req.destination || '',
@@ -12,9 +34,11 @@ export async function fetchTripWeatherApi(req: TripRequest, lang: LangCode): Pro
     const timer = setTimeout(() => controller.abort(), 9000);
     try {
         const res = await fetch(`/api/weather?${params.toString()}`, { signal: controller.signal });
-        if (!res.ok) throw new Error('WEATHER_FAILED');
-        const data = await res.json() as { weather: TripWeatherData };
-        return data.weather;
+        if (!res.ok) return fallback();
+        const data = await res.json() as { weather?: TripWeatherData };
+        return data.weather || fallback();
+    } catch {
+        return fallback();
     } finally {
         clearTimeout(timer);
     }
