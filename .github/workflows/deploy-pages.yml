@@ -43,6 +43,7 @@ jobs:
       - name: Build dist-web
         env:
           CLOUD_PROXY_URL: ${{ vars.CLOUD_PROXY_URL }}
+          CLOUD_SYNC_KEY: ${{ secrets.CLOUD_SYNC_KEY }}
         run: npm run build:web
 
       - name: Add .nojekyll for static assets
