@@ -353,6 +353,11 @@ export class ItineraryViewElement extends CoreElement {
             showToast(t('hotel.areaZoomWide'), 'warn');
             return;
         }
+        if (res.unavailable) {
+            liveMapEl?.setAreaSearching(false);
+            showToast(t('hotel.areaUnavailable'), 'warn');
+            return;
+        }
         if (!res.ok || res.hotels.length === 0) {
             liveMapEl?.setAreaSearching(false);
             showToast(t('hotel.areaNoResults'), 'info');

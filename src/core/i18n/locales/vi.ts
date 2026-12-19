@@ -20,6 +20,7 @@ export const VI_DICT: Record<string, string> = {
     'hotel.searchingArea': 'Đang tìm khách sạn...',
     'hotel.areaZoomWide': 'Vui lòng zoom gần hơn để tìm khách sạn trong khu vực.',
     'hotel.areaNoResults': 'Không tìm thấy thêm khách sạn ở vùng này.',
+    'hotel.areaUnavailable': 'Dịch vụ bản đồ khách sạn đang quá tải. Vui lòng thử lại sau ít phút.',
     'hotel.areaLoaded': 'Đã cập nhật khách sạn tại khu vực này',
     'map.onlineSearchLabel': 'Tìm kiếm gợi ý trực tuyến',
     'map.onlineSearchPh': 'Nhập tên quán ăn, điểm tham quan tại {city} để tìm...',

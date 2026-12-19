@@ -20,6 +20,7 @@ export const EN_DICT: Record<string, string> = {
     'hotel.searchingArea': 'Searching hotels...',
     'hotel.areaZoomWide': 'Please zoom in closer to search hotels in this area.',
     'hotel.areaNoResults': 'No additional hotels found in this area.',
+    'hotel.areaUnavailable': 'The hotel map service is busy right now. Please try again in a few minutes.',
     'hotel.areaLoaded': 'Updated hotels in this area',
     'map.onlineSearchLabel': 'Online place suggestions',
     'map.onlineSearchPh': 'Search restaurants, attractions in {city}...',
