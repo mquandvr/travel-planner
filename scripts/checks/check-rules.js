@@ -13,7 +13,7 @@ const {
     stripComments, lineNumberAt, parseCliFlags, emitReport,
 } = require('./_common');
 
-const ALLOWED_EXTERNAL_HOSTS = []; // Add allowed external API hostnames here
+const ALLOWED_EXTERNAL_HOSTS = ['overpass-api.de', 'nominatim.openstreetmap.org'];
 const SRP_WARN_LINES = 350;
 
 function scanSourceContent(rel, raw, findings) {
@@ -54,7 +54,13 @@ function scanSourceContent(rel, raw, findings) {
         // 3. Local-First Security: disallow unexpected external network calls
         for (const m of clean.matchAll(/\bfetch\s*\(\s*(['"`])(https?:\/\/[^'"`\s]+)\1/g)) {
             const url = m[2];
-            const allowed = ALLOWED_EXTERNAL_HOSTS.some((h) => url.includes(h));
+            let host = '';
+            try {
+                host = new URL(url.replace(/\$\{[^}]+\}/g, 'x')).hostname.toLowerCase();
+            } catch {
+                host = '';
+            }
+            const allowed = host !== '' && ALLOWED_EXTERNAL_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
             if (!allowed) {
                 add('error', 'local-first-network', `Unexpected external fetch URL: ${url}`, m.index);
             }

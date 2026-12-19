@@ -309,7 +309,7 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
     const config = getServerConfig();
     server.listen(config.port, () => {
-        console.log(`[travel-planner] http://localhost:${config.port} (mode: free-apis)`);
+        console.log(`[travel-planner] http://localhost:${config.port}`);
     });
 }
 

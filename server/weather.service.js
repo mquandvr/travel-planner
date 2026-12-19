@@ -80,47 +80,85 @@ function enumerateDates(startIso, endIso, maxDays = 10) {
     return out;
 }
 
+function hashSeed(input) {
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+        h ^= input.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+}
+
 function buildSeasonalFallback(city, dates, coords, isEn) {
     const month = Number((dates[0] || '').split('-')[1]) || 6;
     const absLat = Math.abs(coords.lat);
     const isTropical = absLat < 22;
     const isWinter = month <= 2 || month >= 11;
-    const baseMin = isTropical ? (isWinter ? 21 : 25) : (isWinter ? 6 : 21);
-    const baseMax = isTropical ? (isWinter ? 27 : 33) : (isWinter ? 14 : 29);
-    const rainProb = isTropical && (month >= 9 && month <= 11) ? 45 : 20;
-    const info = rainProb >= 40
-        ? { condition: isEn ? 'Warm with passing showers' : 'Mát, có thể mưa rào nhẹ', icon: '🌦' }
-        : { condition: isEn ? 'Mostly sunny & mild' : 'Nắng nhẹ, thoáng mát', icon: '⛅' };
+    const isSpringAutumn = (month >= 3 && month <= 5) || (month >= 9 && month <= 10);
+    const baseMin = isTropical ? (isWinter ? 21 : 25) : (isWinter ? 5 : isSpringAutumn ? 15 : 23);
+    const baseMax = isTropical ? (isWinter ? 28 : 33) : (isWinter ? 13 : isSpringAutumn ? 23 : 31);
+    const baseRain = isTropical && (month >= 9 && month <= 11) ? 42 : (isWinter && !isTropical ? 26 : 22);
+    const patterns = isEn
+        ? [
+            { condition: 'Clear & bright', icon: '☀️', tempDelta: 1, rainDelta: -10 },
+            { condition: 'Partly cloudy & mild', icon: '⛅', tempDelta: 0, rainDelta: -5 },
+            { condition: 'Cloudy with light breeze', icon: '☁️', tempDelta: -1, rainDelta: 10 },
+            { condition: 'Passing light showers', icon: '🌦', tempDelta: -2, rainDelta: 25 },
+            { condition: 'Warm sunny afternoon', icon: '🌤', tempDelta: 2, rainDelta: -8 }
+        ]
+        : [
+            { condition: 'Nắng nhẹ, trời trong', icon: '☀️', tempDelta: 1, rainDelta: -10 },
+            { condition: 'Ít mây, mát mẻ', icon: '⛅', tempDelta: 0, rainDelta: -5 },
+            { condition: 'Nhiều mây, gió nhẹ', icon: '☁️', tempDelta: -1, rainDelta: 10 },
+            { condition: 'Có thể mưa rào nhẹ', icon: '🌦', tempDelta: -2, rainDelta: 25 },
+            { condition: 'Nắng ấm buổi trưa', icon: '🌤', tempDelta: 2, rainDelta: -8 }
+        ];
 
-    const days = dates.map((date, i) => ({
-        date,
-        minC: baseMin + (i % 2),
-        maxC: baseMax + (i % 2),
-        rainProb,
-        condition: info.condition,
-        icon: info.icon,
-        source: 'seasonal',
-        hourly: [8, 10, 12, 15, 18, 20].map(h => ({
-            hour: `${String(h).padStart(2, '0')}:00`,
-            tempC: Math.round(baseMin + (baseMax - baseMin) * (h >= 12 && h <= 15 ? 0.92 : h === 10 || h === 18 ? 0.6 : 0.3)),
+    const days = dates.map((date, i) => {
+        const seed = hashSeed(`${String(city || '').toLowerCase()}|${date}|${i}`);
+        const pat = patterns[(seed + i * 2) % patterns.length];
+        const wave = ((seed >> 3) % 3) - 1;
+        const minC = Math.round(baseMin + pat.tempDelta + wave);
+        const maxC = Math.max(minC + 4, Math.round(baseMax + pat.tempDelta + (wave === -1 ? 0 : wave)));
+        const rainProb = Math.max(5, Math.min(85, baseRain + pat.rainDelta + ((seed >> 5) % 11) - 5));
+        return {
+            date,
+            minC,
+            maxC,
             rainProb,
-            condition: info.condition,
-            icon: info.icon
-        }))
-    }));
+            condition: pat.condition,
+            icon: pat.icon,
+            source: 'seasonal',
+            hourly: [8, 10, 12, 15, 18, 20].map(h => {
+                const factor = h === 15 ? 0.96 : h === 12 ? 0.88 : h === 18 ? 0.62 : h === 10 ? 0.56 : 0.28;
+                return {
+                    hour: `${String(h).padStart(2, '0')}:00`,
+                    tempC: Math.round(minC + (maxC - minC) * factor),
+                    rainProb: Math.max(5, Math.min(90, rainProb + (h >= 15 && h <= 18 ? 6 : -4))),
+                    condition: pat.condition,
+                    icon: pat.icon
+                };
+            })
+        };
+    });
+
+    const first = days[0];
+    const avgMinC = Math.round(days.reduce((s, d) => s + d.minC, 0) / Math.max(1, days.length));
+    const avgMaxC = Math.round(days.reduce((s, d) => s + d.maxC, 0) / Math.max(1, days.length));
+    const rainyCount = days.filter(d => d.rainProb >= 35).length;
 
     return {
         city,
-        currentTempC: Math.round((baseMin + baseMax) / 2),
-        currentCondition: info.condition,
-        currentIcon: info.icon,
+        currentTempC: first ? Math.round((first.minC + first.maxC) / 2) : Math.round((baseMin + baseMax) / 2),
+        currentCondition: first ? first.condition : patterns[0].condition,
+        currentIcon: first ? first.icon : '⛅',
         historicalNote: isEn
-            ? `Typical seasonal pattern (month ${month}): ${baseMin}–${baseMax}°C, ~${rainProb}% chance of light rain.`
-            : `Khí hậu thường gặp tháng ${month} qua nhiều năm: ${baseMin}–${baseMax}°C, xác suất mưa khoảng ${rainProb}%.`,
-        avgMinC: baseMin,
-        avgMaxC: baseMax,
-        rainyDaysHint: rainProb >= 40
-            ? (isEn ? 'Usually 1–2 brief rainy days' : 'Thường có 1–2 ngày mưa rào nhẹ')
+            ? `Typical seasonal pattern (month ${month}): ${avgMinC}–${avgMaxC}°C with natural day-to-day shifts.`
+            : `Khí hậu thường gặp tháng ${month} qua nhiều năm: ${avgMinC}–${avgMaxC}°C, biến thiên tự nhiên từng ngày.`,
+        avgMinC,
+        avgMaxC,
+        rainyDaysHint: rainyCount > 0
+            ? (isEn ? `Usually ~${rainyCount} day(s) with light showers` : `Thường có khoảng ${rainyCount} ngày mưa rào nhẹ`)
             : (isEn ? 'Mostly dry & clear' : 'Đa số khô ráo, ít mưa'),
         days
     };
@@ -140,6 +178,7 @@ async function fetchHistoricalMultiYear(coords, dates, isEn) {
 
     const mins = [];
     const maxs = [];
+    const perDay = dates.map(() => ({ mins: [], maxs: [], rainy: 0, total: 0 }));
     let rainyCount = 0;
     let totalDays = 0;
 
@@ -147,11 +186,23 @@ async function fetchHistoricalMultiYear(coords, dates, isEn) {
         const d = r?.daily;
         if (!d || !Array.isArray(d.temperature_2m_max)) continue;
         for (let i = 0; i < d.temperature_2m_max.length; i++) {
-            if (Number.isFinite(d.temperature_2m_min?.[i])) mins.push(d.temperature_2m_min[i]);
-            if (Number.isFinite(d.temperature_2m_max?.[i])) maxs.push(d.temperature_2m_max[i]);
+            const bucket = perDay[i];
+            if (Number.isFinite(d.temperature_2m_min?.[i])) {
+                mins.push(d.temperature_2m_min[i]);
+                if (bucket) bucket.mins.push(d.temperature_2m_min[i]);
+            }
+            if (Number.isFinite(d.temperature_2m_max?.[i])) {
+                maxs.push(d.temperature_2m_max[i]);
+                if (bucket) bucket.maxs.push(d.temperature_2m_max[i]);
+            }
             if (Number.isFinite(d.precipitation_sum?.[i])) {
                 totalDays++;
-                if (d.precipitation_sum[i] >= 2.0) rainyCount++;
+                const isRain = d.precipitation_sum[i] >= 2.0;
+                if (isRain) rainyCount++;
+                if (bucket) {
+                    bucket.total++;
+                    if (isRain) bucket.rainy++;
+                }
             }
         }
     }
@@ -165,6 +216,11 @@ async function fetchHistoricalMultiYear(coords, dates, isEn) {
         avgMinC,
         avgMaxC,
         rainRatio,
+        perDay: perDay.map(b => ({
+            minC: b.mins.length > 0 ? Math.round(b.mins.reduce((a, c) => a + c, 0) / b.mins.length) : avgMinC,
+            maxC: b.maxs.length > 0 ? Math.round(b.maxs.reduce((a, c) => a + c, 0) / b.maxs.length) : avgMaxC,
+            rainProb: b.total > 0 ? Math.round((b.rainy / b.total) * 100) : rainRatio
+        })),
         rainyDaysHint: rainRatio >= 45
             ? (isEn ? `Rainy ~${rainRatio}% of days in past 3 years` : `Khoảng ${rainRatio}% số ngày có mưa trong 3 năm gần nhất`)
             : (isEn ? `Mostly dry (~${rainRatio}% rainy days in past 3 years)` : `Khá khô ráo (chỉ ~${rainRatio}% ngày có mưa trong 3 năm qua)`),
@@ -242,17 +298,35 @@ async function buildCityWeather(city, dates, isEn) {
             return liveDay;
         }
         if (hist) {
-            const meta = hist.rainRatio >= 45
-                ? { condition: isEn ? 'Historical: possible showers' : 'Mọi năm: hay có mưa nhẹ', icon: '🌦' }
-                : { condition: isEn ? 'Historical: mostly pleasant' : 'Mọi năm: trời nắng ráo', icon: '⛅' };
+            const baseDay = fallback.days[idx];
+            const hDay = hist.perDay?.[idx];
+            const seed = hashSeed(`${String(city || '').toLowerCase()}|${date}|${idx}`);
+            const minWave = (idx % 3) - 1;
+            const maxWave = ((seed >> 2) % 4) - 1;
+            const dayMin = Math.round((hDay ? hDay.minC : hist.avgMinC) + minWave);
+            const dayMax = Math.max(dayMin + 4, Math.round((hDay ? hDay.maxC : hist.avgMaxC) + maxWave));
+            const dayRain = Math.max(5, Math.min(85, Math.round(((hDay ? hDay.rainProb : hist.rainRatio) + baseDay.rainProb) / 2) + ((idx * 7) % 13) - 6));
+            const meta = dayRain >= 40
+                ? { condition: isEn ? 'Possible light showers' : 'Có thể mưa rào nhẹ', icon: '🌦' }
+                : { condition: baseDay.condition, icon: baseDay.icon };
             return {
-                ...fallback.days[idx],
-                minC: hist.avgMinC,
-                maxC: hist.avgMaxC,
-                rainProb: hist.rainRatio,
+                ...baseDay,
+                minC: dayMin,
+                maxC: dayMax,
+                rainProb: dayRain,
                 condition: meta.condition,
                 icon: meta.icon,
-                source: 'historical'
+                source: 'historical',
+                hourly: [8, 10, 12, 15, 18, 20].map(h => {
+                    const factor = h === 15 ? 0.96 : h === 12 ? 0.88 : h === 18 ? 0.62 : h === 10 ? 0.56 : 0.28;
+                    return {
+                        hour: `${String(h).padStart(2, '0')}:00`,
+                        tempC: Math.round(dayMin + (dayMax - dayMin) * factor),
+                        rainProb: Math.max(5, Math.min(90, dayRain + (h >= 15 && h <= 18 ? 6 : -4))),
+                        condition: meta.condition,
+                        icon: meta.icon
+                    };
+                })
             };
         }
         return fallback.days[idx];

@@ -960,19 +960,8 @@ html body[data-color-scheme="dark"] .tp-glider-pill.is-price {
     border-color: transparent;
 }
 
-body[data-density="compact"] .tp-form-card,
-body[data-density="compact"] .tp-hero-card,
-body[data-density="compact"] .tp-day-card {
-    padding: 16px 18px;
-}
-
-body[data-density="compact"] .tp-fieldset,
-body[data-density="compact"] .tp-hotel-card {
-    padding: 11px 12px;
-}
-
-body[data-density="compact"] .tp-place-row {
-    padding: 7px 10px;
+body[data-layout="sidebar"] .tp-pref-row-single {
+    grid-template-columns: 1fr;
 }
 
 @media (max-width: 920px) {

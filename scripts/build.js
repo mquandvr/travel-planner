@@ -80,11 +80,13 @@ async function buildAll() {
 
     const version = computeProdVersion(OUT);
     const outHtmlPath = path.join(OUT, 'index.html');
+    const preloadScriptTag = `<link rel="preload" as="style" href="./index.min.css?v=${version}">\n    <link rel="preload" as="script" href="./bundle.min.js?v=${version}">`;
     const bustedHtml = fs.readFileSync(outHtmlPath, 'utf8')
-        .replace('href="./index.min.css"', `href="./index.min.css?v=${version}"`)
-        .replace('src="./bundle.min.js"', `src="./bundle.min.js?v=${version}"`)
-        .replace('href="./core/ui/styles/theme-tokens.css"', `href="./core/ui/styles/theme-tokens.css?v=${version}"`)
-        .replace('href="./themes/default-theme/theme.css"', `href="./themes/default-theme/theme.css?v=${version}"`);
+        .replace('</head>', `    ${preloadScriptTag}\n</head>`)
+        .replaceAll('href="./index.min.css"', `href="./index.min.css?v=${version}"`)
+        .replaceAll('src="./bundle.min.js"', `src="./bundle.min.js?v=${version}"`)
+        .replaceAll('href="./core/ui/styles/theme-tokens.css"', `href="./core/ui/styles/theme-tokens.css?v=${version}"`)
+        .replaceAll('href="./themes/default-theme/theme.css"', `href="./themes/default-theme/theme.css?v=${version}"`);
     fs.writeFileSync(outHtmlPath, bustedHtml, 'utf8');
 
     const swIn = path.join(SRC, 'sw.js');

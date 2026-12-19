@@ -5,12 +5,24 @@ import { formatVnd } from '../domain/itinerary-export';
 export type HotelStarFilter = 'all' | '3' | '4' | '5';
 export type HotelPropTypeFilter = 'all' | 'hotels' | 'homes' | 'hostels';
 export type HotelQuickFilter = 'all' | 'freeCancel' | 'breakfast' | 'pool' | 'beach' | 'bidet' | 'under1500';
+export type HotelBudgetPreset = 'all' | 'under1' | '1to2' | '2to35' | 'over35' | 'custom';
+export type HotelRatingFilter = 'all' | '8.0' | '8.5' | '9.0';
+export type HotelBedFilter = 'any' | 'double' | 'twin' | 'king_twin';
 export type HotelSortKey = 'recommended' | 'priceAsc' | 'ratingDesc';
 
 export interface HotelFilterState {
     star: HotelStarFilter;
     propType?: HotelPropTypeFilter;
     quick: HotelQuickFilter;
+    quickToggles?: string[];
+    extraPerks?: string[];
+    budgetPreset?: HotelBudgetPreset;
+    minPriceM?: string;
+    maxPriceM?: string;
+    minRating?: HotelRatingFilter;
+    bedType?: HotelBedFilter;
+    rooms?: number;
+    extraNotes?: string;
     sort: HotelSortKey;
     query?: string;
 }
@@ -31,18 +43,71 @@ function parseRatingNum(rating: string): number {
     return m ? Number(m[1]) : 0;
 }
 
+function matchesQuickFlag(h: HotelOption, key: string): boolean {
+    if (key === 'freeCancel') return Boolean(h.freeCancellation);
+    if (key === 'breakfast') return Boolean(h.breakfastIncluded);
+    if (key === 'pool') return Boolean(h.hasPool);
+    if (key === 'beach') return Boolean(h.nearBeach);
+    if (key === 'bidet') return Boolean(h.hasBidet);
+    if (key === 'under1500') return h.estimatedNightlyVnd > 0 && h.estimatedNightlyVnd <= 1500000;
+    const amenText = `${h.roomType || ''} ${h.reason || ''} ${(h.amenities || []).join(' ')} ${(h.highlights || []).join(' ')}`.toLowerCase();
+    if (key === 'bathtub') return /bồn tắm|bathtub|tub/.test(amenText);
+    if (key === 'family') return /gia đình|family|trẻ em|children/.test(amenText);
+    if (key === 'airport_shuttle') return /đưa đón|shuttle|airport/.test(amenText);
+    if (key === 'parking') return /đỗ xe|bãi xe|parking/.test(amenText);
+    if (key === 'gym_spa') return /gym|fitness|spa|massage|sauna/.test(amenText);
+    return true;
+}
+
+function matchesBudgetFilter(nightlyVnd: number, state: HotelFilterState): boolean {
+    const preset = state.budgetPreset || 'all';
+    const rawMin = String(state.minPriceM || '').trim().replace(',', '.');
+    const rawMax = String(state.maxPriceM || '').trim().replace(',', '.');
+    const minM = rawMin !== '' ? Number(rawMin) : NaN;
+    const maxM = rawMax !== '' ? Number(rawMax) : NaN;
+    const hasCustom = Number.isFinite(minM) || Number.isFinite(maxM);
+    if (preset === 'all' && !hasCustom) return true;
+    if (nightlyVnd <= 0) return false;
+    if (hasCustom) {
+        if (Number.isFinite(minM) && nightlyVnd < minM * 1000000) return false;
+        if (Number.isFinite(maxM) && nightlyVnd > maxM * 1000000) return false;
+        return true;
+    }
+    if (preset === 'under1') return nightlyVnd < 1000000;
+    if (preset === '1to2') return nightlyVnd >= 1000000 && nightlyVnd <= 2000000;
+    if (preset === '2to35') return nightlyVnd > 2000000 && nightlyVnd <= 3500000;
+    if (preset === 'over35') return nightlyVnd > 3500000;
+    return true;
+}
+
+function matchesBedType(h: HotelOption, bed: HotelBedFilter | undefined): boolean {
+    if (!bed || bed === 'any') return true;
+    const raw = `${h.roomType || ''} ${h.reason || ''}`.toLowerCase();
+    if (bed === 'double') return /double|đôi|queen|king/.test(raw);
+    if (bed === 'twin') return /twin|2 giường|two/.test(raw);
+    if (bed === 'king_twin') return /king|twin/.test(raw);
+    return true;
+}
+
 export function filterAndSortHotels(hotels: HotelOption[], state: HotelFilterState): HotelOption[] {
     const q = String(state.query || '').trim().toLowerCase();
     const propFilter = state.propType || 'all';
+    const quickToggles = Array.isArray(state.quickToggles) ? state.quickToggles : [];
+    const extraPerks = Array.isArray(state.extraPerks) ? state.extraPerks : [];
+    const minScore = state.minRating && state.minRating !== 'all' ? Number(state.minRating) : 0;
     const filtered = hotels.filter(h => {
         if (state.star !== 'all' && !String(h.stars || '').includes(state.star)) return false;
         if (propFilter !== 'all' && classifyHotelPropType(h) !== propFilter) return false;
-        if (state.quick === 'freeCancel' && !h.freeCancellation) return false;
-        if (state.quick === 'breakfast' && !h.breakfastIncluded) return false;
-        if (state.quick === 'pool' && !h.hasPool) return false;
-        if (state.quick === 'beach' && !h.nearBeach) return false;
-        if (state.quick === 'bidet' && !h.hasBidet) return false;
-        if (state.quick === 'under1500' && h.estimatedNightlyVnd > 1500000) return false;
+        if (state.quick !== 'all' && !matchesQuickFlag(h, state.quick)) return false;
+        for (const qt of quickToggles) {
+            if (!matchesQuickFlag(h, qt)) return false;
+        }
+        for (const ep of extraPerks) {
+            if (!matchesQuickFlag(h, ep)) return false;
+        }
+        if (!matchesBudgetFilter(h.estimatedNightlyVnd || 0, state)) return false;
+        if (minScore > 0 && parseRatingNum(h.rating) < minScore) return false;
+        if (!matchesBedType(h, state.bedType)) return false;
         if (q) {
             const hay = `${h.name} ${h.area} ${h.address || ''} ${h.propertyType || ''} ${(h.amenities || []).join(' ')}`.toLowerCase();
             if (!hay.includes(q)) return false;
@@ -278,7 +343,7 @@ export function getHotelImages(h: HotelOption): string[] {
     return h.imageUrl ? [normalizeWebAssetUrl(h.imageUrl)] : [];
 }
 
-const HOTELS_PER_PAGE = 5;
+export const HOTELS_PER_PAGE = 40;
 
 interface HotelGroup {
     lead: HotelOption;
@@ -348,52 +413,108 @@ export function renderHotelsSection(
     const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__)
         || (typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname));
 
-    const countStar = (k: HotelStarFilter) =>
-        k === 'all' ? allHotels.length : allHotels.filter(h => String(h.stars || '').includes(k)).length;
-    const stars: Array<{ key: HotelStarFilter; label: string; count: number }> = [
-        { key: 'all', label: t('hotel.filterAll'), count: allHotels.length },
+    const countStar = (k: '3' | '4' | '5') =>
+        allHotels.filter(h => String(h.stars || '').includes(k)).length;
+    const stars: Array<{ key: '3' | '4' | '5'; label: string; count: number }> = [
         { key: '3', label: '3★', count: countStar('3') },
         { key: '4', label: '4★', count: countStar('4') },
         { key: '5', label: '5★', count: countStar('5') }
     ];
 
-    const countType = (k: HotelPropTypeFilter) =>
-        k === 'all' ? allHotels.length : allHotels.filter(h => classifyHotelPropType(h) === k).length;
-    const propTypes: Array<{ key: HotelPropTypeFilter; label: string; count: number }> = [
-        { key: 'all', label: t('hotel.typeAll'), count: allHotels.length },
+    const countType = (k: 'hotels' | 'homes' | 'hostels') =>
+        allHotels.filter(h => classifyHotelPropType(h) === k).length;
+    const propTypes: Array<{ key: 'hotels' | 'homes' | 'hostels'; label: string; count: number }> = [
         { key: 'hotels', label: t('hotel.typeHotels'), count: countType('hotels') },
         { key: 'homes', label: t('hotel.typeHomes'), count: countType('homes') },
         { key: 'hostels', label: t('hotel.typeHostels'), count: countType('hostels') }
     ];
 
-    const countQuick = (k: HotelQuickFilter) => {
-        if (k === 'all') return allHotels.length;
-        if (k === 'freeCancel') return allHotels.filter(h => h.freeCancellation).length;
-        if (k === 'breakfast') return allHotels.filter(h => h.breakfastIncluded).length;
-        if (k === 'pool') return allHotels.filter(h => h.hasPool).length;
-        if (k === 'beach') return allHotels.filter(h => h.nearBeach).length;
-        if (k === 'bidet') return allHotels.filter(h => h.hasBidet).length;
-        if (k === 'under1500') return allHotels.filter(h => h.estimatedNightlyVnd > 0 && h.estimatedNightlyVnd <= 1500000).length;
-        return 0;
-    };
-    const quickFilters: Array<{ key: HotelQuickFilter; label: string; count: number }> = [
-        { key: 'all', label: t('hotel.quickAll'), count: allHotels.length },
-        { key: 'freeCancel', label: t('hotel.quickCancel'), count: countQuick('freeCancel') },
-        { key: 'breakfast', label: t('hotel.quickBreakfast'), count: countQuick('breakfast') },
-        { key: 'pool', label: t('hotel.quickPool'), count: countQuick('pool') },
-        { key: 'beach', label: t('hotel.quickBeach'), count: countQuick('beach') },
-        { key: 'bidet', label: t('hotel.quickBidet'), count: countQuick('bidet') },
-        { key: 'under1500', label: t('hotel.quickBudget'), count: countQuick('under1500') }
+    const activeQuickToggles = new Set(state.quickToggles || []);
+    const activeExtraPerks = new Set(state.extraPerks || []);
+    const quickChips: Array<{ key: string; label: string; count: number }> = [
+        { key: 'freeCancel', label: t('hotel.quickCancel'), count: allHotels.filter(h => matchesQuickFlag(h, 'freeCancel')).length },
+        { key: 'breakfast', label: t('hotel.quickBreakfast'), count: allHotels.filter(h => matchesQuickFlag(h, 'breakfast')).length },
+        { key: 'bidet', label: t('hotel.quickBidet'), count: allHotels.filter(h => matchesQuickFlag(h, 'bidet')).length },
+        { key: 'beach', label: t('hotel.quickBeach'), count: allHotels.filter(h => matchesQuickFlag(h, 'beach')).length },
+        { key: 'pool', label: t('hotel.quickPool'), count: allHotels.filter(h => matchesQuickFlag(h, 'pool')).length }
     ];
+    const extraPerkOptions: Array<{ id: string; key: string }> = [
+        { id: 'bathtub', key: 'form.perkBathtub' },
+        { id: 'family', key: 'form.perkFamily' },
+        { id: 'airport_shuttle', key: 'form.perkShuttle' },
+        { id: 'parking', key: 'form.perkParking' },
+        { id: 'gym_spa', key: 'form.perkGymSpa' }
+    ];
+    const extraCount = activeExtraPerks.size + (String(state.extraNotes || '').trim() ? 1 : 0);
+    const rooms = Math.max(1, Number(state.rooms ?? plan.request?.hotelRooms ?? 1));
+    const nights = Math.max(1, (plan.request?.days || 2) - 1);
+    const budgetPreset = state.budgetPreset || 'all';
+    const hasBudgetFilter = budgetPreset !== 'all' || Boolean(String(state.minPriceM || '').trim() || String(state.maxPriceM || '').trim());
+    const minRating = state.minRating || 'all';
+    const bedType = state.bedType || 'any';
 
     return `
     <section class="tp-group" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
         <div class="tp-hotels-toolbar">
             <input type="search" id="tp-hotel-search" class="tp-hotel-search"
                 value="${escapeHtml(state.query || '')}"
-                placeholder="${escapeHtml(t('hotel.searchPh'))} (${visibleHotels.length}/${plan.hotels.length})"
-                aria-label="${escapeHtml(t('hotel.searchPh'))}">
+                placeholder="${escapeHtml(t('hotel.searchCombinedPh'))}"
+                aria-label="${escapeHtml(t('hotel.searchCombinedPh'))}">
             <div class="tp-hotels-head-right">
+                <details class="tp-filter-pop" id="tp-hotel-budget-pop">
+                    <summary class="tp-gf-select tp-pop-trigger${hasBudgetFilter ? ' is-active' : ''}">
+                        <span>${escapeHtml(t('hotel.budgetLabel'))} ▾</span>
+                    </summary>
+                    <div class="tp-filter-pop-body tp-pop-wide">
+                        <div class="tp-pop-presets">
+                            ${([
+                                { id: 'all', label: t('hotel.budgetAll') },
+                                { id: 'under1', label: t('form.budgetUnder1m') },
+                                { id: '1to2', label: t('form.budget1to2m') },
+                                { id: '2to35', label: t('form.budget2to35m') },
+                                { id: 'over35', label: t('form.budgetOver35m') }
+                            ] as const).map(p => `
+                                <button type="button" class="tp-cat-btn${budgetPreset === p.id ? ' is-active' : ''}" data-hotel-budget-preset="${p.id}">
+                                    ${escapeHtml(p.label)}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <div class="tp-pop-minmax">
+                            <input type="text" inputmode="decimal" id="tp-hotel-min-m" value="${escapeHtml(state.minPriceM || '')}" placeholder="${escapeHtml(t('hotel.budgetMinPh'))}" aria-label="${escapeHtml(t('hotel.budgetMinPh'))}">
+                            <span>–</span>
+                            <input type="text" inputmode="decimal" id="tp-hotel-max-m" value="${escapeHtml(state.maxPriceM || '')}" placeholder="${escapeHtml(t('hotel.budgetMaxPh'))}" aria-label="${escapeHtml(t('hotel.budgetMaxPh'))}">
+                        </div>
+                    </div>
+                </details>
+
+                <select id="tp-hotel-rating-select" class="tp-gf-select" aria-label="${escapeHtml(t('hotel.ratingLabel'))}">
+                    <option value="all"${minRating === 'all' ? ' selected' : ''}>${escapeHtml(t('hotel.ratingAll'))}</option>
+                    <option value="8.0"${minRating === '8.0' ? ' selected' : ''}>${escapeHtml(t('hotel.rating80'))}</option>
+                    <option value="8.5"${minRating === '8.5' ? ' selected' : ''}>${escapeHtml(t('hotel.rating85'))}</option>
+                    <option value="9.0"${minRating === '9.0' ? ' selected' : ''}>${escapeHtml(t('hotel.rating90'))}</option>
+                </select>
+
+                <details class="tp-filter-pop" id="tp-hotel-room-pop">
+                    <summary class="tp-gf-select tp-pop-trigger${rooms > 1 || bedType !== 'any' ? ' is-active' : ''}">
+                        <span>${rooms} ${escapeHtml(currentLang() === 'en' ? (rooms > 1 ? 'rooms' : 'room') : 'phòng')} ▾</span>
+                    </summary>
+                    <div class="tp-filter-pop-body tp-pop-wide">
+                        <label class="tp-pop-field">
+                            <span>${escapeHtml(t('form.hotelRooms'))}</span>
+                            <input type="number" id="tp-hotel-rooms-input" min="1" max="10" value="${rooms}">
+                        </label>
+                        <label class="tp-pop-field">
+                            <span>${escapeHtml(t('form.hotelBedType'))}</span>
+                            <select id="tp-hotel-bed-select">
+                                <option value="any"${bedType === 'any' ? ' selected' : ''}>${escapeHtml(t('form.bedAny'))}</option>
+                                <option value="double"${bedType === 'double' ? ' selected' : ''}>${escapeHtml(t('hotel.bedDouble'))}</option>
+                                <option value="twin"${bedType === 'twin' ? ' selected' : ''}>${escapeHtml(t('hotel.bedTwin'))}</option>
+                                <option value="king_twin"${bedType === 'king_twin' ? ' selected' : ''}>${escapeHtml(t('hotel.bedKingTwin'))}</option>
+                            </select>
+                        </label>
+                    </div>
+                </details>
+
                 <select id="tp-hotel-sort" aria-label="${escapeHtml(t('hotel.sortLabel'))}">
                     <option value="recommended"${state.sort === 'recommended' ? ' selected' : ''}>${escapeHtml(t('hotel.sortRecommended'))}</option>
                     <option value="priceAsc"${state.sort === 'priceAsc' ? ' selected' : ''}>${escapeHtml(t('hotel.sortPriceAsc'))}</option>
@@ -410,40 +531,49 @@ export function renderHotelsSection(
             </div>
         </div>
 
-        ${stars.length > 0 || propTypes.length > 0 || quickFilters.length > 0 ? `
         <div class="tp-hotel-filters">
-            ${stars.length > 0 ? `
-                <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('hotel.starFilterAria'))}">
-                    ${stars.map(s => `
-                        <button type="button" class="tp-cat-btn${state.star === s.key ? ' is-active' : ''}" data-hotel-star="${s.key}">
-                            <span>${escapeHtml(s.label)}</span>
-                            <span class="tp-cat-count tp-mono">${s.count}</span>
-                        </button>
-                    `).join('')}
-                </div>
-            ` : ''}
-            ${propTypes.length > 0 ? `
-                <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('hotel.typeFilterAria'))}">
-                    ${propTypes.map(pt => `
-                        <button type="button" class="tp-cat-btn${(state.propType || 'all') === pt.key ? ' is-active' : ''}" data-hotel-type="${pt.key}">
-                            <span>${escapeHtml(pt.label)}</span>
-                            <span class="tp-cat-count tp-mono">${pt.count}</span>
-                        </button>
-                    `).join('')}
-                </div>
-            ` : ''}
-            ${quickFilters.length > 0 ? `
-                <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('hotel.quickFilterAria'))}">
-                    ${quickFilters.map(q => `
-                        <button type="button" class="tp-cat-btn${state.quick === q.key ? ' is-active' : ''}" data-hotel-quick="${q.key}">
-                            <span>${escapeHtml(q.label)}</span>
-                            <span class="tp-cat-count tp-mono">${q.count}</span>
-                        </button>
-                    `).join('')}
-                </div>
-            ` : ''}
+            <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('hotel.quickFilterAria'))}">
+                ${stars.map(s => `
+                    <button type="button" class="tp-cat-btn${state.star === s.key ? ' is-active' : ''}" data-hotel-star="${s.key}">
+                        <span>${escapeHtml(s.label)}</span>
+                        <span class="tp-cat-count tp-mono">${s.count}</span>
+                    </button>
+                `).join('')}
+                ${propTypes.map(pt => `
+                    <button type="button" class="tp-cat-btn${(state.propType || 'all') === pt.key ? ' is-active' : ''}" data-hotel-type="${pt.key}">
+                        <span>${escapeHtml(pt.label)}</span>
+                        <span class="tp-cat-count tp-mono">${pt.count}</span>
+                    </button>
+                `).join('')}
+                ${quickChips.map(q => `
+                    <button type="button" class="tp-cat-btn${activeQuickToggles.has(q.key) ? ' is-active' : ''}" data-hotel-quick-toggle="${q.key}">
+                        <span>${escapeHtml(q.label)}</span>
+                        <span class="tp-cat-count tp-mono">${q.count}</span>
+                    </button>
+                `).join('')}
+                <details class="tp-filter-pop" id="tp-hotel-extra-pop">
+                    <summary class="tp-cat-btn tp-pop-trigger${extraCount > 0 ? ' is-active' : ''}">
+                        <span>${escapeHtml(t('hotel.extraPerksBtn'))}${extraCount > 0 ? ` (${extraCount})` : ' (+)'}</span>
+                    </summary>
+                    <div class="tp-filter-pop-body tp-pop-wide">
+                        <div class="tp-pop-list">
+                            ${extraPerkOptions.map(ep => `
+                                <label class="tp-pop-check">
+                                    <input type="checkbox" data-hotel-extra-chk="${ep.id}"${activeExtraPerks.has(ep.id) ? ' checked' : ''}>
+                                    <span>${escapeHtml(t(ep.key))}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                        <label class="tp-pop-field">
+                            <span>${escapeHtml(t('form.hotelAmenities'))}</span>
+                            <input type="text" id="tp-hotel-extra-notes"
+                                value="${escapeHtml(state.extraNotes ?? plan.request?.hotelAmenities ?? '')}"
+                                placeholder="${escapeHtml(t('hotel.extraNotesPh'))}">
+                        </label>
+                    </div>
+                </details>
+            </div>
         </div>
-        ` : ''}
 
         ${visibleHotels.length === 0 ? `
             <div class="tp-empty-card">
@@ -559,7 +689,10 @@ export function renderHotelsSection(
                                     </div>
                                     <div class="tp-hotel-price-box">
                                         <div class="tp-price tp-mono">${h.estimatedNightlyVnd > 0 ? `${escapeHtml(formatVnd(scaleHotelPrice(h.estimatedNightlyVnd)))} <small>${escapeHtml(t(priceMode === 'perPerson' ? 'price.perNightPax' : 'res.perNight'))}</small>` : escapeHtml(t('hotel.checkLivePrice'))}</div>
-                                        ${h.totalEstimatedVnd > 0 ? `<div class="tp-muted">${escapeHtml(t('res.totalStay'))}${priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}: <strong class="tp-mono">${escapeHtml(formatVnd(scaleHotelPrice(h.totalEstimatedVnd)))}</strong></div>` : ''}
+                                        ${(() => {
+                                            const totalStayVnd = h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nights * rooms : h.totalEstimatedVnd;
+                                            return totalStayVnd > 0 ? `<div class="tp-muted">${escapeHtml(t('res.totalStay'))}${priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}: <strong class="tp-mono">${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</strong></div>` : '';
+                                        })()}
                                     </div>
                                     <div class="tp-hotel-cta-stack">
                                         <button type="button" class="btn${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">

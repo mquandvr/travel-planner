@@ -83,7 +83,7 @@ export class TripMapElement extends CoreElement {
             this._onDocPointerDown = (e: PointerEvent) => {
                 if (!this._data.focusedPlaceId) return;
                 const target = e.target as HTMLElement | null;
-                if (target?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], .tp-map-controls')) return;
+                if (target?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], [data-tl-focus-id], .tp-map-controls')) return;
                 this._data.focusedPlaceId = null;
                 this.renderView();
             };

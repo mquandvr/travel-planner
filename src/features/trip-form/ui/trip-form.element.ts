@@ -2,7 +2,6 @@ import { CoreElement, defineElement, escapeHtml, currentLang, t } from '../../..
 import type { TripRequest } from '../../../core';
 import {
     addDaysToIso,
-    buildNotebookLmPrompt,
     calcDaysBetween,
     createDefaultTripRequest,
     formatDisplayDate,
@@ -14,7 +13,6 @@ import {
     renderCalendarPopover,
     type CalendarViewState
 } from './date-range-picker';
-import { renderHotelPrefsFieldset } from './hotel-prefs.renderer';
 import { showToast } from '../../notifications/toast.element';
 import { enhanceCustomSelects } from '../../../components/app-select';
 
@@ -150,82 +148,26 @@ export class TripFormElement extends CoreElement {
                     <div id="tp-cal-host">${renderCalendarPopover(this._cal, s.departDate, s.returnDate)}</div>
                 </fieldset>
 
-                <details class="tp-notebook-box tp-adv-prefs">
-                    <summary>${escapeHtml(t('form.advancedToggle'))}</summary>
-                    <div class="tp-notebook-body">
-                        <fieldset class="tp-fieldset">
-                            <legend>${escapeHtml(t('form.sectionFlight'))}</legend>
-                            <div class="tp-grid tp-grid-3">
-                                <label class="tp-field">
-                                    <span>${escapeHtml(t('form.flightCabin'))}</span>
-                                    <select id="tp-flight-cabin" name="flightCabin">
-                                        <option value="Economy"${s.flightCabin === 'Economy' || s.flightCabin === 'Phổ thông' ? ' selected' : ''}>${escapeHtml(t('form.cabinEconomy'))}</option>
-                                        <option value="Premium Economy"${s.flightCabin === 'Premium Economy' ? ' selected' : ''}>${escapeHtml(t('form.cabinPremium'))}</option>
-                                        <option value="Business"${s.flightCabin === 'Business' ? ' selected' : ''}>${escapeHtml(t('form.cabinBusiness'))}</option>
-                                    </select>
-                                </label>
-                                <label class="tp-field">
-                                    <span>${escapeHtml(t('form.flightTime'))}</span>
-                                    <select id="tp-flight-time" name="flightTime">
-                                        <option value="any"${s.flightTime === 'any' ? ' selected' : ''}>${escapeHtml(t('form.timeAny'))}</option>
-                                        <option value="morning"${s.flightTime === 'morning' ? ' selected' : ''}>${escapeHtml(t('form.timeMorning'))}</option>
-                                        <option value="afternoon"${s.flightTime === 'afternoon' ? ' selected' : ''}>${escapeHtml(t('form.timeAfternoon'))}</option>
-                                        <option value="evening"${s.flightTime === 'evening' ? ' selected' : ''}>${escapeHtml(t('form.timeEvening'))}</option>
-                                    </select>
-                                </label>
-                                <label class="tp-field">
-                                    <span>${escapeHtml(t('form.flightNotes'))}</span>
-                                    <input type="text" id="tp-flight-notes" name="flightNotes"
-                                        value="${escapeHtml(s.flightNotes)}"
-                                        placeholder="${escapeHtml(t('form.flightNotesPh'))}">
-                                </label>
-                            </div>
-                            <label class="tp-check">
-                                <input type="checkbox" id="tp-direct-only" name="directOnly"${s.directOnly ? ' checked' : ''}>
-                                <span>${escapeHtml(t('form.directOnly'))}</span>
-                            </label>
-                        </fieldset>
-
-                        ${renderHotelPrefsFieldset(s)}
-
-                        <fieldset class="tp-fieldset">
-                            <legend>${escapeHtml(t('form.sectionStyle'))}</legend>
-                            <div class="tp-grid tp-grid-2">
-                                <label class="tp-field">
-                                    <span>${escapeHtml(t('form.tripStyle'))}</span>
-                                    <select id="tp-trip-style" name="tripStyle">
-                                        <option value="balanced"${s.tripStyle === 'balanced' ? ' selected' : ''}>${escapeHtml(t('form.styleBalanced'))}</option>
-                                        <option value="relax"${s.tripStyle === 'relax' ? ' selected' : ''}>${escapeHtml(t('form.styleRelax'))}</option>
-                                        <option value="food"${s.tripStyle === 'food' ? ' selected' : ''}>${escapeHtml(t('form.styleFood'))}</option>
-                                        <option value="family"${s.tripStyle === 'family' ? ' selected' : ''}>${escapeHtml(t('form.styleFamily'))}</option>
-                                    </select>
-                                </label>
-                                <label class="tp-field">
-                                    <span>${escapeHtml(t('form.extraNotes'))}</span>
-                                    <input type="text" id="tp-extra-notes" name="extraNotes"
-                                        value="${escapeHtml(s.extraNotes)}"
-                                        placeholder="${escapeHtml(t('form.extraNotesPh'))}">
-                                </label>
-                            </div>
-                        </fieldset>
-                    </div>
-                </details>
-
-                <details class="tp-notebook-box"${s.notebookNotes ? ' open' : ''}>
-                    <summary>${escapeHtml(t('form.notebookToggle'))}</summary>
-                    <div class="tp-notebook-body">
-                        <p class="tp-muted">${escapeHtml(t('form.notebookDesc'))}</p>
-                        <div class="tp-inline-actions">
-                            <button type="button" class="btn" id="btn-copy-nb-prompt">${escapeHtml(t('form.btnCopyPrompt'))}</button>
-                            <a class="btn" href="https://notebooklm.google.com/" target="_blank" rel="noopener noreferrer">${escapeHtml(t('form.btnOpenNotebook'))} ↗</a>
-                        </div>
+                <fieldset class="tp-fieldset">
+                    <legend>${escapeHtml(t('form.sectionStyle'))}</legend>
+                    <div class="tp-grid tp-grid-2">
                         <label class="tp-field">
-                            <span>${escapeHtml(t('form.notebookNotes'))}</span>
-                            <textarea id="tp-notebook-notes" name="notebookNotes" rows="4"
-                                placeholder="${escapeHtml(t('form.notebookNotesPh'))}">${escapeHtml(s.notebookNotes)}</textarea>
+                            <span>${escapeHtml(t('form.tripStyle'))}</span>
+                            <select id="tp-trip-style" name="tripStyle">
+                                <option value="balanced"${s.tripStyle === 'balanced' ? ' selected' : ''}>${escapeHtml(t('form.styleBalanced'))}</option>
+                                <option value="relax"${s.tripStyle === 'relax' ? ' selected' : ''}>${escapeHtml(t('form.styleRelax'))}</option>
+                                <option value="food"${s.tripStyle === 'food' ? ' selected' : ''}>${escapeHtml(t('form.styleFood'))}</option>
+                                <option value="family"${s.tripStyle === 'family' ? ' selected' : ''}>${escapeHtml(t('form.styleFamily'))}</option>
+                            </select>
+                        </label>
+                        <label class="tp-field">
+                            <span>${escapeHtml(t('form.extraNotes'))}</span>
+                            <input type="text" id="tp-extra-notes" name="extraNotes"
+                                value="${escapeHtml(s.extraNotes)}"
+                                placeholder="${escapeHtml(t('form.extraNotesPh'))}">
                         </label>
                     </div>
-                </details>
+                </fieldset>
 
                 <div id="tp-form-error" class="tp-form-error" role="alert" hidden></div>
 
@@ -243,10 +185,6 @@ export class TripFormElement extends CoreElement {
             const parsed = Number(val(id));
             return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
         };
-        const checked = (id: string) => Boolean((this.querySelector(`#${id}`) as HTMLInputElement | null)?.checked);
-        const perks = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]:checked')).map(el => el.value);
-        const propTypes = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]:checked')).map(el => el.value);
-
         return {
             origin: val('tp-origin'),
             destination: val('tp-destination'),
@@ -255,23 +193,23 @@ export class TripFormElement extends CoreElement {
             days: Math.max(1, num('tp-days', 1)),
             adults: Math.max(1, num('tp-adults', 2)),
             children: Math.max(0, num('tp-children', 0)),
-            flightCabin: val('tp-flight-cabin') || 'Economy',
-            flightTime: val('tp-flight-time') || 'any',
-            directOnly: checked('tp-direct-only'),
-            flightNotes: val('tp-flight-notes'),
-            hotelStars: val('tp-hotel-stars') || '4★',
-            hotelPropertyTypes: propTypes,
-            hotelPropertyType: propTypes[0] || 'any',
-            hotelMinRating: val('tp-hotel-rating') || 'any',
-            hotelBedType: val('tp-hotel-bed') || 'any',
-            hotelRooms: Math.max(1, num('tp-hotel-rooms', 1)),
-            hotelPerks: perks,
-            hotelArea: val('tp-hotel-area'),
-            hotelAmenities: val('tp-hotel-amenities'),
-            hotelBudget: val('tp-hotel-budget'),
+            flightCabin: this._state.flightCabin || 'Economy',
+            flightTime: this._state.flightTime || 'any',
+            directOnly: Boolean(this._state.directOnly),
+            flightNotes: this._state.flightNotes || '',
+            hotelStars: this._state.hotelStars || '4★',
+            hotelPropertyTypes: this._state.hotelPropertyTypes || [],
+            hotelPropertyType: this._state.hotelPropertyType || 'any',
+            hotelMinRating: this._state.hotelMinRating || 'any',
+            hotelBedType: this._state.hotelBedType || 'any',
+            hotelRooms: Math.max(1, this._state.hotelRooms || 1),
+            hotelPerks: this._state.hotelPerks || [],
+            hotelArea: this._state.hotelArea || '',
+            hotelAmenities: this._state.hotelAmenities || '',
+            hotelBudget: this._state.hotelBudget || '',
             tripStyle: val('tp-trip-style') || 'balanced',
             extraNotes: val('tp-extra-notes'),
-            notebookNotes: val('tp-notebook-notes'),
+            notebookNotes: '',
             lang: currentLang()
         };
     }
@@ -411,40 +349,7 @@ export class TripFormElement extends CoreElement {
             if (this._cal.open) this.renderCalendarHost();
         });
 
-        this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]').forEach(cb => {
-            cb.addEventListener('change', () => {
-                cb.closest('.tp-perk-chip')?.classList.toggle('is-active', cb.checked);
-            });
-        });
-
-        this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]').forEach(cb => {
-            cb.addEventListener('change', () => {
-                cb.closest('.tp-prop-type-card')?.classList.toggle('is-active', cb.checked);
-            });
-        });
-
-        this.querySelectorAll<HTMLButtonElement>('[data-budget-preset]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const input = this.querySelector<HTMLInputElement>('#tp-hotel-budget');
-                const val = btn.dataset.budgetPreset || '';
-                if (input) input.value = val;
-                this.querySelectorAll<HTMLButtonElement>('[data-budget-preset]').forEach(b => {
-                    b.classList.toggle('is-active', b === btn);
-                });
-            });
-        });
-
         this.bindCalendarEvents();
-
-        this.querySelector('#btn-copy-nb-prompt')?.addEventListener('click', async () => {
-            const prompt = buildNotebookLmPrompt(this.readFormValues());
-            try {
-                await navigator.clipboard.writeText(prompt);
-                showToast(t('toast.copiedPrompt'), 'success');
-            } catch {
-                showToast(t('toast.copyFailed'), 'error');
-            }
-        });
 
         this.querySelector('#btn-reset-form')?.addEventListener('click', () => {
             this._state = createDefaultTripRequest(currentLang());

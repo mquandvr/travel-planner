@@ -144,10 +144,6 @@ function updatePrefButtons(): void {
     if (layoutBtn) {
         layoutBtn.textContent = t(_uiPrefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide');
     }
-    const densityBtn = document.getElementById('btn-density');
-    if (densityBtn) {
-        densityBtn.textContent = t(_uiPrefs.density === 'compact' ? 'pref.densityComfy' : 'pref.densityCompact');
-    }
     const themeSel = document.getElementById('tp-theme-select') as HTMLSelectElement | null;
     if (themeSel) {
         const lang = currentLang();
@@ -601,13 +597,6 @@ function boot(): void {
             broadcastSync('prefs-updated');
             updatePrefButtons();
             sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
-        } else if (detail?.action === 'density') {
-            _uiPrefs = { ..._uiPrefs, density: _uiPrefs.density === 'compact' ? 'comfortable' : 'compact' };
-            applyUiPrefsToDom(_uiPrefs);
-            saveUiPrefs(_uiPrefs);
-            broadcastSync('prefs-updated');
-            updatePrefButtons();
-            sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
         } else if (detail?.action === 'lang') {
             setLanguage(currentLang() === 'vi' ? 'en' : 'vi');
             sheet?.openSheet(_uiPrefs, IS_STATIC_MODE);
@@ -696,13 +685,6 @@ function boot(): void {
 
     document.getElementById('btn-layout')?.addEventListener('click', () => {
         _uiPrefs = { ..._uiPrefs, layout: _uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
-        applyUiPrefsToDom(_uiPrefs);
-        saveUiPrefs(_uiPrefs);
-        updatePrefButtons();
-    });
-
-    document.getElementById('btn-density')?.addEventListener('click', () => {
-        _uiPrefs = { ..._uiPrefs, density: _uiPrefs.density === 'compact' ? 'comfortable' : 'compact' };
         applyUiPrefsToDom(_uiPrefs);
         saveUiPrefs(_uiPrefs);
         updatePrefButtons();

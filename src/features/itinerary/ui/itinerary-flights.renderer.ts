@@ -4,16 +4,19 @@ import { formatVnd } from '../domain/itinerary-export';
 
 export type FlightSortMode = 'best' | 'cheapest';
 export type FlightStopsFilter = 'all' | 'direct' | '1stop';
-export type FlightTimeFilter = 'all' | 'morning' | 'afternoon' | 'evening';
+export type FlightTimeFilter = 'all' | 'early' | 'morning' | 'afternoon' | 'evening';
 export type PriceDisplayMode = 'group' | 'perPerson';
 export type FlightLegTab = 'outbound' | 'return';
 
 export interface FlightFilterState {
     sort: FlightSortMode;
     stops: FlightStopsFilter;
-    airline: string;
+    airline?: string;
+    airlines?: string[];
     timeWindow: FlightTimeFilter;
     cabin?: string;
+    checkedBag?: boolean;
+    flightNotes?: string;
 }
 
 const FLIGHTS_PER_PAGE = 8;
@@ -111,11 +114,17 @@ function classifyStops(stops: string): 'direct' | '1stop' {
     return /direct|thẳng/i.test(String(stops || '')) ? 'direct' : '1stop';
 }
 
-function classifyTimeWindow(hhmm: string): 'morning' | 'afternoon' | 'evening' {
+function classifyTimeWindow(hhmm: string): 'early' | 'morning' | 'afternoon' | 'evening' {
     const h = parseHour(hhmm);
-    if (h >= 5 && h < 12) return 'morning';
-    if (h >= 12 && h < 18) return 'afternoon';
+    if (h >= 0 && h < 6) return 'early';
+    if (h >= 6 && h < 11) return 'morning';
+    if (h >= 11 && h < 18) return 'afternoon';
     return 'evening';
+}
+
+function hasCheckedBaggage(baggage: string): boolean {
+    const b = String(baggage || '').toLowerCase();
+    return /20\s*kg|23\s*kg|25\s*kg|30\s*kg|32\s*kg|ký gửi|checked|1 kiện|2 kiện|1 piece|2 pieces/.test(b);
 }
 
 function airlineMonogram(airline: string): string {
@@ -129,10 +138,14 @@ function airlineMonogram(airline: string): string {
 }
 
 export function filterAndSortFlights(flights: FlightOption[], state: FlightFilterState): FlightOption[] {
+    const selectedAirlines = Array.isArray(state.airlines) && state.airlines.length > 0
+        ? state.airlines
+        : (state.airline && state.airline !== 'all' ? [state.airline] : []);
     const list = (flights || []).filter(f => {
         if (state.stops !== 'all' && classifyStops(f.stops) !== state.stops) return false;
-        if (state.airline !== 'all' && f.airline !== state.airline) return false;
+        if (selectedAirlines.length > 0 && !selectedAirlines.includes(f.airline)) return false;
         if (state.timeWindow !== 'all' && classifyTimeWindow(f.departureTime) !== state.timeWindow) return false;
+        if (state.checkedBag && !hasCheckedBaggage(`${f.badge || ''} ${f.reason || ''}`)) return false;
         return true;
     });
     if (state.sort === 'cheapest') {
@@ -175,11 +188,16 @@ export function renderFlightsSection(
     const showStops = true;
 
     const timeOpts = [
+        { key: 'early' as const, label: t('flight.timeEarly'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'early').length },
         { key: 'morning' as const, label: t('flight.timeMorning'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'morning').length },
         { key: 'afternoon' as const, label: t('flight.timeAfternoon'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'afternoon').length },
         { key: 'evening' as const, label: t('flight.timeEvening'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'evening').length }
     ];
     const showTimes = true;
+    const selectedAirlines = Array.isArray(state.airlines) && state.airlines.length > 0
+        ? state.airlines
+        : (state.airline && state.airline !== 'all' ? [state.airline] : []);
+    const moreActiveCount = (state.checkedBag ? 1 : 0) + (String(state.flightNotes || '').trim() ? 1 : 0);
 
     const airlineCounts = new Map<string, number>();
     for (const f of all) {
@@ -267,18 +285,47 @@ export function renderFlightsSection(
                     </select>
                 ` : ''}
                 ${showAirlines ? `
-                    <select id="tp-flight-airline-select" class="tp-gf-select" aria-label="${escapeHtml(t('flight.airlineAria'))}">
-                        <option value="all"${state.airline === 'all' ? ' selected' : ''}>${escapeHtml(t('flight.airlineAll'))} (${airlineOpts.length})</option>
-                        ${airlineOpts.map(a => `
-                            <option value="${escapeHtml(a.name)}"${state.airline === a.name ? ' selected' : ''}>${escapeHtml(a.name)} (${a.count})</option>
-                        `).join('')}
-                    </select>
+                    <details class="tp-filter-pop" id="tp-flight-airline-pop">
+                        <summary class="tp-gf-select tp-pop-trigger${selectedAirlines.length > 0 ? ' is-active' : ''}">
+                            <span>${escapeHtml(t('flight.airlinesAllBtn'))}${selectedAirlines.length > 0 ? ` (${selectedAirlines.length})` : ''}</span>
+                        </summary>
+                        <div class="tp-filter-pop-body" role="group" aria-label="${escapeHtml(t('flight.airlineAria'))}">
+                            <div class="tp-pop-list">
+                                ${airlineOpts.map(a => {
+                                    const checked = selectedAirlines.includes(a.name);
+                                    return `
+                                    <label class="tp-pop-check">
+                                        <input type="checkbox" data-flight-airline-chk="${escapeHtml(a.name)}"${checked ? ' checked' : ''}>
+                                        <span>${escapeHtml(a.name)} <em class="tp-mono tp-muted">(${a.count})</em></span>
+                                    </label>`;
+                                }).join('')}
+                            </div>
+                            ${selectedAirlines.length > 0 ? `<button type="button" class="btn btn-sm tp-pop-clear" id="btn-flight-airlines-clear">${escapeHtml(t('flight.airlinesClear'))}</button>` : ''}
+                        </div>
+                    </details>
                 ` : ''}
                 <select id="tp-flight-cabin-select" class="tp-gf-select" aria-label="${escapeHtml(t('form.flightCabin'))}">
                     <option value="Economy"${/economy|phổ thông/i.test(cabinValue) && !/premium/i.test(cabinValue) ? ' selected' : ''}>${escapeHtml(t('form.cabinEconomy'))}</option>
                     <option value="Premium Economy"${/premium/i.test(cabinValue) ? ' selected' : ''}>${escapeHtml(t('form.cabinPremium'))}</option>
                     <option value="Business"${/business|thương/i.test(cabinValue) ? ' selected' : ''}>${escapeHtml(t('form.cabinBusiness'))}</option>
                 </select>
+                <details class="tp-filter-pop" id="tp-flight-more-pop">
+                    <summary class="tp-gf-select tp-pop-trigger${moreActiveCount > 0 ? ' is-active' : ''}">
+                        <span>${escapeHtml(t('flight.moreBtn').replace(' ▾', ''))}${moreActiveCount > 0 ? ` (${moreActiveCount})` : ''} ▾</span>
+                    </summary>
+                    <div class="tp-filter-pop-body tp-pop-wide">
+                        <label class="tp-pop-check">
+                            <input type="checkbox" id="tp-flight-checked-bag"${state.checkedBag ? ' checked' : ''}>
+                            <span>${escapeHtml(t('flight.checkedBagOnly'))}</span>
+                        </label>
+                        <label class="tp-pop-field">
+                            <span>${escapeHtml(t('form.flightNotes'))}</span>
+                            <input type="text" id="tp-flight-notes-input"
+                                value="${escapeHtml(state.flightNotes ?? plan.request.flightNotes ?? '')}"
+                                placeholder="${escapeHtml(t('form.flightNotesPh'))}">
+                        </label>
+                    </div>
+                </details>
             </div>
             ${!isStatic ? `
                 <button type="button" class="btn btn-sm" id="btn-reload-flights"${flightsLoading ? ' disabled' : ''}>

@@ -6,7 +6,8 @@ export function renderAddPlaceDialog(
     defaultCategory: PlaceCategory,
     totalDays: number,
     defaultDay: number,
-    editingPlace: TripPlace | null = null
+    editingPlace: TripPlace | null = null,
+    destinationName = ''
 ): string {
     if (!isOpen) return '';
     const safeDays = Math.max(1, totalDays || 3);
@@ -14,6 +15,7 @@ export function renderAddPlaceDialog(
     const activeDay = Math.min(safeDays, Math.max(1, editingPlace?.day ?? defaultDay ?? 1));
     const isHotel = activeCat === 'hotel';
     const isEdit = Boolean(editingPlace);
+    const searchPh = t('map.onlineSearchPh').replace('{city}', destinationName || '...');
 
     return `
     <dialog class="tp-add-dialog" id="tp-add-place-dialog" aria-labelledby="tp-add-place-title">
@@ -24,6 +26,15 @@ export function renderAddPlaceDialog(
             </header>
 
             <div class="tp-add-body">
+                <div class="tp-online-search-box">
+                    <label class="tp-field" for="tp-add-online-search">
+                        <span>${escapeHtml(t('map.onlineSearchLabel'))}</span>
+                        <input type="search" id="tp-add-online-search" autocomplete="off"
+                            placeholder="${escapeHtml(searchPh)}"
+                            aria-autocomplete="list" aria-controls="tp-add-online-results">
+                    </label>
+                    <div class="tp-online-results" id="tp-add-online-results" role="listbox" hidden></div>
+                </div>
                 <div class="tp-grid tp-grid-2">
                     <label class="tp-field">
                         <span>${escapeHtml(t('map.addCategory'))} *</span>

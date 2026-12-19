@@ -95,7 +95,7 @@ select:focus-visible, .btn:focus-visible {
 `);
 
 export class AppBottomSheet extends HTMLElement {
-    private _prefs: UiPrefs = { theme: 'default-theme', layout: 'sidebar', density: 'comfortable', colorScheme: 'light' };
+    private _prefs: UiPrefs = { theme: 'default-theme', layout: 'sidebar', colorScheme: 'light' };
     private _isStatic = false;
     private _startY = 0;
     private _deltaY = 0;
@@ -145,10 +145,7 @@ export class AppBottomSheet extends HTMLElement {
                         <button type="button" class="btn" data-sheet-act="scheme">${escapeHtml(t(this._prefs.colorScheme === 'dark' ? 'btn.lightMode' : 'btn.darkMode'))}</button>
                         <button type="button" class="btn" data-sheet-act="lang">${escapeHtml(currentLang() === 'vi' ? 'EN' : 'VI')}</button>
                     </div>
-                    <div class="row">
-                        <button type="button" class="btn" data-sheet-act="layout">${escapeHtml(t(this._prefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide'))}</button>
-                        <button type="button" class="btn" data-sheet-act="density">${escapeHtml(t(this._prefs.density === 'compact' ? 'pref.densityComfy' : 'pref.densityCompact'))}</button>
-                    </div>
+                    <button type="button" class="btn" data-sheet-act="layout">${escapeHtml(t(this._prefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide'))}</button>
                     ${wakeSupported ? `
                         <button type="button" class="btn${wakeActive ? ' btn-accent' : ''}" data-sheet-act="wakelock">
                             ${escapeHtml(t('ux.wakeLockLabel'))}: ${escapeHtml(t(wakeActive ? 'ux.wakeLockOn' : 'ux.wakeLockOff'))}

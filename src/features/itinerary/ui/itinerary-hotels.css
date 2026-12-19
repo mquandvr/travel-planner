@@ -1414,6 +1414,34 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
     cursor: grabbing;
 }
 
+.tp-hmap-search-area-btn {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    padding: 7px 14px;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: var(--brand-600);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.34);
+}
+
+.tp-hmap-search-area-btn:hover:not(:disabled) {
+    background: var(--brand-700);
+}
+
+.tp-hmap-search-area-btn:disabled {
+    opacity: 0.85;
+    cursor: wait;
+}
+
 .tp-option-reason {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -1553,6 +1581,26 @@ html body[data-color-scheme="dark"] .tp-gf-sort-tab.is-active {
 }
 
 @media (max-width: 900px) {
+    .tp-filter-pop[open] {
+        z-index: 1100;
+    }
+    .tp-filter-pop[open] .tp-filter-pop-body,
+    .tp-filter-pop[open] .tp-filter-pop-body.tp-pop-wide,
+    #tp-hotel-extra-pop[open] .tp-filter-pop-body,
+    #tp-flight-more-pop[open] .tp-filter-pop-body {
+        position: fixed;
+        left: 50%;
+        right: auto;
+        top: auto;
+        bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        min-width: 0;
+        width: min(320px, calc(100vw - 32px));
+        max-width: calc(100vw - 32px);
+        max-height: 62vh;
+        overflow-y: auto;
+        z-index: 1200;
+    }
     .tp-hotels-split.has-map {
         grid-template-columns: 1fr;
     }
@@ -1573,6 +1621,128 @@ html body[data-color-scheme="dark"] .tp-gf-sort-tab.is-active {
         height: 60vh;
         min-height: 360px;
     }
+}
+
+.tp-filter-pop {
+    position: relative;
+    display: inline-block;
+}
+
+.tp-filter-pop > summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.tp-filter-pop > summary::-webkit-details-marker {
+    display: none;
+}
+
+.tp-pop-trigger.is-active {
+    border-color: var(--brand-600);
+    background: var(--brand-soft);
+    color: var(--brand-700);
+}
+
+.tp-filter-pop-body {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    z-index: 48;
+    min-width: 220px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tp-filter-pop-body.tp-pop-wide {
+    min-width: 260px;
+}
+
+#tp-hotel-extra-pop .tp-filter-pop-body,
+#tp-flight-more-pop .tp-filter-pop-body {
+    right: 0;
+    left: auto;
+}
+
+.tp-pop-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 210px;
+    overflow-y: auto;
+}
+
+.tp-pop-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.tp-pop-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--surface-700);
+}
+
+.tp-pop-field input,
+.tp-pop-field select,
+.tp-pop-minmax input {
+    height: 32px;
+    padding: 0 8px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--surface-300);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    font-family: inherit;
+    font-size: 0.82rem;
+}
+
+.tp-pop-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tp-pop-minmax {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tp-pop-minmax input {
+    width: 96px;
+}
+
+.tp-pop-clear {
+    align-self: flex-start;
+}
+
+html body[data-color-scheme="dark"] .tp-filter-pop-body {
+    background: #171e26;
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #f2f5f7;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
+}
+
+html body[data-color-scheme="dark"] .tp-pop-trigger.is-active {
+    background: color-mix(in oklch, var(--brand-600) 24%, var(--card-bg));
+    color: #93c5fd;
+    border-color: var(--brand-500);
 }
 
 @media (max-width: 820px) {

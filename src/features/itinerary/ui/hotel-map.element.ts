@@ -1,7 +1,16 @@
 import { CoreElement, defineElement, escapeHtml, t } from '../../../core';
 import type { HotelOption } from '../../../core';
+import type { MapBounds } from '../infrastructure/osm-places.api';
 
 const TILE_SIZE = 256;
+
+function worldToLatLng(wx: number, wy: number, zoom: number): { lat: number; lng: number } {
+    const scale = TILE_SIZE * Math.pow(2, zoom);
+    const lng = (wx / scale) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * Math.max(0, Math.min(scale, wy))) / scale;
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return { lat, lng };
+}
 
 function latLngToWorld(lat: number, lng: number, zoom: number): { x: number; y: number } {
     const scale = TILE_SIZE * Math.pow(2, zoom);
@@ -34,6 +43,25 @@ export class HotelMapElement extends CoreElement {
     private _dragStartX = 0;
     private _dragStartY = 0;
     private _dragMoved = false;
+    private _areaDirty = false;
+    private _searchingArea = false;
+
+    public getBounds(): MapBounds {
+        this.measureViewport();
+        const z = Math.round(this._zoom);
+        const centerWorld = latLngToWorld(this._centerLat, this._centerLng, z);
+        const halfW = this._width / 2;
+        const halfH = this._height / 2;
+        const nw = worldToLatLng(centerWorld.x - halfW, centerWorld.y - halfH, z);
+        const se = worldToLatLng(centerWorld.x + halfW, centerWorld.y + halfH, z);
+        return { south: se.lat, west: nw.lng, north: nw.lat, east: se.lng };
+    }
+
+    public setAreaSearching(loading: boolean): void {
+        this._searchingArea = loading;
+        if (!loading) this._areaDirty = false;
+        this.renderView();
+    }
 
     public setHotels(hotels: HotelOption[], focusedId: string | null = null, shouldFit = true, priceDivisor = 1): void {
         this._hotels = hotels.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
@@ -68,13 +96,16 @@ export class HotelMapElement extends CoreElement {
         return this.buildMarkup();
     }
 
-    protected onMount(): void {
+    private measureViewport(): void {
         const stage = this.querySelector<HTMLElement>('.tp-hmap-stage');
-        if (stage) {
-            const r = stage.getBoundingClientRect();
-            if (r.width > 120) this._width = Math.round(r.width);
-            if (r.height > 120) this._height = Math.round(r.height);
-        }
+        if (!stage) return;
+        const r = stage.getBoundingClientRect();
+        if (r.width > 120) this._width = Math.round(r.width);
+        if (r.height > 120) this._height = Math.round(r.height);
+    }
+
+    protected onMount(): void {
+        this.measureViewport();
         this.computeFitBounds();
         this.renderView();
     }
@@ -185,6 +216,10 @@ export class HotelMapElement extends CoreElement {
         <div class="tp-hmap-stage" role="region" aria-label="${escapeHtml(t('hotel.mapAria'))}">
             <div class="tp-map-tiles">${this.buildTilesHtml(centerWorld)}</div>
             <div class="tp-map-pins">${pinsHtml}</div>
+            ${this._areaDirty || this._searchingArea ? `
+                <button type="button" class="tp-hmap-search-area-btn" id="btn-hmap-search-area"${this._searchingArea ? ' disabled' : ''}>
+                    ${escapeHtml(t(this._searchingArea ? 'hotel.searchingArea' : 'hotel.searchThisArea'))}
+                </button>` : ''}
             <div class="tp-map-controls">
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-in" aria-label="${escapeHtml(t('map.zoomIn'))}">+</button>
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-out" aria-label="${escapeHtml(t('map.zoomOut'))}">−</button>
@@ -196,15 +231,26 @@ export class HotelMapElement extends CoreElement {
     private bindEvents(): void {
         this.querySelector('#btn-hmap-in')?.addEventListener('click', () => {
             this._zoom = Math.min(17, this._zoom + 1);
+            this._areaDirty = true;
             this.renderView();
         });
         this.querySelector('#btn-hmap-out')?.addEventListener('click', () => {
             this._zoom = Math.max(9, this._zoom - 1);
+            this._areaDirty = true;
             this.renderView();
         });
         this.querySelector('#btn-hmap-fit')?.addEventListener('click', () => {
             this.computeFitBounds();
+            this._areaDirty = false;
             this.renderView();
+        });
+        this.querySelector('#btn-hmap-search-area')?.addEventListener('click', e => {
+            e.stopPropagation();
+            if (this._searchingArea) return;
+            this.dispatchEvent(new CustomEvent('tp:hotel-map-search-bounds', {
+                bubbles: true,
+                detail: this.getBounds()
+            }));
         });
         this.querySelectorAll<HTMLButtonElement>('[data-hmap-pin]').forEach(btn => {
             btn.addEventListener('click', e => {
@@ -263,11 +309,20 @@ export class HotelMapElement extends CoreElement {
                 this._centerLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
                 dragDx = 0;
                 dragDy = 0;
+                this._areaDirty = true;
                 this.renderView();
             }
         };
         stage.addEventListener('pointerup', endDrag);
-        stage.addEventListener('pointercancel', endDrag);
+        stage.addEventListener('pointercancel', () => {
+            this._dragging = false;
+            this._dragMoved = false;
+            dragDx = 0;
+            dragDy = 0;
+            for (const layer of panLayers()) {
+                layer.style.transform = '';
+            }
+        });
     }
 }
 

@@ -4,6 +4,7 @@ import { exportPlanToMarkdown, formatVnd } from '../domain/itinerary-export';
 import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../domain/google-sheet-export';
 import { serializeSingleTripExport } from '../../trip-history/domain/data-transfer';
 import { fetchTripWeatherApi } from '../infrastructure/weather.api';
+import { fetchHotelsInBounds, searchPlacesInCity, type MapBounds } from '../infrastructure/osm-places.api';
 import { ensureVariedTripWeather } from '../domain/weather-sim.helper';
 import { buildItineraryFromRoutes, getPlaceDays, optimizeTripRoutes } from '../domain/route-optimizer';
 import { createCustomHotelOption, createCustomPlace, validateCustomPlace, type CustomPlaceInput } from '../domain/custom-place.helper';
@@ -26,7 +27,6 @@ import {
     bindCityComboboxes,
     renderCityCombobox
 } from '../../trip-form/ui/city-combobox';
-import { renderHotelPrefsFieldset } from '../../trip-form/ui/hotel-prefs.renderer';
 import { findCityEntry, resolveValidCity } from '../../trip-form/domain/city-catalog';
 import {
     addDaysToIso,
@@ -36,10 +36,13 @@ import {
 } from '../../trip-form/domain/trip-form.validator';
 import {
     filterAndSortHotels,
+    HOTELS_PER_PAGE,
     renderHotelGalleryDialog,
+    type HotelBedFilter,
+    type HotelBudgetPreset,
     type HotelFilterState,
     type HotelPropTypeFilter,
-    type HotelQuickFilter,
+    type HotelRatingFilter,
     type HotelSortKey,
     type HotelStarFilter
 } from './itinerary-hotels.renderer';
@@ -63,9 +66,9 @@ export class ItineraryViewElement extends CoreElement {
     private _focusedPlaceId: string | null = null;
     private _routes: OptimizedDayRoute[] = [];
     private _activeFlightLeg: FlightLegTab = 'outbound';
-    private _flightFilter: FlightFilterState = { sort: 'best', stops: 'all', airline: 'all', timeWindow: 'all' };
+    private _flightFilter: FlightFilterState = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', checkedBag: false, flightNotes: '' };
     private _expandedFlightId: string | null = null;
-    private _hotelFilter: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
+    private _hotelFilter: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [], budgetPreset: 'all', minRating: 'all', bedType: 'any', rooms: 1, sort: 'recommended' };
     private _flightPage = 1;
     private _flightsLoading = false;
     private _hotelPage = 1;
@@ -84,15 +87,39 @@ export class ItineraryViewElement extends CoreElement {
     private _editingTripBar = false;
     private _viewMode: 'workspace' | 'timeline' = 'workspace';
     private _mobileMapMode = false;
+    private _tlFocusedPlaceId: string | null = null;
+    private _onlineSearchTimer: number | null = null;
+    private _onlineSearchSeq = 0;
+    private _onlineSearchCtrl: AbortController | null = null;
+    private _areaSearchSeq = 0;
+    private _areaSearchCtrl: AbortController | null = null;
+    private _skipNextHotelMapFit = false;
+    private _onDocPopClick: ((e: MouseEvent) => void) | null = null;
+    private _onDocPopKey: ((e: KeyboardEvent) => void) | null = null;
+
+    private abortPendingSearches(): void {
+        if (this._onlineSearchTimer) {
+            window.clearTimeout(this._onlineSearchTimer);
+            this._onlineSearchTimer = null;
+        }
+        this._onlineSearchSeq++;
+        this._onlineSearchCtrl?.abort();
+        this._onlineSearchCtrl = null;
+        this._areaSearchSeq++;
+        this._areaSearchCtrl?.abort();
+        this._areaSearchCtrl = null;
+    }
 
     public hasPlan(): boolean {
         return Boolean(this._plan);
     }
 
     public clearPlan(): void {
+        this.abortPendingSearches();
         this._plan = null;
         this._routes = [];
         this._focusedPlaceId = null;
+        this._tlFocusedPlaceId = null;
         this._focusedHotelId = null;
         this._editingTripBar = false;
         this._mobileMapMode = false;
@@ -159,9 +186,11 @@ export class ItineraryViewElement extends CoreElement {
         this._flightFilter = {
             sort: 'best',
             stops: plan.request.directOnly ? 'direct' : 'all',
-            airline: 'all',
-            timeWindow: 'all',
-            cabin: plan.request.flightCabin || 'Economy'
+            airlines: [],
+            timeWindow: (plan.request.flightTime && plan.request.flightTime !== 'any' ? plan.request.flightTime : 'all') as FlightTimeFilter,
+            cabin: plan.request.flightCabin || 'Economy',
+            checkedBag: false,
+            flightNotes: plan.request.flightNotes || ''
         };
         const dt = new Date(`${plan.request.departDate}T00:00:00`);
         const ref = Number.isNaN(dt.getTime()) ? new Date() : dt;
@@ -173,10 +202,30 @@ export class ItineraryViewElement extends CoreElement {
         const normalizedProp: HotelPropTypeFilter = rawProp === 'hotel' || rawProp === 'resort' || rawProp === 'hotels'
             ? 'hotels'
             : (rawProp === 'apartment' || rawProp === 'homes' ? 'homes' : (rawProp === 'hostels' ? 'hostels' : 'all'));
+        const quickSet = new Set<string>();
+        const extraSet = new Set<string>();
+        for (const p of plan.request.hotelPerks || []) {
+            const mapped = p === 'free_cancel' ? 'freeCancel' : (p === 'near_beach' ? 'beach' : p);
+            if (['freeCancel', 'breakfast', 'bidet', 'beach', 'pool'].includes(mapped)) quickSet.add(mapped);
+            else extraSet.add(mapped);
+        }
+        const rawMinRating = String(plan.request.hotelMinRating || 'all');
+        const minRating: HotelRatingFilter = (rawMinRating === '8.0' || rawMinRating === '8.5' || rawMinRating === '9.0') ? rawMinRating : 'all';
+        const rawBed = String(plan.request.hotelBedType || 'any');
+        const bedType: HotelBedFilter = rawBed === 'king' || rawBed === 'king_twin' ? 'king_twin' : (rawBed === 'twin' ? 'twin' : (rawBed === 'double' ? 'double' : 'any'));
         this._hotelFilter = {
             star: normalizedStar,
             propType: normalizedProp,
             quick: 'all',
+            quickToggles: [...quickSet],
+            extraPerks: [...extraSet],
+            budgetPreset: 'all',
+            minPriceM: '',
+            maxPriceM: '',
+            minRating,
+            bedType,
+            rooms: Math.max(1, Number(plan.request.hotelRooms || 1)),
+            extraNotes: plan.request.hotelAmenities || '',
             sort: 'recommended'
         };
         this._flightPage = 1;
@@ -258,9 +307,23 @@ export class ItineraryViewElement extends CoreElement {
                 throw new Error('HOTEL_RELOAD_FAILED');
             }
             this._hotelPage = 1;
-            this._hotelFilter = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
+            const rooms = Math.max(1, Number(req.hotelRooms || 1));
+            const nights = Math.max(1, (req.days || 2) - 1);
+            const scaledHotels = data.hotels.map(h => (
+                h.estimatedNightlyVnd > 0 && rooms > 1
+                    ? { ...h, totalEstimatedVnd: h.estimatedNightlyVnd * nights * rooms }
+                    : h
+            ));
+            this._hotelFilter = {
+                star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [],
+                budgetPreset: 'all', minRating: 'all', bedType: 'any', rooms, sort: 'recommended'
+            };
             this._focusedHotelId = null;
-            this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), hotels: data.hotels });
+            this.persistPlan(this.recalcFlightHotelBudget({
+                ...this._plan,
+                updatedAt: new Date().toISOString(),
+                hotels: scaledHotels
+            }));
             showToast(`${t('hotel.reloadedToast')} (${data.hotels.length})`, 'success');
         } catch {
             showToast(t('hotel.reloadFailed'), 'error');
@@ -268,6 +331,50 @@ export class ItineraryViewElement extends CoreElement {
             this._hotelsLoading = false;
             this.renderView('#btn-reload-hotels');
         }
+    }
+
+    private async searchHotelsInMapBounds(bounds: MapBounds): Promise<void> {
+        if (!this._plan) return;
+        const startPlanId = this._plan.id;
+        const seq = ++this._areaSearchSeq;
+        this._areaSearchCtrl?.abort();
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        this._areaSearchCtrl = ctrl;
+        const mapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
+        mapEl?.setAreaSearching(true);
+        const nights = Math.max(1, (this._plan.request.days || 2) - 1);
+        const rooms = Math.max(1, Number(this._plan.request.hotelRooms || 1));
+        const res = await fetchHotelsInBounds(bounds, this._plan.request.destination, nights, rooms, currentLang(), ctrl?.signal);
+        if (seq !== this._areaSearchSeq || res.aborted) return;
+        if (!this._plan || this._plan.id !== startPlanId) return;
+        const liveMapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
+        if (res.tooWide) {
+            liveMapEl?.setAreaSearching(false);
+            showToast(t('hotel.areaZoomWide'), 'warn');
+            return;
+        }
+        if (!res.ok || res.hotels.length === 0) {
+            liveMapEl?.setAreaSearching(false);
+            showToast(t('hotel.areaNoResults'), 'info');
+            return;
+        }
+        const seenNames = new Set(this._plan.hotels.map(h => h.name.trim().toLowerCase()));
+        const added = res.hotels.filter(h => !seenNames.has(h.name.trim().toLowerCase()));
+        if (added.length === 0) {
+            liveMapEl?.setAreaSearching(false);
+            showToast(t('hotel.areaNoResults'), 'info');
+            return;
+        }
+        const merged = [...this._plan.hotels, ...added];
+        this._hotelPage = 1;
+        this._skipNextHotelMapFit = true;
+        this.persistPlan({
+            ...this._plan,
+            updatedAt: new Date().toISOString(),
+            hotels: merged
+        });
+        this.renderView();
+        showToast(`${t('hotel.areaLoaded')} (+${added.length})`, 'success');
     }
 
     private async refreshWeather(notify: boolean): Promise<void> {
@@ -322,6 +429,42 @@ export class ItineraryViewElement extends CoreElement {
         this.bindEvents();
         this.syncMapElement();
         syncGliders(this);
+        if (!this._onDocPopClick) {
+            this._onDocPopClick = (e: MouseEvent) => {
+                const target = e.target as Node | null;
+                this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]').forEach(pop => {
+                    if (!target || !pop.contains(target)) {
+                        pop.open = false;
+                    }
+                });
+            };
+            document.addEventListener('click', this._onDocPopClick);
+        }
+        if (!this._onDocPopKey) {
+            this._onDocPopKey = (e: KeyboardEvent) => {
+                if (e.key !== 'Escape') return;
+                const openPops = this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]');
+                if (openPops.length === 0) return;
+                openPops.forEach(pop => {
+                    pop.open = false;
+                });
+                const lastSummary = openPops[openPops.length - 1].querySelector<HTMLElement>('summary');
+                lastSummary?.focus();
+            };
+            document.addEventListener('keydown', this._onDocPopKey);
+        }
+    }
+
+    public disconnectedCallback(): void {
+        this.abortPendingSearches();
+        if (this._onDocPopClick) {
+            document.removeEventListener('click', this._onDocPopClick);
+            this._onDocPopClick = null;
+        }
+        if (this._onDocPopKey) {
+            document.removeEventListener('keydown', this._onDocPopKey);
+            this._onDocPopKey = null;
+        }
     }
 
     private ensureReturnAirportPlace(plan: TripPlan): TripPlan {
@@ -382,9 +525,18 @@ export class ItineraryViewElement extends CoreElement {
             const prevHotelListScroll = this.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
             const prevTabsScroll = this.querySelector<HTMLElement>('.tp-tabs')?.scrollLeft ?? 0;
             const prevDayPillsScroll = this.querySelector<HTMLElement>('.tp-day-pills')?.scrollLeft ?? 0;
-            const focusedSearch = this.querySelector('#tp-place-search') === document.activeElement;
-            const focusedHotelSearch = this.querySelector('#tp-hotel-search') === document.activeElement;
+            const activeElId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
+            const focusedTextId = ['#tp-place-search', '#tp-hotel-search', '#tp-hotel-min-m', '#tp-hotel-max-m'].includes(`#${activeElId}`)
+                ? activeElId
+                : '';
+            const openPopIds = Array.from(this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]'))
+                .map(el => el.id)
+                .filter(Boolean);
             this.innerHTML = this.buildMarkup();
+            for (const popId of openPopIds) {
+                const popEl = this.querySelector<HTMLDetailsElement>(`#${popId}`);
+                if (popEl) popEl.open = true;
+            }
             this.bindEvents();
             enhanceCustomSelects(this);
             this.syncMapElement();
@@ -413,11 +565,11 @@ export class ItineraryViewElement extends CoreElement {
             if (nextDayPills && prevDayPillsScroll > 0) {
                 nextDayPills.scrollLeft = prevDayPillsScroll;
             }
-            if (focusedSearch || focusedHotelSearch) {
-                const input = this.querySelector<HTMLInputElement>(focusedSearch ? '#tp-place-search' : '#tp-hotel-search');
+            if (focusedTextId) {
+                const input = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
                 if (input) {
                     input.focus({ preventScroll: true });
-                    input.setSelectionRange(input.value.length, input.value.length);
+                    try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
                 }
             } else if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
@@ -443,7 +595,9 @@ export class ItineraryViewElement extends CoreElement {
         const visible = filterAndSortHotels(this._plan.hotels, this._hotelFilter);
         const guests = Math.max(1, (this._plan.request.adults || 1) + (this._plan.request.children || 0));
         const divisor = this._priceMode === 'perPerson' ? guests : 1;
-        mapEl.setHotels(visible, this._focusedHotelId, !this._focusedHotelId, divisor);
+        const shouldFit = !this._focusedHotelId && !this._skipNextHotelMapFit;
+        this._skipNextHotelMapFit = false;
+        mapEl.setHotels(visible, this._focusedHotelId, shouldFit, divisor);
     }
 
     private syncGalleryDialog(): void {
@@ -458,15 +612,27 @@ export class ItineraryViewElement extends CoreElement {
     }
 
     private syncMapElement(): void {
-        if (this._activeTab !== 'map') return;
-        const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
-        if (!mapEl) return;
-        mapEl.setMapData({
-            places: this.getPlaces(),
-            routes: this._routes,
-            activeDay: this._mapDay,
-            focusedPlaceId: this._focusedPlaceId
-        }, !this._focusedPlaceId);
+        if (this._activeTab === 'map') {
+            const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
+            if (!mapEl) return;
+            mapEl.setMapData({
+                places: this.getPlaces(),
+                routes: this._routes,
+                activeDay: this._mapDay,
+                focusedPlaceId: this._focusedPlaceId
+            }, !this._focusedPlaceId);
+            return;
+        }
+        if (this._activeTab === 'days') {
+            const tlMap = this.querySelector<TripMapElement>('#el-timeline-map');
+            if (!tlMap) return;
+            tlMap.setMapData({
+                places: this.getPlaces(),
+                routes: this._routes,
+                activeDay: this._activeDay,
+                focusedPlaceId: this._tlFocusedPlaceId
+            }, !this._tlFocusedPlaceId);
+        }
     }
 
     private buildMarkup(): string {
@@ -522,7 +688,7 @@ export class ItineraryViewElement extends CoreElement {
         };
 
         const panelHtml = effectiveTab === 'days'
-            ? renderDaysTab(plan, this._activeDay, this._weatherLoading)
+            ? renderDaysTab(plan, this._activeDay, this._weatherLoading, this._tlFocusedPlaceId)
             : effectiveTab === 'map'
                 ? renderMapPlannerTab(plan, this.getPlaces(), this._routes, this._mapDay, this._activeCategory, this._focusedPlaceId, this._placeSearch)
                 : effectiveTab === 'flights'
@@ -624,68 +790,7 @@ export class ItineraryViewElement extends CoreElement {
                         <span>${escapeHtml(t('form.children'))}</span>
                         <input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}">
                     </label>
-                    <span class="tp-inline-summary tp-mono" id="tp-inline-summary">${plan.request.days} ${escapeHtml(t('res.metaDays'))} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
-                    <button type="submit" class="btn btn-sm btn-accent" id="btn-inline-trip-apply">${escapeHtml(t('res.inlineSearch'))}</button>
-                    <details class="tp-inline-adv-filters">
-                        <summary class="tp-inline-adv-summary">
-                            <span>${escapeHtml(t('form.advancedToggle'))}</span>
-                        </summary>
-                        <div class="tp-inline-adv-body">
-                            <fieldset class="tp-fieldset">
-                                <legend>${escapeHtml(t('form.sectionFlight'))}</legend>
-                                <div class="tp-grid tp-grid-3">
-                                    <label class="tp-field">
-                                        <span>${escapeHtml(t('form.flightCabin'))}</span>
-                                        <select id="tp-inline-cabin" name="flightCabin">
-                                            <option value="Economy"${(plan.request.flightCabin || 'Economy') === 'Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinEconomy'))}</option>
-                                            <option value="Premium Economy"${plan.request.flightCabin === 'Premium Economy' ? ' selected' : ''}>${escapeHtml(t('flight.cabinPremium'))}</option>
-                                            <option value="Business"${plan.request.flightCabin === 'Business' ? ' selected' : ''}>${escapeHtml(t('flight.cabinBusiness'))}</option>
-                                        </select>
-                                    </label>
-                                    <label class="tp-field">
-                                        <span>${escapeHtml(t('form.flightTime'))}</span>
-                                        <select id="tp-inline-flight-time" name="flightTime">
-                                            <option value="any"${(plan.request.flightTime || 'any') === 'any' ? ' selected' : ''}>${escapeHtml(t('form.timeAny'))}</option>
-                                            <option value="morning"${plan.request.flightTime === 'morning' ? ' selected' : ''}>${escapeHtml(t('form.timeMorning'))}</option>
-                                            <option value="afternoon"${plan.request.flightTime === 'afternoon' ? ' selected' : ''}>${escapeHtml(t('form.timeAfternoon'))}</option>
-                                            <option value="evening"${plan.request.flightTime === 'evening' ? ' selected' : ''}>${escapeHtml(t('form.timeEvening'))}</option>
-                                        </select>
-                                    </label>
-                                    <label class="tp-field">
-                                        <span>${escapeHtml(t('form.flightNotes'))}</span>
-                                        <input type="text" id="tp-inline-flight-notes" name="flightNotes"
-                                            value="${escapeHtml(plan.request.flightNotes || '')}"
-                                            placeholder="${escapeHtml(t('form.flightNotesPh'))}">
-                                    </label>
-                                </div>
-                                <label class="tp-check">
-                                    <input type="checkbox" id="tp-inline-direct" name="directOnly"${plan.request.directOnly ? ' checked' : ''}>
-                                    <span>${escapeHtml(t('form.directOnly'))}</span>
-                                </label>
-                            </fieldset>
-                            ${renderHotelPrefsFieldset(plan.request)}
-                            <fieldset class="tp-fieldset">
-                                <legend>${escapeHtml(t('form.sectionStyle'))}</legend>
-                                <div class="tp-grid tp-grid-2">
-                                    <label class="tp-field">
-                                        <span>${escapeHtml(t('form.tripStyle'))}</span>
-                                        <select id="tp-inline-trip-style" name="tripStyle">
-                                            <option value="balanced"${(plan.request.tripStyle || 'balanced') === 'balanced' ? ' selected' : ''}>${escapeHtml(t('form.styleBalanced'))}</option>
-                                            <option value="relax"${plan.request.tripStyle === 'relax' ? ' selected' : ''}>${escapeHtml(t('form.styleRelax'))}</option>
-                                            <option value="food"${plan.request.tripStyle === 'food' ? ' selected' : ''}>${escapeHtml(t('form.styleFood'))}</option>
-                                            <option value="family"${plan.request.tripStyle === 'family' ? ' selected' : ''}>${escapeHtml(t('form.styleFamily'))}</option>
-                                        </select>
-                                    </label>
-                                    <label class="tp-field">
-                                        <span>${escapeHtml(t('form.extraNotes'))}</span>
-                                        <input type="text" id="tp-inline-extra-notes" name="extraNotes"
-                                            value="${escapeHtml(plan.request.extraNotes || '')}"
-                                            placeholder="${escapeHtml(t('form.extraNotesPh'))}">
-                                    </label>
-                                </div>
-                            </fieldset>
-                        </div>
-                    </details>
+                    <button type="submit" class="btn btn-sm btn-accent" id="btn-inline-trip-apply">${escapeHtml(t('res.inlineApply'))}</button>
                 </form>
                 <div id="tp-inline-cal-host">${renderCalendarPopover(this._inlineCal, plan.request.departDate, plan.request.returnDate)}</div>
             </header>
@@ -732,7 +837,8 @@ export class ItineraryViewElement extends CoreElement {
                 this._activeCategory === 'all' ? 'food' : this._activeCategory,
                 plan.request.days,
                 this._mapDay > 0 ? this._mapDay : 1,
-                this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null
+                this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null,
+                plan.request.destination
             )}
         </section>`;
     }
@@ -799,20 +905,6 @@ export class ItineraryViewElement extends CoreElement {
             this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-budget-preset]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const budgetInput = this.querySelector<HTMLInputElement>('#tp-hotel-budget');
-                if (budgetInput) budgetInput.value = btn.dataset.budgetPreset || '';
-                this.querySelectorAll('[data-budget-preset]').forEach(el => el.classList.toggle('is-active', el === btn));
-            });
-        });
-
-        this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"], input[name="hotelPropertyTypes"]').forEach(chk => {
-            chk.addEventListener('change', () => {
-                chk.closest('label')?.classList.toggle('is-active', chk.checked);
-            });
-        });
-
         this.bindInlineCalendarEvents();
 
         this.querySelectorAll<HTMLButtonElement>('[data-price-mode]').forEach(btn => {
@@ -838,19 +930,22 @@ export class ItineraryViewElement extends CoreElement {
         this.querySelector<HTMLSelectElement>('#tp-flight-cabin-select')?.addEventListener('change', e => {
             if (!this._plan) return;
             const cabin = (e.target as HTMLSelectElement).value || 'Economy';
-            this._flightFilter = { ...this._flightFilter, cabin };
-            this._plan = { ...this._plan, request: { ...this._plan.request, flightCabin: cabin } };
             const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
             const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || !isLocal;
             if (!isStatic && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+                this._flightFilter = { ...this._flightFilter, cabin };
+                this._plan = { ...this._plan, request: { ...this._plan.request, flightCabin: cabin } };
                 void this.reloadFlights();
             } else {
-                const mult = cabin === 'Business' ? 2.15 : cabin === 'Premium Economy' ? 1.4 : 1;
-                const prevMult = this._plan.flights[0]?.cabin === 'Business' ? 2.15 : this._plan.flights[0]?.cabin === 'Premium Economy' ? 1.4 : 1;
+                const multOf = (raw: string | undefined) => (/business|thương/i.test(raw || '') ? 2.15 : (/premium|đặc biệt/i.test(raw || '') ? 1.4 : 1));
+                const mult = multOf(cabin);
+                const prevMult = multOf(this._plan.flights[0]?.cabin || this._plan.request.flightCabin);
                 const ratio = mult / prevMult;
+                this._flightFilter = { ...this._flightFilter, cabin };
                 const nextPlan = this.recalcFlightHotelBudget({
                     ...this._plan,
                     updatedAt: new Date().toISOString(),
+                    request: { ...this._plan.request, flightCabin: cabin },
                     flights: this._plan.flights.map(f => ({ ...f, cabin, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * ratio) })),
                     returnFlights: (this._plan.returnFlights || []).map(f => ({ ...f, cabin, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * ratio) }))
                 });
@@ -942,6 +1037,9 @@ export class ItineraryViewElement extends CoreElement {
                 if (!stops) return;
                 this._flightFilter = { ...this._flightFilter, stops };
                 this._flightPage = 1;
+                if (this._plan) {
+                    this.persistPlan({ ...this._plan, request: { ...this._plan.request, directOnly: stops === 'direct' } });
+                }
                 this.renderView(`[data-flight-stops="${stops}"]`);
             });
         });
@@ -950,19 +1048,60 @@ export class ItineraryViewElement extends CoreElement {
             const timeWindow = ((e.target as HTMLSelectElement).value || 'all') as FlightTimeFilter;
             this._flightFilter = { ...this._flightFilter, timeWindow };
             this._flightPage = 1;
+            if (this._plan) {
+                const mapped = timeWindow === 'all' ? 'any' : timeWindow;
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightTime: mapped as TripPlan['request']['flightTime'] } });
+            }
             this.renderView('#tp-flight-time-select');
         });
 
-        this.querySelector<HTMLSelectElement>('#tp-flight-airline-select')?.addEventListener('change', e => {
-            const airline = (e.target as HTMLSelectElement).value || 'all';
-            this._flightFilter = { ...this._flightFilter, airline };
+        this.querySelectorAll<HTMLInputElement>('[data-flight-airline-chk]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const airline = chk.dataset.flightAirlineChk || '';
+                if (!airline) return;
+                const cur = new Set(this._flightFilter.airlines || []);
+                if (chk.checked) cur.add(airline);
+                else cur.delete(airline);
+                this._flightFilter = { ...this._flightFilter, airlines: [...cur] };
+                this._flightPage = 1;
+                this.renderView(`#tp-flight-airline-pop > summary`);
+            });
+        });
+
+        this.querySelector('#btn-flight-airlines-clear')?.addEventListener('click', () => {
+            this._flightFilter = { ...this._flightFilter, airlines: [] };
             this._flightPage = 1;
-            this.renderView('#tp-flight-airline-select');
+            this.renderView('#tp-flight-airline-pop > summary');
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-flight-checked-bag')?.addEventListener('change', e => {
+            this._flightFilter = { ...this._flightFilter, checkedBag: Boolean((e.target as HTMLInputElement).checked) };
+            this._flightPage = 1;
+            this.renderView('#tp-flight-checked-bag');
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-flight-notes-input')?.addEventListener('change', e => {
+            const notes = (e.target as HTMLInputElement).value.trim();
+            this._flightFilter = { ...this._flightFilter, flightNotes: notes };
+            if (this._plan) {
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightNotes: notes } });
+            }
+            const sumSpan = this.querySelector('#tp-flight-more-pop > summary span');
+            if (sumSpan) {
+                const cnt = (this._flightFilter.checkedBag ? 1 : 0) + (notes ? 1 : 0);
+                sumSpan.textContent = cnt > 0 ? `${t('flight.moreBtn')} (${cnt})` : t('flight.moreBtn');
+            }
         });
 
         this.querySelector('#btn-flight-reset-filter')?.addEventListener('click', () => {
-            this._flightFilter = { sort: 'best', stops: 'all', airline: 'all', timeWindow: 'all' };
+            this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', checkedBag: false, flightNotes: '' };
             this._flightPage = 1;
+            if (this._plan) {
+                this.persistPlan({
+                    ...this._plan,
+                    request: { ...this._plan.request, directOnly: false, flightTime: 'any', flightNotes: '' }
+                });
+            }
             this.renderView();
         });
 
@@ -1053,7 +1192,7 @@ export class ItineraryViewElement extends CoreElement {
             const visible = filterAndSortHotels(this._plan.hotels, this._hotelFilter);
             const idx = visible.findIndex(h => h.id === id);
             if (idx >= 0) {
-                const targetPage = Math.floor(idx / 5) + 1;
+                const targetPage = Math.floor(idx / HOTELS_PER_PAGE) + 1;
                 if (targetPage !== this._hotelPage) {
                     this._hotelPage = targetPage;
                     this.renderView();
@@ -1066,41 +1205,147 @@ export class ItineraryViewElement extends CoreElement {
             }
         });
 
+        this.querySelector<HotelMapElement>('#el-hotel-map')?.addEventListener('tp:hotel-map-search-bounds', e => {
+            const bounds = (e as CustomEvent<MapBounds>).detail;
+            if (!bounds || !this._plan) return;
+            void this.searchHotelsInMapBounds(bounds);
+        });
+
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-star]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const star = btn.dataset.hotelStar as HotelStarFilter;
-                if (star) {
-                    this._hotelFilter = { ...this._hotelFilter, star };
-                    this._hotelPage = 1;
-                    this.renderView(`[data-hotel-star="${star}"]`);
+                if (!star) return;
+                const nextStar: HotelStarFilter = this._hotelFilter.star === star ? 'all' : star;
+                this._hotelFilter = { ...this._hotelFilter, star: nextStar };
+                this._hotelPage = 1;
+                if (this._plan) {
+                    this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelStars: nextStar === 'all' ? 'any' : `${nextStar}★` } });
                 }
+                this.renderView(`[data-hotel-star="${star}"]`);
             });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-type]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const propType = btn.dataset.hotelType as HotelPropTypeFilter;
-                if (propType) {
-                    this._hotelFilter = { ...this._hotelFilter, propType };
-                    this._hotelPage = 1;
-                    this.renderView(`[data-hotel-type="${propType}"]`);
+                if (!propType) return;
+                const nextType: HotelPropTypeFilter = this._hotelFilter.propType === propType ? 'all' : propType;
+                this._hotelFilter = { ...this._hotelFilter, propType: nextType };
+                this._hotelPage = 1;
+                if (this._plan) {
+                    this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelPropertyType: nextType } });
                 }
+                this.renderView(`[data-hotel-type="${propType}"]`);
             });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-hotel-quick]').forEach(btn => {
+        this.querySelectorAll<HTMLButtonElement>('[data-hotel-quick-toggle]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const quick = btn.dataset.hotelQuick as HotelQuickFilter;
-                if (quick) {
-                    this._hotelFilter = { ...this._hotelFilter, quick };
-                    this.renderView(`[data-hotel-quick="${quick}"]`);
-                }
+                const qKey = btn.dataset.hotelQuickToggle || '';
+                if (!qKey) return;
+                const cur = new Set(this._hotelFilter.quickToggles || []);
+                if (cur.has(qKey)) cur.delete(qKey);
+                else cur.add(qKey);
+                this._hotelFilter = { ...this._hotelFilter, quickToggles: [...cur] };
+                this._hotelPage = 1;
+                this.renderView(`[data-hotel-quick-toggle="${qKey}"]`);
             });
+        });
+
+        this.querySelectorAll<HTMLInputElement>('[data-hotel-extra-chk]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const eKey = chk.dataset.hotelExtraChk || '';
+                if (!eKey) return;
+                const cur = new Set(this._hotelFilter.extraPerks || []);
+                if (chk.checked) cur.add(eKey);
+                else cur.delete(eKey);
+                this._hotelFilter = { ...this._hotelFilter, extraPerks: [...cur] };
+                this._hotelPage = 1;
+                this.renderView('#tp-hotel-extra-pop > summary');
+            });
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-hotel-extra-notes')?.addEventListener('change', e => {
+            const notes = (e.target as HTMLInputElement).value.trim();
+            this._hotelFilter = { ...this._hotelFilter, extraNotes: notes };
+            if (this._plan) {
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelAmenities: notes } });
+            }
+            const sumSpan = this.querySelector('#tp-hotel-extra-pop > summary span');
+            if (sumSpan) {
+                const cnt = (this._hotelFilter.extraPerks?.length || 0) + (notes ? 1 : 0);
+                sumSpan.textContent = `${t('hotel.extraPerksBtn')}${cnt > 0 ? ` (${cnt})` : ' (+)'}`;
+            }
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-hotel-budget-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const preset = (btn.dataset.hotelBudgetPreset || 'all') as HotelBudgetPreset;
+                this._hotelFilter = { ...this._hotelFilter, budgetPreset: preset, minPriceM: '', maxPriceM: '' };
+                this._hotelPage = 1;
+                this.renderView('#tp-hotel-budget-pop > summary');
+            });
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-hotel-min-m')?.addEventListener('input', e => {
+            const minPriceM = (e.target as HTMLInputElement).value.trim();
+            this._hotelFilter = { ...this._hotelFilter, budgetPreset: 'custom', minPriceM };
+            this._hotelPage = 1;
+            this.renderView();
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-hotel-max-m')?.addEventListener('input', e => {
+            const maxPriceM = (e.target as HTMLInputElement).value.trim();
+            this._hotelFilter = { ...this._hotelFilter, budgetPreset: 'custom', maxPriceM };
+            this._hotelPage = 1;
+            this.renderView();
+        });
+
+        this.querySelector<HTMLSelectElement>('#tp-hotel-rating-select')?.addEventListener('change', e => {
+            const minRating = ((e.target as HTMLSelectElement).value || 'all') as HotelRatingFilter;
+            this._hotelFilter = { ...this._hotelFilter, minRating };
+            this._hotelPage = 1;
+            if (this._plan) {
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelMinRating: minRating } });
+            }
+            this.renderView('#tp-hotel-rating-select');
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-hotel-rooms-input')?.addEventListener('change', e => {
+            const rooms = Math.max(1, Math.min(10, Number((e.target as HTMLInputElement).value) || 1));
+            this._hotelFilter = { ...this._hotelFilter, rooms };
+            if (this._plan) {
+                const nights = Math.max(1, (this._plan.request.days || 2) - 1);
+                const nextHotels = this._plan.hotels.map(h => (
+                    h.estimatedNightlyVnd > 0
+                        ? { ...h, totalEstimatedVnd: h.estimatedNightlyVnd * nights * rooms }
+                        : h
+                ));
+                const nextPlan = this.recalcFlightHotelBudget({
+                    ...this._plan,
+                    updatedAt: new Date().toISOString(),
+                    request: { ...this._plan.request, hotelRooms: rooms },
+                    hotels: nextHotels
+                });
+                this.persistPlan(nextPlan);
+            }
+            this.renderView('#tp-hotel-room-pop > summary');
+        });
+
+        this.querySelector<HTMLSelectElement>('#tp-hotel-bed-select')?.addEventListener('change', e => {
+            const bedType = ((e.target as HTMLSelectElement).value || 'any') as HotelBedFilter;
+            this._hotelFilter = { ...this._hotelFilter, bedType };
+            this._hotelPage = 1;
+            if (this._plan) {
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelBedType: bedType === 'king_twin' ? 'king' : bedType } });
+            }
+            this.renderView('#tp-hotel-bed-select');
         });
 
         this.querySelector<HTMLInputElement>('#tp-hotel-search')?.addEventListener('input', e => {
             const query = (e.target as HTMLInputElement).value;
             this._hotelFilter = { ...this._hotelFilter, query };
+            this._hotelPage = 1;
             this.renderView();
         });
 
@@ -1111,8 +1356,32 @@ export class ItineraryViewElement extends CoreElement {
         });
 
         this.querySelector('#btn-hotel-reset-filter')?.addEventListener('click', () => {
-            this._hotelFilter = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
+            const rooms = this._plan?.request.hotelRooms || 1;
+            this._hotelFilter = { star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [], budgetPreset: 'all', minPriceM: '', maxPriceM: '', minRating: 'all', bedType: 'any', rooms, sort: 'recommended' };
+            this._hotelPage = 1;
+            if (this._plan) {
+                this.persistPlan({
+                    ...this._plan,
+                    request: {
+                        ...this._plan.request,
+                        hotelStars: 'all',
+                        hotelPropertyType: 'all',
+                        hotelMinRating: 'all',
+                        hotelBedType: 'any',
+                        hotelAmenities: ''
+                    }
+                });
+            }
             this.renderView('#tp-tab-hotels');
+        });
+
+        this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop').forEach(pop => {
+            pop.addEventListener('toggle', () => {
+                if (!pop.open) return;
+                this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]').forEach(other => {
+                    if (other !== pop) other.open = false;
+                });
+            });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-next-tab]').forEach(btn => {
@@ -1210,6 +1479,7 @@ export class ItineraryViewElement extends CoreElement {
         this.querySelectorAll<HTMLButtonElement>('[data-day-filter]').forEach(btn => {
             btn.addEventListener('click', () => {
                 this._activeDay = Number(btn.dataset.dayFilter || 0);
+                this._tlFocusedPlaceId = null;
                 this.renderView(`[data-day-filter="${this._activeDay}"]`);
             });
         });
@@ -1218,47 +1488,16 @@ export class ItineraryViewElement extends CoreElement {
             void this.refreshWeather(true);
         });
 
-        this.querySelectorAll<HTMLInputElement>('[data-block-time-day]').forEach(input => {
-            input.addEventListener('change', () => {
-                if (!this._plan) return;
-                const dayNum = Number(input.dataset.blockTimeDay || 0);
-                const bIdx = Number(input.dataset.blockTimeIdx || -1);
-                const nextTime = input.value.trim();
-                if (!dayNum || bIdx < 0 || !nextTime) return;
-                const nextItinerary = this._plan.itinerary.map(d => {
-                    if (d.day !== dayNum) return d;
-                    return {
-                        ...d,
-                        blocks: d.blocks.map((blk, i) => (i === bIdx ? { ...blk, time: nextTime } : blk))
-                    };
+        this.querySelectorAll<HTMLButtonElement>('[data-tl-focus-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const placeId = btn.dataset.tlFocusId || null;
+                if (!placeId) return;
+                this._tlFocusedPlaceId = placeId;
+                this.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
+                    li.classList.toggle('is-map-focused', li.dataset.tlPlaceId === placeId);
                 });
-                this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), itinerary: nextItinerary });
-                this.renderView(`[data-block-time-day="${dayNum}"][data-block-time-idx="${bIdx}"]`);
-            });
-        });
-
-        this.querySelectorAll<HTMLButtonElement>('[data-block-move-day]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (!this._plan) return;
-                const dayNum = Number(btn.dataset.blockMoveDay || 0);
-                const bIdx = Number(btn.dataset.blockMoveIdx || -1);
-                const dir = Number(btn.dataset.blockMoveDir || 0);
-                this.reorderItineraryBlock(dayNum, bIdx, bIdx + dir);
-            });
-        });
-
-        this.bindItineraryDragAndDrop();
-
-        this.querySelectorAll<HTMLButtonElement>('[data-jump-map-id]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const placeId = btn.dataset.jumpMapId || null;
-                const day = Number(btn.dataset.jumpMapDay || 0);
-                this._viewMode = 'workspace';
-                this._activeTab = 'map';
-                this._mapDay = day;
-                this._focusedPlaceId = placeId;
-                this.dispatchEvent(new CustomEvent('tp:open-planner-view', { bubbles: true }));
-                this.renderView('#tp-tab-map');
+                const tlMap = this.querySelector<TripMapElement>('#el-timeline-map');
+                tlMap?.focusPlace(placeId);
             });
         });
 
@@ -1288,7 +1527,7 @@ export class ItineraryViewElement extends CoreElement {
         this.querySelector('#btn-open-add-place')?.addEventListener('click', () => {
             this._editingPlaceId = null;
             this._addPlaceOpen = true;
-            this.renderView('#tp-add-name');
+            this.renderView('#tp-add-online-search');
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-edit]').forEach(btn => {
@@ -1535,6 +1774,13 @@ export class ItineraryViewElement extends CoreElement {
         if (!addDlg || !this._plan) return;
 
         const closeAdd = () => {
+            if (this._onlineSearchTimer) {
+                window.clearTimeout(this._onlineSearchTimer);
+                this._onlineSearchTimer = null;
+            }
+            this._onlineSearchSeq++;
+            this._onlineSearchCtrl?.abort();
+            this._onlineSearchCtrl = null;
             this._addPlaceOpen = false;
             this._editingPlaceId = null;
             if (addDlg.open) addDlg.close();
@@ -1556,6 +1802,74 @@ export class ItineraryViewElement extends CoreElement {
         catSel?.addEventListener('change', () => {
             if (hotelExtra) hotelExtra.hidden = catSel.value !== 'hotel';
         });
+
+        const onlineInput = this.querySelector<HTMLInputElement>('#tp-add-online-search');
+        const resultsBox = this.querySelector<HTMLElement>('#tp-add-online-results');
+        if (onlineInput && resultsBox && this._plan) {
+            const destName = this._plan.request.destination;
+            const citySeed = findCityEntry(destName);
+            const fallbackLat = this.getPlaces()[0]?.lat ?? citySeed?.lat ?? 16.0544;
+            const fallbackLng = this.getPlaces()[0]?.lng ?? citySeed?.lng ?? 108.2222;
+            onlineInput.addEventListener('keydown', e => {
+                if (e.key === 'Escape' && !resultsBox.hidden) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    resultsBox.hidden = true;
+                }
+            });
+            onlineInput.addEventListener('input', () => {
+                if (this._onlineSearchTimer) window.clearTimeout(this._onlineSearchTimer);
+                this._onlineSearchCtrl?.abort();
+                this._onlineSearchCtrl = null;
+                const seq = ++this._onlineSearchSeq;
+                const q = onlineInput.value.trim();
+                if (q.length < 2) {
+                    resultsBox.hidden = true;
+                    resultsBox.innerHTML = '';
+                    return;
+                }
+                resultsBox.hidden = false;
+                resultsBox.innerHTML = `<div class="tp-online-msg">${escapeHtml(t('map.onlineSearching'))}</div>`;
+                this._onlineSearchTimer = window.setTimeout(async () => {
+                    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    this._onlineSearchCtrl = ctrl;
+                    const hits = await searchPlacesInCity(q, destName, fallbackLat, fallbackLng, currentLang(), ctrl?.signal);
+                    if (seq !== this._onlineSearchSeq || !addDlg.open || onlineInput.value.trim() !== q) return;
+                    if (hits.length === 0) {
+                        resultsBox.innerHTML = `<div class="tp-online-msg">${escapeHtml(t('map.onlineEmpty'))}</div>`;
+                        return;
+                    }
+                    resultsBox.innerHTML = hits.map((h, i) => `
+                        <button type="button" class="tp-online-item" role="option" data-nom-idx="${i}">
+                            <strong>${escapeHtml(h.name)}</strong>
+                            <span class="tp-online-type">${escapeHtml(h.typeLabel)}</span>
+                            <small class="tp-muted">${escapeHtml(h.address)}</small>
+                        </button>
+                    `).join('');
+                    resultsBox.querySelectorAll<HTMLButtonElement>('[data-nom-idx]').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            const hit = hits[Number(btn.dataset.nomIdx || 0)];
+                            if (!hit) return;
+                            const setVal = (id: string, v: string) => {
+                                const el = this.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`);
+                                if (el) el.value = v;
+                            };
+                            setVal('tp-add-name', hit.name);
+                            setVal('tp-add-area', hit.area);
+                            setVal('tp-add-address', hit.address);
+                            setVal('tp-add-cat', hit.category);
+                            setVal('tp-add-lat', hit.lat.toFixed(5));
+                            setVal('tp-add-lng', hit.lng.toFixed(5));
+                            if (hotelExtra) hotelExtra.hidden = hit.category !== 'hotel';
+                            resultsBox.hidden = true;
+                            resultsBox.innerHTML = '';
+                            onlineInput.value = hit.name;
+                            showToast(t('map.onlineSelected'), 'success');
+                        });
+                    });
+                }, 400);
+            });
+        }
 
         this.querySelector<HTMLFormElement>('#tp-add-place-form')?.addEventListener('submit', async e => {
             e.preventDefault();
@@ -1781,60 +2095,6 @@ export class ItineraryViewElement extends CoreElement {
         });
     }
 
-    private reorderItineraryBlock(dayNum: number, fromIdx: number, toIdx: number): void {
-        if (!this._plan || fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
-        const nextItinerary = this._plan.itinerary.map(d => {
-            if (d.day !== dayNum || toIdx >= d.blocks.length) return d;
-            const copy = [...d.blocks];
-            const [moved] = copy.splice(fromIdx, 1);
-            copy.splice(toIdx, 0, moved);
-            return { ...d, blocks: copy };
-        });
-        this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), itinerary: nextItinerary });
-        this.renderView();
-    }
-
-    private bindItineraryDragAndDrop(): void {
-        let dragDay = 0;
-        let dragFromIdx = -1;
-        this.querySelectorAll<HTMLLIElement>('.tp-slot[draggable="true"]').forEach(item => {
-            item.addEventListener('dragstart', e => {
-                dragDay = Number(item.dataset.slotDay || 0);
-                dragFromIdx = Number(item.dataset.slotIdx || -1);
-                item.classList.add('is-dragging');
-                e.dataTransfer?.setData('text/plain', `${dragDay}:${dragFromIdx}`);
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-            });
-            item.addEventListener('dragover', e => {
-                const overDay = Number(item.dataset.slotDay || 0);
-                if (overDay !== dragDay || dragFromIdx < 0) return;
-                e.preventDefault();
-                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-                item.classList.add('is-drag-over');
-            });
-            item.addEventListener('dragleave', () => {
-                item.classList.remove('is-drag-over');
-            });
-            item.addEventListener('drop', e => {
-                e.preventDefault();
-                item.classList.remove('is-drag-over');
-                const dropDay = Number(item.dataset.slotDay || 0);
-                const dropIdx = Number(item.dataset.slotIdx || -1);
-                if (dropDay === dragDay && dragFromIdx >= 0 && dropIdx >= 0 && dragFromIdx !== dropIdx) {
-                    this.reorderItineraryBlock(dropDay, dragFromIdx, dropIdx);
-                }
-                dragDay = 0;
-                dragFromIdx = -1;
-            });
-            item.addEventListener('dragend', () => {
-                item.classList.remove('is-dragging');
-                this.querySelectorAll('.tp-slot.is-drag-over').forEach(el => el.classList.remove('is-drag-over'));
-                dragDay = 0;
-                dragFromIdx = -1;
-            });
-        });
-    }
-
     private recalcFlightHotelBudget(plan: TripPlan): TripPlan {
         const isEn = currentLang() === 'en';
         const guests = Math.max(1, (plan.request.adults || 1) + (plan.request.children || 0));
@@ -1915,24 +2175,6 @@ export class ItineraryViewElement extends CoreElement {
         const days = rawDays >= 1 ? Math.min(14, rawDays) : base.request.days;
         const adults = Math.max(1, Math.min(12, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || base.request.adults || 2)));
         const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value ?? base.request.children ?? 0)));
-        const rooms = Math.max(1, Math.min(10, Number(this.querySelector<HTMLInputElement>('#tp-hotel-rooms')?.value || base.request.hotelRooms || 1)));
-        const flightCabin = this.querySelector<HTMLSelectElement>('#tp-inline-cabin')?.value || base.request.flightCabin || 'Economy';
-        const flightTime = (this.querySelector<HTMLSelectElement>('#tp-inline-flight-time')?.value || base.request.flightTime || 'any') as TripPlan['request']['flightTime'];
-        const flightNotes = this.querySelector<HTMLInputElement>('#tp-inline-flight-notes')?.value.trim() ?? (base.request.flightNotes || '');
-        const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
-        const hotelStars = this.querySelector<HTMLSelectElement>('#tp-hotel-stars')?.value || base.request.hotelStars || 'any';
-        const hotelMinRating = this.querySelector<HTMLSelectElement>('#tp-hotel-rating')?.value || base.request.hotelMinRating || 'any';
-        const hotelBedType = this.querySelector<HTMLSelectElement>('#tp-hotel-bed')?.value || base.request.hotelBedType || 'any';
-        const hotelArea = this.querySelector<HTMLInputElement>('#tp-hotel-area')?.value.trim() ?? (base.request.hotelArea || '');
-        const hotelBudget = this.querySelector<HTMLInputElement>('#tp-hotel-budget')?.value.trim() ?? (base.request.hotelBudget || '');
-        const hotelAmenities = this.querySelector<HTMLInputElement>('#tp-hotel-amenities')?.value.trim() ?? (base.request.hotelAmenities || '');
-        const hotelPerks = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]:checked')).map(el => el.value);
-        const hotelPropertyTypes = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]:checked')).map(el => el.value);
-        const mappedPropType = hotelPropertyTypes.length === 1
-            ? (hotelPropertyTypes[0] === 'homes' ? 'homes' : (hotelPropertyTypes[0] === 'hostels' ? 'hostels' : 'hotels'))
-            : 'all';
-        const tripStyle = (this.querySelector<HTMLSelectElement>('#tp-inline-trip-style')?.value || base.request.tripStyle || 'balanced') as TripPlan['request']['tripStyle'];
-        const extraNotes = this.querySelector<HTMLInputElement>('#tp-inline-extra-notes')?.value.trim() ?? (base.request.extraNotes || '');
         const routeChanged = nextOrigin.trim().toLowerCase() !== base.request.origin.trim().toLowerCase()
             || nextDest.trim().toLowerCase() !== base.request.destination.trim().toLowerCase();
         const nextDepart = rawDays >= 1 ? departInput : base.request.departDate;
@@ -1941,7 +2183,6 @@ export class ItineraryViewElement extends CoreElement {
         const prevGuests = Math.max(1, (base.request.adults || 0) + (base.request.children || 0));
         const nextGuests = Math.max(1, adults + children);
         const guestsChanged = nextGuests !== prevGuests;
-        const roomsChanged = rooms !== (base.request.hotelRooms || 1);
         const nextRequest: TripPlan['request'] = {
             ...base.request,
             origin: nextOrigin,
@@ -1950,23 +2191,7 @@ export class ItineraryViewElement extends CoreElement {
             returnDate: nextReturn,
             days,
             adults,
-            children,
-            hotelRooms: rooms,
-            flightCabin,
-            flightTime,
-            flightNotes,
-            directOnly,
-            hotelStars,
-            hotelMinRating,
-            hotelBedType,
-            hotelArea,
-            hotelBudget,
-            hotelAmenities,
-            hotelPerks,
-            hotelPropertyTypes,
-            hotelPropertyType: mappedPropType,
-            tripStyle,
-            extraNotes
+            children
         };
         let nextPlan: TripPlan = {
             ...base,
@@ -1976,7 +2201,8 @@ export class ItineraryViewElement extends CoreElement {
             updatedAt: new Date().toISOString(),
             request: nextRequest
         };
-        if (datesChanged || guestsChanged || roomsChanged) {
+        if (datesChanged || guestsChanged) {
+            const rooms = Math.max(1, Number(base.request.hotelRooms || 1));
             const startMs = Date.parse(`${nextDepart}T00:00:00Z`);
             const nextNights = Math.max(1, days - 1);
             const guestRatio = nextGuests / prevGuests;
@@ -2056,25 +2282,7 @@ export class ItineraryViewElement extends CoreElement {
         const departInput = parseDisplayDate(depDisp) || this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value.trim() || this._plan.request.departDate;
         const returnInput = parseDisplayDate(retDisp) || this.querySelector<HTMLInputElement>('#tp-inline-return')?.value.trim() || this._plan.request.returnDate;
         const adults = Math.max(1, Math.min(12, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || this._plan.request.adults || 2)));
-        const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value || 0)));
-        const rooms = Math.max(1, Math.min(10, Number(this.querySelector<HTMLInputElement>('#tp-hotel-rooms')?.value || this._plan.request.hotelRooms || 1)));
-        const flightCabin = this.querySelector<HTMLSelectElement>('#tp-inline-cabin')?.value || this._plan.request.flightCabin || 'Economy';
-        const flightTime = (this.querySelector<HTMLSelectElement>('#tp-inline-flight-time')?.value || this._plan.request.flightTime || 'any') as TripPlan['request']['flightTime'];
-        const flightNotes = this.querySelector<HTMLInputElement>('#tp-inline-flight-notes')?.value.trim() || '';
-        const hotelStars = this.querySelector<HTMLSelectElement>('#tp-hotel-stars')?.value || 'any';
-        const hotelMinRating = this.querySelector<HTMLSelectElement>('#tp-hotel-rating')?.value || 'any';
-        const hotelBedType = this.querySelector<HTMLSelectElement>('#tp-hotel-bed')?.value || 'any';
-        const hotelArea = this.querySelector<HTMLInputElement>('#tp-hotel-area')?.value.trim() || '';
-        const hotelBudget = this.querySelector<HTMLInputElement>('#tp-hotel-budget')?.value.trim() || '';
-        const hotelAmenities = this.querySelector<HTMLInputElement>('#tp-hotel-amenities')?.value.trim() || '';
-        const hotelPerks = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPerks"]:checked')).map(el => el.value);
-        const hotelPropertyTypes = Array.from(this.querySelectorAll<HTMLInputElement>('input[name="hotelPropertyTypes"]:checked')).map(el => el.value);
-        const tripStyle = (this.querySelector<HTMLSelectElement>('#tp-inline-trip-style')?.value || this._plan.request.tripStyle || 'balanced') as TripPlan['request']['tripStyle'];
-        const extraNotes = this.querySelector<HTMLInputElement>('#tp-inline-extra-notes')?.value.trim() || '';
-        const directOnly = Boolean(this.querySelector<HTMLInputElement>('#tp-inline-direct')?.checked);
-        const mappedPropType = hotelPropertyTypes.length === 1
-            ? (hotelPropertyTypes[0] === 'homes' ? 'homes' : (hotelPropertyTypes[0] === 'hostels' ? 'hostels' : 'hotels'))
-            : 'all';
+        const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value ?? 0)));
 
         const nextDays = calcDaysBetween(departInput, returnInput);
         if (!departInput || !returnInput || nextDays < 1) {
@@ -2092,22 +2300,6 @@ export class ItineraryViewElement extends CoreElement {
 
         const routeChanged = !sameCity(nextOrigin, this._plan.request.origin)
             || !sameCity(nextDest, this._plan.request.destination);
-        const normCabin = (raw: string | undefined): string => {
-            const low = String(raw || '').trim().toLowerCase();
-            if (low.includes('thương gia') || low === 'business') return 'Business';
-            if (low.includes('đặc biệt') || low.includes('premium')) return 'Premium Economy';
-            return 'Economy';
-        };
-        const searchFiltersChanged = normCabin(flightCabin) !== normCabin(this._plan.request.flightCabin)
-            || flightTime !== (this._plan.request.flightTime || 'any')
-            || directOnly !== Boolean(this._plan.request.directOnly)
-            || hotelStars !== (this._plan.request.hotelStars || 'any')
-            || hotelMinRating !== (this._plan.request.hotelMinRating || 'any')
-            || hotelBedType !== (this._plan.request.hotelBedType || 'any')
-            || hotelArea !== (this._plan.request.hotelArea || '')
-            || hotelBudget !== (this._plan.request.hotelBudget || '')
-            || hotelPerks.join(',') !== (this._plan.request.hotelPerks || []).join(',')
-            || hotelPropertyTypes.join(',') !== (this._plan.request.hotelPropertyTypes || []).join(',');
 
         const nextRequest = {
             ...this._plan.request,
@@ -2118,29 +2310,13 @@ export class ItineraryViewElement extends CoreElement {
             days: Math.min(14, nextDays),
             adults,
             children,
-            hotelRooms: rooms,
-            flightCabin,
-            flightTime,
-            flightNotes,
-            directOnly,
-            hotelStars,
-            hotelMinRating,
-            hotelBedType,
-            hotelArea,
-            hotelBudget,
-            hotelAmenities,
-            hotelPerks,
-            hotelPropertyTypes,
-            hotelPropertyType: mappedPropType,
-            tripStyle,
-            extraNotes,
             lang: currentLang()
         };
 
         const datesChanged = departInput !== this._plan.request.departDate
             || returnInput !== this._plan.request.returnDate;
 
-        if (routeChanged || searchFiltersChanged || datesChanged) {
+        if (routeChanged || datesChanged) {
             this.dispatchEvent(new CustomEvent('tp:submit-trip', { bubbles: true, detail: nextRequest }));
             return;
         }
@@ -2159,6 +2335,7 @@ export class ItineraryViewElement extends CoreElement {
             ...f,
             estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio)
         }));
+        const rooms = Math.max(1, Number(this._plan.request.hotelRooms || 1));
         const nextHotels = this._plan.hotels.map(h => ({
             ...h,
             totalEstimatedVnd: h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nextNights * rooms : h.totalEstimatedVnd

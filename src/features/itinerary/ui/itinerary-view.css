@@ -68,6 +68,151 @@ tp-itinerary-view {
     margin-top: 6px;
 }
 
+.tp-timeline-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.tp-timeline-map-col {
+    position: sticky;
+    top: 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    overflow: hidden;
+    background: var(--card-bg);
+    box-shadow: var(--shadow-card);
+    min-height: 520px;
+}
+
+.tp-timeline-map-col tp-trip-map,
+.tp-timeline-map-col .tp-map-stage {
+    height: 540px;
+    min-height: 520px;
+}
+
+.tp-slot.is-readonly {
+    cursor: default;
+}
+
+.tp-slot.is-map-focused {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 2px;
+    background: var(--brand-soft);
+}
+
+.tp-slot-time-static {
+    display: inline-block;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--surface-900);
+}
+
+.tp-slot-focus-title {
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    text-align: left;
+    font-family: inherit;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--surface-900);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.tp-slot-focus-title:hover {
+    color: var(--brand-700);
+    text-decoration: underline;
+}
+
+.tp-online-search-box {
+    position: relative;
+    padding-bottom: 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--surface-200);
+}
+
+.tp-online-results {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% - 4px);
+    z-index: 40;
+    max-height: 240px;
+    overflow-y: auto;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-300);
+    background: var(--card-bg);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+    display: flex;
+    flex-direction: column;
+}
+
+.tp-online-results[hidden] {
+    display: none;
+}
+
+.tp-online-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    text-align: left;
+    padding: 9px 12px;
+    border: none;
+    border-bottom: 1px solid var(--surface-200);
+    background: transparent;
+    color: var(--surface-900);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.tp-online-item:hover {
+    background: var(--brand-soft);
+}
+
+.tp-online-item small {
+    grid-column: 1 / -1;
+}
+
+.tp-online-type {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: var(--radius-full);
+    background: var(--surface-100);
+    color: var(--surface-700);
+    white-space: nowrap;
+}
+
+.tp-online-msg {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    color: var(--surface-600);
+}
+
+html body[data-color-scheme="dark"] .tp-slot.is-map-focused {
+    background: rgba(59, 130, 246, 0.14);
+}
+
+@media (max-width: 1024px) {
+    .tp-timeline-split {
+        grid-template-columns: 1fr;
+    }
+    .tp-timeline-map-col {
+        position: static;
+        order: -1;
+        min-height: 320px;
+    }
+    .tp-timeline-map-col tp-trip-map,
+    .tp-timeline-map-col .tp-map-stage {
+        height: 320px;
+        min-height: 320px;
+    }
+}
+
 .tp-hero-card {
     background: var(--card-bg);
     border: 1px solid var(--surface-200);
@@ -116,8 +261,21 @@ tp-itinerary-view {
     align-items: flex-end;
     gap: 8px;
     flex-wrap: wrap;
-    padding-top: 8px;
-    border-top: 1px solid var(--surface-200);
+    padding-top: 2px;
+}
+
+@media (min-width: 1024px) {
+    .tp-hero-card.is-compact {
+        padding: 8px 14px;
+    }
+    .tp-inline-trip-bar {
+        flex-wrap: nowrap;
+        min-height: 54px;
+    }
+    .tp-inline-trip-bar .tp-city-combo {
+        flex: 1 1 160px;
+        min-width: 130px;
+    }
 }
 
 .tp-inline-field {
@@ -2418,7 +2576,10 @@ html body[data-color-scheme="dark"] .tp-wx-role {
 }
 
 .tp-day-wx {
-    padding: 1px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
     border-radius: var(--radius-full);
     background: var(--brand-soft);
     color: var(--brand-700);
@@ -2427,6 +2588,9 @@ html body[data-color-scheme="dark"] .tp-wx-role {
 }
 
 .tp-slot-wx {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     margin-top: 4px;
     font-size: 0.7rem;
     color: var(--surface-700);
@@ -2434,6 +2598,17 @@ html body[data-color-scheme="dark"] .tp-wx-role {
     padding: 2px 6px;
     border-radius: var(--radius-xs);
     width: fit-content;
+}
+
+.tp-day-wx svg,
+.tp-slot-wx svg,
+.tp-wx-temp svg,
+.tp-wx-origin-dates svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: -2px;
 }
 
 @container tp-main (max-width: 780px) {
