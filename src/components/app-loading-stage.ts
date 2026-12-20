@@ -132,7 +132,7 @@ function skyLayer(isNight: boolean): string {
     </g>`;
 }
 
-const BaseElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as typeof HTMLElement);
+const BaseElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (Object as unknown as typeof HTMLElement);
 
 export class AppLoadingStage extends BaseElement {
     private _pct = 28;

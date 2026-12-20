@@ -224,6 +224,54 @@ function buildDemoPlan(input, research) {
     const transportBudget = 320000 * days;
     const totalVnd = flightBudget + hotelBudget + foodBudget + activityBudget + transportBudget;
 
+    const destNorm = String(dest || '').toLowerCase();
+    const isChina = /(shanghai|thượng hải|thuong hai|beijing|bắc kinh|guangzhou|quảng châu|shenzhen|thâm quyến|chengdu|thành đô|hangzhou|hàng châu|china|trung quốc)/.test(destNorm);
+    const depMonth = Number(String(input.departDate || '').split('-')[1] || 0);
+    const isColdSeason = [11, 12, 1, 2, 3].includes(depMonth) && /(shanghai|thượng hải|thuong hai|beijing|bắc kinh|seoul|tokyo|osaka|sapporo|hokkaido|taipei|đài bắc|sapa|sa pa|hà nội|hanoi|đà lạt|da lat)/.test(destNorm);
+    const baseChecklist = isEn
+        ? [
+            { id: 'ck-1', text: 'Verify passport / ID validity & flight check-in window', done: false },
+            { id: 'ck-2', text: 'Compare live flight & hotel prices on Trip.com links', done: false },
+            { id: 'ck-3', text: 'Download offline maps & save hotel address', done: false },
+            {
+                id: 'ck-4',
+                text: isColdSeason
+                    ? 'Pack warm winter layers (3–10°C), thermal wear, windproof coat & compact umbrella'
+                    : 'Pack weather-appropriate layers & power adapter',
+                done: false
+            }
+        ]
+        : [
+            { id: 'ck-1', text: 'Kiểm tra CCCD / Hộ chiếu và giờ làm thủ tục bay', done: false },
+            { id: 'ck-2', text: 'Đối chiếu giá vé & phòng thực tế qua liên kết Trip.com', done: false },
+            { id: 'ck-3', text: 'Lưu bản đồ ngoại tuyến và địa chỉ khách sạn', done: false },
+            {
+                id: 'ck-4',
+                text: isColdSeason
+                    ? 'Chuẩn bị quần áo giữ ấm (3–10°C), áo giữ nhiệt, áo khoác chống gió & ô/dù nhỏ'
+                    : 'Chuẩn bị trang phục theo thời tiết & sạc dự phòng',
+                done: false
+            }
+        ];
+    if (isChina) {
+        baseChecklist.push(
+            {
+                id: 'ck-cn-pay',
+                text: isEn
+                    ? 'Set up Alipay / WeChat Pay & link international Visa/Mastercard'
+                    : 'Cài đặt & liên kết thẻ Visa/Mastercard vào Alipay / WeChat Pay',
+                done: false
+            },
+            {
+                id: 'ck-cn-esim',
+                text: isEn
+                    ? 'Get international eSIM / pre-install VPN (for Google, Maps & messaging in China)'
+                    : 'Mua eSIM quốc tế / cài sẵn VPN để dùng Google Maps, Zalo tại Trung Quốc',
+                done: false
+            }
+        );
+    }
+
     return {
         id: `trip-${Date.now()}`,
         mode: 'demo',
@@ -251,19 +299,7 @@ function buildDemoPlan(input, research) {
                 { label: isEn ? 'Local Transport' : 'Di chuyển nội địa', amountVnd: transportBudget }
             ]
         },
-        checklist: isEn
-            ? [
-                { id: 'ck-1', text: 'Verify passport / ID validity & flight check-in window', done: false },
-                { id: 'ck-2', text: 'Compare live flight & hotel prices on Trip.com links', done: false },
-                { id: 'ck-3', text: 'Download offline maps & save hotel address', done: false },
-                { id: 'ck-4', text: 'Pack weather-appropriate layers & power adapter', done: false }
-            ]
-            : [
-                { id: 'ck-1', text: 'Kiểm tra CCCD / Hộ chiếu và giờ làm thủ tục bay', done: false },
-                { id: 'ck-2', text: 'Đối chiếu giá vé & phòng thực tế qua liên kết Trip.com', done: false },
-                { id: 'ck-3', text: 'Lưu bản đồ ngoại tuyến và địa chỉ khách sạn', done: false },
-                { id: 'ck-4', text: 'Chuẩn bị trang phục theo thời tiết & sạc dự phòng', done: false }
-            ],
+        checklist: baseChecklist,
         sources: research.citations || [],
         notebookSummary: research.notebookSummary || '',
         guide: buildDestinationGuide(input)

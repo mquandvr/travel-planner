@@ -1,0 +1,55 @@
+.tp-inline-field.is-filter select {
+    height: 34px;
+    padding: 0 8px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--surface-300);
+    background: var(--white);
+    color: var(--surface-900);
+    font-family: inherit;
+    font-size: 13px;
+}
+
+
+
+.tp-inline-field.is-city input {
+    width: 100%;
+    min-width: 0;
+    padding-right: 54px;
+}
+
+.tp-city-swap-btn {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+}
+
+.tp-inline-field.is-date .tp-inline-date-wrap {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+}
+
+.tp-inline-field.is-date input[type="text"] {
+    width: 136px;
+    padding-right: 30px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.tp-inline-field.is-date .tp-date-trigger {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 28px;
+    width: 28px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 0;
+}

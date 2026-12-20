@@ -1,0 +1,242 @@
+import { currentLang, t } from '../../../../core';
+import type { TripPlan } from '../../../../core';
+import { formatVnd } from '../../domain/itinerary-export';
+import { buildItineraryFromRoutes, optimizeTripRoutes } from '../../domain/route-optimizer';
+import {
+    type FlightLegTab,
+    type FlightSortMode,
+    type FlightStopsFilter,
+    type FlightTimeFilter
+} from '../../../transport';
+import { showToast } from '../../../notifications';
+import type { ItineraryViewElement } from '../itinerary-view.element';
+import type { TabKey } from '../itinerary-view.element';
+
+export class BindFlightsMethods {
+    bindFlightFilters(this: ItineraryViewElement): void {
+        this.querySelector('#btn-reload-flights')?.addEventListener('click', () => {
+            void this.reloadFlights();
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-flight-sort]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const sort = btn.dataset.flightSort as FlightSortMode;
+                if (!sort) return;
+                this._flightFilter = { ...this._flightFilter, sort };
+                this._flightPage = 1;
+                this.renderView(`[data-flight-sort="${sort}"]`);
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-flight-stops]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const stops = btn.dataset.flightStops as FlightStopsFilter;
+                if (!stops) return;
+                this._flightFilter = { ...this._flightFilter, stops };
+                this._flightPage = 1;
+                if (this._plan) {
+                    this.persistPlan({ ...this._plan, request: { ...this._plan.request, directOnly: stops === 'direct' } });
+                }
+                this.renderView(`[data-flight-stops="${stops}"]`);
+            });
+        });
+
+        this.querySelector<HTMLSelectElement>('#tp-flight-time-select')?.addEventListener('change', e => {
+            const timeWindow = ((e.target as HTMLSelectElement).value || 'all') as FlightTimeFilter;
+            this._flightFilter = { ...this._flightFilter, timeWindow };
+            this._flightPage = 1;
+            if (this._plan) {
+                const mapped = timeWindow === 'all' ? 'any' : timeWindow;
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightTime: mapped as TripPlan['request']['flightTime'] } });
+            }
+            this.renderView('#tp-flight-time-select');
+        });
+
+        this.querySelectorAll<HTMLInputElement>('[data-flight-airline-chk]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const airline = chk.dataset.flightAirlineChk || '';
+                if (!airline) return;
+                const cur = new Set(this._flightFilter.airlines || []);
+                if (chk.checked) cur.add(airline);
+                else cur.delete(airline);
+                this._flightFilter = { ...this._flightFilter, airlines: [...cur] };
+                this._flightPage = 1;
+                this.renderView(`#tp-flight-airline-pop > summary`);
+            });
+        });
+
+        this.querySelector('#btn-flight-airlines-clear')?.addEventListener('click', () => {
+            this._flightFilter = { ...this._flightFilter, airlines: [] };
+            this._flightPage = 1;
+            this.renderView('#tp-flight-airline-pop > summary');
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-flight-checked-bag')?.addEventListener('change', e => {
+            this._flightFilter = { ...this._flightFilter, checkedBag: Boolean((e.target as HTMLInputElement).checked) };
+            this._flightPage = 1;
+            this.renderView('#tp-flight-checked-bag');
+        });
+
+        this.querySelector<HTMLInputElement>('#tp-flight-notes-input')?.addEventListener('change', e => {
+            const notes = (e.target as HTMLInputElement).value.trim();
+            this._flightFilter = { ...this._flightFilter, flightNotes: notes };
+            if (this._plan) {
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightNotes: notes } });
+            }
+            const sumSpan = this.querySelector('#tp-flight-more-pop > summary span');
+            if (sumSpan) {
+                const cnt = (this._flightFilter.checkedBag ? 1 : 0) + (notes ? 1 : 0);
+                sumSpan.textContent = cnt > 0 ? `${t('flight.moreBtn')} (${cnt})` : t('flight.moreBtn');
+            }
+        });
+
+        this.querySelector('#btn-flight-reset-filter')?.addEventListener('click', () => {
+            this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', checkedBag: false, flightNotes: '' };
+            this._flightPage = 1;
+            if (this._plan) {
+                this.persistPlan({
+                    ...this._plan,
+                    request: { ...this._plan.request, directOnly: false, flightTime: 'any', flightNotes: '' }
+                });
+            }
+            this.renderView();
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-expand-flight-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.expandFlightId || null;
+                this._expandedFlightId = this._expandedFlightId === id ? null : id;
+                this.renderView(`[data-expand-flight-id="${id}"]`);
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-flight-page]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const next = Number(btn.dataset.flightPage || 1);
+                if (!Number.isFinite(next) || next < 1) return;
+                this._flightPage = next;
+                this.renderView('#tp-flights-title');
+            });
+        });
+    }
+
+    bindSelection(this: ItineraryViewElement): void {
+        this.querySelectorAll<HTMLButtonElement>('[data-next-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const next = btn.dataset.nextTab as TabKey | undefined;
+                if (!next) return;
+                this._activeTab = next;
+                this.renderView(`#tp-tab-${next}`, true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-select-flight-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!this._plan) return;
+                const flightId = btn.dataset.selectFlightId;
+                const leg = (btn.dataset.selectFlightLeg as FlightLegTab | undefined) || this._activeFlightLeg;
+                const hasRet = Array.isArray(this._plan.returnFlights) && this._plan.returnFlights.length > 0;
+                const isRet = leg === 'return' && hasRet;
+                const targetList = isRet ? (this._plan.returnFlights || []) : this._plan.flights;
+                const currentlySelected = Boolean(targetList.find(f => f.id === flightId)?.selected);
+                const nextFlights = isRet
+                    ? this._plan.flights
+                    : this._plan.flights.map(f => ({ ...f, selected: f.id === flightId ? !currentlySelected : false }));
+                const nextReturn = isRet
+                    ? (this._plan.returnFlights || []).map(f => ({ ...f, selected: f.id === flightId ? !currentlySelected : false }))
+                    : this._plan.returnFlights;
+                const withFlights: TripPlan = {
+                    ...this._plan,
+                    updatedAt: new Date().toISOString(),
+                    flights: nextFlights,
+                    returnFlights: nextReturn
+                };
+                const nextItinerary = this._routes.length > 0
+                    ? buildItineraryFromRoutes(withFlights, this._routes, currentLang())
+                    : withFlights.itinerary;
+                const updated = this.recalcFlightHotelBudget({
+                    ...withFlights,
+                    itinerary: nextItinerary
+                });
+                this.persistPlan(updated);
+                const shouldAutoSwitchRet = !isRet && !currentlySelected && hasRet && !(nextReturn || []).some(f => f.selected);
+                if (shouldAutoSwitchRet) {
+                    this._activeFlightLeg = 'return';
+                    this._flightPage = 1;
+                    this._expandedFlightId = null;
+                    this.renderView('[data-flight-leg="return"]');
+                    showToast(t('flight.pickedOutboundNext'), 'success');
+                } else {
+                    this.renderView(`[data-select-flight-id="${flightId}"]`);
+                    if (!currentlySelected) showToast(t('toast.flightSelected'), 'success');
+                }
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-select-hotel-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!this._plan) return;
+                const hotelId = btn.dataset.selectHotelId;
+                const chosen = this._plan.hotels.find(h => h.id === hotelId);
+                if (!chosen) return;
+                const nextSelected = !chosen.selected;
+                const nextHotels = this._plan.hotels.map(h =>
+                    h.id === hotelId ? { ...h, selected: nextSelected } : h
+                );
+                this._hotelCache.syncFromPlanHotels(nextHotels);
+                const chosenNorm = chosen.name.trim().toLowerCase();
+                let matchedPlace = false;
+                let nextPlaces = this.getPlaces().map(p => {
+                    if (p.category === 'hotel' && (p.name.trim().toLowerCase() === chosenNorm || p.id === `pl-ht-${chosen.id}`)) {
+                        matchedPlace = true;
+                        const existingDays = Array.isArray(p.days) && p.days.length > 0 ? p.days : [Math.max(1, p.day || 1)];
+                        return { ...p, selected: nextSelected, days: nextSelected ? existingDays : [] };
+                    }
+                    return p;
+                });
+                if (!matchedPlace && nextSelected) {
+                    const destCenter = this.resolveDestinationCoords();
+                    const baseLat = chosen.lat ?? this.getPlaces()[0]?.lat ?? destCenter.lat;
+                    const baseLng = chosen.lng ?? this.getPlaces()[0]?.lng ?? destCenter.lng;
+                    nextPlaces = [{
+                        id: `pl-ht-${chosen.id}`,
+                        name: chosen.name,
+                        category: 'hotel',
+                        area: chosen.area,
+                        address: chosen.address || chosen.area,
+                        lat: baseLat,
+                        lng: baseLng,
+                        day: 1,
+                        days: [1],
+                        selected: true,
+                        priceVnd: chosen.estimatedNightlyVnd,
+                        priceNote: formatVnd(chosen.estimatedNightlyVnd),
+                        highlight: chosen.reason || chosen.area,
+                        imageUrl: chosen.imageUrl,
+                        images: chosen.images,
+                        transportHint: chosen.area,
+                        durationMin: 30,
+                        recommendedPeriod: 'afternoon'
+                    }, ...nextPlaces];
+                }
+                const dayPrefs = this._plan.dayRoutePrefs ?? {};
+                const { routes, updatedPlaces } = optimizeTripRoutes(nextPlaces, this._plan.request.days, dayPrefs);
+                this._routes = routes;
+                const withHotels: TripPlan = {
+                    ...this._plan,
+                    updatedAt: new Date().toISOString(),
+                    hotels: nextHotels,
+                    places: updatedPlaces,
+                    itinerary: buildItineraryFromRoutes(this._plan, routes, currentLang())
+                };
+                this.persistPlan(this.recalcFlightHotelBudget(withHotels));
+                this.renderView(`[data-select-hotel-id="${hotelId}"]`);
+                if (nextSelected) {
+                    showToast(t('toast.hotelSelected'), 'success');
+                    void this.enrichHotelAddress(chosen.id);
+                }
+            });
+        });
+    }
+}

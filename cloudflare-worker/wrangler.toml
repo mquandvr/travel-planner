@@ -4,3 +4,4 @@ compatibility_date = "2025-01-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://mquandvr.github.io,http://localhost:3730"
+FIREBASE_DB_URL_TEST = "https://travel-planner-db-qa-default-rtdb.europe-west1.firebasedatabase.app"

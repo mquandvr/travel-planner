@@ -1,14 +1,19 @@
 const DEFAULT_ALLOWED_ORIGINS = [
     'https://mquandvr.github.io',
-    'http://localhost:3730'
+    'http://localhost:3730',
+    'http://127.0.0.1:3730',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173'
 ];
+
+const LOCALHOST_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 const OAUTH_SCOPES = [
     'https://www.googleapis.com/auth/firebase.database',
     'https://www.googleapis.com/auth/userinfo.email'
 ].join(' ');
 
-let cachedToken = { value: '', expiresAt: 0 };
+const cachedTokens = new Map();
 
 function parseAllowedOrigins(raw) {
     if (!raw || typeof raw !== 'string') return DEFAULT_ALLOWED_ORIGINS;
@@ -22,7 +27,7 @@ function parseAllowedOrigins(raw) {
 function buildCorsHeaders(origin) {
     return {
         'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, PUT, PATCH, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key',
         'Access-Control-Max-Age': '86400',
         'Vary': 'Origin'
@@ -65,10 +70,11 @@ function pemToArrayBuffer(pem) {
     return bytes.buffer;
 }
 
-async function getGoogleAccessToken(serviceAccountJson) {
+async function getGoogleAccessToken(serviceAccountJson, cacheKey = 'prod') {
     const now = Math.floor(Date.now() / 1000);
-    if (cachedToken.value && cachedToken.expiresAt - 120 > now) {
-        return cachedToken.value;
+    const prev = cachedTokens.get(cacheKey);
+    if (prev && prev.value && prev.expiresAt - 120 > now) {
+        return prev.value;
     }
 
     const sa = typeof serviceAccountJson === 'string'
@@ -120,11 +126,11 @@ async function getGoogleAccessToken(serviceAccountJson) {
         throw new Error('OAuth2 response missing access_token');
     }
 
-    cachedToken = {
+    cachedTokens.set(cacheKey, {
         value: data.access_token,
         expiresAt: now + Number(data.expires_in || 3600)
-    };
-    return cachedToken.value;
+    });
+    return data.access_token;
 }
 
 function timingSafeEqualStr(a, b) {
@@ -139,21 +145,45 @@ function timingSafeEqualStr(a, b) {
     return diff === 0;
 }
 
-function isValidPutPayload(parsed) {
+function isValidPutPayload(parsed, collection = 'trips', tripId = '') {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
-    if (!Array.isArray(parsed.trips)) return false;
-    if (parsed.tombstones !== undefined) {
-        if (!parsed.tombstones || typeof parsed.tombstones !== 'object' || Array.isArray(parsed.tombstones)) {
-            return false;
+    if (tripId) {
+        return typeof parsed.id === 'string' && parsed.id.trim().length > 0 && Array.isArray(parsed.itinerary);
+    }
+    if (collection === 'trips' || collection === 'test_trips') {
+        if (parsed.trips !== undefined && !Array.isArray(parsed.trips) && typeof parsed.trips !== 'object') return false;
+        if (parsed.tombstones !== undefined) {
+            if (!parsed.tombstones || typeof parsed.tombstones !== 'object' || Array.isArray(parsed.tombstones)) {
+                return false;
+            }
         }
+        return parsed.trips !== undefined || parsed.tombstones !== undefined || parsed.updatedAt !== undefined;
     }
     return true;
 }
 
-function buildFirebaseUrl(dbUrl) {
+const ALLOWED_COLLECTIONS = new Set([
+    'trips',
+    'test_trips',
+    'hotels',
+    'test_hotels',
+    'dining',
+    'test_dining',
+    'attractions',
+    'test_attractions',
+    'reviews',
+    'test_reviews'
+]);
+
+function buildFirebaseUrl(dbUrl, collection = 'trips', tripId = '') {
     const clean = String(dbUrl || '').trim().replace(/\/+$/, '');
     if (!clean) return '';
-    return /\.json(\?|$)/i.test(clean) ? clean : `${clean}/trips.json`;
+    const base = clean.replace(/\/[^/]+\.json(\?.*)?$/i, '');
+    if (tripId) {
+        const safeKey = encodeURIComponent(String(tripId).replace(/[.#$[\]/]/g, '_'));
+        return `${base}/${collection}/trips/${safeKey}.json`;
+    }
+    return `${base}/${collection}.json`;
 }
 
 export default {
@@ -161,7 +191,9 @@ export default {
         const origin = (request.headers.get('Origin') || '').trim().replace(/\/+$/, '');
         const allowed = parseAllowedOrigins(env.ALLOWED_ORIGINS);
 
-        if (!origin || !allowed.includes(origin)) {
+        const isLocalOrigin = env.ALLOW_LOCALHOST !== 'false' && LOCALHOST_ORIGIN_RE.test(origin);
+        const isWhitelisted = allowed.includes(origin);
+        if (!origin || (!isWhitelisted && !isLocalOrigin)) {
             return jsonResponse({ error: 'Forbidden: origin not whitelisted' }, 403);
         }
 
@@ -172,8 +204,16 @@ export default {
         }
 
         const url = new URL(request.url);
-        if (url.pathname !== '/trips' && url.pathname !== '/') {
+        const segments = url.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+        const collection = segments[0] || 'trips';
+        const tripId = segments.length === 2 ? decodeURIComponent(segments[1]) : '';
+        if (segments.length > 2 || !ALLOWED_COLLECTIONS.has(collection)) {
             return jsonResponse({ error: 'Not found' }, 404, cors);
+        }
+
+        const isTestCollection = collection.startsWith('test_');
+        if (isLocalOrigin && !isWhitelisted && !isTestCollection) {
+            return jsonResponse({ error: 'Forbidden: localhost can only access test_ collections' }, 403, cors);
         }
 
         if (env.SYNC_API_KEY) {
@@ -183,18 +223,29 @@ export default {
             }
         }
 
-        const targetUrl = buildFirebaseUrl(env.FIREBASE_DB_URL);
+        const useDedicatedTestProject = isTestCollection
+            && Boolean(env.FIREBASE_DB_URL_TEST)
+            && Boolean(env.FIREBASE_SERVICE_ACCOUNT_TEST);
+        const dbUrl = useDedicatedTestProject
+            ? env.FIREBASE_DB_URL_TEST
+            : env.FIREBASE_DB_URL;
+        const targetUrl = buildFirebaseUrl(dbUrl, collection, tripId);
         if (!targetUrl) {
             return jsonResponse({ error: 'Worker missing FIREBASE_DB_URL secret' }, 500, cors);
         }
 
-        if (!env.FIREBASE_SERVICE_ACCOUNT) {
+        const serviceAccount = useDedicatedTestProject
+            ? env.FIREBASE_SERVICE_ACCOUNT_TEST
+            : env.FIREBASE_SERVICE_ACCOUNT;
+        const tokenCacheKey = useDedicatedTestProject ? 'test' : 'prod';
+
+        if (!serviceAccount) {
             return jsonResponse({ error: 'Worker missing FIREBASE_SERVICE_ACCOUNT secret' }, 500, cors);
         }
 
         const upstreamHeaders = {};
         try {
-            const token = await getGoogleAccessToken(env.FIREBASE_SERVICE_ACCOUNT);
+            const token = await getGoogleAccessToken(serviceAccount, tokenCacheKey);
             upstreamHeaders['Authorization'] = `Bearer ${token}`;
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'OAuth2 error';
@@ -207,7 +258,7 @@ export default {
                 headers: upstreamHeaders
             });
             if (upstream.status === 401) {
-                cachedToken = { value: '', expiresAt: 0 };
+                cachedTokens.delete(tokenCacheKey);
             }
             const text = await upstream.text();
             return new Response(text || 'null', {
@@ -220,10 +271,11 @@ export default {
             });
         }
 
-        if (request.method === 'PUT') {
+        if (request.method === 'PUT' || request.method === 'PATCH') {
             const rawBody = await request.text();
-            if (new TextEncoder().encode(rawBody).length > 2 * 1024 * 1024) {
-                return jsonResponse({ error: 'Payload too large' }, 413, cors);
+            const payloadBytes = new TextEncoder().encode(rawBody).length;
+            if (payloadBytes > 2 * 1024 * 1024) {
+                return jsonResponse({ error: 'Payload too large', bytes: payloadBytes }, 413, cors);
             }
             let parsedBody;
             try {
@@ -231,16 +283,16 @@ export default {
             } catch {
                 return jsonResponse({ error: 'Invalid JSON body' }, 400, cors);
             }
-            if (!isValidPutPayload(parsedBody)) {
-                return jsonResponse({ error: 'Invalid payload schema: expected { trips: [] }' }, 400, cors);
+            if (!isValidPutPayload(parsedBody, collection, tripId)) {
+                return jsonResponse({ error: 'Invalid payload schema' }, 400, cors);
             }
             const upstream = await fetch(targetUrl, {
-                method: 'PUT',
+                method: request.method,
                 headers: { 'Content-Type': 'application/json', ...upstreamHeaders },
                 body: rawBody
             });
             if (upstream.status === 401) {
-                cachedToken = { value: '', expiresAt: 0 };
+                cachedTokens.delete(tokenCacheKey);
             }
             const text = await upstream.text();
             return new Response(text || '{}', {

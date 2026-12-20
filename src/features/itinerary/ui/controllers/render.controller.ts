@@ -1,0 +1,207 @@
+import { filterAndSortHotels } from '../../../hotel';
+import { TripMapElement } from '../../../map';
+import { HotelMapElement } from '../../../hotel';
+import { runViewTransition } from '../../../../services/ux.service';
+import { enhanceCustomSelects } from '../../../../components/app-select';
+import { syncGliders } from '../../../../core/ui/glider.helper';
+import type { ItineraryViewElement } from '../itinerary-view.element';
+
+export class RenderMethods {
+    renderView(this: ItineraryViewElement, focusSelector?: string, skipScrollRestore = false): void {
+        const applyDom = () => {
+            const prevWinX = window.scrollX;
+            const prevWinY = window.scrollY;
+            const prevListScroll = this.querySelector<HTMLElement>('#tp-place-list')?.scrollTop ?? 0;
+            const prevHotelListScroll = this.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
+            const prevTabsScroll = this.querySelector<HTMLElement>('.tp-tabs')?.scrollLeft ?? 0;
+            const prevDayPillsScroll = this.querySelector<HTMLElement>('.tp-day-pills')?.scrollLeft ?? 0;
+            const activeElId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
+            const focusedTextId = ['#tp-place-search', '#tp-hotel-search', '#tp-hotel-min-m', '#tp-hotel-max-m'].includes(`#${activeElId}`)
+                ? activeElId
+                : '';
+            const curHotelMap = this.querySelector<HotelMapElement>('#el-hotel-map');
+            if (curHotelMap && this._hotelDestKey) {
+                const vp = curHotelMap.getViewportState();
+                if (vp.lat !== 0 || vp.lng !== 0) {
+                    this._hotelMapView = {
+                        destinationKey: this._hotelDestKey,
+                        lat: vp.lat,
+                        lng: vp.lng,
+                        zoom: vp.zoom,
+                        areaDirty: vp.areaDirty
+                    };
+                }
+            }
+            const openPopIds = Array.from(this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]'))
+                .map(el => el.id)
+                .filter(Boolean);
+            this.innerHTML = this.buildMarkup();
+            for (const popId of openPopIds) {
+                const popEl = this.querySelector<HTMLDetailsElement>(`#${popId}`);
+                if (popEl) popEl.open = true;
+            }
+            this.bindEvents();
+            enhanceCustomSelects(this);
+            this.syncMapElement();
+            this.syncHotelMapElement();
+            this.syncGalleryDialog();
+            syncGliders(this);
+            this.syncStickyBarState();
+            const nextList = this.querySelector<HTMLElement>('#tp-place-list');
+            if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+            const nextHotelList = this.querySelector<HTMLElement>('.tp-hotels-list-col');
+            if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
+            const nextTabs = this.querySelector<HTMLElement>('.tp-tabs');
+            if (nextTabs) {
+                nextTabs.scrollLeft = prevTabsScroll;
+                const activeTabEl = nextTabs.querySelector<HTMLElement>('.tp-tab.is-active');
+                if (activeTabEl) {
+                    const tabLeft = activeTabEl.offsetLeft;
+                    const tabRight = tabLeft + activeTabEl.offsetWidth;
+                    if (tabLeft < nextTabs.scrollLeft) {
+                        nextTabs.scrollLeft = Math.max(0, tabLeft - 12);
+                    } else if (tabRight > nextTabs.scrollLeft + nextTabs.clientWidth) {
+                        nextTabs.scrollLeft = tabRight - nextTabs.clientWidth + 12;
+                    }
+                }
+            }
+            const nextDayPills = this.querySelector<HTMLElement>('.tp-day-pills');
+            if (nextDayPills && prevDayPillsScroll > 0) {
+                nextDayPills.scrollLeft = prevDayPillsScroll;
+            }
+            if (focusedTextId) {
+                const input = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
+                if (input) {
+                    input.focus({ preventScroll: true });
+                    try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
+                }
+            } else if (focusSelector) {
+                this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
+            }
+            if (!skipScrollRestore) {
+                window.scrollTo(prevWinX, prevWinY);
+                requestAnimationFrame(() => {
+                    window.scrollTo(prevWinX, prevWinY);
+                });
+            }
+        };
+        if (focusSelector?.startsWith('#tp-tab-') || focusSelector === '[data-tab]') {
+            runViewTransition(applyDom);
+        } else {
+            applyDom();
+        }
+    }
+
+    syncHotelMapElement(this: ItineraryViewElement): void {
+        if (!this._plan || this._activeTab !== 'hotels' || !this._showHotelMap) return;
+        const mapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
+        if (!mapEl) return;
+        const destCtx = this.resolveDestinationCoords();
+        const regionHotels = this._hotelCache.getHotelsInActiveBounds();
+        const visible = filterAndSortHotels(regionHotels, this._hotelFilter);
+        const guests = Math.max(1, (this._plan.request.adults || 1) + (this._plan.request.children || 0));
+        const divisor = this._priceMode === 'perPerson' ? guests : 1;
+        const preservedView = (this._hotelMapView && this._hotelMapView.destinationKey === destCtx.key)
+            ? this._hotelMapView
+            : null;
+        mapEl.setHotels(visible, this._focusedHotelId, !preservedView, divisor, destCtx, preservedView);
+        if (!preservedView) {
+            const vp = mapEl.getViewportState();
+            this._hotelMapView = {
+                destinationKey: destCtx.key,
+                lat: vp.lat,
+                lng: vp.lng,
+                zoom: vp.zoom,
+                areaDirty: false
+            };
+            const stage = mapEl.querySelector<HTMLElement>('.tp-hmap-stage');
+            if (this._hotelCache.getActiveBounds() === null && stage && stage.getBoundingClientRect().width > 120) {
+                const initBounds = mapEl.getBounds();
+                this._hotelCache.setActiveBounds(initBounds);
+                this._hotelCache.upsertHotels([], initBounds);
+            }
+        }
+        mapEl.invalidateSize();
+    }
+
+    syncGalleryDialog(this: ItineraryViewElement): void {
+        const dlg = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
+        if (dlg && !dlg.open) {
+            dlg.showModal();
+        }
+        const addDlg = this.querySelector<HTMLDialogElement>('#tp-add-place-dialog');
+        if (addDlg && !addDlg.open) {
+            addDlg.showModal();
+        }
+    }
+
+    syncMapElement(this: ItineraryViewElement): void {
+        const destCtx = this.resolveDestinationCoords();
+        if (this._activeTab === 'map') {
+            const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
+            if (!mapEl) return;
+            mapEl.setMapData({
+                tripId: this._plan?.id,
+                places: this.getPlaces(),
+                routes: this._routes,
+                activeDay: this._mapDay,
+                focusedPlaceId: this._focusedPlaceId,
+                destinationKey: destCtx.key,
+                destinationCity: this._plan?.request.destination || '',
+                destLat: destCtx.lat,
+                destLng: destCtx.lng
+            }, !this._focusedPlaceId);
+            mapEl.invalidateSize();
+            return;
+        }
+        if (this._activeTab === 'days') {
+            const tlMap = this.querySelector<TripMapElement>('#el-timeline-map');
+            if (!tlMap) return;
+            const basePlaces = this.getPlaces();
+            const seenIds = new Set(basePlaces.map(p => p.id));
+            const extraPlaces = [...basePlaces];
+            for (const day of this._plan?.itinerary || []) {
+                day.blocks.forEach((b, blockIdx) => {
+                    if (typeof b.lat !== 'number' || typeof b.lng !== 'number' || !Number.isFinite(b.lat) || !Number.isFinite(b.lng)) return;
+                    const id = b.placeId || `tl-blk-${day.day}-${blockIdx}`;
+                    if (seenIds.has(id)) return;
+                    seenIds.add(id);
+                    extraPlaces.push({
+                        id,
+                        name: b.place,
+                        category: b.category || 'play',
+                        address: b.address || this._plan?.request.destination || '',
+                        area: this._plan?.request.destination || '',
+                        lat: b.lat,
+                        lng: b.lng,
+                        priceVnd: b.estimatedCostVnd || 0,
+                        priceNote: b.costNote || '',
+                        highlight: b.dishOrActivity || b.detail || '',
+                        openHours: b.openHours,
+                        signatureItems: b.signatureItems,
+                        imageUrl: b.imageUrl,
+                        images: b.images,
+                        transportHint: b.transport || '',
+                        durationMin: 60,
+                        recommendedPeriod: 'morning',
+                        selected: true,
+                        day: day.day,
+                        days: [day.day]
+                    });
+                });
+            }
+            tlMap.setMapData({
+                tripId: this._plan?.id,
+                places: extraPlaces,
+                routes: this._routes,
+                activeDay: this._activeDay,
+                focusedPlaceId: this._tlFocusedPlaceId,
+                destinationKey: destCtx.key,
+                destinationCity: this._plan?.request.destination || '',
+                destLat: destCtx.lat,
+                destLng: destCtx.lng
+            }, !this._tlFocusedPlaceId);
+            tlMap.invalidateSize();
+        }
+    }
+}

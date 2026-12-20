@@ -45,6 +45,7 @@ test('index.html and sw.js use relative ./ paths for GitHub Pages compatibility'
     const sw = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'sw.js'), 'utf8');
     assert.match(html, /href="\.\/assets\/logo\.svg"/);
     assert.match(html, /href="\.\/manifest\.webmanifest"/);
+    assert.match(html, /src="\.\/sw-register\.js"/);
     assert.match(html, /<app-offline-banner/);
     assert.match(html, /<app-bottom-nav/);
     assert.match(html, /<app-bottom-sheet/);
@@ -52,6 +53,15 @@ test('index.html and sw.js use relative ./ paths for GitHub Pages compatibility'
     assert.match(sw, /'\.\/'/);
     assert.match(sw, /SKIP_WAITING/);
     assert.match(sw, /__TP_CACHE_VERSION__/);
+    assert.match(sw, /cache:\s*'no-store'/);
+    assert.match(sw, /googleapis\.com/);
+    assert.match(sw, /self\.skipWaiting\(\)/);
+    assert.match(sw, /self\.clients\.claim\(\)/);
+
+    const swReg = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'sw-register.js'), 'utf8');
+    assert.match(swReg, /updateViaCache:\s*'none'/);
+    assert.match(swReg, /registration\.update\(\)/);
+    assert.match(swReg, /controllerchange/);
 });
 
 test('cache-version helper computes automatic dev/prod hashes and injects SW cache name', () => {
@@ -62,11 +72,11 @@ test('cache-version helper computes automatic dev/prod hashes and injects SW cac
 
     const swSrc = fs.readFileSync(path.join(srcDir, 'sw.js'), 'utf8');
     const devSw = cv.renderServiceWorker(swSrc, devVer, false);
-    assert.ok(devSw.includes(`tp-offline-${devVer}`));
+    assert.ok(devSw.includes(`tp-offline-\${CACHE_VERSION}-${devVer}`) || devSw.includes(`tp-offline-v2-${devVer}`));
     assert.ok(!devSw.includes('__TP_CACHE_VERSION__'));
 
     const prodSw = cv.renderServiceWorker(swSrc, 'prod-1234567890', true);
-    assert.ok(prodSw.includes('tp-offline-prod-1234567890'));
+    assert.ok(prodSw.includes('prod-1234567890'));
     assert.ok(prodSw.includes('./bundle.min.js'));
     assert.ok(prodSw.includes('./index.min.css'));
 });

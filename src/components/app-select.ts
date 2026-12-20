@@ -58,9 +58,12 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
             const wrap = selectEl.closest<HTMLElement>('.tp-cselect-wrap');
             if (wrap) {
                 const menu = wrap.querySelector<HTMLElement>('.tp-cselect-menu');
-                if (menu && menu.children.length !== selectEl.options.length) {
+                if (menu) {
                     menu.innerHTML = buildOptionsMarkup(selectEl);
                 }
+                const trigger = wrap.querySelector<HTMLButtonElement>('.tp-cselect-trigger');
+                const freshAria = selectEl.getAttribute('aria-label');
+                if (trigger && freshAria) trigger.setAttribute('aria-label', freshAria);
                 syncTriggerLabel(selectEl, wrap);
             }
             return;
@@ -88,7 +91,20 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
         trigger.setAttribute('aria-haspopup', 'listbox');
         trigger.setAttribute('aria-expanded', 'false');
         const ariaLabel = selectEl.getAttribute('aria-label');
-        if (ariaLabel) trigger.setAttribute('aria-label', ariaLabel);
+        const ariaLabelledBy = selectEl.getAttribute('aria-labelledby');
+        if (ariaLabel) {
+            trigger.setAttribute('aria-label', ariaLabel);
+        } else if (ariaLabelledBy) {
+            trigger.setAttribute('aria-labelledby', ariaLabelledBy);
+        } else {
+            const linkedLabel = (selectEl.id
+                ? document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(selectEl.id)}"]`)
+                : null) || selectEl.closest('label');
+            const labelText = linkedLabel
+                ? (linkedLabel.querySelector('span')?.textContent || linkedLabel.textContent || '').trim()
+                : '';
+            if (labelText) trigger.setAttribute('aria-label', labelText);
+        }
 
         const labelSpan = document.createElement('span');
         labelSpan.className = 'tp-cselect-label';

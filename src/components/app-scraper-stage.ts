@@ -1,4 +1,5 @@
 import { escapeHtml, t } from '../core';
+import { registerLoadingStage } from './app-loading-stage';
 
 export type ScrapeChannelState = 'pending' | 'running' | 'done' | 'error';
 
@@ -238,6 +239,7 @@ export class AppScraperStage extends HTMLElement {
 }
 
 export function registerScraperStage(): void {
+    registerLoadingStage();
     if (!customElements.get('app-scraper-stage')) {
         customElements.define('app-scraper-stage', AppScraperStage);
     }

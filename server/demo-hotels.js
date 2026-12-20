@@ -516,6 +516,23 @@ function buildDemoHotels(input, nights, rooms) {
         return score;
     }
 
+    const ensureGallery = (h) => {
+        const list = [];
+        const add = (u) => { if (u && !list.includes(u)) list.push(u); };
+        add(h.imageUrl);
+        add(h.nearBeach ? 'assets/hotels/hotel-ocean-balcony.webp' : 'assets/hotels/hotel-family-suite.webp');
+        add('assets/hotels/hotel-luxury-bath.webp');
+        add('assets/hotels/hotel-breakfast-buffet.webp');
+        add(h.hasPool ? 'assets/hotels/hotel-beach-infinity.webp' : 'assets/hotels/hotel-lobby-lounge.webp');
+        if (list.length < 5) {
+            for (const extra of ['assets/hotels/hotel-family-suite.webp', 'assets/hotels/hotel-rooftop-bar.webp', 'assets/hotels/hotel-spa-wellness.webp', 'assets/hotels/hotel-city-design.webp']) {
+                if (list.length >= 5) break;
+                add(extra);
+            }
+        }
+        return list.slice(0, 5);
+    };
+
     const mapped = specs.map((h) => {
         const extraRoom = h.stars === '5★'
             ? (isEn ? ['Bathrobes', 'Bathtub', 'Espresso machine'] : ['Áo choàng tắm', 'Bồn tắm nằm', 'Máy pha cà phê'])
@@ -533,7 +550,7 @@ function buildDemoHotels(input, nights, rooms) {
             ratingLabel: h.ratingLabel,
             reviewCountLabel: reviewSummaryTag,
             imageUrl: h.imageUrl,
-            images: h.images,
+            images: ensureGallery(h),
             propertyType: h.propertyType || (h.nearBeach ? (isEn ? 'Beach Hotel' : 'Khách sạn biển') : (isEn ? 'City Hotel' : 'Khách sạn trung tâm')),
             roomType: h.roomType,
             checkInTime: '14:00',

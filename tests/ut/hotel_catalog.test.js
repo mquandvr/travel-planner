@@ -22,7 +22,7 @@ function loadTs(relPath) {
     return mod.exports;
 }
 
-const hotelsUi = loadTs('src/features/itinerary/ui/itinerary-hotels.renderer.ts');
+const hotelsUi = loadTs('src/features/hotel/ui/hotel-list.renderer.ts');
 
 test('buildDemoHotels returns 6 Trip.com-style options with real local images, amenities, breakdown, and reviews', () => {
     const hotels = buildDemoHotels({
@@ -89,12 +89,7 @@ test('filterAndSortHotels filters by star rating, perks, and sorts by price or r
     const perPersonHtml = hotelsUi.renderHotelsSection(
         { hotels: [hotels[0]], request: { adults: 2, children: 0 }, itinerary: [], budget: {}, flights: [], places: [] },
         { star: 'all', quick: 'all', sort: 'recommended' },
-        {},
-        1,
-        false,
-        null,
-        false,
-        'perPerson'
+        { showHotelMap: false, priceMode: 'perPerson' }
     );
     assert.ok(perPersonHtml.includes('1.100.000') || perPersonHtml.includes('600.000') || perPersonHtml.includes('/ người'));
 });

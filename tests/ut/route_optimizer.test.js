@@ -150,3 +150,31 @@ test('supports custom startPlaceId, end-of-day returnToHotel, and preserves manu
     assert.equal(rebuilt[0].blocks[0].time, '07:15');
     assert.match(rebuilt[0].blocks[rebuilt[0].blocks.length - 1].place, /Quay về ht-1/);
 });
+
+test('schedules Day 1 after selected afternoon/evening flight arrival and caps Last Day before return flight', () => {
+    const mk = (id, category, day, lat, lng) => ({
+        id, name: id, category, address: id, area: id, lat, lng,
+        priceVnd: 100000, priceNote: '100k', highlight: id, transportHint: 'Metro',
+        durationMin: 60, recommendedPeriod: 'evening', selected: true, day, days: [day]
+    });
+
+    const places = [
+        mk('ht-1', 'hotel', 1, 31.233, 121.474),
+        mk('d1-food', 'food', 1, 31.236, 121.471),
+        mk('d1-walk', 'play', 1, 31.236, 121.479),
+        mk('d2-park', 'play', 2, 31.215, 121.553),
+        mk('pvg', 'airport', 2, 31.144, 121.808)
+    ];
+    const { routes } = optimizer.optimizeTripRoutes(places, 2, {});
+    const mockPlan = {
+        request: { departDate: '2027-02-06', days: 2 },
+        guide: { isInternational: true },
+        flights: [{ id: 'fl-out', selected: true, departureTime: '13:15', arrivalTime: '18:20' }],
+        returnFlights: [{ id: 'fl-ret', selected: true, departureTime: '20:15', arrivalTime: '00:05' }],
+        itinerary: []
+    };
+    const rebuilt = optimizer.buildItineraryFromRoutes(mockPlan, routes, 'vi');
+    assert.equal(rebuilt[0].blocks[0].time, '19:50');
+    assert.ok(rebuilt[0].blocks[1].time >= '20:20');
+    assert.ok(rebuilt[1].blocks[rebuilt[1].blocks.length - 1].time <= '17:45');
+});

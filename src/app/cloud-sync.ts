@@ -1,0 +1,38 @@
+import { isOfflineOrDataSaverMode, t } from '../core';
+import { showToast } from '../features/notifications';
+import { isCloudDbConfigured, pushTripsToCloud } from '../services/cloud-db.service';
+import { loadDeletedTombstones, loadSavedTrips } from '../features/trip-history';
+import { S } from './app-state';
+
+export function autoPushCloud(notifySuccess = false): void {
+    if (S.cloudSyncTimer !== null) {
+        window.clearTimeout(S.cloudSyncTimer);
+        S.cloudSyncTimer = null;
+    }
+    if (!isCloudDbConfigured()) return;
+    if (isOfflineOrDataSaverMode()) {
+        S.cloudDirty = true;
+        return;
+    }
+    S.cloudDirty = false;
+    void pushTripsToCloud(() => ({
+        trips: loadSavedTrips(),
+        tombstones: loadDeletedTombstones()
+    })).then(ok => {
+        if (!ok) {
+            S.cloudDirty = true;
+            showToast(t('cloud.err'), 'warn');
+        } else if (notifySuccess) {
+            showToast(t('cloud.pushOk'), 'success');
+        }
+    });
+}
+
+export function scheduleCloudAutoPush(): void {
+    if (!isCloudDbConfigured()) return;
+    if (S.cloudSyncTimer !== null) window.clearTimeout(S.cloudSyncTimer);
+    S.cloudSyncTimer = window.setTimeout(() => {
+        S.cloudSyncTimer = null;
+        autoPushCloud(false);
+    }, 1200);
+}

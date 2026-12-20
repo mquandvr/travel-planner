@@ -1,4 +1,5 @@
 import type { HotelOption, LangCode, PlaceCategory, TripPlace, TripPlan } from '../../../core';
+import { getPlaceImages, isValidImageUrl } from './place-media.helper';
 
 export interface CustomPlaceInput {
     name: string;
@@ -10,6 +11,8 @@ export interface CustomPlaceInput {
     day: number;
     lat?: number | null;
     lng?: number | null;
+    imageUrl?: string;
+    images?: string[];
     stars?: string;
     hasBidet?: boolean;
 }
@@ -28,15 +31,16 @@ export function validateCustomPlace(input: CustomPlaceInput): CustomPlaceValidat
 
 export function computeFallbackCoords(
     existing: TripPlace[],
-    seedIndex: number
+    seedIndex: number,
+    destCenter?: { lat: number; lng: number }
 ): { lat: number; lng: number } {
     const valid = existing.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     const baseLat = valid.length > 0
         ? valid.reduce((sum, p) => sum + p.lat, 0) / valid.length
-        : 16.0544;
+        : (destCenter && Number.isFinite(destCenter.lat) ? destCenter.lat : 16.0544);
     const baseLng = valid.length > 0
         ? valid.reduce((sum, p) => sum + p.lng, 0) / valid.length
-        : 108.2222;
+        : (destCenter && Number.isFinite(destCenter.lng) ? destCenter.lng : 108.2222);
     const angle = (seedIndex * 1.35) % (Math.PI * 2);
     const radius = 0.008 + (seedIndex % 4) * 0.003;
     return {
@@ -48,13 +52,14 @@ export function computeFallbackCoords(
 export function createCustomPlace(
     input: CustomPlaceInput,
     existing: TripPlace[],
-    lang: LangCode
+    lang: LangCode,
+    destCenter?: { lat: number; lng: number }
 ): TripPlace {
     const isEn = lang === 'en';
     const hasCoords = Number.isFinite(input.lat) && Number.isFinite(input.lng);
     const coords = hasCoords
         ? { lat: Number(input.lat), lng: Number(input.lng) }
-        : computeFallbackCoords(existing, existing.length + 1);
+        : computeFallbackCoords(existing, existing.length + 1, destCenter);
 
     const safePrice = Number.isFinite(input.priceVnd) && input.priceVnd > 0
         ? Math.round(input.priceVnd)
@@ -74,6 +79,15 @@ export function createCustomPlace(
                 ? (isEn ? 'Custom hotel option added by you' : 'Khách sạn do bạn tự thêm vào chuyến đi')
                 : (isEn ? 'Custom stop added by you' : 'Điểm tham quan do bạn tự thêm vào lịch trình'));
 
+    const safeImgUrl = isValidImageUrl(input.imageUrl) ? String(input.imageUrl).trim() : undefined;
+    const images = getPlaceImages({
+        name: input.name.trim(),
+        category: input.category,
+        imageUrl: safeImgUrl,
+        images: input.images,
+        highlight: cleanHighlight
+    });
+
     return {
         id: `pl-custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         name: input.name.trim(),
@@ -85,6 +99,8 @@ export function createCustomPlace(
         priceVnd: safePrice,
         priceNote,
         highlight: cleanHighlight,
+        imageUrl: images[0],
+        images,
         transportHint: isEn ? 'Added manually · auto-routed by distance' : 'Điểm tự thêm · tự động sắp xếp theo khoảng cách',
         durationMin: input.category === 'play' ? 90 : 60,
         recommendedPeriod: input.category === 'food' ? 'lunch' : 'afternoon',
@@ -107,6 +123,13 @@ export function createCustomHotelOption(
     const nightly = place.priceVnd > 0 ? place.priceVnd : 1500000;
     const hasBidet = input.hasBidet !== false;
 
+    const primaryHotelImg = place.imageUrl && isValidImageUrl(place.imageUrl)
+        ? place.imageUrl
+        : undefined;
+    const realImages = Array.isArray(place.images)
+        ? place.images.filter(u => isValidImageUrl(u))
+        : (primaryHotelImg ? [primaryHotelImg] : []);
+
     return {
         id: `ht-custom-${place.id}`,
         name: place.name,
@@ -114,15 +137,10 @@ export function createCustomHotelOption(
         area: place.area,
         address: place.address,
         distanceNote: isEn ? 'Added manually by you' : 'Khách sạn do bạn tự thêm',
-        rating: '—',
+        rating: '',
         ratingLabel: isEn ? 'Custom Pick' : 'Tự thêm',
-        imageUrl: 'assets/hotels/hotel-city-design.webp',
-        images: [
-            'assets/hotels/hotel-city-design.webp',
-            'assets/hotels/hotel-lobby-lounge.webp',
-            'assets/hotels/hotel-luxury-bath.webp',
-            'assets/hotels/hotel-breakfast-buffet.webp'
-        ],
+        imageUrl: realImages[0],
+        images: realImages,
         roomType: isEn ? 'Standard / Custom Room' : 'Hạng phòng tiêu chuẩn (tự chọn)',
         checkInTime: '14:00',
         checkOutTime: '12:00',

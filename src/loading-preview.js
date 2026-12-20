@@ -145,10 +145,11 @@ function updateAll(val) {
     }
 }
 
-setInterval(() => {
+const previewTimer = setInterval(() => {
     if (!playing) return;
     updateAll(pct >= 100 ? 0 : pct + 1);
 }, 55);
+window.addEventListener('pagehide', () => clearInterval(previewTimer));
 
 rangeEl?.addEventListener('input', e => {
     playing = false;

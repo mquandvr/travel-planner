@@ -52,7 +52,7 @@ test('createCustomPlace builds selected custom place with fallback coordinates n
     assert.match(place.priceNote, /55\.000/);
 });
 
-test('createCustomHotelOption maps custom hotel place into HotelOption with bidet note and gallery', () => {
+test('createCustomHotelOption maps custom hotel place into HotelOption with bidet note and no fake gallery', () => {
     const place = helper.createCustomPlace({
         name: 'Boutique Riverside Stay',
         category: 'hotel',
@@ -72,6 +72,8 @@ test('createCustomHotelOption maps custom hotel place into HotelOption with bide
     assert.equal(hotel.name, 'Boutique Riverside Stay');
     assert.equal(hotel.stars, '4★');
     assert.equal(hotel.hasBidet, true);
-    assert.ok(Array.isArray(hotel.images) && hotel.images.length >= 4);
+    assert.ok(Array.isArray(hotel.images) && hotel.images.length === 0);
+    assert.equal(hotel.imageUrl, undefined);
+    assert.equal(hotel.rating, '');
     assert.equal(hotel.totalEstimatedVnd, 1800000 * 3);
 });

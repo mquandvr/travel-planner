@@ -13,7 +13,7 @@ function loadTs(relPath) {
     return mod.exports;
 }
 
-const src = loadTs('src/features/itinerary/infrastructure/hotel-area-source.helper.ts');
+const src = loadTs('src/features/hotel/infrastructure/hotel-area-source.helper.ts');
 const BOUNDS = { south: 35.65, west: 139.68, north: 35.72, east: 139.78 };
 
 function reply(status, body, contentType = 'application/json') {

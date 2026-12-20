@@ -269,9 +269,35 @@ const DA_NANG_CORE = [
     }
 ];
 
+const GENERIC_CITY_COORDS = {
+    'ho chi minh': [10.7769, 106.7009], 'saigon': [10.7769, 106.7009], 'sai gon': [10.7769, 106.7009],
+    'ha noi': [21.0285, 105.8542], 'hanoi': [21.0285, 105.8542],
+    'da nang': [16.0544, 108.2222], 'phu quoc': [10.227, 103.9672],
+    'nha trang': [12.2388, 109.1967], 'da lat': [11.9404, 108.4583],
+    'hue': [16.4637, 107.5909], 'quy nhon': [13.782, 109.2197],
+    'can tho': [10.0452, 105.7469], 'hai phong': [20.8449, 106.6881],
+    'shanghai': [31.2304, 121.4737], 'thuong hai': [31.2304, 121.4737],
+    'beijing': [39.9042, 116.4074], 'bac kinh': [39.9042, 116.4074],
+    'guangzhou': [23.1291, 113.2644], 'quang chau': [23.1291, 113.2644],
+    'chengdu': [30.5728, 104.0668], 'thanh do': [30.5728, 104.0668],
+    'hong kong': [22.3193, 114.1694], 'taipei': [25.033, 121.5654], 'dai bac': [25.033, 121.5654],
+    'tokyo': [35.6762, 139.6503], 'osaka': [34.6937, 135.5023],
+    'seoul': [37.5665, 126.978], 'busan': [35.1796, 129.0756],
+    'bangkok': [13.7563, 100.5018], 'phuket': [7.8804, 98.3923], 'chiang mai': [18.7883, 98.9853],
+    'singapore': [1.3521, 103.8198], 'kuala lumpur': [3.139, 101.6869],
+    'bali': [-8.4095, 115.1889], 'sydney': [-33.8688, 151.2093], 'paris': [48.8566, 2.3522]
+};
+
+function resolveGenericCenter(dest) {
+    const k = normalizeKey(dest);
+    for (const [name, coord] of Object.entries(GENERIC_CITY_COORDS)) {
+        if (k.includes(name)) return coord;
+    }
+    return [16.05, 108.22];
+}
+
 function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, days) {
-    const baseLat = 16.05;
-    const baseLng = 108.22;
+    const [baseLat, baseLng] = resolveGenericCenter(dest);
     const areaLabel = hotelArea || (isEn ? 'City Center' : 'Trung tâm');
     const list = [
         {
@@ -287,7 +313,7 @@ function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, da
         {
             id: 'pl-ht-1', category: 'hotel', lat: baseLat + 0.006, lng: baseLng + 0.012,
             name: `${dest} Heritage Boutique Hotel`,
-            address: isEn ? `Central Boulevard, ${areaLabel}, ${dest}` : `Đại lộ trung tâm, ${areaLabel}, ${dest}`,
+            address: dest,
             area: areaLabel, priceVnd: hotelPerNight,
             priceNote: `${hotelPerNight.toLocaleString('vi-VN')} ₫ / ${isEn ? 'night' : 'đêm'} (${hotelStars})`,
             highlight: isEn ? 'Buffet breakfast, quiet rooms & walkable dining' : 'Gồm buffet sáng, phòng yên tĩnh, gần khu ăn uống',
@@ -297,7 +323,7 @@ function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, da
         {
             id: 'pl-ht-2', category: 'hotel', lat: baseLat + 0.019, lng: baseLng + 0.025,
             name: `The Horizon Resort & Spa ${dest}`,
-            address: isEn ? `Scenic Waterfront Rd, ${dest}` : `Đường ven cảnh đẹp, ${dest}`,
+            address: dest,
             area: isEn ? 'Waterfront' : 'Khu cảnh đẹp', priceVnd: Math.round(hotelPerNight * 1.35),
             priceNote: `${Math.round(hotelPerNight * 1.35).toLocaleString('vi-VN')} ₫ / ${isEn ? 'night' : 'đêm'}`,
             highlight: isEn ? 'Infinity pool, spa & sunset views' : 'Hồ bơi vô cực, spa và view hoàng hôn',
@@ -344,8 +370,8 @@ function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, da
             lat: Math.round((baseLat + Math.sin(ang) * rad) * 10000) / 10000,
             lng: Math.round((baseLng + Math.cos(ang) * rad) * 10000) / 10000,
             name: `${isEn ? foodTemplatesEn[i] : foodTemplatesVi[i]} · ${dest}`,
-            address: `${isEn ? 'District' : 'Khu vực'} ${(i % 4) + 1}, ${dest}`,
-            area: `${isEn ? 'Zone' : 'Khu'} ${(i % 4) + 1}`,
+            address: dest,
+            area: dest,
             priceVnd: price, priceNote: `~${price.toLocaleString('vi-VN')} ₫`,
             highlight: isEn ? `Local specialty dish #${i + 1} recommended in ${dest}` : `Món ngon bản địa đặc trưng #${i + 1} tại ${dest}`,
             transportHint: isEn ? 'GrabBike / Taxi 8–15 min' : 'GrabBike / Taxi 8–15 phút',
@@ -363,8 +389,8 @@ function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, da
             lat: Math.round((baseLat + Math.sin(ang) * rad) * 10000) / 10000,
             lng: Math.round((baseLng + Math.cos(ang) * rad) * 10000) / 10000,
             name: `${isEn ? playTemplatesEn[i] : playTemplatesVi[i]} · ${dest}`,
-            address: `${isEn ? 'District' : 'Khu vực'} ${(i % 4) + 1}, ${dest}`,
-            area: `${isEn ? 'Zone' : 'Khu'} ${(i % 4) + 1}`,
+            address: dest,
+            area: dest,
             priceVnd: price, priceNote: price === 0 ? (isEn ? 'Free' : 'Miễn phí') : `~${price.toLocaleString('vi-VN')} ₫`,
             highlight: isEn ? `Curated landmark / activity #${i + 1} in ${dest}` : `Điểm tham quan / trải nghiệm nổi bật #${i + 1} tại ${dest}`,
             transportHint: isEn ? 'Taxi / GrabCar 10–20 min' : 'Taxi / GrabCar 10–20 phút',

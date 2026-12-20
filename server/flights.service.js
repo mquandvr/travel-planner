@@ -216,7 +216,9 @@ function buildExtendedApiSchedule(orig, dest, origCode, destCode, cabin, guests,
             ['EVA Air', '12:50', '19:40', '5h 50m', 1, 8650000, isEn ? '5★ Transit' : 'Hãng 5★', isEn ? '5-star service via Taipei with 2x23kg baggage.' : 'Dịch vụ 5★ quá cảnh Đài Bắc, gồm 23kg hành lý ký gửi.'],
             ['China Airlines', '11:00', '17:55', '5h 55m', 1, 8390000, isEn ? 'Via Taipei' : 'Qua Đài Bắc', isEn ? 'Smooth transit in Taipei with full-service cabin.' : 'Nối chuyến thuận tiện tại Đài Bắc, dịch vụ chuẩn quốc tế.'],
             ['Cathay Pacific', '11:20', '17:55', '5h 35m', 1, 9800000, isEn ? '5★ Airline' : 'Hãng 5★ HKG', isEn ? 'Premium 1-stop service via Hong Kong with 23kg baggage.' : 'Dịch vụ 5★ quá cảnh ngắn qua Hồng Kông, gồm hành lý ký gửi.'],
-            ['Singapore Airlines', '15:55', '23:50', '6h 55m', 1, 10850000, isEn ? '5★ Premium' : 'Hãng 5★ Changi', isEn ? 'Award-winning cabin with short Changi transit.' : 'Trải nghiệm 5★ đẳng cấp, nối chuyến sân bay Changi.']
+            ['Singapore Airlines', '15:55', '23:50', '6h 55m', 1, 10850000, isEn ? '5★ Premium' : 'Hãng 5★ Changi', isEn ? 'Award-winning cabin with short Changi transit.' : 'Trải nghiệm 5★ đẳng cấp, nối chuyến sân bay Changi.'],
+            ['China Eastern Airlines', '00:55', '06:00', '4h 05m', 0, 7890000, isEn ? 'Red-eye Direct' : 'Đêm bay thẳng', isEn ? 'Late-night direct schedule with 23kg baggage.' : 'Bay thẳng đêm khuya, đã gồm 23kg hành lý ký gửi.'],
+            ['VietJet Air', '04:15', '09:15', '4h 00m', 0, 5590000, isEn ? 'Early Saver' : 'Sáng sớm tiết kiệm', isEn ? 'Early morning direct budget option.' : 'Bay thẳng sáng sớm, tiết kiệm chi phí.']
         ]
         : [
             ['VietJet Air', '06:05', '07:35', '1h 30m', 0, 1980000, isEn ? 'Early Bird' : 'Sáng sớm giá rẻ', isEn ? 'Earliest departure to maximize Day 1.' : 'Chuyến sớm nhất giúp tận dụng trọn vẹn Ngày 1.'],
@@ -232,7 +234,13 @@ function buildExtendedApiSchedule(orig, dest, origCode, destCode, cabin, guests,
             ['VietJet Air', '17:45', '19:15', '1h 30m', 0, 2050000, isEn ? 'After-Work' : 'Sau giờ làm', isEn ? 'Convenient post-work departure.' : 'Tiện bay ngay sau giờ làm việc.'],
             ['Vietnam Airlines', '19:45', '21:15', '1h 30m', 0, 2680000, isEn ? 'Evening Direct' : 'Bay tối thẳng', isEn ? 'Evening flight with full 23kg baggage included.' : 'Khung tối linh hoạt, bao gồm 23kg hành lý ký gửi.'],
             ['Bamboo Airways', '20:30', '22:00', '1h 30m', 0, 2380000, isEn ? 'Evening Value' : 'Tối giá tốt', isEn ? 'Late evening direct flight at good value.' : 'Chuyến tối giá tốt, ít kẹt sân bay.'],
-            ['VietJet Air', '21:55', '23:25', '1h 30m', 0, 1890000, isEn ? 'Night Lowest' : 'Đêm rẻ nhất', isEn ? 'Lowest fare late-night departure.' : 'Giá tiết kiệm nhất trong ngày cho chuyến bay đêm.']
+            ['VietJet Air', '21:55', '23:25', '1h 30m', 0, 1890000, isEn ? 'Night Lowest' : 'Đêm rẻ nhất', isEn ? 'Lowest fare late-night departure.' : 'Giá tiết kiệm nhất trong ngày cho chuyến bay đêm.'],
+            ['VietJet Air', '00:45', '02:15', '1h 30m', 0, 1790000, isEn ? 'Red-eye Saver' : 'Khuya giá tốt', isEn ? 'Late-night budget direct flight.' : 'Chuyến khuya giá rẻ, bay thẳng.'],
+            ['Pacific Airlines', '05:30', '07:00', '1h 30m', 0, 1950000, isEn ? 'Dawn Direct' : 'Sáng sớm thẳng', isEn ? 'Early dawn departure; 7kg carry-on.' : 'Bay sớm đầu ngày, gồm 7kg xách tay.'],
+            ['Vietravel Airlines', '10:50', '12:20', '1h 30m', 0, 2240000, isEn ? 'Midday Direct' : 'Gần trưa thẳng', isEn ? 'Midday direct flight at competitive fare.' : 'Khung gần trưa giá tốt, bay thẳng.'],
+            ['Vietnam Airlines', '16:30', '19:45', '3h 15m', 1, 2980000, isEn ? '1 Stop 4★' : '1 điểm dừng 4★', isEn ? '1-stop connection with 23kg checked baggage.' : '1 điểm dừng, gồm 23kg hành lý ký gửi.'],
+            ['Bamboo Airways', '18:20', '21:30', '3h 10m', 1, 2650000, isEn ? '1 Stop Evening' : '1 dừng buổi tối', isEn ? 'Evening 1-stop schedule with baggage included.' : 'Lịch bay tối 1 điểm dừng, gồm hành lý ký gửi.'],
+            ['Pacific Airlines', '23:10', '00:40', '1h 30m', 0, 1840000, isEn ? 'Late Night' : 'Đêm muộn', isEn ? 'Budget late-night departure.' : 'Chuyến bay đêm muộn giá mềm.']
         ];
 
     return templates.map((row, idx) => {
@@ -257,7 +265,7 @@ function buildExtendedApiSchedule(orig, dest, origCode, destCode, cabin, guests,
             reason: row[7],
             bookingUrl: buildGoogleFlightsUrl(origCode, destCode, departDate, returnDate, cabin, isDirect, row[0], meta.flightNumber),
             tripComUrl: buildTripComFlightUrl(origCode, destCode, departDate, returnDate, guests, meta.airlineCode, isDirect, cabin),
-            selected: idx === 0
+            selected: false
         };
     });
 }
@@ -308,7 +316,7 @@ async function fetchFreeFlightOptions(input, fallbackFlights = [], refresh = fal
                 : `Giá tham khảo trực tiếp từ API lịch bay công khai (${r.departDate} → ${r.returnDate}).`,
             bookingUrl: buildGoogleFlightsUrl(origCode, destCode, input.departDate, input.returnDate, cabin, isDirect, r.airline, meta.flightNumber),
             tripComUrl: buildTripComFlightUrl(origCode, destCode, input.departDate, input.returnDate, guests, meta.airlineCode, isDirect, cabin),
-            selected: idx === 0
+            selected: false
         };
     });
 
@@ -329,17 +337,17 @@ async function fetchFreeFlightOptions(input, fallbackFlights = [], refresh = fal
             route: item.route || `${orig} (${origCode}) → ${dest} (${destCode})`,
             bookingUrl: buildGoogleFlightsUrl(origCode, destCode, input.departDate, input.returnDate, item.cabin || cabin, isDirect, item.airline, item.flightNumber || meta.flightNumber),
             tripComUrl: buildTripComFlightUrl(origCode, destCode, input.departDate, input.returnDate, guests, item.airlineCode || meta.airlineCode, isDirect, item.cabin || cabin),
-            selected: combined.length === 0
+            selected: false
         };
         const dup = combined.some(c => norm(c.airline) === norm(normalized.airline) && c.departureTime === normalized.departureTime);
         if (!dup) combined.push(normalized);
     }
 
-    const finalList = combined.map((f, i) => ({
+    const finalList = combined.map(f => ({
         ...f,
         leg: 'outbound',
         estimatedPriceVnd: Math.round(Number(f.estimatedPriceVnd || 0) * 0.52),
-        selected: i === 0
+        selected: false
     }));
 
     const returnShift = [
@@ -364,7 +372,7 @@ async function fetchFreeFlightOptions(input, fallbackFlights = [], refresh = fal
             estimatedPriceVnd: Math.round(Number(f.estimatedPriceVnd || 0) * 0.48),
             bookingUrl: buildGoogleFlightsUrl(destCode, origCode, input.returnDate, '', f.cabin || cabin, isDirect, f.airline, retNum),
             tripComUrl: buildTripComFlightUrl(destCode, origCode, input.returnDate, '', guests, f.airlineCode, isDirect, f.cabin || cabin),
-            selected: i === 0
+            selected: false
         };
     });
 

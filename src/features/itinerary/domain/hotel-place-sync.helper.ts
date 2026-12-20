@@ -1,0 +1,56 @@
+import type { HotelOption, TripPlace } from '../../../core';
+
+function normalizeName(name: string): string {
+    return String(name || '').trim().toLowerCase();
+}
+
+export function syncHotelSelectionFromPlaces(
+    hotels: HotelOption[],
+    toggledPlace: TripPlace,
+    nextSelected: boolean
+): HotelOption[] {
+    if (toggledPlace.category !== 'hotel') return hotels;
+
+    const targetNorm = normalizeName(toggledPlace.name);
+    const idPrefix = 'pl-ht-';
+    const matchedHotelId = toggledPlace.id.startsWith(idPrefix)
+        ? toggledPlace.id.slice(idPrefix.length)
+        : '';
+
+    let matched = false;
+    let changed = false;
+    const updated = hotels.map(h => {
+        const isMatch = (matchedHotelId && h.id === matchedHotelId)
+            || (targetNorm.length > 0 && normalizeName(h.name) === targetNorm);
+        if (!isMatch) return h;
+        matched = true;
+        if (Boolean(h.selected) === nextSelected) return h;
+        changed = true;
+        return { ...h, selected: nextSelected };
+    });
+
+    if (matched) return changed ? updated : hotels;
+    if (!nextSelected) return hotels;
+
+    const nightlyVnd = Number.isFinite(toggledPlace.priceVnd) ? Math.max(0, Math.round(toggledPlace.priceVnd)) : 0;
+    const added: HotelOption = {
+        id: `ht-${toggledPlace.id}`,
+        name: toggledPlace.name,
+        stars: '—',
+        rating: Number.isFinite(toggledPlace.rating) ? `${toggledPlace.rating!.toFixed(1)}/10` : '',
+        area: toggledPlace.area || '',
+        address: toggledPlace.address || toggledPlace.area || '',
+        estimatedNightlyVnd: nightlyVnd,
+        totalEstimatedVnd: nightlyVnd,
+        highlights: [],
+        badge: '',
+        bookingUrl: '#',
+        reason: toggledPlace.highlight || toggledPlace.area || '',
+        imageUrl: toggledPlace.imageUrl,
+        images: Array.isArray(toggledPlace.images) ? toggledPlace.images : undefined,
+        lat: Number.isFinite(toggledPlace.lat) ? toggledPlace.lat : undefined,
+        lng: Number.isFinite(toggledPlace.lng) ? toggledPlace.lng : undefined,
+        selected: true
+    };
+    return [...hotels, added];
+}

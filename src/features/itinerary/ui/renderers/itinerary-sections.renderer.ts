@@ -1,0 +1,174 @@
+import { currentLang, escapeHtml, t } from '../../../../core';
+import type { OptimizedDayRoute, TripPlan } from '../../../../core';
+import type { PriceDisplayMode } from '../../../transport';
+import { formatVnd } from '../../domain/itinerary-export';
+import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+
+export type BudgetPanelSide = 'left' | 'right';
+
+export function renderChecklistCard(plan: TripPlan, opts: { compact?: boolean } = {}): string {
+    const items = Array.isArray(plan.checklist) ? plan.checklist : [];
+    const doneCount = items.filter(i => i.done).length;
+    return `
+    <section class="tp-option-card tp-checklist-card${opts.compact ? ' is-compact' : ''}" aria-labelledby="tp-checklist-title">
+        <div class="tp-budget-card-head">
+            <h3 id="tp-checklist-title">${escapeHtml(t('res.checklistTitle'))}</h3>
+            <span class="tp-checklist-count tp-mono">${doneCount}/${items.length}</span>
+        </div>
+        <ul class="tp-checklist">
+            ${items.map(item => `
+                <li>
+                    <label class="tp-check">
+                        <input type="checkbox" data-check-id="${escapeHtml(item.id)}"${item.done ? ' checked' : ''}>
+                        <span class="${item.done ? 'is-done-text' : ''}">${escapeHtml(item.text)}</span>
+                    </label>
+                </li>
+            `).join('')}
+        </ul>
+    </section>`;
+}
+
+export function renderBudgetChecklistRail(
+    plan: TripPlan,
+    routes: OptimizedDayRoute[] = [],
+    priceMode: PriceDisplayMode = 'group'
+): string {
+    return `${renderBudgetBreakdownCard(plan, routes, priceMode, { compact: true, sideToggle: true })}${renderChecklistCard(plan, { compact: true })}`;
+}
+
+export function renderBudgetBreakdownCard(
+    plan: TripPlan,
+    routes: OptimizedDayRoute[] = [],
+    priceMode: PriceDisplayMode = 'group',
+    opts: { compact?: boolean; sideToggle?: boolean } = {}
+): string {
+    const lang = currentLang();
+    const report = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
+    return `
+    <section class="tp-option-card tp-budget-detail-card${opts.compact ? ' is-compact' : ''}" aria-label="${escapeHtml(t('tl.budgetPanelTitle'))}">
+        <div class="tp-budget-card-head">
+            <h3>${escapeHtml(opts.compact ? t('tl.budgetPanelTitle') : t('res.budgetTitle'))}${priceMode === 'perPerson' ? ` <small class="tp-muted">(${escapeHtml(t('price.modePerPerson'))})</small>` : ''}</h3>
+            ${opts.sideToggle ? `<button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>` : ''}
+        </div>
+        <div class="tp-budget-sections">
+            ${report.sections.map(sec => `
+                <div class="tp-budget-section">
+                    <div class="tp-budget-sec-head">
+                        <span>${escapeHtml(sec.title)}</span>
+                        <strong class="tp-mono">${escapeHtml(formatVnd(sec.subtotalVnd))}</strong>
+                    </div>
+                    <ul class="tp-budget-sublines">
+                        ${sec.lines.map(line => `
+                            <li class="tp-budget-line${line.isEmpty ? ' is-empty' : ''}">
+                                <div class="tp-budget-line-main">
+                                    <span>${escapeHtml(line.label)}</span>
+                                    ${line.detail ? `<small class="tp-muted tp-mono">${escapeHtml(line.detail)}</small>` : ''}
+                                </div>
+                                <span class="tp-mono tp-budget-line-amt">${escapeHtml(formatVnd(line.amountVnd))}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `).join('')}
+        </div>
+        <div class="tp-budget-totals">
+            <div class="tp-budget-row is-total">
+                <span>${escapeHtml(t(priceMode === 'perPerson' ? 'res.budgetPerPerson' : 'res.budgetTotal'))}</span>
+                <strong class="tp-mono">${escapeHtml(formatVnd(report.displayedTotalVnd))}</strong>
+            </div>
+            <div class="tp-budget-row">
+                <span class="tp-muted">${escapeHtml(t(priceMode === 'perPerson' ? 'res.budgetTotal' : 'res.budgetPerPerson'))}</span>
+                <span class="tp-mono">${escapeHtml(formatVnd(report.displayedSecondaryVnd))}</span>
+            </div>
+        </div>
+    </section>`;
+}
+
+export function renderBudgetTab(
+    plan: TripPlan,
+    priceMode: PriceDisplayMode = 'group',
+    routes: OptimizedDayRoute[] = []
+): string {
+    return `
+    <div class="tp-budget-grid">
+        ${renderBudgetBreakdownCard(plan, routes, priceMode, { compact: false, sideToggle: false })}
+        ${renderChecklistCard(plan, { compact: false })}
+    </div>`;
+}
+
+function sanitizeHttpUrl(raw: string): string {
+    const trimmed = String(raw || '').trim();
+    return /^https?:\/\//i.test(trimmed) ? trimmed : '#';
+}
+
+export function renderSourcesTab(plan: TripPlan): string {
+    const guide = plan.guide;
+    const guideHtml = guide ? `
+        <div class="tp-guide-grid">
+            <section class="tp-option-card" aria-labelledby="tp-guide-clothes-title">
+                <h3 id="tp-guide-clothes-title">${escapeHtml(t('guide.clothesTitle'))}</h3>
+                <p class="tp-guide-weather">${escapeHtml(guide.weatherSummary)}</p>
+                <ul class="tp-guide-list">
+                    ${guide.clothingTips.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+                </ul>
+            </section>
+            <section class="tp-option-card" aria-labelledby="tp-guide-tips-title">
+                <h3 id="tp-guide-tips-title">${escapeHtml(t('guide.localTipsTitle'))}</h3>
+                <ul class="tp-guide-list">
+                    ${guide.localTips.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+                </ul>
+            </section>
+        </div>
+        <section class="tp-option-card tp-emergency-card" aria-labelledby="tp-guide-emg-title">
+            <div class="tp-option-top">
+                <h3 id="tp-guide-emg-title">${escapeHtml(t(guide.isInternational ? 'guide.embassyTitle' : 'guide.emergencyTitle'))}</h3>
+                <span class="tp-tag ${guide.isInternational ? 'tp-tag-warm' : ''}">
+                    ${escapeHtml(t(guide.isInternational ? 'guide.badgeIntl' : 'guide.badgeDomestic'))}
+                </span>
+            </div>
+            ${guide.embassy ? `
+                <div class="tp-embassy-box">
+                    <strong>${escapeHtml(guide.embassy.name)}</strong>
+                    <p class="tp-muted">${escapeHtml(guide.embassy.address)}</p>
+                    <div class="tp-embassy-phones">
+                        <a class="btn btn-sm btn-accent tp-mono" href="tel:${escapeHtml(guide.embassy.phone.split('/')[0].replace(/[^\d+]/g, ''))}">
+                            ${escapeHtml(t('guide.embassyPhone'))}: ${escapeHtml(guide.embassy.phone)}
+                        </a>
+                        <a class="btn btn-sm tp-mono" href="tel:${escapeHtml(guide.embassy.hotline.split('/')[0].replace(/[^\d+]/g, ''))}">
+                            ${escapeHtml(t('guide.embassyHotline'))}: ${escapeHtml(guide.embassy.hotline)}
+                        </a>
+                    </div>
+                </div>
+            ` : ''}
+            <ul class="tp-emergency-list">
+                ${guide.emergencyContacts.map(c => `
+                    <li class="tp-emergency-row">
+                        <div>
+                            <strong>${escapeHtml(c.label)}</strong>
+                            <div class="tp-muted">${escapeHtml(c.note)}</div>
+                        </div>
+                        <a class="btn btn-sm tp-mono" href="tel:${escapeHtml(c.phone.replace(/[^\d+]/g, ''))}">${escapeHtml(c.phone)}</a>
+                    </li>
+                `).join('')}
+            </ul>
+        </section>
+    ` : '';
+
+    return `
+    <div class="tp-tab-stack">
+        ${guideHtml}
+        <section class="tp-option-card" aria-labelledby="tp-sources-title">
+            <h3 id="tp-sources-title">${escapeHtml(t('res.sourcesTitle'))}</h3>
+            <ul class="tp-source-list">
+                ${plan.sources.map(src => `
+                    <li>
+                        <a href="${escapeHtml(sanitizeHttpUrl(src.url))}" target="_blank" rel="noopener noreferrer">
+                            <span class="tp-source-title">${escapeHtml(src.title)}</span>
+                            <span class="tp-source-host">${escapeHtml(src.source)} ↗</span>
+                        </a>
+                    </li>
+                `).join('')}
+            </ul>
+        </section>
+    </div>`;
+}

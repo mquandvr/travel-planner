@@ -1,16 +1,15 @@
-import { CoreElement, currentLang, defineElement, escapeHtml, formatDateDdMmYyyy, t } from '../../../core';
+import { CoreElement, currentLang, defineElement, escapeHtml, formatDateDdMmYyyy, formatVnd, t } from '../../../core';
 import type { TripPlan } from '../../../core';
-import { formatVnd } from '../../itinerary/domain/itinerary-export';
 import { filterSavedTrips, loadDeletedTombstones } from '../infrastructure/history.store';
 import { parseImportedTrips, serializeTripsExport } from '../domain/data-transfer';
-import { showToast } from '../../notifications/toast.element';
+import { showToast } from '../../notifications';
 import {
     isCloudDbConfigured,
-    loadCloudDbConfig,
     pullTripsFromCloud,
     pushTripsToCloud,
     saveCloudDbConfig
 } from '../../../services/cloud-db.service';
+import { renderCloudCard, renderEmptyHistory } from './history-page.markup.helper';
 
 export class HistoryPageElement extends CoreElement {
     private _trips: TripPlan[] = [];
@@ -82,62 +81,11 @@ export class HistoryPageElement extends CoreElement {
                 </div>
             </div>
 
-            ${(() => {
-                const cfg = loadCloudDbConfig();
-                const ready = isCloudDbConfigured(cfg);
-                return `
-            <details class="tp-cloud-card"${cloudOpen ? ' open' : ''}>
-                <summary class="tp-cloud-summary">
-                    <strong>${escapeHtml(t('cloud.title'))}</strong>
-                    <span class="tp-cloud-status${ready ? ' is-ready' : ''}">${escapeHtml(t(ready ? 'cloud.statusReady' : 'cloud.statusOff'))}</span>
-                </summary>
-                <div class="tp-cloud-body">
-                    <p class="tp-muted">${escapeHtml(t('cloud.desc'))}</p>
-                    <div class="tp-cloud-fields">
-                        <label class="tp-cloud-field">
-                            <span>${escapeHtml(t('cloud.urlLabel'))}</span>
-                            <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.usingDefault ? '' : cfg.databaseUrl)}" placeholder="${escapeHtml(cfg.databaseUrl)}">
-                        </label>
-                    </div>
-                    <div class="tp-cloud-actions">
-                        <button type="button" class="btn btn-sm btn-accent" id="btn-cloud-save">${escapeHtml(t('cloud.btnSaveCfg'))}</button>
-                        <button type="button" class="btn btn-sm" id="btn-cloud-push"${ready ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPush'))}</button>
-                        <button type="button" class="btn btn-sm" id="btn-cloud-pull"${ready ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPull'))}</button>
-                    </div>
-                </div>
-            </details>`;
-            })()}
+            ${renderCloudCard(cloudOpen)}
 
-            ${filtered.length === 0 ? `
-                <div class="tp-empty-card">
-                    <h3>${escapeHtml(t('hist.emptyTitle'))}</h3>
-                    <p class="tp-muted">${escapeHtml(t('hist.emptyDesc'))}</p>
-                    <button type="button" class="btn btn-accent" id="btn-hist-empty-new">${escapeHtml(t('hist.btnNew'))}</button>
-                    <div class="tp-demo-section">
-                        <p class="tp-demo-heading">${escapeHtml(t('hist.demoHeading'))}</p>
-                        <div class="tp-demo-grid">
-                            <article class="tp-demo-card">
-                                <img class="tp-hist-cover" src="assets/hotels/hotel-city-design.webp" alt="${escapeHtml(t('hist.demoOpen'))}" width="320" height="128" loading="lazy" decoding="async">
-                                <div class="tp-demo-card-body">
-                                    <strong>${escapeHtml(t('nav.home') === 'My Trips' ? 'Ho Chi Minh City → Shanghai' : 'TP. Hồ Chí Minh → Thượng Hải')}</strong>
-                                    <span class="tp-muted tp-mono">5 ${escapeHtml(t('res.metaDays'))} · 2 ${escapeHtml(t('res.metaGuests'))}</span>
-                                    <button type="button" class="btn btn-sm btn-accent" data-demo-dest="shanghai">${escapeHtml(t('hist.demoOpen'))}</button>
-                                </div>
-                            </article>
-                            <article class="tp-demo-card">
-                                <img class="tp-hist-cover" src="assets/hotels/hotel-beach-infinity.webp" alt="${escapeHtml(t('hist.demoOpen'))}" width="320" height="128" loading="lazy" decoding="async">
-                                <div class="tp-demo-card-body">
-                                    <strong>${escapeHtml(t('nav.home') === 'My Trips' ? 'Ho Chi Minh City → Da Nang' : 'TP. Hồ Chí Minh → Đà Nẵng')}</strong>
-                                    <span class="tp-muted tp-mono">4 ${escapeHtml(t('res.metaDays'))} · 2 ${escapeHtml(t('res.metaGuests'))}</span>
-                                    <button type="button" class="btn btn-sm btn-accent" data-demo-dest="danang">${escapeHtml(t('hist.demoOpen'))}</button>
-                                </div>
-                            </article>
-                        </div>
-                    </div>
-                </div>
-            ` : `
+            ${filtered.length === 0 ? renderEmptyHistory() : `
                 <div class="tp-hist-grid">
-                    ${filtered.map(trip => {
+                    ${filtered.map((trip, idx) => {
                         const guests = trip.request.adults + trip.request.children;
                         const isConfirming = this._confirmDeleteId === trip.id;
                         const candidateCover = String(trip.hotels?.[0]?.imageUrl || '').trim();
@@ -147,9 +95,12 @@ export class HistoryPageElement extends CoreElement {
                         const coverSrc = rawCover
                             .replace(/^(assets\/hotels\/)hotel-balcony-sea\.(?:jpg|webp)$/i, '$1hotel-family-suite.webp')
                             .replace(/^(assets\/hotels\/[a-z0-9-]+)\.jpg$/i, '$1.webp');
+                        const imgLoadAttr = idx === 0
+                            ? 'loading="eager" fetchpriority="high" decoding="sync"'
+                            : (idx < 2 ? 'loading="eager" decoding="async"' : 'loading="lazy" decoding="async"');
                         return `
                         <article class="tp-hist-card">
-                            <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" loading="lazy" decoding="async">
+                            <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" ${imgLoadAttr}>
                             <div class="tp-hist-card-top">
                                 <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(trip.request.departDate))} → ${escapeHtml(formatDateDdMmYyyy(trip.request.returnDate))}</span>
                                 ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual">${escapeHtml(t('mode.manual'))}</span>` : ''}

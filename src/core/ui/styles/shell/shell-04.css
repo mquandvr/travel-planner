@@ -1,0 +1,199 @@
+.tp-switch-slider::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+    z-index: 2;
+    transition: transform 360ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.tp-switch-sun,
+.tp-switch-moon {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: opacity 280ms ease, transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.tp-switch-sun {
+    right: 6px;
+    color: #fff3b0;
+    opacity: 1;
+    transform: translateY(-50%) rotate(0deg);
+}
+
+.tp-switch-moon {
+    left: 7px;
+    color: #e0f2fe;
+    opacity: 0;
+    transform: translateY(-50%) rotate(-35deg) scale(0.75);
+}
+
+.tp-switch-input:checked + .tp-switch-slider {
+    background: #183153;
+    border-color: rgba(148, 163, 184, 0.3);
+}
+
+.tp-switch-input:checked + .tp-switch-slider::before {
+    transform: translateX(28px);
+}
+
+.tp-switch-input:checked + .tp-switch-slider .tp-switch-sun {
+    opacity: 0;
+    transform: translateY(-50%) rotate(90deg) scale(0.7);
+}
+
+.tp-switch-input:checked + .tp-switch-slider .tp-switch-moon {
+    opacity: 1;
+    transform: translateY(-50%) rotate(0deg) scale(1);
+}
+
+.tp-switch-input:focus-visible + .tp-switch-slider {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+.btn,
+.tp-tab,
+.tp-pill,
+.tp-cat-btn,
+.tp-stay-subtab,
+.tp-price-mode-btn {
+    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.btn:active:not(:disabled),
+.tp-tab:active,
+.tp-pill:active,
+.tp-cat-btn:active,
+.tp-stay-subtab:active,
+.tp-price-mode-btn:active {
+    transform: scale(0.97);
+}
+
+::view-transition-old(root) {
+    animation: tpViewOut 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-new(root) {
+    animation: tpViewIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tpViewOut {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes tpViewIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none !important;
+    }
+    .tp-switch-slider,
+    .tp-switch-slider::before,
+    .tp-switch-sun,
+    .tp-switch-moon,
+    .tp-offline-btn,
+    .tp-offline-btn::before,
+    .tp-offline-ico,
+    .tp-glider-pill,
+    input[type="checkbox"]:not(.tp-switch-input):not(.sr-only),
+    input[type="radio"] {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+.tp-glider-track {
+    position: relative;
+}
+
+.tp-glider-track > button {
+    position: relative;
+    z-index: 1;
+}
+
+.tp-glider-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    opacity: 0;
+    will-change: transform, width, height;
+    transition: transform 320ms cubic-bezier(0.34, 1.32, 0.64, 1),
+        width 320ms cubic-bezier(0.34, 1.32, 0.64, 1),
+        height 320ms cubic-bezier(0.34, 1.32, 0.64, 1),
+        opacity 180ms ease;
+}
+
+.tp-glider-pill.is-nav {
+    border-radius: var(--radius-sm);
+    background: var(--brand-soft);
+}
+
+.tp-nav.tp-glider-track .tp-nav-btn.is-active {
+    background: transparent;
+}
+
+.tp-glider-pill.is-price {
+    background: #b45309;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+html body[data-color-scheme="dark"] .tp-glider-pill.is-price {
+    background: #f59e0b;
+}
+
+.tp-price-mode-toggle.tp-glider-track .tp-price-mode-btn.is-active {
+    background: transparent;
+    box-shadow: none;
+}
+
+.tp-glider-pill.is-subtab {
+    background: var(--card-bg);
+    border: 1px solid var(--brand-600);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.tp-stay-subtabs.tp-glider-track .tp-stay-subtab.is-active {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.tp-glider-pill.is-tab {
+    background: var(--brand-600);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.tp-tabs-group.tp-glider-track .tp-tab.is-active,
+.tp-tabs-tools.tp-glider-track .tp-tab.is-active {
+    background: transparent;
+    border-color: transparent;
+}
+
+body[data-layout="sidebar"] .tp-pref-row-single {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+}

@@ -1,0 +1,275 @@
+import { currentLang, t } from '../../../../core';
+import type { TripPlan } from '../../../../core';
+import { exportPlanToMarkdown } from '../../domain/itinerary-export';
+import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../../domain/itinerary-export';
+import { serializeSingleTripExport } from '../../../trip-history';
+import { getPlaceDays } from '../../domain/route-optimizer';
+import { syncHotelSelectionFromPlaces } from '../../domain/hotel-place-sync.helper';
+import { type PlaceFilter, type PlaceHoursFilter } from '../renderers/itinerary-map-tab.renderer';
+import { TripMapElement } from '../../../map';
+import { showToast } from '../../../notifications';
+import { enrichMissingPlanImages, enrichSinglePlaceImage } from '../controllers/place-image-sync.helper';
+import type { ItineraryViewElement } from '../itinerary-view.element';
+
+export class BindPlacesMethods {
+    bindPlacesMap(this: ItineraryViewElement): void {
+        this.querySelectorAll<HTMLButtonElement>('[data-place-cat]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cat = btn.dataset.placeCat as PlaceFilter;
+                if (cat) {
+                    this._activeCategory = cat;
+                    this.renderView(`[data-place-cat="${cat}"]`);
+                    void enrichMissingPlanImages(this, cat);
+                }
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-place-hours]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const next = (btn.dataset.placeHours || 'all') as PlaceHoursFilter;
+                this._placeHoursFilter = next;
+                this.renderView(`[data-place-hours="${next}"]`);
+            });
+        });
+
+        this.querySelectorAll<HTMLInputElement>('[data-place-toggle]').forEach(input => {
+            input.addEventListener('change', () => {
+                if (!this._plan) return;
+                const id = input.dataset.placeToggle;
+                const places = this.getPlaces();
+                const target = places.find(p => p.id === id);
+                if (!target) return;
+                const maxDays = Math.max(1, this._plan.request.days || 1);
+                const curDays = getPlaceDays(target, maxDays);
+                let nextDays: number[];
+                if (this._mapDay > 0) {
+                    nextDays = input.checked
+                        ? [...new Set([...curDays, this._mapDay])].sort((a, b) => a - b)
+                        : curDays.filter(d => d !== this._mapDay);
+                } else {
+                    nextDays = input.checked ? [Math.min(maxDays, Math.max(1, target.day || 1))] : [];
+                }
+                const nextSelected = nextDays.length > 0;
+                const nextPlaces = places.map(p => (p.id === id
+                    ? { ...p, selected: nextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
+                    : p));
+                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, nextSelected);
+                if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
+                this._focusedPlaceId = nextSelected ? target.id : null;
+                this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
+                this.renderView(`[data-place-toggle="${id}"]`);
+                if (nextSelected && id) void this.enrichPlaceAddress(id);
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-place-day-chip]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!this._plan) return;
+                const id = btn.dataset.placeDayChip;
+                const dayNum = Math.max(1, Number(btn.dataset.dayNum || 1));
+                const places = this.getPlaces();
+                const target = places.find(p => p.id === id);
+                if (!target) return;
+                const maxDays = Math.max(1, this._plan.request.days || 1);
+                const curDays = getPlaceDays(target, maxDays);
+                const nextDays = curDays.includes(dayNum)
+                    ? curDays.filter(d => d !== dayNum)
+                    : [...curDays, dayNum].sort((a, b) => a - b);
+                const nextSelected = nextDays.length > 0;
+                const nextPlaces = places.map(p => (p.id === id
+                    ? { ...p, selected: nextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
+                    : p));
+                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, nextSelected);
+                if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
+                this._focusedPlaceId = nextSelected ? target.id : null;
+                this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
+                this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
+                if (nextSelected && id) void this.enrichPlaceAddress(id);
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-place-focus]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.placeFocus;
+                if (!id) return;
+                this._focusedPlaceId = id;
+                this.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
+                    const rowBtn = row.querySelector<HTMLElement>('[data-place-focus]');
+                    row.classList.toggle('is-focused', rowBtn?.dataset.placeFocus === id);
+                });
+                const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
+                mapEl?.focusPlace(id);
+                void this.enrichPlaceAddress(id);
+                void enrichSinglePlaceImage(this, id);
+            });
+        });
+
+        this.querySelector<TripMapElement>('#el-trip-map')?.addEventListener('tp:place-focus', e => {
+            const placeId = (e as CustomEvent<string>).detail;
+            if (placeId) {
+                void this.enrichPlaceAddress(placeId);
+                void enrichSinglePlaceImage(this, placeId);
+            }
+        });
+
+        this.querySelector('#btn-map-optimize')?.addEventListener('click', () => {
+            if (!this._plan) return;
+            this._focusedPlaceId = null;
+            this.syncPlacesAndItinerary(this.getPlaces());
+            this.renderView('#btn-map-optimize');
+            showToast(t('toast.routeOptimized'), 'success');
+        });
+
+        this.querySelector('#btn-map-apply')?.addEventListener('click', () => {
+            if (!this._plan) return;
+            this.syncPlacesAndItinerary(this.getPlaces());
+            this._activeDay = this._mapDay;
+            this._viewMode = 'timeline';
+            this._activeTab = 'days';
+            this._mobileMapMode = false;
+            this.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true }));
+            this.renderView();
+            showToast(t('toast.routeApplied'), 'success');
+        });
+
+        this.querySelectorAll<HTMLInputElement>('[data-check-id]').forEach(input => {
+            input.addEventListener('change', () => {
+                if (!this._plan) return;
+                const id = input.dataset.checkId;
+                const updated: TripPlan = {
+                    ...this._plan,
+                    updatedAt: new Date().toISOString(),
+                    checklist: this._plan.checklist.map(item =>
+                        item.id === id ? { ...item, done: input.checked } : item
+                    )
+                };
+                this.persistPlan(updated);
+                this.renderView(`[data-check-id="${id}"]`);
+            });
+        });
+
+        this.querySelector('#btn-res-save')?.addEventListener('click', () => {
+            if (!this._plan) return;
+            const prev = this._plan;
+            const planToSave = this.mergeInlineInputsIntoPlan(prev);
+            this._plan = planToSave;
+            const changedDisplay = planToSave.budget.totalVnd !== prev.budget.totalVnd
+                || planToSave.request.days !== prev.request.days
+                || planToSave.request.adults !== prev.request.adults
+                || planToSave.request.children !== prev.request.children
+                || planToSave.request.departDate !== prev.request.departDate
+                || planToSave.request.returnDate !== prev.request.returnDate
+                || planToSave.request.origin !== prev.request.origin
+                || planToSave.request.destination !== prev.request.destination;
+            if (changedDisplay) {
+                this.renderView('#btn-res-save');
+            }
+            this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
+        });
+    }
+
+    bindExport(this: ItineraryViewElement): void {
+        const closeExportMenu = () => {
+            this.querySelectorAll<HTMLDetailsElement>('.tp-export-dropdown').forEach(d => { d.open = false; });
+        };
+
+        this.querySelectorAll<HTMLButtonElement>('[data-res-action="md"]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!this._plan) return;
+                closeExportMenu();
+                try {
+                    await navigator.clipboard.writeText(exportPlanToMarkdown(this._plan));
+                    showToast(t('toast.copiedMd'), 'success');
+                } catch {
+                    showToast(t('toast.copyFailed'), 'error');
+                }
+            });
+        });
+
+        this.querySelector('#btn-res-visa-pdf')?.addEventListener('click', async () => {
+            if (!this._plan) return;
+            closeExportMenu();
+            try {
+                const picked = this._plan.hotels.filter(h => h.selected);
+                for (const h of picked.slice(0, 2)) await this.enrichHotelAddress(h.id);
+                if (!this._plan) return;
+                const { openVisaPdfPreview } = await import('../visa-export.lazy');
+                openVisaPdfPreview(this._plan);
+            } catch {
+                showToast(t('visa.toastExportFailed'), 'error');
+            }
+        });
+
+        this.querySelector('#btn-res-visa-docx')?.addEventListener('click', async () => {
+            if (!this._plan) return;
+            closeExportMenu();
+            try {
+                const picked = this._plan.hotels.filter(h => h.selected);
+                for (const h of picked.slice(0, 2)) await this.enrichHotelAddress(h.id);
+                if (!this._plan) return;
+                const { downloadVisaDocx } = await import('../visa-export.lazy');
+                downloadVisaDocx(this._plan);
+            } catch {
+                showToast(t('visa.toastExportFailed'), 'error');
+            }
+        });
+
+        this.querySelector('#btn-res-offline-pkg')?.addEventListener('click', async () => {
+            if (!this._plan) return;
+            closeExportMenu();
+            showToast(t('io.offlinePackSaving'), 'info');
+            try {
+                const { downloadTripOfflinePackage } = await import('../../../../services/offline-package.service');
+                const summary = await downloadTripOfflinePackage(this._plan);
+                showToast(
+                    `${t('io.offlinePackSaved')} (${summary.imageCount} img, ${summary.tileCount} tiles, ${summary.routeStopCount} stops)`,
+                    'success'
+                );
+            } catch {
+                showToast(t('io.offlinePackFailed'), 'error');
+            }
+        });
+
+        this.querySelector('#btn-res-gsheet')?.addEventListener('click', () => {
+            if (!this._plan) return;
+            closeExportMenu();
+            const bytes = buildGoogleSheetXlsx(this._plan, currentLang());
+            const blob = new Blob([bytes.buffer as ArrayBuffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `du-hi-${this._plan.request.departDate || 'sheet'}.xlsx`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            const tsv = buildGoogleSheetsTsv(this._plan, currentLang());
+            void navigator.clipboard?.writeText(tsv).catch(() => undefined);
+            window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
+            showToast(t('toast.openedGSheets'), 'success');
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-res-action="json"]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!this._plan) return;
+                closeExportMenu();
+                const json = serializeSingleTripExport(this._plan);
+                const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `trip-${this._plan.request.departDate || 'plan'}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast(t('toast.exportedJson'), 'success');
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-res-action="print"]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                closeExportMenu();
+                window.print();
+            });
+        });
+    }
+}

@@ -66,9 +66,9 @@ async function scrapeFullTrip(input) {
     }
 
     plan.mode = 'live';
-    plan.flights = flRes.flights;
-    plan.returnFlights = flRes.returnFlights || [];
-    plan.hotels = htRes.hotels;
+    plan.flights = flRes.flights.map(f => ({ ...f, selected: false }));
+    plan.returnFlights = (flRes.returnFlights || []).map(f => ({ ...f, selected: false }));
+    plan.hotels = htRes.hotels.map(h => ({ ...h, selected: false }));
 
     const totalDays = Math.max(1, Number(input.days || plan.request?.days || 4));
     let pickedAirport = false;
@@ -105,27 +105,13 @@ async function scrapeFullTrip(input) {
         }
     }
 
-    if (plan.flights[0] && plan.hotels[0] && plan.budget?.items?.length >= 2) {
-        const isEn = input.lang === 'en';
-        const outFl = plan.flights[0];
-        const retFl = plan.returnFlights[0] || null;
-        const flightSum = Number(outFl.estimatedPriceVnd || 0) + Number(retFl?.estimatedPriceVnd || 0);
-        plan.budget.items[0].amountVnd = flightSum;
-        plan.budget.items[0].subItems = [
-            { label: `${isEn ? 'Outbound' : 'Chiều đi'}: ${outFl.airline} (${outFl.departureTime})`, amountVnd: Number(outFl.estimatedPriceVnd || 0) },
-            ...(retFl ? [{ label: `${isEn ? 'Return' : 'Chiều về'}: ${retFl.airline} (${retFl.departureTime})`, amountVnd: Number(retFl.estimatedPriceVnd || 0) }] : [])
-        ];
-        plan.budget.items[1].amountVnd = plan.hotels[0].totalEstimatedVnd;
-        plan.budget.items[1].subItems = [
-            { label: `${plan.hotels[0].name} (${nights} ${isEn ? 'nights' : 'đêm'} × ${rooms} ${isEn ? 'room' : 'phòng'})`, amountVnd: plan.hotels[0].totalEstimatedVnd }
-        ];
+    if (plan.budget?.items?.length >= 2) {
         for (const item of plan.budget.items) {
-            if (/di chuyển|transport/i.test(String(item.label || ''))) {
-                item.amountVnd = Math.ceil(Number(item.amountVnd || 0) / 100000) * 100000;
-            }
+            item.amountVnd = 0;
+            item.subItems = [];
         }
-        plan.budget.totalVnd = plan.budget.items.reduce((s, it) => s + Number(it.amountVnd || 0), 0);
-        plan.budget.perPersonVnd = Math.round(plan.budget.totalVnd / totalGuests);
+        plan.budget.totalVnd = 0;
+        plan.budget.perPersonVnd = 0;
     }
 
     return { ok: true, code: 'OK', error: '', plan, report };

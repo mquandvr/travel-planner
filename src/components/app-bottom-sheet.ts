@@ -95,8 +95,7 @@ select:focus-visible, .btn:focus-visible {
 `);
 
 export class AppBottomSheet extends HTMLElement {
-    private _prefs: UiPrefs = { theme: 'default-theme', layout: 'sidebar', colorScheme: 'light' };
-    private _isStatic = false;
+    private _prefs: UiPrefs = { theme: 'default-theme', layout: 'topbar', colorScheme: 'light' };
     private _startY = 0;
     private _deltaY = 0;
 
@@ -106,9 +105,13 @@ export class AppBottomSheet extends HTMLElement {
         shadow.adoptedStyleSheets = [sheetCss];
     }
 
-    public openSheet(prefs: UiPrefs, isStatic: boolean): void {
+    public openSheet(prefs: UiPrefs, _isStatic?: boolean): void {
         this._prefs = prefs;
-        this._isStatic = isStatic;
+        const existingDlg = this.shadowRoot?.querySelector('dialog');
+        if (existingDlg?.open) {
+            this.render(existingDlg);
+            return;
+        }
         this.render();
         const dlg = this.shadowRoot?.querySelector('dialog');
         if (dlg && !dlg.open) {
@@ -121,14 +124,18 @@ export class AppBottomSheet extends HTMLElement {
         if (dlg?.open) dlg.close();
     }
 
-    private render(): void {
+    private render(targetDlg?: HTMLDialogElement): void {
         if (!this.shadowRoot) return;
         const themes = listRegisteredThemes(currentLang());
         const wakeSupported = isWakeLockSupported();
         const wakeActive = isWakeLockActive();
 
-        this.shadowRoot.innerHTML = `
-            <dialog aria-labelledby="sheet-title">
+        const dlg = targetDlg || document.createElement('dialog');
+        if (!targetDlg) {
+            dlg.setAttribute('aria-labelledby', 'sheet-title');
+            this.shadowRoot.replaceChildren(dlg);
+        }
+        dlg.innerHTML = `
                 <div class="handle-wrap" id="sheet-handle" aria-hidden="true"><span class="handle"></span></div>
                 <header class="head">
                     <h3 id="sheet-title">${escapeHtml(t('ux.sheetTitle'))}</h3>
@@ -152,16 +159,16 @@ export class AppBottomSheet extends HTMLElement {
                         </button>
                     ` : ''}
                 </div>
-            </dialog>
         `;
 
-        const dlg = this.shadowRoot.querySelector('dialog');
         const handle = this.shadowRoot.getElementById('sheet-handle');
 
         this.shadowRoot.getElementById('btn-close')?.addEventListener('click', () => this.closeSheet());
-        dlg?.addEventListener('click', e => {
-            if (e.target === dlg) this.closeSheet();
-        });
+        if (!targetDlg) {
+            dlg?.addEventListener('click', e => {
+                if (e.target === dlg) this.closeSheet();
+            });
+        }
 
         handle?.addEventListener('pointerdown', e => {
             this._startY = e.clientY;

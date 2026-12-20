@@ -13,7 +13,7 @@ const PREFS_KEY = 'tp_ui_prefs_v1';
 
 const DEFAULT_PREFS: UiPrefs = {
     theme: 'default-theme',
-    layout: 'sidebar',
+    layout: 'topbar',
     colorScheme: 'light'
 };
 
@@ -25,7 +25,7 @@ export function loadUiPrefs(storage: Storage | null = typeof localStorage !== 'u
         const parsed = JSON.parse(raw) as Partial<UiPrefs>;
         return {
             theme: typeof parsed.theme === 'string' && parsed.theme ? parsed.theme : DEFAULT_PREFS.theme,
-            layout: parsed.layout === 'topbar' ? 'topbar' : 'sidebar',
+            layout: parsed.layout === 'sidebar' ? 'sidebar' : 'topbar',
             colorScheme: parsed.colorScheme === 'dark' ? 'dark' : 'light'
         };
     } catch {

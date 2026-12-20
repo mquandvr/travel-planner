@@ -31,7 +31,12 @@ test('calcDaysBetween & addDaysToIso stay symmetric', () => {
 
 test('validateTripRequest catches missing fields and inverted dates', () => {
     const base = validator.createDefaultTripRequest('vi');
-    assert.equal(validator.validateTripRequest(base).valid, true);
+    assert.equal(base.origin, '');
+    assert.equal(base.destination, '');
+    assert.equal(validator.validateTripRequest(base).valid, false);
+
+    const validReq = { ...base, origin: 'TP. Hồ Chí Minh', destination: 'Đà Nẵng' };
+    assert.equal(validator.validateTripRequest(validReq).valid, true);
 
     const bad = { ...base, origin: '', destination: ' ', returnDate: '2020-01-01' };
     const res = validator.validateTripRequest(bad);
@@ -126,10 +131,17 @@ test('buildDemoHotels ranks hotels matching Trip.com preferences & room count', 
     assert.equal(hotels[0].totalEstimatedVnd, hotels[0].estimatedNightlyVnd * 3 * 2);
 });
 
-test('hotel-prefs.renderer groups perks into 3 clean sections', () => {
-    const prefs = loadTs('src/features/trip-form/ui/hotel-prefs.renderer.ts');
-    assert.equal(prefs.HOTEL_PERK_GROUPS.length, 3);
-    const html = prefs.renderHotelPrefsFieldset(validator.createDefaultTripRequest('vi'));
-    assert.ok(html.includes('tp-perk-groups'));
-    assert.ok(html.includes('form.perkGroupRoom') || html.includes('Phòng &amp; Vệ sinh'));
+test('createDefaultTripRequest has empty origin/destination, no notebookNotes and neutral empty default filters', () => {
+    const req = validator.createDefaultTripRequest('vi');
+    assert.equal(req.origin, '');
+    assert.equal(req.destination, '');
+    assert.equal('notebookNotes' in req, false);
+    assert.equal(req.flightCabin, '');
+    assert.equal(req.flightTime, '');
+    assert.equal(req.directOnly, false);
+    assert.equal(req.hotelStars, '');
+    assert.equal(req.hotelPropertyType, '');
+    assert.equal(req.hotelMinRating, '');
+    assert.equal(req.hotelBedType, '');
+    assert.deepEqual(req.hotelPerks, []);
 });

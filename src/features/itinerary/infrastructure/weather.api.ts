@@ -9,15 +9,15 @@ function isLocalWeatherHost(): boolean {
 export async function fetchTripWeatherApi(req: TripRequest, lang: LangCode): Promise<TripWeatherData> {
     const origEntry = findCityEntry(req.origin || '');
     const destEntry = findCityEntry(req.destination || '');
-    const fallback = () => generateSimulatedTripWeather(
-        req.origin || '',
-        req.destination || '',
-        req.departDate || '',
-        req.returnDate || '',
-        destEntry?.lat ?? 16.05,
-        origEntry?.lat ?? 10.82,
+    const fallback = () => generateSimulatedTripWeather({
+        origin: req.origin || '',
+        destination: req.destination || '',
+        departDate: req.departDate || '',
+        returnDate: req.returnDate || '',
+        destLat: destEntry?.lat ?? 16.05,
+        originLat: origEntry?.lat ?? 10.82,
         lang
-    );
+    });
 
     if (!isLocalWeatherHost() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         return fallback();

@@ -1,4 +1,5 @@
 import { escapeHtml, currentLang, t } from '../../../core';
+import type { TripRequest } from '../../../core';
 import { addDaysToIso, calcDaysBetween, formatDisplayDate, formatIsoDate } from '../domain/trip-form.validator';
 
 export interface CalendarViewState {
@@ -17,6 +18,14 @@ export interface CalendarCell {
     isStart: boolean;
     isEnd: boolean;
     isInRange: boolean;
+}
+
+export interface CalendarBindCtx {
+    root: HTMLElement;
+    getCal: () => CalendarViewState;
+    getState: () => TripRequest;
+    applyDates: (departIso: string, returnIso: string) => void;
+    rerender: () => void;
 }
 
 export function getNextFridayIso(fromDate: Date = new Date()): string {
@@ -146,4 +155,66 @@ export function applyCalendarPreset(
     const nightsMap: Record<string, number> = { '2n': 2, '3n': 3, '4n': 4, '5n': 5, '7n': 7 };
     const nights = nightsMap[preset] ?? 3;
     return { departDate: base, returnDate: addDaysToIso(base, nights) };
+}
+
+export function bindCalendarPopover(ctx: CalendarBindCtx): void {
+    const { root } = ctx;
+    const cal = ctx.getCal();
+    const pop = root.querySelector<HTMLElement>('#tp-cal-popover');
+    if (!pop) return;
+    const curDepartIso = () => root.querySelector<HTMLInputElement>('#tp-depart')?.value || ctx.getState().departDate;
+    const curReturnIso = () => root.querySelector<HTMLInputElement>('#tp-return')?.value || ctx.getState().returnDate;
+
+    const closeCal = () => {
+        cal.open = false;
+        ctx.rerender();
+    };
+    root.querySelector('#tp-cal-backdrop')?.addEventListener('click', closeCal);
+    pop.querySelector('#btn-cal-close')?.addEventListener('click', closeCal);
+    pop.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeCal();
+        }
+    });
+
+    pop.querySelectorAll<HTMLButtonElement>('[data-cal-nav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const delta = Number(btn.dataset.calNav || 0);
+            const next = new Date(cal.viewYear, cal.viewMonth + delta, 1);
+            cal.viewYear = next.getFullYear();
+            cal.viewMonth = next.getMonth();
+            ctx.rerender();
+        });
+    });
+
+    pop.querySelectorAll<HTMLButtonElement>('[data-cal-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const range = applyCalendarPreset(btn.dataset.calPreset || '3n', curDepartIso());
+            ctx.applyDates(range.departDate, range.returnDate);
+            cal.open = false;
+            ctx.rerender();
+        });
+    });
+
+    pop.querySelectorAll<HTMLButtonElement>('[data-cal-date]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const picked = btn.dataset.calDate || '';
+            if (!picked) return;
+            const curDepart = curDepartIso();
+            const curReturn = curReturnIso();
+
+            if (cal.picking === 'depart') {
+                const nextReturn = !curReturn || curReturn < picked ? picked : curReturn;
+                ctx.applyDates(picked, nextReturn);
+                cal.picking = 'return';
+                ctx.rerender();
+            } else {
+                const nextReturn = picked < curDepart ? curDepart : picked;
+                ctx.applyDates(curDepart, nextReturn);
+                cal.open = false;
+                ctx.rerender();
+            }
+        });
+    });
 }

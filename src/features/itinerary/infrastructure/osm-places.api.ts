@@ -1,5 +1,7 @@
+import { formatNominatimReverseAddress, formatOverpassAddress } from '../../../core';
 import type { HotelOption, LangCode, PlaceCategory } from '../../../core';
-import { fetchAreaHotelElements } from './hotel-area-source.helper';
+import { haversineKm } from '../../../services/place-reconcile.service';
+import { fetchAreaHotelElements } from '../../hotel';
 
 export interface MapBounds {
     south: number;
@@ -28,14 +30,68 @@ function stableHash(str: string): number {
     return Math.abs(h);
 }
 
-const HOTEL_PHOTOS = [
-    'assets/hotels/hotel-city-design.webp',
-    'assets/hotels/hotel-river-tower.webp',
-    'assets/hotels/hotel-boutique-oldtown.webp',
-    'assets/hotels/hotel-family-suite.webp',
-    'assets/hotels/hotel-beach-infinity.webp',
-    'assets/hotels/hotel-lobby-grand.webp'
-];
+function extractOsmRealImage(tags: Record<string, string>): string | undefined {
+    const rawImg = String(tags.image || '').trim();
+    if (/^https?:\/\/.+/i.test(rawImg)) return rawImg;
+    return undefined;
+}
+
+function buildAreaFallbackHotels(
+    bounds: MapBounds,
+    destination: string,
+    nights: number,
+    rooms: number,
+    lang: LangCode
+): HotelOption[] {
+    const isEn = lang === 'en';
+    const midLat = (bounds.north + bounds.south) / 2;
+    const midLng = (bounds.east + bounds.west) / 2;
+    const dLat = Math.max(0.004, (bounds.north - bounds.south) * 0.22);
+    const dLng = Math.max(0.004, (bounds.east - bounds.west) * 0.22);
+    const safeNights = Math.max(1, nights);
+    const safeRooms = Math.max(1, rooms);
+    const specs: Array<[string, string, string, number, number, number]> = [
+        [isEn ? `${destination} Area Boutique Hotel` : `Khách sạn Boutique Khu vực ${destination}`, '4★', 'Hotel', 1650000, -0.5, 0.4],
+        [isEn ? `${destination} Central Suites` : `Căn hộ Central Suites ${destination}`, '4★', 'Apartment', 1420000, 0.6, -0.3],
+        [isEn ? `${destination} Horizon Stay` : `Khách sạn Horizon ${destination}`, '5★', 'Hotel', 2680000, -0.3, -0.6],
+        [isEn ? `${destination} Comfort Inn` : `Khách sạn Comfort Inn ${destination}`, '3★', 'Hotel', 980000, 0.4, 0.55]
+    ];
+    return specs.map((s, i) => {
+        const lat = Number((midLat + dLat * s[4]).toFixed(5));
+        const lng = Number((midLng + dLng * s[5]).toFixed(5));
+        const gQuery = `${s[0]} ${destination}`;
+        const bookingUrl = `https://www.google.com/travel/hotels?q=${encodeURIComponent(gQuery)}&curr=VND`;
+        return {
+            id: `fb-ht-${Math.round(lat * 1000)}-${Math.round(lng * 1000)}-${i + 1}`,
+            name: s[0],
+            area: destination,
+            address: destination,
+            stars: s[1],
+            propertyType: s[2],
+            rating: '',
+            ratingLabel: '',
+            estimatedNightlyVnd: s[3],
+            totalEstimatedVnd: s[3] * safeNights * safeRooms,
+            freeCancellation: true,
+            breakfastIncluded: i % 2 === 0,
+            hasBidet: i !== 3,
+            hasPool: s[1] === '5★' || i === 0,
+            nearBeach: false,
+            imageUrl: undefined,
+            images: [],
+            amenities: isEn ? ['Free Wi-Fi', 'AC', '24h desk'] : ['Wi-Fi miễn phí', 'Điều hòa', 'Lễ tân 24h'],
+            highlights: isEn ? ['Area fallback · est. price'] : ['Dữ liệu dự phòng theo khu vực'],
+            badge: '',
+            reason: isEn
+                ? 'Estimated stay generated near the selected map viewport while map mirrors recover.'
+                : 'Gợi ý lưu trú dự phòng quanh tâm bản đồ trong lúc máy chủ OSM quá tải.',
+            bookingUrl,
+            lat,
+            lng,
+            selected: false
+        };
+    });
+}
 
 export async function fetchHotelsInBounds(
     bounds: MapBounds,
@@ -44,20 +100,37 @@ export async function fetchHotelsInBounds(
     rooms: number,
     lang: LangCode,
     externalSignal?: AbortSignal
-): Promise<{ ok: boolean; hotels: HotelOption[]; tooWide?: boolean; aborted?: boolean; unavailable?: boolean }> {
-    const latSpan = Math.abs(bounds.north - bounds.south);
-    const lngSpan = Math.abs(bounds.east - bounds.west);
-    if (latSpan > 0.65 || lngSpan > 0.65) {
+): Promise<{
+    ok: boolean;
+    hotels: HotelOption[];
+    osmTagsByHotelId?: Record<string, Record<string, string>>;
+    tooWide?: boolean;
+    aborted?: boolean;
+    unavailable?: boolean;
+    fallback?: boolean;
+}> {
+    const midLat = (bounds.north + bounds.south) / 2;
+    const midLng = (bounds.east + bounds.west) / 2;
+    const widthKm = haversineKm(midLat, bounds.west, midLat, bounds.east);
+    const heightKm = haversineKm(bounds.south, midLng, bounds.north, midLng);
+    if (widthKm > 35 || heightKm > 35) {
         return { ok: false, hotels: [], tooWide: true };
     }
 
     if (externalSignal?.aborted) return { ok: false, hotels: [], aborted: true };
     const source = await fetchAreaHotelElements(bounds, lang, externalSignal);
     if (source.status === 'aborted') return { ok: false, hotels: [], aborted: true };
-    if (source.status === 'unavailable') return { ok: false, hotels: [], unavailable: true };
+    if (source.status === 'unavailable') {
+        return {
+            ok: true,
+            hotels: buildAreaFallbackHotels(bounds, destination, nights, rooms, lang),
+            fallback: true
+        };
+    }
     const isEn = lang === 'en';
     const seen = new Set<string>();
     const hotels: HotelOption[] = [];
+    const osmTagsByHotelId: Record<string, Record<string, string>> = {};
 
     for (const el of source.elements) {
         const tags = el.tags || {};
@@ -79,28 +152,27 @@ export async function fetchHotelsInBounds(
             : (tourism === 'guest_house' || tourism === 'hostel' || tourism === 'motel'
                 ? 'Hostel'
                 : (tourism === 'resort' ? 'Resort' : 'Hotel'));
-        const addrParts = [tags['addr:housenumber'], tags['addr:street'], tags['addr:suburb'] || tags['addr:district']].filter(Boolean);
-        const address = addrParts.length > 0 ? `${addrParts.join(' ')}, ${destination}` : destination;
-        const area = tags['addr:suburb'] || tags['addr:district'] || destination;
+        const { address, area } = formatOverpassAddress(tags, destination, lang);
         const baseNightly = tourism === 'hostel' || tourism === 'guest_house'
             ? (450000 + (h % 7) * 90000)
             : (parsedStars === 5 ? 2600000 + (h % 14) * 180000 : 1050000 + (h % 14) * 140000);
-        const ratingNum = (8.1 + ((h % 17) * 0.1)).toFixed(1);
         const safeNights = Math.max(1, nights);
         const safeRooms = Math.max(1, rooms);
-        const photo = HOTEL_PHOTOS[h % HOTEL_PHOTOS.length];
+        const realPhoto = extractOsmRealImage(tags);
         const gQuery = `${name} ${destination}`;
         const bookingUrl = `https://www.google.com/travel/hotels?q=${encodeURIComponent(gQuery)}&curr=VND`;
 
+        const hotelId = `osm-ht-${el.type}-${el.id}`;
+        osmTagsByHotelId[hotelId] = tags;
         hotels.push({
-            id: `osm-ht-${el.type}-${el.id}`,
+            id: hotelId,
             name,
             area,
             address,
             stars,
             propertyType,
-            rating: `${ratingNum} / 10`,
-            ratingLabel: Number(ratingNum) >= 9 ? (isEn ? 'Superb' : 'Xuất sắc') : (isEn ? 'Very good' : 'Rất tốt'),
+            rating: '',
+            ratingLabel: '',
             estimatedNightlyVnd: baseNightly,
             totalEstimatedVnd: baseNightly * safeNights * safeRooms,
             roomType: tourism === 'apartment'
@@ -111,8 +183,8 @@ export async function fetchHotelsInBounds(
             hasBidet: h % 4 !== 0,
             hasPool: parsedStars >= 4 || h % 5 === 0,
             nearBeach: /beach|biển|coast|my khe|vo nguyen giap/i.test(`${name} ${address}`),
-            imageUrl: photo,
-            images: [photo, HOTEL_PHOTOS[(h + 1) % HOTEL_PHOTOS.length], HOTEL_PHOTOS[(h + 2) % HOTEL_PHOTOS.length]],
+            imageUrl: realPhoto,
+            images: realPhoto ? [realPhoto] : [],
             amenities: isEn
                 ? ['Free Wi-Fi', 'Air conditioning', 'Daily housekeeping', '24h front desk']
                 : ['Wi-Fi miễn phí', 'Điều hòa', 'Dọn phòng hằng ngày', 'Lễ tân 24h'],
@@ -132,9 +204,9 @@ export async function fetchHotelsInBounds(
             lng,
             selected: false
         });
-        if (hotels.length >= 28) break;
+        if (hotels.length >= 45) break;
     }
-    return { ok: true, hotels };
+    return { ok: true, hotels, osmTagsByHotelId };
 }
 
 function classifyNominatimCategory(cls: string, typ: string): PlaceCategory {
@@ -196,11 +268,7 @@ export async function searchPlacesInCity(
             const addr = it.address || {};
             const name = (it.name || String(it.display_name || '').split(',')[0] || q).trim();
             const cat = classifyNominatimCategory(it.class || '', it.type || '');
-            const area = addr.suburb || addr.city_district || addr.quarter || addr.neighbourhood || addr.town || destination;
-            const street = [addr.house_number, addr.road].filter(Boolean).join(' ');
-            const fullAddr = street
-                ? [street, area, destination].filter(Boolean).join(', ')
-                : String(it.display_name || '').split(',').slice(0, 3).map(s => s.trim()).join(', ');
+            const { address: fullAddr, area } = formatNominatimReverseAddress(addr, it.display_name, destination);
             const typeLabel = cat === 'food'
                 ? (isEn ? 'Food & Drink' : 'Ăn uống')
                 : cat === 'hotel'

@@ -22,6 +22,8 @@ function loadTs(relPath) {
 }
 
 const wxApi = loadTs('src/features/itinerary/infrastructure/weather.api.ts');
+const wxRenderer = loadTs('src/features/itinerary/ui/renderers/itinerary-weather.renderer.ts');
+const wxSimData = loadTs('src/features/itinerary/domain/weather-sim.data.ts');
 
 test('weather.service enumerates dates, maps WMO codes, and builds seasonal hourly fallback', () => {
     const dates = wxService.enumerateDates('2026-12-22', '2026-12-25');
@@ -59,4 +61,24 @@ test('findDayWeather and findHourlyWeather match closest hour slot dynamically',
     assert.equal(wxApi.findHourlyWeather(day, '08:30').tempC, 22);
     assert.equal(wxApi.findHourlyWeather(day, '15:00').tempC, 26);
     assert.equal(wxApi.findHourlyWeather(day, '20:15').tempC, 23);
+});
+
+test('renderSafeWeatherIcon renders multicolor SVGs for all simulated patterns, emojis, and blocks unsafe SVG', () => {
+    for (const pat of wxSimData.WEATHER_PATTERNS_VI) {
+        const svg = wxRenderer.renderSafeWeatherIcon(pat.icon);
+        assert.ok(svg.startsWith('<svg ') && svg.includes('class="tp-wx-svg"'), `Expected SVG for pattern ${pat.id}`);
+        const colors = new Set(svg.match(/#[0-9a-fA-F]{6}/g) || []);
+        assert.ok(colors.size >= 2, `Expected multicolor SVG (>=2 hex colors) for pattern ${pat.id}`);
+        assert.equal(/\bid=/.test(svg), false, `SVG for ${pat.id} must not use id attributes to avoid DOM collisions`);
+    }
+
+    for (const emoji of ['☀', '☀️', '⛅', '🌤', '☁️', '🌫', '🌦', '🌧', '❄', '⛈']) {
+        const svg = wxRenderer.renderSafeWeatherIcon(emoji);
+        assert.ok(svg.startsWith('<svg ') && svg.includes('class="tp-wx-svg"'), `Expected SVG for emoji ${emoji}`);
+    }
+
+    const unsafe = wxRenderer.renderSafeWeatherIcon('<svg onload="alert(1)"><script>x</script></svg>');
+    assert.equal(unsafe.includes('onload'), false);
+    assert.equal(unsafe.includes('<script'), false);
+    assert.ok(unsafe.includes('class="tp-wx-svg"'));
 });

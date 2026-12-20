@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111514" media="(prefers-color-scheme: dark)">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://mt1.google.com https://tile.openstreetmap.org; font-src 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://commons.wikimedia.org https://en.wikipedia.org https://vi.wikipedia.org https://www.wikidata.org https://graph.mapillary.com https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org https://tile.openstreetmap.org https:; font-src 'self';">
     <meta name="description" content="Lập kế hoạch du lịch ngoại tuyến: chọn chuyến bay, khách sạn chuẩn Trip.com, tối ưu bản đồ và lịch trình từng ngày kèm thời tiết và ngân sách.">
     <title>Du Hí</title>
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
@@ -21,9 +21,11 @@
     <link id="tp-theme-stylesheet" rel="stylesheet" href="./themes/default-theme/theme.css">
     <link rel="stylesheet" href="./main.css">
 </head>
-<body data-theme="default-theme" data-color-scheme="light" data-layout="sidebar">
+<body data-theme="default-theme" data-color-scheme="light" data-layout="topbar">
+    <script src="./ui-prefs-boot.js"></script>
+    <a class="tp-skip-link" href="#tp-main-content" data-i18n="header.skipToMain">Chuyển tới nội dung chính</a>
     <div class="tp-shell">
-        <header class="tp-header" aria-label="Thanh điều hướng ứng dụng">
+        <header class="tp-header" data-i18n-aria="header.navAria" aria-label="Thanh điều hướng ứng dụng">
             <div class="tp-brand-row">
                 <div class="tp-brand">
                     <span class="tp-logo-mark" aria-hidden="true">
@@ -58,8 +60,13 @@
                         <p class="tp-brand-slogan" data-i18n="app.slogan">Đi đâu cũng được, miễn là cùng nhau.</p>
                     </div>
                 </div>
-                <button type="button" class="btn btn-sm tp-mobile-prefs-toggle" id="btn-mobile-prefs"
-                    aria-expanded="false" aria-controls="tp-prefs-panel" data-i18n="pref.mobileToggle">Giao diện</button>
+                <div class="tp-brand-actions">
+                    <button type="button" class="btn btn-sm tp-guide-trigger" id="btn-guide"
+                        data-i18n-aria="guide.btnAria" aria-label="Mở hướng dẫn sử dụng nhanh" aria-haspopup="dialog">
+                        <span class="tp-guide-q" aria-hidden="true">?</span>
+                        <span class="tp-guide-label" data-i18n="guide.btnLabel">Hướng dẫn</span>
+                    </button>
+                </div>
             </div>
 
             <nav class="tp-nav" data-i18n-aria="nav.mainAria" aria-label="Điều hướng chính">
@@ -78,19 +85,47 @@
                 </button>
             </nav>
 
-            <div class="tp-prefs" id="tp-prefs-panel" aria-label="Tùy chỉnh giao diện">
+            <div class="tp-prefs-wrap">
+                <button type="button" class="btn btn-sm tp-mobile-prefs-toggle" id="btn-mobile-prefs"
+                    aria-expanded="false" aria-controls="tp-prefs-panel" aria-haspopup="true">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span data-i18n="pref.mobileToggle">Giao diện</span>
+                </button>
+                <div class="tp-prefs" id="tp-prefs-panel" data-i18n-aria="header.prefsAria" aria-label="Tùy chỉnh giao diện">
                 <label class="tp-pref-field">
                     <span class="tp-pref-label" data-i18n="pref.theme">Chủ đề</span>
-                    <select id="tp-theme-select" class="tp-pref-select" data-i18n-aria="pref.theme" aria-label="Chủ đề"></select>
+                    <select id="tp-theme-select" class="tp-pref-select" data-i18n-aria="pref.theme" aria-label="Chủ đề">
+                        <option value="default-theme">Default</option>
+                    </select>
                 </label>
 
                 <div class="tp-pref-row tp-pref-row-single">
-                    <button type="button" class="btn btn-sm tp-pref-btn" id="btn-layout" data-i18n="pref.layoutTop">Header ngang</button>
+                    <button type="button" class="btn btn-sm tp-pref-btn" id="btn-layout" data-i18n="pref.layoutSide">Header dọc</button>
+                    <div class="tp-offline-switch">
+                        <input type="checkbox" class="sr-only tp-offline-input" id="btn-data-saver" role="switch" aria-checked="false" aria-label="Ngoại tuyến — Đang trực tuyến" />
+                        <label for="btn-data-saver" class="tp-offline-btn" title="Đang trực tuyến">
+                            <svg class="tp-offline-ico tp-offline-ico-online" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+                                <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+                                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+                                <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>
+                            </svg>
+                            <svg class="tp-offline-ico tp-offline-ico-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="2" y1="2" x2="22" y2="22"/>
+                                <path d="M8.5 16.5a5 5 0 0 1 7 0"/>
+                                <path d="M2 8.82a15 15 0 0 1 4.17-2.65"/>
+                                <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/>
+                                <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/>
+                                <path d="M5 13a10 10 0 0 1 5.24-2.76"/>
+                                <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>
+                            </svg>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="tp-pref-row tp-pref-row-switch">
-                    <label class="tp-theme-switch" title="Chế độ sáng / tối">
-                        <input type="checkbox" class="tp-switch-input" id="btn-scheme" role="switch" aria-label="Chế độ tối">
+                    <label class="tp-theme-switch">
+                        <input type="checkbox" class="tp-switch-input" id="btn-scheme" role="switch" data-i18n-aria="btn.darkMode" aria-label="Chế độ tối">
                         <span class="tp-switch-slider" aria-hidden="true">
                             <span class="tp-switch-sun">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -102,6 +137,7 @@
                     </label>
                     <button type="button" class="btn btn-sm tp-pref-btn" id="btn-lang" data-i18n="btn.langToggle">EN</button>
                 </div>
+            </div>
             </div>
         </header>
 
@@ -132,6 +168,7 @@
     </div>
 
     <tp-toast></tp-toast>
+    <script defer src="./sw-register.js"></script>
     <script type="module" defer src="main.ts"></script>
 </body>
 </html>

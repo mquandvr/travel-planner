@@ -173,6 +173,11 @@ tp-history-page {
     color: var(--surface-600);
 }
 
+.tp-cloud-status.is-error {
+    background: var(--accent-warm-soft);
+    color: var(--surface-900);
+}
+
 .tp-cloud-status.is-ready {
     background: var(--brand-soft);
     color: var(--brand-700);
@@ -235,7 +240,7 @@ tp-history-page {
 
 .tp-hist-cover {
     width: 100%;
-    height: 132px;
+    height: clamp(148px, 14vw, 196px);
     object-fit: cover;
     border-radius: var(--radius-sm);
     background: var(--surface-100);

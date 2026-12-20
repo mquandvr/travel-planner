@@ -1,4 +1,13 @@
 import type { LangCode } from '../types/models';
+import type { LocalizedList, LocalizedText } from '../types/bilingual.models';
+import {
+    tField as _tField,
+    tFieldList as _tFieldList,
+    stripDiacritics,
+    collectBilingualSearchText,
+    matchesBilingualQuery,
+    hasBothLanguages
+} from './bilingual.helper';
 import { VI_DICT } from './locales/vi';
 import { EN_DICT } from './locales/en';
 
@@ -28,6 +37,25 @@ export function setLanguage(lang: LangCode): void {
 export function t(key: string): string {
     return DICT[_lang][key] ?? DICT.vi[key] ?? key;
 }
+
+export function tField(value: LocalizedText | undefined | null, lang: LangCode = _lang): string {
+    return _tField(value, lang);
+}
+
+export function tFieldList(value: LocalizedList | undefined | null, lang: LangCode = _lang): string[] {
+    return _tFieldList(value, lang);
+}
+
+export { stripDiacritics, collectBilingualSearchText, matchesBilingualQuery, hasBothLanguages };
+export {
+    isSyntheticZoneLabel,
+    sanitizeAreaText,
+    sanitizeAddressText,
+    hasStreetAddress,
+    formatOverpassAddress,
+    formatNominatimReverseAddress,
+    type FormattedOsmAddress
+} from './address.helper';
 
 export function applyLanguage(lang: LangCode = _lang): void {
     _lang = lang;

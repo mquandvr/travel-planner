@@ -164,7 +164,13 @@ function normalizeNotebookHotels(parsedHotels, input, nights, rooms, center) {
             rating,
             ratingLabel: score >= 9.3 ? (isEn ? 'Superb' : 'Xuất sắc') : (isEn ? 'Very Good' : 'Tuyệt vời'),
             imageUrl: img,
-            images: [img, FALLBACK_IMAGES[(idx + 1) % FALLBACK_IMAGES.length], FALLBACK_IMAGES[(idx + 2) % FALLBACK_IMAGES.length]],
+            images: [
+                img,
+                'assets/hotels/hotel-family-suite.webp',
+                'assets/hotels/hotel-luxury-bath.webp',
+                'assets/hotels/hotel-breakfast-buffet.webp',
+                'assets/hotels/hotel-lobby-lounge.webp'
+            ].filter((v, i, arr) => arr.indexOf(v) === i),
             roomType: h.roomType || (isEn ? 'Standard King / Twin Room' : 'Phòng tiêu chuẩn King / Twin'),
             estimatedNightlyVnd: nightly,
             nightlyPriceVnd: nightly,
@@ -309,7 +315,15 @@ async function fetchOsmCityHotels(dest, center, input, nights, rooms) {
         if (!rawName || rawName.length < 3) continue;
         const star = extractExplicitStar(item.extratags?.stars);
         const otaLinks = buildOtaLinks(rawName, dest, input);
-        const addr = String(item.display_name || '').split(',').slice(1, 4).join(', ').trim() || dest;
+        const a = item.address || {};
+        const streetLine = [a.house_number, a.road || a.pedestrian].filter(Boolean).join(' ').trim();
+        const ward = a.quarter || a.neighbourhood || a.suburb || '';
+        const district = a.city_district || a.district || '';
+        const city = a.city || a.town || dest;
+        const addrParts = [streetLine, ward, district, city].filter(Boolean);
+        const addr = addrParts.length > 0
+            ? [...new Set(addrParts)].join(', ')
+            : (String(item.display_name || '').split(',').slice(1, 4).join(', ').trim() || dest);
         out.push({
             id: `ht-osm-${item.place_id || out.length + 1}`,
             name: rawName,

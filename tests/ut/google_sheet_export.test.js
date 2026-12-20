@@ -21,7 +21,7 @@ function loadTs(relPath) {
     return mod.exports;
 }
 
-const gsheet = loadTs('src/features/itinerary/domain/google-sheet-export.ts');
+const gsheet = loadTs('src/features/itinerary/domain/itinerary-export.ts');
 
 test('buildGoogleSheetXlsx creates valid 6-sheet OOXML .xlsx with SUM/SUMIF formulas and boolean check cells', () => {
     const input = {

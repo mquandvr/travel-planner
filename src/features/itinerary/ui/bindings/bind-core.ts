@@ -1,0 +1,216 @@
+import { t, clearFieldError, bindAutoClearErrors } from '../../../../core';
+import { type FlightLegTab, type PriceDisplayMode } from '../../../transport';
+import { bindCityComboboxes } from '../../../trip-form';
+import { findCityEntry } from '../../../trip-form';
+import { showToast } from '../../../notifications';
+import { hapticTap } from '../../../../services/ux.service';
+import type { ItineraryViewElement } from '../itinerary-view.element';
+import type { TabKey } from '../itinerary-view.element';
+
+export class BindCoreMethods {
+    bindEvents(this: ItineraryViewElement): void {
+        this.bindNav();
+        if (!this._plan) return;
+        this.bindTopControls();
+        this.bindTabsAndGallery();
+        this.bindFlightFilters();
+        this.bindHotelList();
+        this.bindHotelFilters();
+        this.bindSelection();
+        this.bindTimeline();
+        this.bindAddPlaceDialog();
+        this.bindPlacesMap();
+        this.bindExport();
+    }
+
+    bindNav(this: ItineraryViewElement): void {
+        this.querySelector('#btn-back-home')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
+        });
+        this.querySelector('#btn-empty-go-home')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
+        });
+        this.querySelector('#btn-empty-new-trip')?.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true }));
+        });
+    }
+
+    bindTopControls(this: ItineraryViewElement): void {
+        this.querySelector('#btn-toggle-trip-edit')?.addEventListener('click', () => {
+            this._editingTripBar = !this._editingTripBar;
+            this.renderView('#btn-toggle-trip-edit');
+            this.invalidateVisibleMaps();
+        });
+
+        this.querySelector('#btn-mobile-map-fab')?.addEventListener('click', () => {
+            hapticTap(8);
+            this._mobileMapMode = !this._mobileMapMode;
+            this.renderView('#btn-mobile-map-fab');
+            if (this._mobileMapMode) {
+                requestAnimationFrame(() => {
+                    this.syncHotelMapElement();
+                    this.syncMapElement();
+                });
+            }
+        });
+
+        const inlineForm = this.querySelector<HTMLFormElement>('#tp-inline-trip-form');
+        bindAutoClearErrors(inlineForm);
+        inlineForm?.addEventListener('submit', e => {
+            e.preventDefault();
+            if (this.applyInlineTripEdit()) {
+                this._editingTripBar = false;
+            }
+        });
+
+        bindCityComboboxes(this);
+        this.querySelector('#btn-inline-swap-city')?.addEventListener('click', () => {
+            const origEl = this.querySelector<HTMLInputElement>('#tp-inline-origin');
+            const destEl = this.querySelector<HTMLInputElement>('#tp-inline-dest');
+            if (!origEl || !destEl) return;
+            const tmp = origEl.value;
+            origEl.value = destEl.value;
+            destEl.value = tmp;
+            clearFieldError(origEl);
+            clearFieldError(destEl);
+            [origEl, destEl].forEach(el => {
+                const box = el.closest<HTMLElement>('[data-city-combo]');
+                const iata = box?.querySelector<HTMLElement>('[data-city-iata]');
+                const hit = findCityEntry(el.value);
+                if (iata) {
+                    iata.textContent = hit?.iata || '';
+                    iata.hidden = !hit;
+                }
+                box?.classList.remove('is-open');
+                el.setAttribute('aria-expanded', 'false');
+            });
+            this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
+        });
+
+        this.bindInlineCalendarEvents();
+
+        this.querySelectorAll<HTMLButtonElement>('[data-price-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.priceMode as PriceDisplayMode | undefined;
+                if (!mode || mode === this._priceMode) return;
+                this._priceMode = mode;
+                this.renderView();
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-flight-leg]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const leg = btn.dataset.flightLeg as FlightLegTab | undefined;
+                if (!leg || leg === this._activeFlightLeg) return;
+                this._activeFlightLeg = leg;
+                this._flightPage = 1;
+                this._expandedFlightId = null;
+                this.renderView(`[data-flight-leg="${leg}"]`);
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-transport-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.transportMode;
+                if (mode && mode !== 'flight') {
+                    showToast(t('transport.comingSoonToast'), 'info');
+                }
+            });
+        });
+
+        this.querySelector('#btn-search-flights')?.addEventListener('click', () => {
+            void this.searchFlightsExplicit();
+        });
+
+        this.querySelector('#btn-search-hotels')?.addEventListener('click', () => {
+            void this.searchHotelsExplicit();
+        });
+
+        this.querySelector<HTMLSelectElement>('#tp-flight-cabin-select')?.addEventListener('change', e => {
+            if (!this._plan) return;
+            const cabin = (e.target as HTMLSelectElement).value;
+            this._flightFilter = { ...this._flightFilter, cabin };
+            this._flightPage = 1;
+            this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightCabin: cabin } });
+            this.renderView('#tp-flight-cabin-select');
+        });
+    }
+
+    bindTabsAndGallery(this: ItineraryViewElement): void {
+        this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const key = btn.dataset.tab as TabKey;
+                if (key && key !== this._activeTab) {
+                    hapticTap(8);
+                    this._activeTab = key;
+                    this.renderView(`#tp-tab-${key}`);
+                    this.invalidateVisibleMaps();
+                }
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-thumb-hotel]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const hid = btn.dataset.thumbHotel;
+                const idx = Number(btn.dataset.thumbIdx || 0);
+                if (!hid) return;
+                this._activePhotoByHotel[hid] = idx;
+                this.renderView(`[data-thumb-hotel="${hid}"][data-thumb-idx="${idx}"]`);
+            });
+        });
+
+        this.querySelectorAll<HTMLButtonElement>('[data-open-gallery-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const hid = btn.dataset.openGalleryId || null;
+                if (!hid) return;
+                this._galleryHotelId = hid;
+                this._galleryIdx = Number(btn.dataset.galleryIdx || 0);
+                this.renderView('#btn-gallery-close');
+                void this.enrichHotelAddress(hid);
+            });
+        });
+
+        const dlg = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
+        if (dlg) {
+            const closeGallery = () => {
+                const prevId = this._galleryHotelId;
+                this._galleryHotelId = null;
+                if (dlg.open) dlg.close();
+                this.renderView(prevId ? `[data-open-gallery-id="${prevId}"]` : undefined);
+            };
+            dlg.addEventListener('cancel', e => {
+                e.preventDefault();
+                closeGallery();
+            });
+            dlg.addEventListener('click', e => {
+                if (e.target === dlg) closeGallery();
+            });
+            this.querySelector('#btn-gallery-close')?.addEventListener('click', closeGallery);
+            this.querySelector('#btn-gallery-prev')?.addEventListener('click', () => {
+                this._galleryIdx--;
+                this.renderView('#btn-gallery-prev');
+            });
+            this.querySelector('#btn-gallery-next')?.addEventListener('click', () => {
+                this._galleryIdx++;
+                this.renderView('#btn-gallery-next');
+            });
+            this.querySelectorAll<HTMLButtonElement>('[data-dialog-thumb-idx]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    this._galleryIdx = Number(btn.dataset.dialogThumbIdx || 0);
+                    this.renderView(`[data-dialog-thumb-idx="${this._galleryIdx}"]`);
+                });
+            });
+            dlg.addEventListener('keydown', e => {
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    this._galleryIdx--;
+                    this.renderView('#btn-gallery-prev');
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    this._galleryIdx++;
+                    this.renderView('#btn-gallery-next');
+                }
+            });
+        }
+    }
+}

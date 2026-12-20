@@ -9,6 +9,7 @@ import {
 
 export interface CityComboboxProps {
     id: string;
+    name?: string;
     label: string;
     value: string;
     placeholder: string;
@@ -18,12 +19,13 @@ export function renderCityCombobox(props: CityComboboxProps): string {
     const matched = findCityEntry(props.value);
     const codeBadge = matched ? matched.iata : '';
     const listId = `${props.id}-listbox`;
+    const nameAttr = props.name ? ` name="${escapeHtml(props.name)}"` : '';
 
     return `
     <div class="tp-inline-field is-city tp-city-combo" data-city-combo="${escapeHtml(props.id)}">
         <label for="${escapeHtml(props.id)}">${escapeHtml(props.label)}</label>
         <div class="tp-city-input-wrap">
-            <input type="text" id="${escapeHtml(props.id)}" class="tp-city-input"
+            <input type="text" id="${escapeHtml(props.id)}"${nameAttr} class="tp-city-input"
                 value="${escapeHtml(props.value)}"
                 placeholder="${escapeHtml(props.placeholder)}"
                 autocomplete="off"
@@ -114,6 +116,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
         };
 
         const selectEntry = (label: string, code: string) => {
+            const changed = input.value !== label;
             input.value = label;
             lastValid = label;
             if (iataEl) {
@@ -123,6 +126,10 @@ export function bindCityComboboxes(root: HTMLElement): void {
             list.hidden = true;
             input.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
+            if (changed) {
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
         };
 
         const renderList = (query: string) => {
@@ -207,7 +214,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
                     if (hit) {
                         selectEntry(getCityLabel(hit, currentLang()), hit.iata);
                     } else if (!input.value.trim()) {
-                        selectEntry(lastValid, findCityEntry(lastValid)?.iata || '');
+                        selectEntry('', '');
                     } else {
                         lastValid = input.value.trim();
                         updateBadge(lastValid);

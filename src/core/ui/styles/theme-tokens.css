@@ -17,6 +17,7 @@
     --radius-md: 0.75rem;
     --radius-lg: 1rem;
     --radius-full: 9999px;
+    --header-height: 58px;
     --text-base: clamp(0.9375rem, 0.9rem + 0.18vw, 1rem);
     --text-heading: clamp(1.2rem, 1.05rem + 0.6vw, 1.65rem);
     --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
@@ -150,3 +151,11 @@ app-bottom-nav {
         animation: none !important;
     }
 }
+
+/* Form Validation Error States */
+.input-error { border: 1.5px solid #dc2626 !important; background-color: #fef2f2 !important; color: var(--surface-900); }
+.input-error:focus, .input-error:focus-visible { outline: 2px solid transparent; outline-offset: 2px; border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15) !important; }
+body[data-color-scheme="dark"] .input-error { border: 1.5px solid #f87171 !important; background-color: rgba(220, 38, 38, 0.16) !important; color: var(--surface-900); }
+body[data-color-scheme="dark"] .input-error:focus, body[data-color-scheme="dark"] .input-error:focus-visible { border-color: #f87171 !important; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25) !important; }
+.tp-field > span.tp-field-error, .tp-inline-field > span.tp-field-error, .tp-field-error { display: block; margin-top: 3px; font-size: 0.76rem; font-weight: 600; line-height: 1.3; color: #dc2626; }
+body[data-color-scheme="dark"] .tp-field > span.tp-field-error, body[data-color-scheme="dark"] .tp-inline-field > span.tp-field-error, body[data-color-scheme="dark"] .tp-field-error { color: #f87171; }

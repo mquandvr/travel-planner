@@ -10,6 +10,7 @@ export interface IntentState {
 
 const INTENT_KEY = 'tp_intent_v1';
 let _wakeLock: WakeLockSentinel | null = null;
+let _inViewTransition = false;
 
 export function prefersReducedMotion(): boolean {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -26,18 +27,24 @@ export function runViewTransition(updateDom: () => void): void {
             };
         })
         : null;
-    if (!doc || typeof doc.startViewTransition !== 'function' || prefersReducedMotion()) {
+    if (_inViewTransition || !doc || typeof doc.startViewTransition !== 'function' || prefersReducedMotion()) {
         updateDom();
         return;
     }
     try {
+        _inViewTransition = true;
         const vt = doc.startViewTransition(() => {
-            updateDom();
+            try {
+                updateDom();
+            } finally {
+                _inViewTransition = false;
+            }
         });
-        vt?.finished?.catch(() => undefined);
+        vt?.finished?.catch(() => undefined).finally(() => { _inViewTransition = false; });
         vt?.ready?.catch(() => undefined);
         vt?.updateCallbackDone?.catch(() => undefined);
     } catch {
+        _inViewTransition = false;
         updateDom();
     }
 }

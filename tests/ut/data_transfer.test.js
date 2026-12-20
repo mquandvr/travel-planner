@@ -21,7 +21,7 @@ function loadTs(relPath) {
 }
 
 const transfer = loadTs('src/features/trip-history/domain/data-transfer.ts');
-const manualFactory = loadTs('src/features/itinerary/domain/manual-plan.factory.ts');
+const manualFactory = loadTs('src/features/itinerary/domain/plan.factory.ts');
 
 test('createManualTripPlan creates offline manual skeleton matching requested days', () => {
     const plan = manualFactory.createManualTripPlan({

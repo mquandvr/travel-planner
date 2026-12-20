@@ -102,26 +102,40 @@ export async function loadTripsFromDb(): Promise<TripPlan[]> {
     const db = await openDb();
     if (!db) return legacy;
 
-    return new Promise(resolve => {
+    let shouldSeedLegacy = false;
+    const rows = await new Promise<TripPlan[] | null>(resolve => {
+        let settled = false;
+        const finish = (val: TripPlan[] | null) => {
+            if (settled) return;
+            settled = true;
+            try { db.close(); } catch { /* ignore */ }
+            resolve(val);
+        };
         try {
             const tx = db.transaction(STORE_TRIPS, 'readonly');
             const store = tx.objectStore(STORE_TRIPS);
             const req = store.getAll();
-            req.onsuccess = async () => {
-                const rows = Array.isArray(req.result) ? (req.result as TripPlan[]) : [];
-                if (rows.length === 0 && legacy.length > 0) {
-                    await saveAllTripsToDb(legacy);
-                    resolve(legacy);
-                    return;
+            req.onsuccess = () => {
+                const list = Array.isArray(req.result) ? (req.result as TripPlan[]) : [];
+                if (list.length === 0 && legacy.length > 0) {
+                    shouldSeedLegacy = true;
                 }
-                rows.sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
-                resolve(rows.slice(0, MAX_SAVED_TRIPS));
+                finish(list);
             };
-            req.onerror = () => resolve(legacy);
+            req.onerror = () => finish(null);
+            tx.onabort = () => finish(null);
         } catch {
-            resolve(legacy);
+            finish(null);
         }
     });
+
+    if (rows === null) return legacy;
+    if (shouldSeedLegacy) {
+        await saveAllTripsToDb(legacy);
+        return legacy;
+    }
+    rows.sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
+    return rows.slice(0, MAX_SAVED_TRIPS);
 }
 
 export async function saveAllTripsToDb(trips: TripPlan[]): Promise<void> {
@@ -131,6 +145,13 @@ export async function saveAllTripsToDb(trips: TripPlan[]): Promise<void> {
     if (!db) return;
 
     await new Promise<void>(resolve => {
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            try { db.close(); } catch { /* ignore */ }
+            resolve();
+        };
         try {
             const tx = db.transaction(STORE_TRIPS, 'readwrite');
             const store = tx.objectStore(STORE_TRIPS);
@@ -138,10 +159,11 @@ export async function saveAllTripsToDb(trips: TripPlan[]): Promise<void> {
             for (const item of trimmed) {
                 store.put(item);
             }
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
+            tx.oncomplete = finish;
+            tx.onerror = finish;
+            tx.onabort = finish;
         } catch {
-            resolve();
+            finish();
         }
     });
 }

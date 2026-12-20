@@ -1,0 +1,292 @@
+import { escapeHtml, t } from '../../../core';
+import { showToast } from '../../notifications/toast.element';
+import { formatTileCacheBytes } from '../domain/map-tile-bounds.helper';
+import type { CachedZoomRange, LatLngPoint } from '../domain/map-tile-bounds.helper';
+import { enumerateSmartTripTiles } from '../domain/map-smart-tiles.helper';
+
+export interface OfflineMapUiState {
+    cachedRange: CachedZoomRange | null;
+    cacheChecked: boolean;
+    downloading: boolean;
+    percent: number;
+    completed: number;
+    total: number;
+    savedBytes: number;
+}
+
+export function createInitialOfflineUiState(): OfflineMapUiState {
+    return { cachedRange: null, cacheChecked: false, downloading: false, percent: 0, completed: 0, total: 0, savedBytes: 0 };
+}
+
+export function attachMapOfflineListeners(handler: () => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const events = ['online', 'offline', 'tp:network-mode-change', 'tp:map-tiles-updated'] as const;
+    events.forEach(ev => window.addEventListener(ev, handler));
+    return () => events.forEach(ev => window.removeEventListener(ev, handler));
+}
+
+export async function inspectAreaCacheState(points: LatLngPoint[], state: OfflineMapUiState): Promise<boolean> {
+    if (points.length === 0) {
+        const changed = !state.cacheChecked || state.cachedRange !== null;
+        state.cachedRange = null;
+        state.cacheChecked = true;
+        return changed;
+    }
+    try {
+        const cache = await import('../infrastructure/map-tile-cache.service');
+        const range = await cache.inspectCachedArea(points);
+        const prev = state.cachedRange;
+        const changed = !state.cacheChecked || prev?.minZoom !== range?.minZoom || prev?.maxZoom !== range?.maxZoom || prev?.count !== range?.count;
+        state.cachedRange = range;
+        state.cacheChecked = true;
+        return changed;
+    } catch {
+        const changed = !state.cacheChecked;
+        state.cacheChecked = true;
+        return changed;
+    }
+}
+
+export function isBrowserOnline(): boolean { return typeof navigator === 'undefined' ? true : navigator.onLine !== false; }
+export function estimateTileCountForPoints(points: LatLngPoint[]): number { return enumerateSmartTripTiles(points).length; }
+
+const DOWNLOAD_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+const MAP_OFFLINE_ICON_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>`;
+
+function renderDownloadProgressPill(state: OfflineMapUiState): string {
+    const pct = Math.max(0, Math.min(100, Math.round(state.percent)));
+    const sizeText = formatTileCacheBytes(state.savedBytes);
+    const countText = state.total > 0 ? `${state.completed}/${state.total}` : '';
+    return `
+        <div class="tp-map-dl-pill" role="status" aria-live="polite">
+            <div class="tp-map-dl-meta">
+                <div class="tp-map-dl-row">
+                    <span>${escapeHtml(t('map.offlineDownloading'))}</span>
+                    <span class="tp-mono">${pct}% · ${escapeHtml(sizeText)}${countText ? ` (${escapeHtml(countText)})` : ''}</span>
+                </div>
+                <div class="tp-map-dl-track" aria-hidden="true">
+                    <div class="tp-map-dl-fill" style="width:${pct}%"></div>
+                </div>
+            </div>
+            <button type="button" class="tp-map-dl-cancel" id="btn-map-offline-cancel" aria-label="${escapeHtml(t('map.offlineCancelAria'))}">×</button>
+        </div>`;
+}
+
+export function renderOfflineMapToolbar(
+    state: OfflineMapUiState,
+    offlineMode: boolean,
+    browserOnline: boolean,
+    estimatedTiles = 0
+): string {
+    if (state.downloading) {
+        return `<div class="tp-map-offline-bar">${renderDownloadProgressPill(state)}</div>`;
+    }
+
+    if (state.cachedRange) {
+        const { minZoom, maxZoom, totalBytes } = state.cachedRange;
+        const zoomSpan = minZoom === maxZoom ? `z${minZoom}` : `z${minZoom}–${maxZoom}`;
+        const sizeText = formatTileCacheBytes(totalBytes);
+        const badgeText = offlineMode
+            ? `${t('map.offlineActiveBadge')} · ${zoomSpan} (${sizeText})`
+            : `${t('map.offlineSavedLabel')} · ${zoomSpan} (${sizeText})`;
+        return `
+            <div class="tp-map-offline-bar">
+                <span class="tp-map-offline-badge" title="${escapeHtml(t('map.offlineZoomClampedTip'))}">
+                    <span class="tp-map-offline-dot" aria-hidden="true"></span>
+                    <span>${escapeHtml(badgeText)}</span>
+                </span>
+                ${browserOnline ? `
+                    <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineUpdateTip'))}">
+                        ${DOWNLOAD_ICON_SVG}
+                        <span>${escapeHtml(t('map.offlineRefreshBtn'))}</span>
+                    </button>` : ''}
+                <button type="button" class="tp-map-offline-btn is-danger" id="btn-map-offline-clear" aria-label="${escapeHtml(t('map.offlineClearBtn'))}">
+                    <span>${escapeHtml(t('map.offlineClearBtn'))}</span>
+                </button>
+            </div>`;
+    }
+
+    if (offlineMode || !browserOnline) return '';
+    const estSuffix = estimatedTiles > 0 ? ` (~${estimatedTiles} ${t('map.offlineTilesUnit')})` : '';
+    return `
+        <div class="tp-map-offline-bar">
+            <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineDownloadBtn'))}">
+                ${DOWNLOAD_ICON_SVG}
+                <span>${escapeHtml(`${t('map.offlineDownloadBtn')}${estSuffix}`)}</span>
+            </button>
+        </div>`;
+}
+
+export function renderOfflineReminderBar(state: OfflineMapUiState, browserOnline: boolean): string {
+    return `
+        <div class="tp-map-offline-reminder" role="status" aria-live="polite">
+            <span>${escapeHtml(t('map.offlineEmptyTitle'))}</span>
+            ${state.downloading
+                ? renderDownloadProgressPill(state)
+                : browserOnline
+                    ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
+                    : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
+        </div>`;
+}
+
+export function renderOfflineEmptyState(state: OfflineMapUiState, browserOnline: boolean): string {
+    return `
+        <div class="tp-map-offline-empty" role="status" aria-live="polite">
+            <span class="tp-map-offline-empty-icon">${MAP_OFFLINE_ICON_SVG}</span>
+            <h4>${escapeHtml(t('map.offlineEmptyTitle'))}</h4>
+            <p>${escapeHtml(t('map.offlineEmptySub'))}</p>
+            ${state.downloading
+                ? renderDownloadProgressPill(state)
+                : browserOnline
+                    ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
+                    : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
+        </div>`;
+}
+
+export function buildTileLayerMarkup(
+    centerWorld: { x: number; y: number },
+    zoom: number,
+    width: number,
+    height: number,
+    offlineMode: boolean,
+    tileSize = 256
+): string {
+    const z = Math.round(zoom);
+    const maxTile = Math.pow(2, z);
+    const halfW = width / 2;
+    const halfH = height / 2;
+    const minTx = Math.floor((centerWorld.x - halfW) / tileSize);
+    const maxTx = Math.floor((centerWorld.x + halfW) / tileSize);
+    const minTy = Math.floor((centerWorld.y - halfH) / tileSize);
+    const maxTy = Math.floor((centerWorld.y + halfH) / tileSize);
+
+    const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
+    const useLocalProxy = !isProdBuild && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+    const tiles: string[] = [];
+
+    for (let tx = minTx; tx <= maxTx; tx++) {
+        for (let ty = minTy; ty <= maxTy; ty++) {
+            if (ty < 0 || ty >= maxTile) continue;
+            const wx = ((tx % maxTile) + maxTile) % maxTile;
+            const left = Math.round(tx * tileSize - centerWorld.x + halfW);
+            const top = Math.round(ty * tileSize - centerWorld.y + halfH);
+            const style = `left:${left}px;top:${top}px;width:${tileSize}px;height:${tileSize}px;`;
+            const liveUrl = useLocalProxy
+                ? `/api/map-tile/${z}/${wx}/${ty}.png?v=gm`
+                : `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`;
+            const srcAttr = offlineMode ? '' : ` data-tile-src="${liveUrl}"`;
+            tiles.push(`<img class="tp-map-tile" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
+        }
+    }
+    return tiles.join('');
+}
+
+export async function hydrateMapTileImages(
+    root: ParentNode,
+    offlineMode: boolean,
+    isCurrent: () => boolean
+): Promise<void> {
+    const imgs = Array.from(root.querySelectorAll<HTMLImageElement>('.tp-map-tile[data-tile-z]'));
+    if (imgs.length === 0) return;
+
+    const cache = await import('../infrastructure/map-tile-cache.service');
+    if (!isCurrent()) return;
+
+    const applyOverzoom = async (img: HTMLImageElement, z: number, x: number, y: number): Promise<boolean> => {
+        const overzoom = await cache.getOverzoomTile(z, x, y);
+        if (!isCurrent() || !overzoom) return false;
+        if (img.src !== overzoom.url) img.src = overzoom.url;
+        img.hidden = false;
+        img.dataset.tileCached = '1';
+        img.dataset.tileOverzoom = '1';
+        img.dataset.tileParentZ = String(overzoom.parentZ);
+        return true;
+    };
+
+    await Promise.all(imgs.map(async img => {
+        const z = Number(img.dataset.tileZ);
+        const x = Number(img.dataset.tileX);
+        const y = Number(img.dataset.tileY);
+        if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+
+        // Always check IndexedDB exact tile first (zero network if cached!)
+        const cachedUrl = await cache.getCachedTileObjectUrl(z, x, y);
+        if (!isCurrent()) return;
+        if (cachedUrl) {
+            if (img.src !== cachedUrl) img.src = cachedUrl;
+            img.hidden = false;
+            img.dataset.tileCached = '1';
+            return;
+        }
+
+        const liveUrl = img.dataset.tileSrc;
+        if (offlineMode || !isBrowserOnline() || !liveUrl) {
+            if (!(await applyOverzoom(img, z, x, y))) img.hidden = true;
+            return;
+        }
+
+        img.hidden = false;
+        img.addEventListener('load', () => {
+            if (isCurrent()) void cache.runtimeCacheTile(z, x, y);
+        }, { once: true });
+        img.addEventListener('error', () => {
+            if (!isCurrent() || img.dataset.tileOverzoom === '1') { img.hidden = true; return; }
+            void applyOverzoom(img, z, x, y).then(ok => { if (!ok && isCurrent()) img.hidden = true; });
+        }, { once: true });
+        img.src = liveUrl;
+    }));
+}
+
+export async function startAreaPrecache(
+    points: LatLngPoint[],
+    state: OfflineMapUiState,
+    abortCtrl: AbortController,
+    onProgressRender: () => void,
+    onComplete: () => void,
+    tripId?: string,
+    imageUrls?: string[]
+): Promise<void> {
+    if (points.length === 0) { showToast(t('map.offlineNoPointsToast'), 'warn'); return; }
+    state.downloading = true;
+    state.percent = state.completed = state.total = state.savedBytes = 0;
+    onProgressRender();
+
+    const cache = await import('../infrastructure/map-tile-cache.service');
+    const result = await cache.precacheAreaTiles(points, {
+        tripId, signal: abortCtrl.signal,
+        onProgress: p => {
+            state.percent = p.percent; state.completed = p.completed; state.total = p.total; state.savedBytes = p.savedBytes;
+            onProgressRender();
+        }
+    });
+    let imgSavedBytes = 0;
+    if (!result.cancelled && Array.isArray(imageUrls) && imageUrls.length > 0) {
+        try {
+            const { precachePlaceImageBlobs } = await import('../../../services/place-image-cache.helper');
+            const imgRes = await precachePlaceImageBlobs(imageUrls, { signal: abortCtrl.signal });
+            imgSavedBytes = imgRes.savedBytes;
+        } catch { /* ignore image precache failure */ }
+    }
+
+    state.downloading = false;
+    state.cacheChecked = true;
+    if (result.range) state.cachedRange = result.range;
+    const totalSaved = result.savedBytes + imgSavedBytes;
+    if (result.cancelled) showToast(t('map.offlineCancelledToast'), 'info');
+    else if (totalSaved > 0) showToast(`${t('map.offlineDoneToast')} (${formatTileCacheBytes(totalSaved)})`, 'success');
+    onComplete();
+}
+
+export async function clearAreaPrecache(
+    points: LatLngPoint[],
+    state: OfflineMapUiState,
+    onComplete: () => void,
+    tripId?: string
+): Promise<void> {
+    const cache = await import('../infrastructure/map-tile-cache.service');
+    await cache.deleteCachedArea(points, tripId);
+    state.cachedRange = null;
+    state.cacheChecked = true;
+    showToast(t('map.offlineClearedToast'), 'info');
+    onComplete();
+}

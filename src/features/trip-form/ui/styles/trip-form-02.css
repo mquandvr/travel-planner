@@ -1,0 +1,238 @@
+.tp-cal-status {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.84rem;
+}
+
+.tp-cal-summary {
+    font-size: 0.78rem;
+    color: var(--brand-600);
+    font-weight: 600;
+}
+
+html body[data-color-scheme="dark"] .tp-cal-summary {
+    color: var(--brand-700);
+}
+
+.tp-cal-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tp-cal-preset {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--surface-300);
+    background: var(--white);
+    color: var(--surface-700);
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tp-cal-preset:hover {
+    border-color: var(--brand-500);
+    color: var(--brand-700);
+    background: var(--brand-soft);
+}
+
+.tp-cal-preset:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+.tp-cal-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tp-cal-month {
+    font-size: 0.92rem;
+    color: var(--surface-900);
+}
+
+.tp-cal-weekdays,
+.tp-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.tp-cal-weekdays span {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--surface-500);
+    padding: 2px 0;
+}
+
+.tp-cal-day {
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--surface-900);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 110ms var(--ease-ios), color 110ms var(--ease-ios);
+}
+
+.tp-cal-day:hover {
+    background: var(--surface-100);
+    border-color: var(--surface-300);
+}
+
+.tp-cal-day:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+.tp-cal-day.is-muted {
+    color: var(--surface-500);
+    opacity: 0.55;
+}
+
+.tp-cal-day.is-past {
+    opacity: 0.45;
+}
+
+.tp-cal-day.is-today {
+    border-color: var(--brand-500);
+}
+
+.tp-cal-day.is-in-range {
+    background: var(--brand-soft);
+    color: var(--brand-700);
+}
+
+.tp-cal-day.is-start,
+.tp-cal-day.is-end {
+    background: var(--brand-600);
+    color: var(--on-brand);
+    border-color: var(--brand-600);
+    opacity: 1;
+}
+
+.tp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.tp-field > span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--surface-700);
+}
+
+.tp-field > input,
+.tp-field > select,
+.tp-field > textarea,
+.tp-date-input-wrap input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-300);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    font-family: var(--font-sans);
+    font-size: 0.92rem;
+    transition: border-color 140ms var(--ease-ios), box-shadow 140ms var(--ease-ios);
+}
+
+.tp-date-input-wrap input[type="text"]:focus-visible,
+.tp-field > input:focus-visible,
+.tp-field > select:focus-visible,
+.tp-field > textarea:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--brand-500);
+    box-shadow: var(--focus-ring);
+}
+
+.tp-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    color: var(--surface-700);
+    cursor: pointer;
+    user-select: none;
+}
+
+.tp-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--brand-600);
+}
+
+.tp-muted {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--surface-500);
+}
+
+.tp-inline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tp-form-error {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--danger-500);
+    background: var(--accent-warm-soft);
+    color: var(--danger-500);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.tp-form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 6px;
+}
+
+.tp-btn-lg {
+    height: 44px;
+    padding: 0 22px;
+    font-size: 0.96rem;
+}
+
+@container tp-main (max-width: 720px) {
+    .tp-form-card {
+        padding: 18px;
+    }
+    .tp-form .tp-route-row,
+    .tp-split-fieldsets,
+    .tp-grid-2,
+    .tp-grid-3,
+    .tp-grid-4,
+    .tp-grid-5 {
+        grid-template-columns: 1fr;
+    }
+    .tp-form .tp-route-swap-btn {
+        margin-top: 0;
+        justify-self: center;
+        transform: rotate(90deg);
+    }
+    .tp-form-footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+}

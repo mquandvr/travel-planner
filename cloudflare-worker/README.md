@@ -25,13 +25,14 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-### Bước 3: Lưu 2 Secrets lên Cloudflare
-Giữ nguyên đúng tên 2 biến sau:
-1. Link Realtime Database:
+### Bước 3: Lưu Secrets lên Cloudflare
+Giữ nguyên đúng tên các biến sau:
+1. Link Realtime Database Production:
    ```bash
    npx wrangler secret put FIREBASE_DB_URL
    ```
    *(Dán URL dạng `https://<ten-project>-default-rtdb.asia-southeast1.firebasedatabase.app`)*
+   *(Riêng `FIREBASE_DB_URL_TEST` cho môi trường QA/Test đã được khai báo sẵn trong `wrangler.toml`, có thể override bằng Secret nếu cần.)*
 
 2. Toàn bộ nội dung file JSON Service Account (khuyên dùng lệnh pipe từ file để không bị lỗi xuống dòng):
    - **PowerShell (Windows):**
@@ -42,6 +43,7 @@ Giữ nguyên đúng tên 2 biến sau:
      ```bash
      npx wrangler secret put FIREBASE_SERVICE_ACCOUNT < service-account.json
      ```
+   - *(Nếu Firebase QA/Test nằm ở một project khác Production, thêm thêm secret `FIREBASE_SERVICE_ACCOUNT_TEST` bằng file JSON Service Account của project QA/Test.)*
    - *(Hoặc vào **Cloudflare Dashboard → Workers & Pages → `du-hi-cloud-proxy` → Settings → Variables and Secrets → Add (Type: Secret)** rồi dán nguyên nội dung file JSON vào `FIREBASE_SERVICE_ACCOUNT`.)*
 
 ### Bước 4: Gắn URL Worker vào GitHub Actions Variables

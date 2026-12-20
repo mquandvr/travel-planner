@@ -95,7 +95,7 @@ export function mergeTrips(
     for (const item of incoming) {
         if (isDeleted(item)) continue;
         const prev = map.get(item.id);
-        if (!prev || stampOf(item) >= stampOf(prev)) {
+        if (!prev || stampOf(item) > stampOf(prev)) {
             map.set(item.id, item);
         }
     }

@@ -1,0 +1,242 @@
+/* ── Visa / Border Entry A4 Preview Dialog ── */
+.tp-visa-dialog {
+    width: min(980px, 96vw);
+    max-width: 96vw;
+    height: min(92vh, 960px);
+    max-height: 94vh;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.38);
+    overflow: hidden;
+}
+
+.tp-visa-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+}
+
+.tp-visa-modal-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+}
+
+.tp-visa-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 12px 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.tp-visa-toolbar-left,
+.tp-visa-lang-switch,
+.tp-visa-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.tp-visa-toolbar h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.tp-visa-scroll-area {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    background: #e2e8f0;
+}
+
+body[data-color-scheme="dark"] .tp-visa-scroll-area {
+    background: #0f172a;
+}
+
+/* ── A4 Consular Paper Sheet ── */
+.tp-visa-sheet {
+    width: 210mm;
+    max-width: 100%;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 14mm 15mm;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 4px;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
+    font-family: 'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.42;
+    box-sizing: border-box;
+}
+
+.tp-visa-doc-head {
+    text-align: center;
+    margin-bottom: 12pt;
+    padding-bottom: 8pt;
+    border-bottom: 2px solid #1b365d;
+}
+
+.tp-visa-doc-head h1 {
+    margin: 0;
+    font-size: 17pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #1b365d;
+}
+
+.tp-visa-doc-sub {
+    margin: 4pt 0 0;
+    font-size: 9pt;
+    color: #475569;
+    font-style: italic;
+}
+
+.tp-visa-section {
+    margin-bottom: 12pt;
+}
+
+.tp-visa-section h2 {
+    margin: 0 0 6pt;
+    font-size: 10pt;
+    font-weight: 700;
+    color: #1b365d;
+    padding-bottom: 3pt;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+.tp-visa-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 8.6pt;
+    margin-bottom: 6pt;
+}
+
+.tp-visa-table th,
+.tp-visa-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4.5pt 6pt;
+    vertical-align: top;
+    text-align: left;
+    color: #0f172a;
+}
+
+.tp-visa-table td {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.tp-visa-table thead th {
+    background: #1b365d;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 7.4pt;
+    padding: 4pt 4pt;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.tp-visa-info-table th {
+    width: 19%;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-weight: 600;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.tp-visa-info-table td { width: 31%; }
+.tp-visa-table tbody tr:nth-child(even) td { background: #f8fafc; }
+.tp-visa-info-table tbody tr:nth-child(even) td { background: #ffffff; }
+.tp-visa-hotel-table { margin-top: 6pt; }
+
+.tp-visa-col-date { width: 12%; }
+.tp-visa-col-city { width: 11%; overflow-wrap: normal; word-break: keep-all; }
+.tp-visa-col-act { width: 32%; }
+.tp-visa-col-trans { width: 14%; }
+.tp-visa-col-hotel { width: 31%; }
+
+.tp-visa-act-list { margin: 0; padding-left: 12pt; }
+.tp-visa-act-list li { margin: 0 0 2.5pt; }
+.tp-visa-act-list li:last-child { margin-bottom: 0; }
+
+.tp-visa-mono {
+    font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+    font-size: 8.2pt;
+}
+
+.tp-visa-muted { color: #64748b; font-style: italic; }
+
+.tp-visa-fill-input {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px dashed #94a3b8;
+    background: transparent;
+    color: #0f172a;
+    font: inherit;
+    padding: 1pt 2pt;
+}
+
+.tp-visa-fill-input:focus {
+    outline: 2px solid #1b365d;
+    outline-offset: 1px;
+    border-bottom-color: #1b365d;
+}
+
+.tp-visa-sign-box {
+    margin-top: 14pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.tp-visa-declaration {
+    margin: 0 0 10pt;
+    font-size: 8.5pt;
+    font-style: italic;
+    color: #334155;
+}
+
+.tp-visa-sign-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14pt;
+}
+
+.tp-visa-sign-cell {
+    border: 1px solid #94a3b8;
+    padding: 8pt 10pt;
+    min-height: 62pt;
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.tp-visa-sign-cell strong { font-size: 8.8pt; color: #1b365d; }
+.tp-visa-sign-line { border-bottom: 1px solid #475569; margin: 26pt 0 4pt; }
+.tp-visa-sign-hint { font-size: 8pt; color: #64748b; font-style: italic; overflow-wrap: anywhere; word-break: break-word; min-width: 0; max-width: 100%; }
+
+@media (max-width: 720px) {
+    .tp-visa-scroll-area { padding: 10px; }
+    .tp-visa-sheet { padding: 14px 12px; min-height: auto; }
+    .tp-visa-sign-grid { grid-template-columns: 1fr; }
+}

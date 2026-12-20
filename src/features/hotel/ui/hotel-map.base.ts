@@ -1,0 +1,266 @@
+import { CoreElement, t } from '../../../core';
+import type { HotelOption } from '../../../core';
+import { haversineKm } from '../../../services/place-reconcile.service';
+import type { MapBounds } from '../../itinerary/infrastructure/osm-places.api';
+import {
+    MAX_OFFLINE_OVERZOOM, TILE_SIZE, attachMapOfflineListeners, computeFitViewport,
+    createInitialOfflineUiState, inspectAreaCacheState, isLowBandwidthOrOffline, latLngToWorld
+} from '../../map';
+import type { LatLngPoint, OfflineMapUiState } from '../../map';
+
+export { TILE_SIZE, latLngToWorld };
+
+export interface MapDestinationContext {
+    key: string;
+    lat: number;
+    lng: number;
+}
+
+export interface HotelMapViewportState {
+    lat: number;
+    lng: number;
+    zoom: number;
+    areaDirty?: boolean;
+}
+
+export function worldToLatLng(wx: number, wy: number, zoom: number): { lat: number; lng: number } {
+    const scale = TILE_SIZE * Math.pow(2, zoom);
+    const lng = (wx / scale) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * Math.max(0, Math.min(scale, wy))) / scale;
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return { lat, lng };
+}
+
+export function formatShortPrice(vnd: number): string {
+    if (!Number.isFinite(vnd) || vnd <= 0) return t('hotel.checkLivePrice');
+    if (vnd >= 1000000) return `${(vnd / 1000000).toFixed(2).replace(/\.?0+$/, '')}tr ₫`;
+    return `${Math.round(vnd / 1000)}k ₫`;
+}
+
+export abstract class HotelMapBase extends CoreElement {
+    protected _hotels: HotelOption[] = [];
+    protected _focusedId: string | null = null;
+    protected _priceDivisor = 1;
+    protected _hasFitted = false;
+    protected _zoom = 13;
+    protected _centerLat = 0;
+    protected _centerLng = 0;
+    protected _destinationKey = '';
+    protected _destLat: number | null = null;
+    protected _destLng: number | null = null;
+    protected _width = 560;
+    protected _height = 620;
+    protected _dragging = false;
+    protected _dragStartX = 0;
+    protected _dragStartY = 0;
+    protected _dragMoved = false;
+    protected _areaDirty = false;
+    protected _searchingArea = false;
+    protected _resizeObs: ResizeObserver | null = null;
+    protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
+    protected _renderSeq = 0;
+    protected _precacheAbort: AbortController | null = null;
+    protected _detachEnvListeners: (() => void) | null = null;
+
+    public override connectedCallback(): void {
+        super.connectedCallback();
+        if (typeof ResizeObserver !== 'undefined' && !this._resizeObs) {
+            this._resizeObs = new ResizeObserver(() => this.invalidateSize());
+            this._resizeObs.observe(this);
+        }
+        if (!this._detachEnvListeners) {
+            this._detachEnvListeners = attachMapOfflineListeners(() => this.refreshCachedAreaStatus(true));
+        }
+    }
+
+    public disconnectedCallback(): void {
+        if (this._resizeObs) {
+            this._resizeObs.disconnect();
+            this._resizeObs = null;
+        }
+        this._detachEnvListeners?.();
+        this._detachEnvListeners = null;
+    }
+
+    protected getPrecachePoints(): LatLngPoint[] {
+        const pts: LatLngPoint[] = this._hotels
+            .filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng))
+            .map(h => ({ lat: h.lat!, lng: h.lng! }));
+        if (pts.length === 0 && this._destLat !== null && this._destLng !== null) pts.push({ lat: this._destLat, lng: this._destLng });
+        if (pts.length === 0 && (this._centerLat !== 0 || this._centerLng !== 0)) pts.push({ lat: this._centerLat, lng: this._centerLng });
+        return pts;
+    }
+
+    protected getZoomLimits(offlineMode: boolean): { min: number; max: number } {
+        return offlineMode && this._offlineState.cachedRange
+            ? { min: this._offlineState.cachedRange.minZoom, max: MAX_OFFLINE_OVERZOOM }
+            : { min: 9, max: MAX_OFFLINE_OVERZOOM };
+    }
+
+    protected refreshCachedAreaStatus(forceRender = false): void {
+        void inspectAreaCacheState(this.getPrecachePoints(), this._offlineState).then(changed => {
+            if (isLowBandwidthOrOffline() && this._offlineState.cachedRange) {
+                const minZ = this._offlineState.cachedRange.minZoom;
+                this._zoom = Math.max(minZ, Math.min(MAX_OFFLINE_OVERZOOM, Math.round(this._zoom)));
+            }
+            if (changed || forceRender) this.renderView();
+        });
+    }
+
+    public getViewportState(): { lat: number; lng: number; zoom: number; areaDirty: boolean; destinationKey: string } {
+        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, areaDirty: this._areaDirty, destinationKey: this._destinationKey };
+    }
+
+    public setView(lat: number, lng: number, zoom = 13): void {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        this._centerLat = lat;
+        this._centerLng = lng;
+        this._zoom = zoom;
+    }
+
+    public invalidateSize(): void {
+        const prevW = this._width;
+        const prevH = this._height;
+        this.measureViewport();
+        if (Math.abs(this._width - prevW) > 4 || Math.abs(this._height - prevH) > 4) this.renderView();
+    }
+
+    public getBounds(): MapBounds {
+        this.measureViewport();
+        if (
+            this._destLat !== null
+            && this._destLng !== null
+            && haversineKm(this._centerLat, this._centerLng, this._destLat, this._destLng) > 100
+        ) {
+            this.setView(this._destLat, this._destLng, 13);
+        }
+        const z = Math.round(this._zoom);
+        const centerWorld = latLngToWorld(this._centerLat, this._centerLng, z);
+        const halfW = this._width / 2;
+        const halfH = this._height / 2;
+        const nw = worldToLatLng(centerWorld.x - halfW, centerWorld.y - halfH, z);
+        const se = worldToLatLng(centerWorld.x + halfW, centerWorld.y + halfH, z);
+        return { south: se.lat, west: nw.lng, north: nw.lat, east: se.lng };
+    }
+
+    public setAreaSearching(loading: boolean): void {
+        this._searchingArea = loading;
+        if (!loading) this._areaDirty = false;
+        this.renderView();
+    }
+
+    public setHotels(
+        hotels: HotelOption[],
+        focusedId: string | null = null,
+        shouldFit = true,
+        priceDivisor = 1,
+        destContext?: MapDestinationContext,
+        preservedView?: HotelMapViewportState | null
+    ): void {
+        if (
+            preservedView
+            && Number.isFinite(preservedView.lat)
+            && Number.isFinite(preservedView.lng)
+            && Number.isFinite(preservedView.zoom)
+        ) {
+            if (destContext?.key) this._destinationKey = destContext.key;
+            if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
+                this._destLat = destContext.lat;
+                this._destLng = destContext.lng;
+            }
+            this._centerLat = preservedView.lat;
+            this._centerLng = preservedView.lng;
+            this._zoom = preservedView.zoom;
+            this._areaDirty = Boolean(preservedView.areaDirty);
+            this._hasFitted = true;
+            this._hotels = hotels.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
+            this._focusedId = focusedId;
+            this._priceDivisor = Math.max(1, priceDivisor);
+            this.renderView();
+            this.refreshCachedAreaStatus(false);
+            return;
+        }
+        const destChanged = Boolean(destContext && destContext.key && destContext.key !== this._destinationKey);
+        if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
+            this._destLat = destContext.lat;
+            this._destLng = destContext.lng;
+            if (destChanged) {
+                this._destinationKey = destContext.key;
+                this._hotels = [];
+                this._focusedId = null;
+                this._hasFitted = false;
+                this._areaDirty = false;
+                this.setView(destContext.lat, destContext.lng, 13);
+            } else if (haversineKm(this._centerLat, this._centerLng, destContext.lat, destContext.lng) > 100) {
+                this.setView(destContext.lat, destContext.lng, 13);
+            }
+        }
+        this._hotels = hotels.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
+        this._focusedId = focusedId;
+        this._priceDivisor = Math.max(1, priceDivisor);
+        if (destChanged || shouldFit || !this._hasFitted) {
+            this.computeFitBounds();
+            if (this._hotels.length > 0 || this._destLat !== null) this._hasFitted = true;
+        }
+        this.renderView();
+        this.refreshCachedAreaStatus(false);
+    }
+
+    public focusHotel(hotelId: string): void {
+        const hit = this._hotels.find(h => h.id === hotelId);
+        if (!hit || !Number.isFinite(hit.lat) || !Number.isFinite(hit.lng)) return;
+        this._focusedId = hotelId;
+        this._centerLat = hit.lat!;
+        this._centerLng = hit.lng!;
+        this._zoom = Math.max(13, this._zoom);
+        this.renderView();
+    }
+
+    public setHoveredHotel(hotelId: string | null): void {
+        this.querySelectorAll<HTMLElement>('[data-hmap-pin]').forEach(btn => {
+            const match = Boolean(hotelId) && btn.dataset.hmapPin === hotelId;
+            btn.classList.toggle('is-hovered', match);
+            btn.closest<HTMLElement>('.tp-hmap-pin')?.classList.toggle('is-hovered', match);
+        });
+    }
+
+    protected template(): string {
+        return this.buildMarkup();
+    }
+
+    protected abstract renderView(): void;
+    protected abstract buildMarkup(): string;
+
+    protected measureViewport(): void {
+        const stage = this.querySelector<HTMLElement>('.tp-hmap-stage');
+        if (!stage) return;
+        const r = stage.getBoundingClientRect();
+        if (r.width > 120) this._width = Math.round(r.width);
+        if (r.height > 120) this._height = Math.round(r.height);
+    }
+
+    protected onMount(): void {
+        this.measureViewport();
+        this.computeFitBounds();
+        this.renderView();
+        this.refreshCachedAreaStatus(false);
+    }
+
+    protected computeFitBounds(): void {
+        const pts = this._hotels.map(h => ({ lat: h.lat!, lng: h.lng! }));
+        const nearDest = (this._destLat !== null && this._destLng !== null)
+            ? pts.filter(p => haversineKm(p.lat, p.lng, this._destLat!, this._destLng!) <= 100)
+            : pts;
+        const next = computeFitViewport(nearDest, {
+            width: this._width,
+            height: this._height,
+            padX: 96,
+            padY: 96,
+            fallbackLat: this._destLat,
+            fallbackLng: this._destLng,
+            fallbackZoom: 13,
+            outlierDelta: 1.2
+        });
+        if (next) this.setView(next.lat, next.lng, next.zoom);
+    }
+}

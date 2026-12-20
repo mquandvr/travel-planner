@@ -1,0 +1,114 @@
+export type PlaceCategory = 'airport' | 'hotel' | 'food' | 'play';
+
+export interface TripPlace {
+    id: string;
+    name: string;
+    category: PlaceCategory;
+    address: string;
+    area: string;
+    lat: number;
+    lng: number;
+    priceVnd: number;
+    priceNote: string;
+    highlight: string;
+    openHours?: string;
+    signatureItems?: string[];
+    imageUrl?: string;
+    images?: string[];
+    transportHint: string;
+    durationMin: number;
+    recommendedPeriod: 'morning' | 'lunch' | 'afternoon' | 'evening';
+    selected: boolean;
+    day: number;
+    days?: number[];
+    isCustom?: boolean;
+    rating?: number;
+    reviewCount?: number;
+    reviews?: Array<{ author: string; text: string }>;
+}
+
+export interface RouteLeg {
+    fromId: string;
+    toId: string;
+    distanceKm: number;
+    durationMin: number;
+    mode: 'walk' | 'bike' | 'taxi';
+    estimatedCostVnd: number;
+}
+
+export interface OptimizedDayRoute {
+    day: number;
+    stops: TripPlace[];
+    legs: RouteLeg[];
+    totalDistanceKm: number;
+    totalDurationMin: number;
+}
+
+export interface HourlyWeatherPoint {
+    hour: string;
+    tempC: number;
+    rainProb: number;
+    condition: string;
+    icon: string;
+}
+
+export interface DailyWeatherSummary {
+    date: string;
+    minC: number;
+    maxC: number;
+    rainProb: number;
+    condition: string;
+    icon: string;
+    source: 'live' | 'historical' | 'seasonal';
+    hourly?: HourlyWeatherPoint[];
+}
+
+export interface CityWeatherReport {
+    city: string;
+    currentTempC?: number;
+    currentCondition?: string;
+    currentIcon?: string;
+    historicalNote: string;
+    avgMinC: number;
+    avgMaxC: number;
+    rainyDaysHint: string;
+    days: DailyWeatherSummary[];
+}
+
+export interface TripWeatherData {
+    updatedAt: string;
+    mode: 'live' | 'historical' | 'seasonal';
+    origin: CityWeatherReport;
+    destination: CityWeatherReport;
+}
+
+export interface ItineraryBlock {
+    period: string;
+    time: string;
+    place: string;
+    category?: PlaceCategory;
+    placeId?: string;
+    address?: string;
+    openHours?: string;
+    signatureItems?: string[];
+    imageUrl?: string;
+    images?: string[];
+    dishOrActivity?: string;
+    estimatedCostVnd?: number;
+    costNote?: string;
+    transport?: string;
+    distanceKm?: number;
+    lat?: number;
+    lng?: number;
+    detail: string;
+    tip: string;
+}
+
+export interface ItineraryDay {
+    day: number;
+    date: string;
+    title: string;
+    totalDistanceKm?: number;
+    estimatedDayCostVnd?: number;
+    blocks: ItineraryBlock[];
+}
