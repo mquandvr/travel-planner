@@ -83,12 +83,12 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 await page.locator('#tp-hist-search').fill('');
                 await assertNoHorizontalOverflow(page, `history-${vp.width}`);
 
-                const cardFits = await page.evaluate(() => {
+                const isCardFits = await page.evaluate(() => {
                     const card = document.querySelector<HTMLElement>('.tp-hist-card');
                     if (!card) return false;
                     return card.scrollWidth <= card.clientWidth + 2;
                 });
-                expect(cardFits, `history card overflow at ${vp.width}px`).toBe(true);
+                expect(isCardFits, `history card overflow at ${vp.width}px`).toBe(true);
             }
 
             // Open workspace and inspect Flights, Hotels, Map Planner
@@ -136,12 +136,12 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             await page.locator('#tp-visa-passport').fill(`P${LONG_W.slice(0, 40)}`);
             await page.locator('#tp-visa-contact').fill(LONG_MULTILANG);
             await assertNoHorizontalOverflow(page, 'visa-modal');
-            const sheetFits = await page.evaluate(() => {
+            const isSheetFits = await page.evaluate(() => {
                 const area = document.querySelector<HTMLElement>('.tp-visa-scroll-area');
                 if (!area) return false;
                 return document.documentElement.scrollWidth <= window.innerWidth + 1;
             });
-            expect(sheetFits, 'visa dialog causes page overflow').toBe(true);
+            expect(isSheetFits, 'visa dialog causes page overflow').toBe(true);
             await page.locator('#btn-visa-close').click();
         } finally {
             const remaining = await cleanupStressTrips(page);
@@ -166,10 +166,17 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             expect(addr.trim().length).toBeGreaterThan(8);
             expect(addr).not.toMatch(SYNTHETIC_ADDR_RE);
         }
-        const hotelImgOk = await page.locator('.tp-hotel-media img').first().evaluate(
-            (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-        );
-        expect(hotelImgOk, 'hotel image must load cleanly').toBe(true);
+        if (!isMobile) {
+            // Switch off split-map compact mode to verify full hotel card media
+            await page.locator('#btn-toggle-hotel-map').click();
+            await page.locator('.tp-hotel-media img').first().waitFor({ state: 'visible' });
+            const isHotelImgOk = await page.locator('.tp-hotel-media img').first().evaluate(
+                (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+            );
+            expect(isHotelImgOk, 'hotel image must load cleanly').toBe(true);
+        } else {
+            await expect(page.locator('#btn-mobile-map-fab')).toBeVisible();
+        }
 
         // Map Planner list -> popup
         await page.locator('#tp-tab-map').click();
@@ -196,7 +203,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         } else {
             await page.locator('#btn-nav-timeline').click();
         }
-        await page.locator('.tp-vtl-addr').first().waitFor({ state: 'visible' });
+        await page.locator('.tp-vtl-addr-inline').first().waitFor({ state: 'visible' });
         const tlText = await page.locator('.tp-days-list').textContent();
         expect(tlText || '').toContain('Zhongshan East 1st Road');
         expect(tlText || '').not.toContain('Cao Đức');
@@ -331,8 +338,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         }), null, { timeout: 15_000 });
 
         for (let i = 0; i < 6; i++) {
-            const dis = await page.locator('#btn-map-zoom-in').isDisabled();
-            if (dis) break;
+            const isDisabled = await page.locator('#btn-map-zoom-in').isDisabled();
+            if (isDisabled) break;
             await page.locator('#btn-map-zoom-in').click();
         }
 
@@ -448,10 +455,10 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         expect(backBox!.height).toBeGreaterThanOrEqual(40);
         await assertNoHorizontalOverflow(page, 'mobile-timeline');
 
-        // Weather trigger must be readable (not crushed to 44px icon)
-        const wxBox = await page.locator('.tp-wx-inline-trigger').boundingBox();
-        expect(wxBox).not.toBeNull();
-        expect(wxBox!.width, 'weather trigger should show readable summary on iPhone').toBeGreaterThan(180);
+        // Inline daily weather badge must be visible & readable on mobile
+        const wxInline = page.locator('.tp-day-wx-inline').first();
+        await expect(wxInline).toBeVisible();
+        await expect(wxInline).toContainText('°C');
 
         // Open Guide drawer and check close button + scrollable body
         await page.locator('#btn-guide').click();

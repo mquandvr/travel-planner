@@ -195,10 +195,10 @@ function createComingSoonStrategy(id: 'train' | 'bus', icon: string, labelKey: s
 export const trainTransportStrategy = createComingSoonStrategy('train', '🚄', 'transport.train');
 export const busTransportStrategy = createComingSoonStrategy('bus', '🚌', 'transport.bus');
 
-let _bootstrapped = false;
+let _isBootstrapped = false;
 export function ensureDefaultTransportsRegistered(): void {
-    if (_bootstrapped) return;
-    _bootstrapped = true;
+    if (_isBootstrapped) return;
+    _isBootstrapped = true;
     TransportRegistry.register(flightTransportStrategy);
     TransportRegistry.register(trainTransportStrategy);
     TransportRegistry.register(busTransportStrategy);

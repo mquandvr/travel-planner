@@ -16,9 +16,8 @@ import { toggleWakeLock } from '../services/ux.service';
 import { loadSavedTrips } from '../features/trip-history';
 import { IS_STATIC_MODE, S } from './app-state';
 import { autoPushCloud } from './cloud-sync';
-import { ensureItineraryReady } from './lazy-itinerary';
 import { enhanceCustomSelects } from '../components/app-select';
-import { setPlannerStep, setVisiblePage, syncHistoryViews } from './page-nav';
+import { setVisiblePage, syncHistoryViews } from './page-nav';
 import { syncServerHealth, syncTestEnvBadge, updateNetworkStatus, updatePrefButtons } from './app-state';
 import { openUserGuideLazy, refreshGuideUiLanguage } from './guide-hint';
 
@@ -113,15 +112,9 @@ export function installShellListeners(): void {
         const detail = (e as CustomEvent<{ tripId?: string; tab?: 'stay' | 'map' }>).detail;
         const plan = loadSavedTrips().find(item => item.id === detail?.tripId);
         if (!plan) return;
-        void ensureItineraryReady().then(() => {
-            const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-            itineraryEl?.setPlan(plan);
-            setVisiblePage('planner');
-            setPlannerStep('result');
-            if (detail?.tab === 'map') {
-                itineraryEl?.querySelector<HTMLButtonElement>('#tp-tab-map')?.click();
-            }
-        });
+        document.dispatchEvent(new CustomEvent('tp:open-saved-trip', {
+            detail: { plan, tab: detail?.tab }
+        }));
     });
 
     window.addEventListener('online', () => {

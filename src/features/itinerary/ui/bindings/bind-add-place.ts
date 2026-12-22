@@ -15,7 +15,6 @@ import {
     type CustomPlaceInput
 } from '../../domain/custom-place.helper';
 import { reverseGeocodeCoordinate } from '../../infrastructure/osm-reverse-geocode.service';
-import { renderPlaceSampleButtons } from '../renderers/add-place-dialog.renderer';
 import { showToast } from '../../../notifications';
 import { reconcileAndUpsertPlaces } from '../../../../services/place-reconcile.service';
 import type { ItineraryViewElement } from '../itinerary-view.element';
@@ -39,7 +38,7 @@ export class BindAddPlaceMethods {
             this._onlineSearchSeq++;
             this._onlineSearchCtrl?.abort();
             this._onlineSearchCtrl = null;
-            this._addPlaceOpen = false;
+            this._isAddPlaceOpen = false;
             this._editingPlaceId = null;
             if (addDlg.open) addDlg.close();
             this.renderView('#btn-open-add-place');
@@ -60,7 +59,6 @@ export class BindAddPlaceMethods {
         const imgUrlInput = this.querySelector<HTMLInputElement>('#tp-add-image-url');
         const imagePreviewElement = this.querySelector<HTMLImageElement>('#tp-add-img-preview');
         const imageEmptyPlaceholder = this.querySelector<HTMLElement>('#tp-add-img-empty');
-        const samplesBox = this.querySelector<HTMLElement>('#tp-add-img-samples');
 
         const updatePreviewSrc = (url?: string) => {
             if (!imagePreviewElement) return;
@@ -76,25 +74,6 @@ export class BindAddPlaceMethods {
             }
         };
 
-        const bindSampleButtons = () => {
-            samplesBox?.querySelectorAll<HTMLButtonElement>('[data-sample-img-url]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const url = btn.dataset.sampleImgUrl || '';
-                    if (imgUrlInput) imgUrlInput.value = url;
-                    samplesBox.querySelectorAll<HTMLButtonElement>('[data-sample-img-url]').forEach(b => {
-                        b.classList.toggle('is-active', b === btn);
-                    });
-                    updatePreviewSrc(url);
-                });
-            });
-        };
-
-        const refreshSampleButtons = (cat: PlaceCategory, activeUrl = '') => {
-            if (!samplesBox) return;
-            samplesBox.innerHTML = renderPlaceSampleButtons(cat, activeUrl);
-            bindSampleButtons();
-        };
-
         imagePreviewElement?.addEventListener('error', () => {
             const fb = imagePreviewElement.dataset.fallbackSrc;
             if (fb && imagePreviewElement.dataset.fbApplied !== '1') {
@@ -103,21 +82,14 @@ export class BindAddPlaceMethods {
             }
         });
         imgUrlInput?.addEventListener('input', () => {
-            const v = imgUrlInput.value.trim();
-            updatePreviewSrc(v);
-            samplesBox?.querySelectorAll<HTMLButtonElement>('[data-sample-img-url]').forEach(b => {
-                b.classList.toggle('is-active', b.dataset.sampleImgUrl === v);
-            });
+            updatePreviewSrc(imgUrlInput.value.trim());
         });
         categorySelectElement?.addEventListener('change', () => {
             const cat = ((categorySelectElement.value as PlaceCategory) || 'food');
             if (hotelExtraSection) hotelExtraSection.hidden = cat !== 'hotel';
-            const curUrl = imgUrlInput?.value.trim() || '';
-            refreshSampleButtons(cat, curUrl);
-            if (!curUrl) updatePreviewSrc('');
+            if (!imgUrlInput?.value.trim()) updatePreviewSrc('');
         });
-        bindSampleButtons();
-        return { hotelExtra: hotelExtraSection, imgUrlInput, refreshSampleButtons, updatePreviewSrc };
+        return { hotelExtra: hotelExtraSection, imgUrlInput, updatePreviewSrc };
     }
 
     bindAddPlaceSubmit(this: ItineraryViewElement, addDlg: HTMLDialogElement): void {
@@ -225,7 +197,7 @@ export class BindAddPlaceMethods {
                 }
 
                 this._focusedPlaceId = focusId;
-                this._addPlaceOpen = false;
+                this._isAddPlaceOpen = false;
                 this._editingPlaceId = null;
                 if (addDlg.open) addDlg.close();
 

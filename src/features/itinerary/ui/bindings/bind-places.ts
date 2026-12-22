@@ -20,7 +20,7 @@ export class BindPlacesMethods {
                 if (cat) {
                     this._activeCategory = cat;
                     this.renderView(`[data-place-cat="${cat}"]`);
-                    void enrichMissingPlanImages(this, cat);
+                    void enrichMissingPlanImages(this, cat === 'selected' ? 'all' : cat);
                 }
             });
         });
@@ -100,12 +100,16 @@ export class BindPlacesMethods {
                 const id = btn.dataset.placeFocus;
                 if (!id) return;
                 this._focusedPlaceId = id;
-                this.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
-                    const rowBtn = row.querySelector<HTMLElement>('[data-place-focus]');
-                    row.classList.toggle('is-focused', rowBtn?.dataset.placeFocus === id);
-                });
-                const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
-                mapEl?.focusPlace(id);
+                if (typeof window !== 'undefined' && window.innerWidth <= 900 && !this._isMobileMapMode) {
+                    this._isMobileMapMode = true;
+                    this.renderView();
+                    requestAnimationFrame(() => { this.syncMapElement(); this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id); });
+                } else {
+                    this.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
+                        row.classList.toggle('is-focused', row.querySelector<HTMLElement>('[data-place-focus]')?.dataset.placeFocus === id);
+                    });
+                    this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id);
+                }
                 void this.enrichPlaceAddress(id);
                 void enrichSinglePlaceImage(this, id);
             });
@@ -139,7 +143,7 @@ export class BindPlacesMethods {
             this._activeDay = this._mapDay;
             this._viewMode = 'timeline';
             this._activeTab = 'days';
-            this._mobileMapMode = false;
+            this._isMobileMapMode = false;
             this.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true }));
             this.renderView();
             showToast(t('toast.routeApplied'), 'success');
@@ -162,9 +166,7 @@ export class BindPlacesMethods {
         });
 
         this.querySelector('#btn-res-save')?.addEventListener('click', () => this.saveCurrentPlan());
-        this.querySelectorAll<HTMLButtonElement>('[data-tl-save-plan]').forEach(btn => {
-            btn.addEventListener('click', () => this.saveCurrentPlan());
-        });
+        this.querySelectorAll<HTMLButtonElement>('[data-tl-save-plan]').forEach(btn => btn.addEventListener('click', () => this.saveCurrentPlan()));
     }
 
     saveCurrentPlan(this: ItineraryViewElement): void {
@@ -173,27 +175,18 @@ export class BindPlacesMethods {
         const prev = this._plan;
         const planToSave = this.mergeInlineInputsIntoPlan(prev);
         this._plan = planToSave;
-        const hasDisplayChanged = planToSave.budget.totalVnd !== prev.budget.totalVnd
-            || planToSave.request.days !== prev.request.days
-            || planToSave.request.adults !== prev.request.adults
-            || planToSave.request.children !== prev.request.children
-            || planToSave.request.departDate !== prev.request.departDate
-            || planToSave.request.returnDate !== prev.request.returnDate
-            || planToSave.request.origin !== prev.request.origin
-            || planToSave.request.destination !== prev.request.destination;
-        if (hasDisplayChanged) {
-            this.renderView();
-        }
+        const hasDisplayChanged = planToSave.budget.totalVnd !== prev.budget.totalVnd || planToSave.request.days !== prev.request.days || planToSave.request.adults !== prev.request.adults || planToSave.request.children !== prev.request.children || planToSave.request.departDate !== prev.request.departDate || planToSave.request.returnDate !== prev.request.returnDate || planToSave.request.origin !== prev.request.origin || planToSave.request.destination !== prev.request.destination;
+        if (hasDisplayChanged) this.renderView();
         this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
     }
 
     public async runTripToolAction(this: ItineraryViewElement, action: TripToolAction): Promise<void> {
         if (!this._plan) return;
         if (action === 'trip-edit') {
-            this._editingTripBar = !this._editingTripBar;
+            this._isEditingTripBar = !this._isEditingTripBar;
             this.renderView();
             this.invalidateVisibleMaps();
-            if (this._editingTripBar) {
+            if (this._isEditingTripBar) {
                 requestAnimationFrame(() => {
                     this.querySelector<HTMLElement>('.tp-hero-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 });

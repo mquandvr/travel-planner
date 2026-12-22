@@ -48,7 +48,7 @@ bannerSheet.replaceSync(`
 
 export class AppOfflineBanner extends HTMLElement {
     private _internals: ElementInternals | null = null;
-    private _offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    private _isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     private _waitingWorker: ServiceWorker | null = null;
 
     constructor() {
@@ -62,8 +62,8 @@ export class AppOfflineBanner extends HTMLElement {
         }
     }
 
-    public setOffline(offline: boolean): void {
-        this._offline = offline;
+    public setOffline(isOffline: boolean): void {
+        this._isOffline = isOffline;
         this.render();
     }
 
@@ -83,7 +83,7 @@ export class AppOfflineBanner extends HTMLElement {
     private render(): void {
         if (!this.shadowRoot) return;
         const shouldShowUpdate = Boolean(this._waitingWorker);
-        const shouldShowOffline = this._offline;
+        const shouldShowOffline = this._isOffline;
         if (!shouldShowUpdate && !shouldShowOffline) {
             this.shadowRoot.innerHTML = '<div class="banner" hidden></div>';
             return;

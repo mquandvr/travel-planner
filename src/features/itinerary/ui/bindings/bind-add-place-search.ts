@@ -9,7 +9,7 @@ import type { AddPlaceUi } from '../itinerary-view.element';
 
 export class BindAddPlaceSearchMethods {
     bindAddPlaceOnlineSearch(this: ItineraryViewElement, addDlg: HTMLDialogElement, ui: AddPlaceUi): void {
-        const { hotelExtra, imgUrlInput, refreshSampleButtons, updatePreviewSrc } = ui;
+        const { hotelExtra, imgUrlInput, updatePreviewSrc } = ui;
         const onlineInput = this.querySelector<HTMLInputElement>('#tp-add-online-search');
         const resultsBox = this.querySelector<HTMLElement>('#tp-add-online-results');
         if (onlineInput && resultsBox && this._plan) {
@@ -97,7 +97,6 @@ export class BindAddPlaceSearchMethods {
                             if (row.priceVnd > 0) setVal('tp-add-price', String(row.priceVnd));
                             if (row.highlight) setVal('tp-add-highlight', row.highlight);
                             if (hotelExtra) hotelExtra.hidden = hit.category !== 'hotel';
-                            refreshSampleButtons(hit.category, imgUrlInput?.value.trim() || '');
                             updatePreviewSrc(imgUrlInput?.value.trim() || '');
                             resultsBox.hidden = true;
                             resultsBox.innerHTML = '';

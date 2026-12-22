@@ -83,20 +83,20 @@ test('PlanStateMethods.clearPlan resets transient search, filters, focus, and ga
         _activeFlightLeg: 'return',
         _expandedFlightId: 'fl-1',
         _flightPage: 3,
-        _flightsLoading: true,
+        _isFlightsLoading: true,
         _hotelPage: 4,
-        _hotelsLoading: true,
-        _weatherLoading: true,
+        _isHotelsLoading: true,
+        _isWeatherLoading: true,
         _focusedPlaceId: 'pl-1',
         _tlFocusedPlaceId: 'pl-2',
         _focusedHotelId: 'ht-1',
         _activePhotoByHotel: { 'ht-1': 2 },
         _galleryHotelId: 'ht-1',
         _galleryIdx: 2,
-        _addPlaceOpen: true,
+        _isAddPlaceOpen: true,
         _editingPlaceId: 'pl-1',
-        _editingTripBar: true,
-        _mobileMapMode: true,
+        _isEditingTripBar: true,
+        _isMobileMapMode: true,
         _activeTab: 'map',
         _hotelLazyObserver: null,
         _hotelMapView: { destinationKey: 'da-nang', lat: 16, lng: 108, zoom: 13, isAreaDirty: true },
@@ -126,8 +126,8 @@ test('PlanStateMethods.clearPlan resets transient search, filters, focus, and ga
     assert.equal(fakeHost._tlFocusedPlaceId, null);
     assert.equal(fakeHost._focusedHotelId, null);
     assert.equal(fakeHost._galleryHotelId, null);
-    assert.equal(fakeHost._weatherLoading, false);
-    assert.equal(fakeHost._addPlaceOpen, false);
+    assert.equal(fakeHost._isWeatherLoading, false);
+    assert.equal(fakeHost._isAddPlaceOpen, false);
     assert.equal(fakeHost._activeTab, 'flights');
     assert.equal(renderCount, 1);
 });

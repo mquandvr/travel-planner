@@ -20,6 +20,7 @@ export class BindCoreMethods {
         this.bindTimeline();
         this.bindAddPlaceDialog();
         this.bindPlacesMap();
+        this.bindNotebookBridge();
         this.bindExport();
     }
 
@@ -36,18 +37,11 @@ export class BindCoreMethods {
     }
 
     bindTopControls(this: ItineraryViewElement): void {
-        this.querySelector('#btn-toggle-trip-edit')?.addEventListener('click', () => {
-            this.querySelectorAll<HTMLDetailsElement>('.tp-more-menu[open]').forEach(d => { d.open = false; });
-            this._editingTripBar = !this._editingTripBar;
-            this.renderView('#btn-toggle-trip-edit');
-            this.invalidateVisibleMaps();
-        });
-
         this.querySelector('#btn-mobile-map-fab')?.addEventListener('click', () => {
             hapticTap(8);
-            this._mobileMapMode = !this._mobileMapMode;
+            this._isMobileMapMode = !this._isMobileMapMode;
             this.renderView('#btn-mobile-map-fab');
-            if (this._mobileMapMode) {
+            if (this._isMobileMapMode) {
                 requestAnimationFrame(() => {
                     this.syncHotelMapElement();
                     this.syncMapElement();
@@ -61,7 +55,7 @@ export class BindCoreMethods {
         inlineForm?.addEventListener('submit', e => {
             e.preventDefault();
             if (this.applyInlineTripEdit()) {
-                this._editingTripBar = false;
+                this._isEditingTripBar = false;
             }
         });
 
@@ -131,14 +125,14 @@ export class BindCoreMethods {
         this.querySelector('app-scraper-stage[cancel-event="tp:cancel-flight-search"]')?.addEventListener('tp:cancel-flight-search', () => {
             this._flightReloadCtrl?.abort();
             this._flightReloadCtrl = null;
-            this._flightsLoading = false;
+            this._isFlightsLoading = false;
             this.renderView('#btn-search-flights');
         });
 
         this.querySelector('app-scraper-stage[cancel-event="tp:cancel-hotel-search"]')?.addEventListener('tp:cancel-hotel-search', () => {
             this._hotelReloadCtrl?.abort();
             this._hotelReloadCtrl = null;
-            this._hotelsLoading = false;
+            this._isHotelsLoading = false;
             this.renderView('#btn-search-hotels');
         });
 
@@ -174,6 +168,9 @@ export class BindCoreMethods {
                 if (key && key !== this._activeTab) {
                     hapticTap(8);
                     this._activeTab = key;
+                    this._focusedPlaceId = null;
+                    this._tripMapView = null;
+                    this._isMobileMapMode = false;
                     this.renderView(`#tp-tab-${key}`);
                     this.invalidateVisibleMaps();
                     requestAnimationFrame(() => {

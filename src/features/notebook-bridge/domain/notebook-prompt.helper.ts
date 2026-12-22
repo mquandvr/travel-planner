@@ -1,0 +1,180 @@
+import type { NotebookPromptContext, NotebookScope } from './notebook-schema.types';
+
+const SCOPE_LABELS_VI: Record<NotebookScope, string> = {
+    all: 'Cả 4 phần: Chuyến bay, Khách sạn, Quán ăn/Đặc sản/Cà phê, Điểm vui chơi/Tham quan',
+    flights: 'Chỉ phần Chuyến bay (chiều đi & chiều về)',
+    hotels: 'Chỉ phần Khách sạn / Lưu trú',
+    foods: 'Chỉ phần Món ăn / Quán ăn / Đặc sản / Cà phê địa phương',
+    activities: 'Chỉ phần Điểm vui chơi / Tham quan / Bảo tàng / Văn hóa'
+};
+
+const SCOPE_LABELS_EN: Record<NotebookScope, string> = {
+    all: 'All 4 sections: Flights, Hotels, Dining/Specialty/Cafes, Attractions/Activities',
+    flights: 'Flights only (outbound & return)',
+    hotels: 'Hotels / Accommodations only',
+    foods: 'Food / Restaurants / Local Specialties / Cafes only',
+    activities: 'Attractions / Museums / Parks / Cultural Experiences only'
+};
+
+const SCOPE_TARGETS_VI: Record<NotebookScope, string> = {
+    all: '8–12 chuyến bay (đi & về), 8–12 khách sạn, 10–15 quán ăn/đặc sản/cà phê, 10–15 điểm vui chơi/tham quan',
+    flights: '6–10 chuyến bay chiều đi và 6–10 chuyến bay chiều về đa dạng hãng & khung giờ',
+    hotels: '8–12 khách sạn/resort/căn hộ đa dạng hạng sao (3★–5★) và khu vực',
+    foods: '10–15 quán ăn đặc sản, quán ăn bình dân, nhà hàng và cà phê/tráng miệng nổi bật',
+    activities: '10–15 điểm tham quan, khu vui chơi, bảo tàng, công viên và trải nghiệm văn hóa/check-in'
+};
+
+export function buildResearchPrompt(ctx: NotebookPromptContext): string {
+    const guests = Math.max(1, ctx.adults + ctx.children);
+    const scopeLabel = ctx.lang === 'en' ? SCOPE_LABELS_EN[ctx.scope] : SCOPE_LABELS_VI[ctx.scope];
+    const targetNote = SCOPE_TARGETS_VI[ctx.scope];
+
+    return [
+        `Vai trò: Chuyên gia nghiên cứu du lịch & kiểm chứng dữ liệu thực địa cho ứng dụng Du Hí.`,
+        `Hãy thu thập, đối chiếu chéo và xác thực thông tin chuyến đi sau:`,
+        `- Hành trình: ${ctx.origin} → ${ctx.destination}`,
+        `- Ngày đi / về: ${ctx.departDate} → ${ctx.returnDate} (${ctx.days} ngày)`,
+        `- Số khách: ${guests} (${ctx.adults} người lớn, ${ctx.children} trẻ em)`,
+        `- Phạm vi thu thập: ${scopeLabel}`,
+        `- Số lượng gợi ý: ${targetNote}`,
+        ``,
+        `YÊU CẦU KIỂM CHỨNG ĐA NGUỒN (BẮT BUỘC):`,
+        `1. Tổng hợp từ CẢ nguồn quốc tế (Google Maps, TripAdvisor, Booking, Lonely Planet, Wikipedia EN, Michelin Guide) LẪN nguồn bản địa/trong nước (review địa phương, blog/diễn đàn du lịch bản địa, báo du lịch, Wikipedia VI/bản địa).`,
+        `2. Đối chiếu chéo ít nhất 2 nguồn độc lập để loại bỏ địa điểm đã đóng cửa vĩnh viễn, đổi tên hoặc không tồn tại; ưu tiên còn hoạt động năm hiện tại.`,
+        `3. Ghi rõ nguồn xác thực (\`verifiedSource\`) gồm tên nguồn + đường dẫn tham khảo cho từng mục.`,
+        `4. Cung cấp thông tin thực tế: tên gốc bản địa, địa chỉ số nhà/tên đường đầy đủ, quận/khu vực, giờ mở cửa thật, món đặc trưng (\`signature\`), giá tham khảo quy đổi VND, ghi chú di chuyển.`,
+        ``,
+        `DANH SÁCH API CÔNG KHAI & QUY TẮC TRÍCH XUẤT URL / TỌA ĐỘ THẬT CỦA DU HÍ:`,
+        `Hãy trích xuất trước tọa độ thật (\`lat\`, \`lng\`), địa chỉ chuẩn và \`imageUrl\` trực tiếp theo đúng quy tắc các API sau:`,
+        `- OpenStreetMap Overpass API: https://overpass-api.de/api/interpreter hoặc https://overpass.private.coffee/api/interpreter`,
+        `  -> Trích xuất tên gốc bản địa (\`name\`), \`lat\`, \`lon\`, \`addr:*\`, \`opening_hours\`.`,
+        `- Nominatim Search API: https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&extratags=1&q=<tên+thành_phố>`,
+        `  -> Chuẩn hóa địa chỉ đường/quận/phường và tọa độ \`lat\` / \`lon\`.`,
+        `- Wikimedia Commons API: https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&prop=imageinfo&iiprop=url&iiurlwidth=640&gsrsearch=<tên_địa_điểm>`,
+        `  -> Lấy trực tiếp \`imageUrl\` dạng https://upload.wikimedia.org/... (không lấy trang HTML trung gian, không dùng ảnh watermark).`,
+        `- Wikipedia REST API: https://en.wikipedia.org/api/rest_v1/page/summary/<title>`,
+        `  -> Lấy \`thumbnail.source\` hoặc \`originalimage.source\` hợp lệ và tóm tắt xác thực.`,
+        ``,
+        `Định dạng trả lời bước 1: Lập bảng/danh sách rõ ràng kèm nguồn đối chiếu, tọa độ (\`lat\`, \`lng\`), giờ mở cửa, khoảng giá VND và link ảnh thực tế (nếu tìm được) để tôi nạp làm nguồn trong NotebookLM trước khi chạy Prompt 2.`
+    ].join('\n');
+}
+
+export function buildBilingualJsonPrompt(ctx: NotebookPromptContext): string {
+    const scopeLabel = ctx.lang === 'en' ? SCOPE_LABELS_EN[ctx.scope] : SCOPE_LABELS_VI[ctx.scope];
+    const sample = buildSampleJsonSchema(ctx.scope);
+
+    return [
+        `Dựa HOÀN TOÀN vào các nguồn tài liệu đã thu thập & đối chiếu trong NotebookLM này, hãy chuẩn hóa dữ liệu chuyến đi ${ctx.origin} → ${ctx.destination} (${ctx.departDate} → ${ctx.returnDate}, ${ctx.days} ngày, ${ctx.adults} người lớn, ${ctx.children} trẻ em).`,
+        `Phạm vi xuất: ${scopeLabel}.`,
+        ``,
+        `QUY TẮC BẮT BUỘC:`,
+        `1. Song ngữ ĐẦY ĐỦ Tiếng Việt (\`vi\`) và Tiếng Anh (\`en\`) cho mọi trường mô tả: \`name\`, \`area\`, \`address\`, \`description\`, \`signature\` / \`signatureItems\`, \`transportHint\`, \`amenities\`, \`stops\`, \`cabin\`, \`badge\`, \`reason\`.`,
+        `2. Giữ chính xác \`lat\` (số thực -90..90), \`lng\` (số thực -180..180), \`imageUrls\` (mảng chuỗi URL ảnh trực tiếp https://upload.wikimedia.org/... không trùng lặp) và \`imageUrl\` (ảnh đại diện đầu tiên; để mảng rỗng [] / "" nếu chưa xác minh được — tuyệt đối không bịa link).`,
+        `3. \`priceVnd\` / \`estimatedNightlyVnd\` / \`estimatedPriceVnd\` là số nguyên VND (0 nếu miễn phí).`,
+        `4. \`openingHours\` ghi dạng ngắn gọn dễ máy đọc, ví dụ: "07:00-22:00" hoặc "24/7".`,
+        `5. \`subCategory\` dùng đúng enum:`,
+        `   - Với \`foods\`: "specialty" | "restaurant" | "cafe"`,
+        `   - Với \`activities\`: "sightseeing" | "entertainment" | "culture"`,
+        `6. Mọi mục đều có \`verifiedSource\` ghi rõ nguồn đối chiếu đã xác thực.`,
+        `7. CHỈ XUẤT RA DUY NHẤT MỘT KHỐI JSON HỢP LỆ (không kèm lời chào, không kèm giải thích ngoài khối \`\`\`json ... \`\`\`).`,
+        ``,
+        `TYPE SCRIPT JSON SCHEMA MẪU CẦN KHỚP CHÍNH XÁC:`,
+        '```json',
+        sample,
+        '```'
+    ].join('\n');
+}
+
+export function buildSampleJsonSchema(scope: NotebookScope): string {
+    const flightSample = {
+        id: 'nb-fl-out-1',
+        leg: 'outbound',
+        airline: 'Vietnam Airlines',
+        flightNumber: 'VN 118',
+        route: 'SGN → DAD',
+        departureTime: '08:15',
+        arrivalTime: '09:45',
+        duration: '1h 30m',
+        stops: { vi: 'Bay thẳng', en: 'Nonstop' },
+        cabin: { vi: 'Phổ thông', en: 'Economy' },
+        estimatedPriceVnd: 1550000,
+        badge: { vi: 'Giờ đẹp', en: 'Best timing' },
+        reason: { vi: 'Bay thẳng sáng sớm, tiết kiệm thời gian.', en: 'Direct morning flight maximizing day 1.' },
+        verifiedSource: 'Vietnam Airlines & Google Flights'
+    };
+    const hotelSample = {
+        id: 'nb-ht-1',
+        name: { vi: 'Khách sạn Sala Đà Nẵng Beach', en: 'Sala Danang Beach Hotel' },
+        area: { vi: 'Mỹ Khê, Sơn Trà', en: 'My Khe Beach, Son Tra' },
+        address: { vi: '36-38 Lâm Hoành, Sơn Trà, Đà Nẵng', en: '36-38 Lam Hoanh St, Son Tra, Da Nang' },
+        description: { vi: 'Gần biển Mỹ Khê, hồ bơi vô cực tầng thượng.', en: 'Near My Khe Beach with rooftop infinity pool.' },
+        amenities: { vi: ['Hồ bơi', 'Bữa sáng', 'Vòi xịt'], en: ['Pool', 'Breakfast', 'Bidet sprayer'] },
+        stars: '4★',
+        rating: 9.0,
+        estimatedNightlyVnd: 1850000,
+        lat: 16.0602,
+        lng: 108.2454,
+        imageUrl: '',
+        imageUrls: [],
+        propertyType: 'hotel',
+        freeCancellation: true,
+        breakfastIncluded: true,
+        hasPool: true,
+        nearBeach: true,
+        hasBidet: true,
+        verifiedSource: 'Booking.com & OpenStreetMap Nominatim'
+    };
+    const foodSample = {
+        id: 'nb-food-1',
+        category: 'food',
+        subCategory: 'specialty',
+        name: { vi: 'Mì Quảng Bà Mua', en: 'Mi Quang Ba Mua' },
+        area: { vi: 'Hải Châu', en: 'Hai Chau' },
+        address: { vi: '19 Trần Bình Trọng, Hải Châu, Đà Nẵng', en: '19 Tran Binh Trong St, Hai Chau, Da Nang' },
+        description: { vi: 'Thương hiệu mì Quảng lâu đời đậm vị bản địa.', en: 'Long-standing local brand serving classic Mi Quang.' },
+        signature: { vi: 'Mì Quảng gà, Mì Quảng ếch', en: 'Chicken Mi Quang, Frog Mi Quang' },
+        signatureItems: { vi: ['Mì Quảng gà', 'Bánh tráng mè'], en: ['Chicken Mi Quang', 'Sesame rice cracker'] },
+        transportHint: { vi: 'Đi bộ hoặc Grab 5 phút từ trung tâm', en: 'Walk or 5-min Grab from city center' },
+        priceVnd: 65000,
+        openingHours: '06:30-21:30',
+        durationMin: 60,
+        recommendedPeriod: 'lunch',
+        lat: 16.0694,
+        lng: 108.2212,
+        imageUrl: '',
+        imageUrls: [],
+        verifiedSource: 'Google Maps & Michelin Guide'
+    };
+    const activitySample = {
+        id: 'nb-act-1',
+        category: 'play',
+        subCategory: 'culture',
+        name: { vi: 'Bảo tàng Điêu khắc Chăm', en: 'Museum of Cham Sculpture' },
+        area: { vi: 'Hải Châu', en: 'Hai Chau' },
+        address: { vi: '02 Đường 2 Tháng 9, Hải Châu, Đà Nẵng', en: '02 2 Thang 9 St, Hai Chau, Da Nang' },
+        description: { vi: 'Bộ sưu tập hiện vật Chăm Pa lớn nhất thế giới.', en: 'World largest collection of Cham sandstone artifacts.' },
+        signatureItems: { vi: ['Hiện vật Trà Kiệu', 'Kiến trúc Pháp cổ'], en: ['Tra Kieu relics', 'French colonial architecture'] },
+        transportHint: { vi: 'Ngay chân cầu Rồng, dễ đi bộ', en: 'Right by Dragon Bridge, walkable' },
+        priceVnd: 60000,
+        openingHours: '07:00-17:00',
+        durationMin: 90,
+        recommendedPeriod: 'morning',
+        lat: 16.0605,
+        lng: 108.2233,
+        imageUrl: '',
+        imageUrls: [],
+        verifiedSource: 'Wikipedia & OpenStreetMap Overpass'
+    };
+
+    if (scope === 'flights') return JSON.stringify({ flights: [flightSample] }, null, 2);
+    if (scope === 'hotels') return JSON.stringify({ hotels: [hotelSample] }, null, 2);
+    if (scope === 'foods') return JSON.stringify({ foods: [foodSample] }, null, 2);
+    if (scope === 'activities') return JSON.stringify({ activities: [activitySample] }, null, 2);
+    return JSON.stringify({
+        flights: [flightSample],
+        hotels: [hotelSample],
+        foods: [foodSample],
+        activities: [activitySample],
+        sources: [{ title: 'OpenStreetMap Nominatim', url: 'https://nominatim.openstreetmap.org/', source: 'OSM' }]
+    }, null, 2);
+}

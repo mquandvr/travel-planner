@@ -134,7 +134,49 @@
         touch-action: pan-y;
     }
 
-    /* Readable Flight Cards on Narrow Mobile */
+    /* Readable Flight Cards & 2-Col Compact Flight Filters on Narrow Mobile */
+    .tp-flight-search-bar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 8px;
+    }
+
+    .tp-flight-search-bar .tp-filter-labeled.is-chips { grid-column: 1 / -1; }
+
+    .tp-flight-search-bar .tp-filter-labeled.is-chips .tp-cat-filters {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        gap: 5px;
+    }
+
+    .tp-flight-search-bar .tp-filter-labeled.is-chips .tp-cat-filters::-webkit-scrollbar { display: none; }
+
+    .tp-flight-search-bar .tp-filter-labeled:not(.is-chips),
+    .tp-flight-search-bar .tp-filter-pop,
+    .tp-flight-search-bar .tp-cselect-wrap,
+    .tp-flight-search-bar .tp-gf-select,
+    .tp-flight-search-bar .tp-cselect-trigger { width: 100%; }
+
+    .tp-flight-search-bar .tp-gf-select,
+    .tp-flight-search-bar .tp-cselect-trigger,
+    .tp-flight-search-bar .tp-cat-btn {
+        font-size: 12px !important;
+        padding: 6px 10px;
+        min-height: 32px;
+        height: 32px;
+    }
+
+    .tp-flight-search-bar .tp-step-search-action {
+        grid-column: 1 / -1;
+        width: 100%;
+        margin-left: 0;
+        justify-content: space-between;
+        height: auto;
+        padding-top: 2px;
+    }
+
     .tp-gf-col-time span,
     .tp-gf-col-dur span {
         white-space: normal;
@@ -143,12 +185,12 @@
         overflow-wrap: anywhere;
     }
 
-    /* Single-Row Compact Day Chips on Mobile */
+    /* Single-Row Touch-Friendly Day Chips on Mobile (>= 40x40px) */
     .tp-day-chip {
-        min-width: 32px;
-        min-height: 32px;
-        height: 32px;
-        padding: 0 7px;
+        min-width: 40px;
+        min-height: 40px;
+        height: 40px;
+        padding: 0 8px;
         font-size: 0.78rem;
     }
 
@@ -237,6 +279,7 @@
         height: 100%;
     }
 
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-itinerary-sticky-header,
     body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-trip-sticky-bar,
     body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tabs-scroll-wrap,
     body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-day-pills,

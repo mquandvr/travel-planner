@@ -3,11 +3,13 @@ import {
     renderActionCluster,
     renderDaySelectorPills,
     renderFilterChipGroup,
-    renderSafeImage
+    renderSafeImage,
+    renderVerifiedBadge
 } from '../../../../common';
 import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
 import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
+import { renderNotebookTriggerButton } from '../../../notebook-bridge';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
@@ -17,7 +19,7 @@ export function dayColorFor(day: number): string {
     return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
 }
 
-export type PlaceFilter = 'all' | PlaceCategory;
+export type PlaceFilter = 'selected' | 'all' | PlaceCategory;
 export type PlaceHoursFilter = 'all' | 'open_now' | 'late_night';
 
 export interface MapPlannerTabOptions {
@@ -47,7 +49,7 @@ export function renderMapPlannerTab(
     const totalDays = Math.max(1, plan.request.days || routes.length || 1);
     const statusById = new Map(places.map(p => [p.id, checkOpeningStatus(p.openHours, destTz, undefined, lang)]));
     const countByCat = (cat: PlaceFilter) =>
-        cat === 'all' ? places.length : places.filter(p => p.category === cat).length;
+        cat === 'all' ? places.length : (cat === 'selected' ? places.filter(p => p.selected).length : places.filter(p => p.category === cat).length);
     const openNowCount = places.filter(p => {
         const st = statusById.get(p.id);
         return st && (st.code === 'open' || st.code === 'closing_soon' || st.code === 'open_24h');
@@ -56,16 +58,18 @@ export function renderMapPlannerTab(
 
     const categories = ([
         { key: 'all' as const, label: t('map.filterAll'), count: countByCat('all') },
+        { key: 'selected' as const, label: t('map.filterSelected'), count: countByCat('selected') },
         { key: 'hotel' as const, label: t('map.cat.hotel'), count: countByCat('hotel') },
         { key: 'food' as const, label: t('map.cat.food'), count: countByCat('food') },
         { key: 'play' as const, label: t('map.cat.play'), count: countByCat('play') },
         { key: 'airport' as const, label: t('map.cat.airport'), count: countByCat('airport') }
-    ]).filter(cat => cat.key === 'all' || cat.count > 0);
+    ]).filter(cat => cat.key === 'all' || cat.key === 'selected' || cat.count > 0);
 
     const q = searchQuery.trim();
     const bilingualCatalog = q ? getCachedBilingualCatalog() : null;
     const filteredPlaces = places.filter(p => {
-        if (activeCategory !== 'all' && p.category !== activeCategory) return false;
+        if (activeCategory === 'selected' && !p.selected) return false;
+        if (activeCategory !== 'all' && activeCategory !== 'selected' && p.category !== activeCategory) return false;
         if (hoursFilter === 'open_now') {
             const st = statusById.get(p.id);
             if (!st || (st.code !== 'open' && st.code !== 'closing_soon' && st.code !== 'open_24h')) return false;
@@ -103,8 +107,23 @@ export function renderMapPlannerTab(
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
     const selectedPlaces = places.filter(p => p.selected);
 
+    const chosenFlight = (plan.flights || []).find(f => f.selected) || null;
+    const chosenHotel = (plan.hotels || []).find(h => h.selected) || null;
+    const pickedFoodCount = places.filter(p => p.category === 'food' && p.selected).length;
+    const pickedPlayCount = places.filter(p => p.category === 'play' && p.selected).length;
+    const sortedFiltered = [...filteredPlaces].sort((a, b) => Number(b.selected) - Number(a.selected));
+
     return `
     <div class="tp-atlas-workspace">
+        <div class="tp-step5-summary" aria-label="${escapeHtml(t('res.tabMap'))}">
+            <div class="tp-step5-chips">
+                <button type="button" class="tp-step5-chip${chosenFlight ? ' is-ready' : ''}" data-next-tab="flights">✈ ${escapeHtml(chosenFlight ? `${chosenFlight.airline} ${chosenFlight.departureTime}` : t('step5.flightMissing'))}</button>
+                <button type="button" class="tp-step5-chip${chosenHotel ? ' is-ready' : ''}" data-next-tab="hotels">🏨 ${escapeHtml(chosenHotel ? chosenHotel.name : t('step5.hotelMissing'))}</button>
+                <button type="button" class="tp-step5-chip${pickedFoodCount > 0 ? ' is-ready' : ''}" data-next-tab="food">🍜 ${pickedFoodCount} ${escapeHtml(t('step5.foodsUnit'))}</button>
+                <button type="button" class="tp-step5-chip${pickedPlayCount > 0 ? ' is-ready' : ''}" data-next-tab="play">📍 ${pickedPlayCount} ${escapeHtml(t('step5.activitiesUnit'))}</button>
+            </div>
+            ${renderNotebookTriggerButton('all')}
+        </div>
         <header class="tp-atlas-bar">
             <div class="tp-day-pills" role="group" aria-label="${escapeHtml(t('map.dayFilterAria'))}">
                 <button type="button" class="tp-pill${activeDay === 0 ? ' is-active' : ''}" data-map-day="0">${escapeHtml(t('res.allDays'))}</button>
@@ -177,7 +196,7 @@ export function renderMapPlannerTab(
                         <li class="tp-place-empty">
                             <p class="tp-muted">${escapeHtml(t('map.emptyManual'))}</p>
                         </li>
-                    ` : filteredPlaces.map(place => {
+                    ` : sortedFiltered.map(place => {
                         const assignedDays = getPlaceDays(place, totalDays);
                         const isSelectedAny = assignedDays.length > 0;
                         const isFocused = focusedPlaceId === place.id;
@@ -209,6 +228,7 @@ export function renderMapPlannerTab(
                                         <span class="tp-place-row-info">
                                             <span class="tp-place-row-top">
                                                 <strong class="tp-place-name">${escapeHtml(place.name)}</strong>
+                                                ${renderVerifiedBadge(place.verifiedSource, t('nb.verifiedBadge'))}
                                             </span>
                                             <span class="tp-place-row-sub">
                                                 <span class="tp-cat-pill is-${place.category}">${escapeHtml(t(`map.cat.${place.category}`))}</span>

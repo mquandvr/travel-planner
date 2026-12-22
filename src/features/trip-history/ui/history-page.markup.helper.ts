@@ -1,7 +1,7 @@
 import { currentLang, escapeHtml, t } from '../../../core';
 import { getCloudSyncStatus, isCloudDbConfigured, loadCloudDbConfig } from '../../../services/cloud-db.service';
 
-export function renderCloudCard(cloudOpen: boolean): string {
+export function renderCloudCard(isCloudOpen: boolean): string {
     const cfg = loadCloudDbConfig();
     const isReady = isCloudDbConfigured(cfg);
     const runtimeStatus = getCloudSyncStatus();
@@ -14,7 +14,7 @@ export function renderCloudCard(cloudOpen: boolean): string {
         ? ' is-ready'
         : (isReady && runtimeStatus === 'error' ? ' is-error' : '');
     return `
-    <details class="tp-cloud-card"${cloudOpen ? ' open' : ''}>
+    <details class="tp-cloud-card"${isCloudOpen ? ' open' : ''}>
         <summary class="tp-cloud-summary">
             <strong>${escapeHtml(t('cloud.title'))}</strong>
             <span class="tp-cloud-status${statusCls}">${escapeHtml(t(statusKey))}</span>

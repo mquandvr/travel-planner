@@ -14,10 +14,6 @@ import type { TabKey } from '../itinerary-view.element';
 
 export class BindFlightsMethods {
     bindFlightFilters(this: ItineraryViewElement): void {
-        this.querySelector('#btn-reload-flights')?.addEventListener('click', () => {
-            void this.reloadFlights();
-        });
-
         this.querySelectorAll<HTMLButtonElement>('[data-flight-sort]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const sort = btn.dataset.flightSort as FlightSortMode;

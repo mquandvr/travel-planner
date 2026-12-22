@@ -11,11 +11,11 @@ function closeAllSelectMenus(except?: HTMLElement): void {
     });
 }
 
-let _globalBound = false;
+let _isGlobalBound = false;
 
 function bindGlobalClose(): void {
-    if (_globalBound || typeof document === 'undefined') return;
-    _globalBound = true;
+    if (_isGlobalBound || typeof document === 'undefined') return;
+    _isGlobalBound = true;
     document.addEventListener('click', e => {
         const targetElement = e.target as HTMLElement | null;
         if (!targetElement?.closest('.tp-cselect-wrap')) {
@@ -45,11 +45,11 @@ function syncTriggerLabel(selectEl: HTMLSelectElement, wrap: HTMLElement): void 
     });
 }
 
-let _enhancing = false;
+let _isEnhancing = false;
 
 export function enhanceCustomSelects(root: ParentNode = document): void {
-    if (typeof document === 'undefined' || _enhancing) return;
-    _enhancing = true;
+    if (typeof document === 'undefined' || _isEnhancing) return;
+    _isEnhancing = true;
     try {
         bindGlobalClose();
 
@@ -123,8 +123,8 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
         wrapDiv.append(triggerButton, menuDiv);
         syncTriggerLabel(selectEl, wrapDiv);
 
-        const toggleMenu = (open?: boolean) => {
-            const isNextActive = typeof open === 'boolean' ? open : menuDiv.hidden;
+        const toggleMenu = (shouldOpen?: boolean) => {
+            const isNextActive = typeof shouldOpen === 'boolean' ? shouldOpen : menuDiv.hidden;
             if (isNextActive) closeAllSelectMenus(wrapDiv);
             wrapDiv.classList.toggle('is-open', isNextActive);
             triggerButton.setAttribute('aria-expanded', isNextActive ? 'true' : 'false');
@@ -174,6 +174,6 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
         selectEl.addEventListener('change', () => syncTriggerLabel(selectEl, wrapDiv));
     });
     } finally {
-        _enhancing = false;
+        _isEnhancing = false;
     }
 }

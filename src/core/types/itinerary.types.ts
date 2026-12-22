@@ -1,4 +1,18 @@
+import type { BilingualMap } from './bilingual.models';
+
 export type PlaceCategory = 'airport' | 'hotel' | 'food' | 'play';
+export type FoodSubCategory = 'specialty' | 'restaurant' | 'cafe';
+export type PlaySubCategory = 'sightseeing' | 'entertainment' | 'culture';
+export type PlaceSubCategory = FoodSubCategory | PlaySubCategory;
+
+export interface PlaceBilingualFields {
+    name?: BilingualMap<string>;
+    area?: BilingualMap<string>;
+    address?: BilingualMap<string>;
+    highlight?: BilingualMap<string>;
+    signatureItems?: BilingualMap<string[]>;
+    transportHint?: BilingualMap<string>;
+}
 
 export interface TripPlace {
     id: string;
@@ -25,6 +39,9 @@ export interface TripPlace {
     rating?: number;
     reviewCount?: number;
     reviews?: Array<{ author: string; text: string }>;
+    subCategory?: PlaceSubCategory;
+    verifiedSource?: string;
+    bilingual?: PlaceBilingualFields;
 }
 
 export interface RouteLeg {

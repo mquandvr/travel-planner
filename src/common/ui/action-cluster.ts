@@ -86,6 +86,12 @@ export function renderMapLinkCluster(opts: MapLinkClusterOptions): string {
     return `<div class="tp-dir-group tp-action-cluster${popupCls}"><details class="tp-dir-more tp-map-open-menu"><summary class="btn btn-sm tp-btn-map-open" role="button" aria-label="${safeOpenLabel}" title="${safeOpenLabel}">${MAP_PIN_SVG}<span class="tp-map-open-label">${safeOpenLabel}</span><span class="tp-map-open-caret" aria-hidden="true">▾</span></summary><div class="tp-dir-popover" role="menu">${mapMenuItems}</div></details>${copyHtml}</div>`;
 }
 
+export function renderVerifiedBadge(verifiedSource?: string, label = 'Verified'): string {
+    const source = String(verifiedSource || '').trim();
+    if (!source) return '';
+    return `<span class="tp-verified-badge" title="${escapeHtml(source)}">✓ ${escapeHtml(label)}</span>`;
+}
+
 export function bindMapLinkClusters(
     root: ParentNode,
     onCopyAddress: (buttonElement: HTMLButtonElement) => void,

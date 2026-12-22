@@ -3,7 +3,6 @@ import { registerLoadingStage } from './app-loading-stage';
 
 export type ScrapeChannelState = 'pending' | 'running' | 'done' | 'error';
 
-/* eslint-disable @typescript-eslint/naming-convention */
 export interface ScrapeStageReport {
     flights?: { ok: boolean; count: number; ms: number; error?: string };
     hotels?: { ok: boolean; count: number; imageCount: number; ms: number; error?: string };
@@ -11,7 +10,6 @@ export interface ScrapeStageReport {
     attractions?: { ok: boolean; count: number; ms: number; error?: string };
     images?: { ok: boolean; count: number; ms: number };
 }
-/* eslint-enable @typescript-eslint/naming-convention */
 
 export type ScrapeChannelKey = 'flights' | 'hotels' | 'food' | 'attractions' | 'images';
 

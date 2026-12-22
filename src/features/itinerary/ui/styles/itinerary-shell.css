@@ -17,23 +17,32 @@ tp-itinerary-view {
 .tp-transport-modes {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 8px;
+}
+
+.tp-transport-modes::-webkit-scrollbar {
+    display: none;
 }
 
 .tp-transport-mode-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 14px;
+    gap: 5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 32px;
+    height: 32px;
+    padding: 4px 11px;
     border-radius: var(--radius-full);
     border: 1px solid var(--surface-300);
     background: var(--card-bg);
     color: var(--surface-700);
     font-family: var(--font-sans);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -57,16 +66,14 @@ tp-itinerary-view {
 
 .tp-coming-badge {
     font-size: 0.68rem;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: var(--radius-full);
-    background: var(--surface-100);
-    color: var(--surface-600);
+    font-weight: 600;
+    color: var(--surface-500);
+    line-height: 1;
+    white-space: nowrap;
 }
 
 html body[data-color-scheme="dark"] .tp-coming-badge {
-    background: rgb(255 255 255 / 12%);
-    color: #e2e8f0;
+    color: #cbd5e1;
 }
 
 .tp-step-note-banner {
@@ -230,6 +237,16 @@ html body[data-color-scheme="dark"] .tp-step-note-banner {
 }
 
 @media (width <= 640px) {
+    .tp-transport-modes {
+        gap: 5px;
+    }
+
+    .tp-transport-mode-btn {
+        padding: 4px 8px;
+        font-size: 0.75rem;
+        gap: 4px;
+    }
+
     .tp-step-search-action {
         width: 100%;
         margin-left: 0;

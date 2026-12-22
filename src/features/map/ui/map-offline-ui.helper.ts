@@ -74,8 +74,8 @@ function renderDownloadProgressPill(state: OfflineMapUiState): string {
 
 export function renderOfflineMapToolbar(
     state: OfflineMapUiState,
-    offlineMode: boolean,
-    browserOnline: boolean,
+    isOfflineMode: boolean,
+    isBrowserCurrentlyOnline: boolean,
     estimatedTiles = 0
 ): string {
     if (state.isDownloading) {
@@ -86,7 +86,7 @@ export function renderOfflineMapToolbar(
         const { minZoom, maxZoom, totalBytes } = state.cachedRange;
         const zoomSpan = minZoom === maxZoom ? `z${minZoom}` : `z${minZoom}–${maxZoom}`;
         const sizeText = formatTileCacheBytes(totalBytes);
-        const badgeText = offlineMode
+        const badgeText = isOfflineMode
             ? `${t('map.offlineActiveBadge')} · ${zoomSpan} (${sizeText})`
             : `${t('map.offlineSavedLabel')} · ${zoomSpan} (${sizeText})`;
         return `
@@ -95,7 +95,7 @@ export function renderOfflineMapToolbar(
                     <span class="tp-map-offline-dot" aria-hidden="true"></span>
                     <span>${escapeHtml(badgeText)}</span>
                 </span>
-                ${browserOnline ? `
+                ${isBrowserCurrentlyOnline ? `
                     <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineUpdateTip'))}">
                         ${DOWNLOAD_ICON_SVG}
                         <span>${escapeHtml(t('map.offlineRefreshBtn'))}</span>
@@ -106,7 +106,7 @@ export function renderOfflineMapToolbar(
             </div>`;
     }
 
-    if (offlineMode || !browserOnline) return '';
+    if (isOfflineMode || !isBrowserCurrentlyOnline) return '';
     const estSuffix = estimatedTiles > 0 ? ` (~${estimatedTiles} ${t('map.offlineTilesUnit')})` : '';
     return `
         <div class="tp-map-offline-bar">
@@ -117,19 +117,19 @@ export function renderOfflineMapToolbar(
         </div>`;
 }
 
-export function renderOfflineReminderBar(state: OfflineMapUiState, browserOnline: boolean): string {
+export function renderOfflineReminderBar(state: OfflineMapUiState, isBrowserCurrentlyOnline: boolean): string {
     return `
         <div class="tp-map-offline-reminder" role="status" aria-live="polite">
             <span>${escapeHtml(t('map.offlineEmptyTitle'))}</span>
             ${state.isDownloading
                 ? renderDownloadProgressPill(state)
-                : browserOnline
+                : isBrowserCurrentlyOnline
                     ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
                     : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
         </div>`;
 }
 
-export function renderOfflineEmptyState(state: OfflineMapUiState, browserOnline: boolean): string {
+export function renderOfflineEmptyState(state: OfflineMapUiState, isBrowserCurrentlyOnline: boolean): string {
     return `
         <div class="tp-map-offline-empty" role="status" aria-live="polite">
             <span class="tp-map-offline-empty-icon">${MAP_OFFLINE_ICON_SVG}</span>
@@ -137,7 +137,7 @@ export function renderOfflineEmptyState(state: OfflineMapUiState, browserOnline:
             <p>${escapeHtml(t('map.offlineEmptySub'))}</p>
             ${state.isDownloading
                 ? renderDownloadProgressPill(state)
-                : browserOnline
+                : isBrowserCurrentlyOnline
                     ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
                     : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
         </div>`;
@@ -148,7 +148,7 @@ export function buildTileLayerMarkup(
     zoom: number,
     width: number,
     height: number,
-    offlineMode: boolean,
+    isOfflineMode: boolean,
     tileSize = 256
 ): string {
     const z = Math.round(zoom);
@@ -174,7 +174,7 @@ export function buildTileLayerMarkup(
             const liveUrl = shouldUseLocalProxy
                 ? `/api/map-tile/${z}/${wx}/${ty}.png?v=gm`
                 : `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`;
-            const srcAttr = offlineMode ? '' : ` data-tile-src="${liveUrl}"`;
+            const srcAttr = isOfflineMode ? '' : ` data-tile-src="${liveUrl}"`;
             tiles.push(`<img class="tp-map-tile" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
         }
     }
@@ -183,7 +183,7 @@ export function buildTileLayerMarkup(
 
 export async function hydrateMapTileImages(
     root: ParentNode,
-    offlineMode: boolean,
+    isOfflineMode: boolean,
     isCurrent: () => boolean
 ): Promise<void> {
     const imgs = Array.from(root.querySelectorAll<HTMLImageElement>('.tp-map-tile[data-tile-z]'));
@@ -220,7 +220,7 @@ export async function hydrateMapTileImages(
         }
 
         const liveUrl = img.dataset.tileSrc;
-        if (offlineMode || !isBrowserOnline() || !liveUrl) {
+        if (isOfflineMode || !isBrowserOnline() || !liveUrl) {
             if (!(await applyOverzoom(img, z, x, y))) img.hidden = true;
             return;
         }
@@ -231,7 +231,7 @@ export async function hydrateMapTileImages(
         }, { once: true });
         img.addEventListener('error', () => {
             if (!isCurrent() || img.dataset.tileOverzoom === '1') { img.hidden = true; return; }
-            void applyOverzoom(img, z, x, y).then(ok => { if (!ok && isCurrent()) img.hidden = true; });
+            void applyOverzoom(img, z, x, y).then(isOk => { if (!isOk && isCurrent()) img.hidden = true; });
         }, { once: true });
         img.src = liveUrl;
     }));

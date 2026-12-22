@@ -34,6 +34,8 @@ export class PlanStateMethods {
         this._flightReloadCtrl = null;
         this._hotelReloadCtrl?.abort();
         this._hotelReloadCtrl = null;
+        this._notebookHydrateCtrl?.abort();
+        this._notebookHydrateCtrl = null;
     }
 
     hasPlan(this: ItineraryViewElement): boolean { return Boolean(this._plan); }
@@ -42,13 +44,16 @@ export class PlanStateMethods {
 
     resetTransientUiState(this: ItineraryViewElement): void {
         this._activeDay = 0; this._mapDay = 0;
-        this._activeCategory = 'all'; this._placeHoursFilter = 'all'; this._placeSearch = '';
+        this._activeCategory = 'all'; this._foodSubFilter = 'all'; this._playSubFilter = 'all';
+        this._placeHoursFilter = 'all'; this._placeSearch = '';
+        this._isNotebookOpen = false; this._isNotebookHydrating = false; this._notebookJsonText = '';
+        this._notebookValidation = null; this._notebookProgress = null; this._isNotebookSampleVisible = false;
         this._activeFlightLeg = 'outbound'; this._expandedFlightId = null;
-        this._flightPage = 1; this._flightsLoading = false;
-        this._hotelPage = 1; this._hotelsLoading = false; this._weatherLoading = false;
+        this._flightPage = 1; this._isFlightsLoading = false;
+        this._hotelPage = 1; this._isHotelsLoading = false; this._isWeatherLoading = false;
         this._focusedPlaceId = null; this._tlFocusedPlaceId = null; this._focusedHotelId = null;
         this._activePhotoByHotel = {}; this._galleryHotelId = null; this._galleryIdx = 0;
-        this._addPlaceOpen = false; this._editingPlaceId = null; this._editingTripBar = false;
+        this._isAddPlaceOpen = false; this._editingPlaceId = null; this._isEditingTripBar = false;
         this._tlMobilePane = 'schedule';
     }
 
@@ -66,7 +71,7 @@ export class PlanStateMethods {
         this._hotelCache.resetForDestination('', []);
         this._hotelMapView = null;
         this._hotelDestKey = '';
-        this._mobileMapMode = false;
+        this._isMobileMapMode = false;
         this._activeTab = 'flights';
         this.renderView(undefined, true);
     }
@@ -78,8 +83,8 @@ export class PlanStateMethods {
             if (this._activeTab !== 'days' && this._activeTab !== 'budget' && this._activeTab !== 'sources') {
                 this._activeTab = 'days';
             }
-            this._editingTripBar = false;
-            this._mobileMapMode = false;
+            this._isEditingTripBar = false;
+            this._isMobileMapMode = false;
         } else if (this._activeTab === 'days') {
             this._activeTab = 'flights';
         }
@@ -91,7 +96,7 @@ export class PlanStateMethods {
     openTripEditor(this: ItineraryViewElement): void {
         this._viewMode = 'workspace';
         if (this._activeTab === 'days') this._activeTab = 'flights';
-        this._editingTripBar = true;
+        this._isEditingTripBar = true;
         if (this._plan) {
             this.renderView('#tp-inline-origin');
         }
@@ -177,7 +182,7 @@ export class PlanStateMethods {
         if (!plan.weather) {
             void this.refreshWeather(false);
         }
-        void enrichMissingPlanImages(this, this._activeCategory);
+        void enrichMissingPlanImages(this, this._activeCategory === 'selected' ? 'all' : this._activeCategory);
     }
 
     resolveDestinationCoords(this: ItineraryViewElement): { key: string; lat: number; lng: number } {

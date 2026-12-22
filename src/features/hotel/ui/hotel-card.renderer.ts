@@ -1,4 +1,4 @@
-import { formatVnd } from '../../../common';
+import { formatVnd, renderVerifiedBadge } from '../../../common';
 import { escapeHtml, sanitizeAddressText, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { buildCopyAddressText, buildGoogleMapsUrl, renderCopyAddressButton, renderDirectionsGroup } from '../../map';
@@ -183,6 +183,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                 <h3 class="tp-hotel-name-h">
                     ${escapeHtml(h.name)}
                     ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
+                    ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}
                 </h3>
                 ${h.rating && h.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span>` : ''}
             </div>
@@ -229,7 +230,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
         <div class="tp-hotel-body">
             <div class="tp-hotel-title-row">
                 <div>
-                    <h3 class="tp-hotel-name-h">${escapeHtml(h.name)}${h.stars ? ` <span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}</h3>
+                    <h3 class="tp-hotel-name-h">${escapeHtml(h.name)}${h.stars ? ` <span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''} ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}</h3>
                     ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddressButton(buildCopyAddressText(h.name, fullAddr))}</div>` : ''}
                     ${dist ? `<p class="tp-hotel-dist">${escapeHtml(dist)}</p>` : ''}
                 </div>

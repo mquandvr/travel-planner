@@ -144,10 +144,10 @@ export function bindCityComboboxes(root: HTMLElement): void {
             });
         };
 
-        const openDropdown = (showAll: boolean) => {
+        const openDropdown = (shouldShowAll: boolean) => {
             closeAll(box);
             activeIdx = 0;
-            renderList(showAll ? '' : inputInput.value);
+            renderList(shouldShowAll ? '' : inputInput.value);
             listElement.hidden = false;
             inputInput.setAttribute('aria-expanded', 'true');
             box.classList.add('is-open');

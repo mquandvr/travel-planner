@@ -7,7 +7,7 @@ function normalizeName(name: string): string {
 export function syncHotelSelectionFromPlaces(
     hotels: HotelOption[],
     toggledPlace: TripPlace,
-    nextSelected: boolean
+    isNextSelected: boolean
 ): HotelOption[] {
     if (toggledPlace.category !== 'hotel') return hotels;
 
@@ -24,13 +24,13 @@ export function syncHotelSelectionFromPlaces(
             || (targetNorm.length > 0 && normalizeName(h.name) === targetNorm);
         if (!isMatch) return h;
         isMatched = true;
-        if (Boolean(h.selected) === nextSelected) return h;
+        if (Boolean(h.selected) === isNextSelected) return h;
         hasChanged = true;
-        return { ...h, selected: nextSelected };
+        return { ...h, selected: isNextSelected };
     });
 
     if (isMatched) return hasChanged ? updated : hotels;
-    if (!nextSelected) return hotels;
+    if (!isNextSelected) return hotels;
 
     const nightlyVnd = Number.isFinite(toggledPlace.priceVnd) ? Math.max(0, Math.round(toggledPlace.priceVnd)) : 0;
     const added: HotelOption = {

@@ -20,10 +20,10 @@ export abstract class TripMapBase extends CoreElement {
     protected _destLng: number | null = null;
     protected _width = 680;
     protected _height = 560;
-    protected _dragging = false;
+    protected _isDragging = false;
     protected _dragStartX = 0;
     protected _dragStartY = 0;
-    protected _dragMoved = false;
+    protected _hasDragMoved = false;
     protected _mapStyle: 'minimal' | 'streets' = 'streets';
     protected _popupPhotoIdx = 0;
     protected _hoveredPlaceId: string | null = null;
@@ -103,19 +103,19 @@ export abstract class TripMapBase extends CoreElement {
         return pts;
     }
 
-    protected getZoomLimits(offlineMode: boolean): { min: number; max: number } {
-        return offlineMode && this._offlineState.cachedRange
+    protected getZoomLimits(isOfflineMode: boolean): { min: number; max: number } {
+        return isOfflineMode && this._offlineState.cachedRange
             ? { min: this._offlineState.cachedRange.minZoom, max: MAX_OFFLINE_OVERZOOM }
             : { min: 9, max: MAX_OFFLINE_OVERZOOM };
     }
 
-    protected refreshCachedAreaStatus(forceRender = false): void {
-        void inspectAreaCacheState(this.getPrecachePoints(), this._offlineState).then(changed => {
+    protected refreshCachedAreaStatus(shouldForceRender = false): void {
+        void inspectAreaCacheState(this.getPrecachePoints(), this._offlineState).then(hasChanged => {
             if (isLowBandwidthOrOffline() && this._offlineState.cachedRange) {
                 const minZ = this._offlineState.cachedRange.minZoom;
                 this._zoom = Math.max(minZ, Math.min(MAX_OFFLINE_OVERZOOM, Math.round(this._zoom)));
             }
-            if (changed || forceRender) this.renderView();
+            if (hasChanged || shouldForceRender) this.renderView();
         });
     }
 

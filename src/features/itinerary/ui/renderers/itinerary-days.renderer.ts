@@ -135,8 +135,8 @@ export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOption
         )}
         <div class="tp-step-footer-cta">
             <span class="tp-muted tp-stay-picked">${escapeHtml(pickedText)}</span>
-            <button type="button" class="btn btn-accent btn-sm" data-next-tab="map">
-                ${escapeHtml(t('stay.btnNextMap'))}
+            <button type="button" class="btn btn-accent btn-sm" data-next-tab="food">
+                ${escapeHtml(t('stay.btnNextFood'))}
             </button>
         </div>
     </div>`;

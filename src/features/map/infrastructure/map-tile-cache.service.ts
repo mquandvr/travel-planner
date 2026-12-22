@@ -52,7 +52,7 @@ const keySizeMap = new Map<string, number>();
 const regionMetaMap = new Map<string, OfflineMapRegionMeta>();
 const blobUrlMap = new Map<string, string>();
 const inFlightMap = new Map<string, Promise<number>>();
-let indexHydrated = false;
+let isIndexHydrated = false;
 let indexHydratePromise: Promise<void> | null = null;
 
 export function isLocalTileProxy(): boolean {
@@ -67,10 +67,10 @@ export function buildTileFetchUrl(z: number, x: number, y: number): string {
 }
 
 async function ensureIndexHydrated(): Promise<void> {
-    if (indexHydrated) return;
+    if (isIndexHydrated) return;
     if (indexHydratePromise) return indexHydratePromise;
     indexHydratePromise = loadTileIndexFromIndexedDb(keySizeMap)
-        .then(() => { indexHydrated = true; })
+        .then(() => { isIndexHydrated = true; })
         .finally(() => { indexHydratePromise = null; });
     return indexHydratePromise;
 }
@@ -287,6 +287,6 @@ export async function clearMapTileCache(): Promise<void> {
     regionMetaMap.clear();
     inFlightMap.clear();
     clearOverzoomTileCache();
-    indexHydrated = false;
+    isIndexHydrated = false;
     await clearTileStores();
 }

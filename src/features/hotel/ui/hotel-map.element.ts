@@ -1,4 +1,4 @@
-import { bindMapPanGesture, bindSafeImages, formatVnd } from '../../../common';
+import { bindMapPanGesture, bindSafeImages, formatVnd, renderVerifiedBadge } from '../../../common';
 import { defineElement, escapeHtml, sanitizeAddressText, t } from '../../../core';
 import {
     bindDirectionsClusters, buildCopyAddressText, buildTileLayerMarkup, clearAreaPrecache, closeOpenDirectionMenus,
@@ -12,8 +12,8 @@ export type { HotelMapViewportState, MapDestinationContext } from './hotel-map.b
 
 export class HotelMapElement extends HotelMapBase {
     protected renderView(): void {
-        this._dragging = false;
-        this._dragMoved = false;
+        this._isDragging = false;
+        this._hasDragMoved = false;
         const seq = ++this._renderSeq;
         this.innerHTML = this.buildMarkup();
         this.bindEvents();
@@ -73,6 +73,7 @@ export class HotelMapElement extends HotelMapBase {
                 <div class="tp-map-popup-body">
                     <div class="tp-map-popup-head">
                         <span class="tp-cat-pill is-hotel">${escapeHtml(t('map.cat.hotel'))}</span>
+                        ${renderVerifiedBadge(focusedHotel.verifiedSource, t('nb.verifiedBadge'))}
                         <span class="tp-hotel-stars">${escapeHtml(focusedHotel.stars || '★')}</span>
                         ${focusedHotel.rating && focusedHotel.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(focusedHotel.rating)}</span>` : ''}
                         <button type="button" class="tp-map-popup-close" id="btn-hmap-close-popup" aria-label="${escapeHtml(t('btn.close'))}">×</button>
@@ -94,9 +95,9 @@ export class HotelMapElement extends HotelMapBase {
             <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, isOfflineMode, TILE_SIZE)}</div>
             <div class="tp-map-pins">${pinsHtml}</div>
             ${renderOfflineMapToolbar(this._offlineState, isOfflineMode, hasBrowserOnline, estTiles)}
-            ${!isOfflineMode && (this._areaDirty || this._searchingArea) ? `
-                <button type="button" class="tp-hmap-search-area-btn" id="btn-hmap-search-area"${this._searchingArea ? ' disabled' : ''}>
-                    ${escapeHtml(t(this._searchingArea ? 'hotel.searchingArea' : 'hotel.searchThisArea'))}
+            ${!isOfflineMode && (this._isAreaDirty || this._isSearchingArea) ? `
+                <button type="button" class="tp-hmap-search-area-btn" id="btn-hmap-search-area"${this._isSearchingArea ? ' disabled' : ''}>
+                    ${escapeHtml(t(this._isSearchingArea ? 'hotel.searchingArea' : 'hotel.searchThisArea'))}
                 </button>` : ''}
             <div class="tp-map-controls">
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-in" aria-label="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
@@ -131,33 +132,33 @@ export class HotelMapElement extends HotelMapBase {
         this.querySelector('#btn-hmap-in')?.addEventListener('click', () => {
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.min(limits.max, this._zoom + 1);
-            this._areaDirty = true;
+            this._isAreaDirty = true;
             this.renderView();
             this.dispatchEvent(new CustomEvent('tp:hotel-map-moveend', {
                 bubbles: true,
-                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
+                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._isAreaDirty }
             }));
         });
         this.querySelector('#btn-hmap-out')?.addEventListener('click', () => {
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.max(limits.min, this._zoom - 1);
-            this._areaDirty = true;
+            this._isAreaDirty = true;
             this.renderView();
             this.dispatchEvent(new CustomEvent('tp:hotel-map-moveend', {
                 bubbles: true,
-                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
+                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._isAreaDirty }
             }));
         });
         this.querySelector('#btn-hmap-fit')?.addEventListener('click', () => {
             this.computeFitBounds();
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.max(limits.min, Math.min(limits.max, this._zoom));
-            this._areaDirty = false;
+            this._isAreaDirty = false;
             this.renderView();
         });
         this.querySelector('#btn-hmap-search-area')?.addEventListener('click', e => {
             e.stopPropagation();
-            if (this._searchingArea) return;
+            if (this._isSearchingArea) return;
             this.dispatchEvent(new CustomEvent('tp:hotel-map-search-bounds', {
                 bubbles: true,
                 detail: this.getBounds()
@@ -165,11 +166,11 @@ export class HotelMapElement extends HotelMapBase {
         });
         this.querySelectorAll<HTMLButtonElement>('[data-hmap-pin]').forEach(btn => {
             btn.addEventListener('pointerdown', () => {
-                this._dragMoved = false;
+                this._hasDragMoved = false;
             });
             btn.addEventListener('click', e => {
                 e.stopPropagation();
-                if (this._dragMoved) return;
+                if (this._hasDragMoved) return;
                 const id = btn.dataset.hmapPin;
                 if (!id) return;
                 const nextId = this._focusedId === id ? null : id;
@@ -201,8 +202,8 @@ export class HotelMapElement extends HotelMapBase {
             thresholdPx: 4,
             shouldUseManhattanThreshold: true,
             onStateChange: (isDragging, hasMoved) => {
-                this._dragging = isDragging;
-                this._dragMoved = hasMoved;
+                this._isDragging = isDragging;
+                this._hasDragMoved = hasMoved;
             },
             onPanCommit: (dragDx, dragDy) => {
                 const z = Math.round(this._zoom);
@@ -213,11 +214,11 @@ export class HotelMapElement extends HotelMapBase {
                 this._centerLng = (nextX / scale) * 360 - 180;
                 const n = Math.PI - (2 * Math.PI * nextY) / scale;
                 this._centerLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-                this._areaDirty = true;
+                this._isAreaDirty = true;
                 this.renderView();
                 this.dispatchEvent(new CustomEvent('tp:hotel-map-moveend', {
                     bubbles: true,
-                    detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
+                    detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._isAreaDirty }
                 }));
             },
             onTapWithoutMove: e => {

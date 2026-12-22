@@ -83,6 +83,23 @@ test('formatLocalClockNote formats local clock with GMT and VN difference', () =
     assert.match(tkNote, /2h ahead of VN/);
 });
 
+test('formatCompactLocalClock omits GMT+7 for VN and keeps GMT+X for other zones', () => {
+    const fixedUtc = new Date('2026-12-20T06:15:00Z'); // 13:15 VN, 14:15 Shanghai, 15:15 Tokyo
+    assert.equal(tzHelper.formatCompactLocalClock('Phú Quốc', 'vi', fixedUtc), '🕒 13:15');
+    assert.equal(tzHelper.formatCompactLocalClock('Đà Nẵng', 'en', fixedUtc), '🕒 13:15');
+    assert.equal(tzHelper.formatCompactLocalClock('Thượng Hải', 'vi', fixedUtc), '🕒 14:15 (GMT+8)');
+    assert.equal(tzHelper.formatCompactLocalClock('Tokyo', 'en', fixedUtc), '🕒 15:15 (GMT+9)');
+});
+
+test('formatMapLocalClock formats compact single-line city clock with VN offset only when different', () => {
+    const fixedUtc = new Date('2026-12-20T06:15:00Z'); // 13:15 VN, 14:15 Shanghai, 06:15 London
+    assert.equal(tzHelper.formatMapLocalClock('Phú Quốc', 'vi', fixedUtc), '🕒 Phú Quốc · 13:15');
+    assert.equal(tzHelper.formatMapLocalClock('Đà Nẵng', 'en', fixedUtc), '🕒 Đà Nẵng · 13:15');
+    assert.equal(tzHelper.formatMapLocalClock('Thượng Hải', 'vi', fixedUtc), '🕒 Thượng Hải · 14:15 (+1h VN)');
+    assert.equal(tzHelper.formatMapLocalClock('Tokyo', 'en', fixedUtc), '🕒 Tokyo · 15:15 (+2h VN)');
+    assert.equal(tzHelper.formatMapLocalClock('London', 'en', fixedUtc), '🕒 London · 06:15 (-7h VN)');
+});
+
 test('buildDetailedBudgetBreakdown computes line items and empty fallbacks accurately', () => {
     const plan = {
         request: { adults: 2, children: 0, days: 2, hotelRooms: 1, destination: 'Đà Nẵng' },

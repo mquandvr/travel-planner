@@ -275,3 +275,19 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play {
     cursor: pointer;
     flex-shrink: 0;
 }
+
+.tp-flight-search-bar {
+    padding: 8px 10px;
+    gap: 6px 8px;
+    align-items: center;
+}
+
+.tp-flight-search-bar .tp-cselect-trigger,
+.tp-flight-search-bar .tp-gf-select,
+.tp-flight-search-bar .tp-cat-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.2;
+}

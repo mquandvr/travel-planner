@@ -115,8 +115,22 @@ export function formatLocalClockNote(cityName: string, lang: LangCode = 'vi', re
 export function formatCompactLocalClock(cityName: string, lang: LangCode = 'vi', refDate: Date = new Date()): string {
     const tz = getDestinationTimeZone(cityName);
     const info = getLocalClockInfo(tz, lang, refDate);
-    const prefix = lang === 'en' ? 'Local time' : 'Giờ địa phương';
-    return `🕒 ${prefix}: ${info.formatted} (${info.gmtLabel})`;
+    if (info.diffFromVnMinutes === 0) {
+        return `🕒 ${info.formatted}`;
+    }
+    return `🕒 ${info.formatted} (${info.gmtLabel})`;
+}
+
+export function formatMapLocalClock(cityName: string, lang: LangCode = 'vi', refDate: Date = new Date()): string {
+    const tz = getDestinationTimeZone(cityName);
+    const info = getLocalClockInfo(tz, lang, refDate);
+    if (info.diffFromVnMinutes === 0) {
+        return `🕒 ${cityName} · ${info.formatted}`;
+    }
+    const sign = info.diffFromVnMinutes > 0 ? '+' : '-';
+    const absH = Math.abs(info.diffFromVnMinutes) / 60;
+    const diffLabel = Number.isInteger(absH) ? `${absH}` : absH.toFixed(1);
+    return `🕒 ${cityName} · ${info.formatted} (${sign}${diffLabel}h VN)`;
 }
 
 export function parseOpeningShifts(openingHours: string | undefined): { is24h: boolean; shifts: TimeShift[] } {

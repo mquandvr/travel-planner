@@ -11,8 +11,8 @@ const GLIDER_TARGETS: Array<{ selector: string; key: string; variant: string }> 
     { selector: '.tp-price-mode-toggle', key: 'price-mode', variant: 'is-price' }
 ];
 
-function applyRect(pill: HTMLElement, rect: GliderRect, instant: boolean): void {
-    if (instant) {
+function applyRect(pill: HTMLElement, rect: GliderRect, isInstant: boolean): void {
+    if (isInstant) {
         pill.style.transition = 'none';
     } else {
         pill.style.transition = '';

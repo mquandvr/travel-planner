@@ -5,14 +5,10 @@ import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class BindHotelsMethods {
     bindHotelList(this: ItineraryViewElement): void {
-        this.querySelector('#btn-reload-hotels')?.addEventListener('click', () => {
-            void this.reloadHotels();
-        });
-
         this.querySelector('#btn-toggle-hotel-map')?.addEventListener('click', () => {
-            this._showHotelMap = !this._showHotelMap;
+            this._shouldShowHotelMap = !this._shouldShowHotelMap;
             this.renderView('#btn-toggle-hotel-map');
-            if (this._showHotelMap) this.invalidateVisibleMaps();
+            if (this._shouldShowHotelMap) this.invalidateVisibleMaps();
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-page]').forEach(btn => {

@@ -46,12 +46,12 @@ export abstract class HotelMapBase extends CoreElement {
     protected _destLng: number | null = null;
     protected _width = 560;
     protected _height = 620;
-    protected _dragging = false;
+    protected _isDragging = false;
     protected _dragStartX = 0;
     protected _dragStartY = 0;
-    protected _dragMoved = false;
-    protected _areaDirty = false;
-    protected _searchingArea = false;
+    protected _hasDragMoved = false;
+    protected _isAreaDirty = false;
+    protected _isSearchingArea = false;
     protected _resizeObs: ResizeObserver | null = null;
     protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
     protected _renderSeq = 0;
@@ -92,24 +92,24 @@ export abstract class HotelMapBase extends CoreElement {
         return pts;
     }
 
-    protected getZoomLimits(offlineMode: boolean): { min: number; max: number } {
-        return offlineMode && this._offlineState.cachedRange
+    protected getZoomLimits(isOfflineMode: boolean): { min: number; max: number } {
+        return isOfflineMode && this._offlineState.cachedRange
             ? { min: this._offlineState.cachedRange.minZoom, max: MAX_OFFLINE_OVERZOOM }
             : { min: 9, max: MAX_OFFLINE_OVERZOOM };
     }
 
-    protected refreshCachedAreaStatus(forceRender = false): void {
-        void inspectAreaCacheState(this.getPrecachePoints(), this._offlineState).then(changed => {
+    protected refreshCachedAreaStatus(shouldForceRender = false): void {
+        void inspectAreaCacheState(this.getPrecachePoints(), this._offlineState).then(hasChanged => {
             if (isLowBandwidthOrOffline() && this._offlineState.cachedRange) {
                 const minZ = this._offlineState.cachedRange.minZoom;
                 this._zoom = Math.max(minZ, Math.min(MAX_OFFLINE_OVERZOOM, Math.round(this._zoom)));
             }
-            if (changed || forceRender) this.renderView();
+            if (hasChanged || shouldForceRender) this.renderView();
         });
     }
 
     public getViewportState(): { lat: number; lng: number; zoom: number; isAreaDirty: boolean; destinationKey: string } {
-        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, isAreaDirty: this._areaDirty, destinationKey: this._destinationKey };
+        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, isAreaDirty: this._isAreaDirty, destinationKey: this._destinationKey };
     }
 
     public setView(lat: number, lng: number, zoom = 13): void {
@@ -144,9 +144,9 @@ export abstract class HotelMapBase extends CoreElement {
         return { south: se.lat, west: nw.lng, north: nw.lat, east: se.lng };
     }
 
-    public setAreaSearching(loading: boolean): void {
-        this._searchingArea = loading;
-        if (!loading) this._areaDirty = false;
+    public setAreaSearching(isLoading: boolean): void {
+        this._isSearchingArea = isLoading;
+        if (!isLoading) this._isAreaDirty = false;
         this.renderView();
     }
 
@@ -172,7 +172,7 @@ export abstract class HotelMapBase extends CoreElement {
             this._centerLat = preservedView.lat;
             this._centerLng = preservedView.lng;
             this._zoom = preservedView.zoom;
-            this._areaDirty = Boolean(preservedView.isAreaDirty);
+            this._isAreaDirty = Boolean(preservedView.isAreaDirty);
             this._hasFitted = true;
             this._hotels = hotels.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
             this._focusedId = focusedId;
@@ -190,7 +190,7 @@ export abstract class HotelMapBase extends CoreElement {
                 this._hotels = [];
                 this._focusedId = null;
                 this._hasFitted = false;
-                this._areaDirty = false;
+                this._isAreaDirty = false;
                 this.setView(destContext.lat, destContext.lng, 13);
             } else if (haversineKm(this._centerLat, this._centerLng, destContext.lat, destContext.lng) > 100) {
                 this.setView(destContext.lat, destContext.lng, 13);

@@ -4,7 +4,7 @@ import { isCloudDbConfigured, pushTripsToCloud } from '../services/cloud-db.serv
 import { loadDeletedTombstones, loadSavedTrips } from '../features/trip-history';
 import { S } from './app-state';
 
-export function autoPushCloud(notifySuccess = false): void {
+export function autoPushCloud(shouldNotifySuccess = false): void {
     if (S.cloudSyncTimer !== null) {
         window.clearTimeout(S.cloudSyncTimer);
         S.cloudSyncTimer = null;
@@ -18,11 +18,11 @@ export function autoPushCloud(notifySuccess = false): void {
     void pushTripsToCloud(() => ({
         trips: loadSavedTrips(),
         tombstones: loadDeletedTombstones()
-    })).then(ok => {
-        if (!ok) {
+    })).then(isOk => {
+        if (!isOk) {
             S.isCloudDirty = true;
             showToast(t('cloud.err'), 'warn');
-        } else if (notifySuccess) {
+        } else if (shouldNotifySuccess) {
             showToast(t('cloud.pushOk'), 'success');
         }
     });

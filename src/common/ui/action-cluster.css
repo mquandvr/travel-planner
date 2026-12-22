@@ -262,41 +262,22 @@ body[data-color-scheme="dark"] .tp-dir-link-trigger:hover {
 }
 
 /* Inline Scraper Loading Host & Locked Results Region */
-.tp-inline-scraper-wrap {
-    margin: 8px 0 10px;
-}
+.tp-inline-scraper-wrap { margin: 8px 0 10px; }
 
-.tp-results-region {
-    transition: opacity 140ms ease;
-}
+.tp-results-region { transition: opacity 140ms ease; }
 
 .tp-results-region.is-loading-locked {
-    opacity: 0.45;
+    opacity: 0.5;
     pointer-events: none;
     user-select: none;
 }
 
-.tp-vtl-actions-row {
-    display: flex;
-    align-items: center;
-    margin-top: 4px;
-}
+.tp-vtl-actions-row { display: flex; align-items: center; margin-top: 4px; }
 
-.tp-vtl-actions-row .tp-dir-group {
-    margin-left: 0;
-    justify-content: flex-start;
-}
+.tp-vtl-actions-row .tp-dir-group { margin-left: 0; justify-content: flex-start; }
 
-.tp-vtl-actions-row .tp-dir-popover {
-    left: 0;
-    right: auto;
-}
+.tp-vtl-actions-row .tp-dir-popover { left: 0; right: auto; }
 
-.tp-hotel-compact-head .tp-hotel-score-pill {
-    flex-shrink: 0;
-    white-space: nowrap;
-}
+.tp-hotel-compact-head .tp-hotel-score-pill { flex-shrink: 0; white-space: nowrap; }
 
-.tp-hotel-compact-actions .tp-dir-group {
-    margin-left: 0;
-}
+.tp-hotel-compact-actions .tp-dir-group { margin-left: 0; }

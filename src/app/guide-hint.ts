@@ -16,8 +16,8 @@ export function markGuideDismissed(): void {
     lsSet(GUIDE_DISMISSED_KEY, '1');
 }
 
-export function dismissGuideHint(persist = true): void {
-    if (persist) markGuideDismissed();
+export function dismissGuideHint(shouldPersist = true): void {
+    if (shouldPersist) markGuideDismissed();
     document.getElementById('tp-guide-hint')?.remove();
 }
 

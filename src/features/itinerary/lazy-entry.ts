@@ -3,11 +3,11 @@ import { registerTripMapElement } from '../map';
 import { registerHotelMapElement } from '../hotel';
 import { createServerlessTripPlan } from './domain/plan.factory';
 
-let _registered = false;
+let _isRegistered = false;
 
 export function registerItineraryFeatures(): void {
-    if (_registered) return;
-    _registered = true;
+    if (_isRegistered) return;
+    _isRegistered = true;
     registerTripMapElement();
     registerHotelMapElement();
     registerItineraryViewElement();

@@ -186,6 +186,9 @@ html body[data-color-scheme="dark"] .tp-map-legend-float {
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--brand-700);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .tp-popup-tz-sub {

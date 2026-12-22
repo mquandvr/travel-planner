@@ -7,7 +7,7 @@ import { syncGliders } from '../../../../core/ui/glider.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class RenderMethods {
-    renderView(this: ItineraryViewElement, focusSelector?: string, skipScrollRestore = false): void {
+    renderView(this: ItineraryViewElement, focusSelector?: string, shouldSkipScrollRestore = false): void {
         const applyDom = () => {
             const prevWinX = window.scrollX;
             const prevWinY = window.scrollY;
@@ -33,7 +33,7 @@ export class RenderMethods {
                 }
             }
             const curTripMap = this.querySelector<TripMapElement>('#el-trip-map');
-            if (curTripMap && this._activeTab === 'map') {
+            if (curTripMap && (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play')) {
                 const vp = curTripMap.getViewportState();
                 if (vp.lat !== 0 || vp.lng !== 0) {
                     this._tripMapView = vp;
@@ -53,7 +53,6 @@ export class RenderMethods {
             this.syncHotelMapElement();
             this.syncGalleryDialog();
             syncGliders(this);
-            this.syncStickyBarState();
             const nextList = this.querySelector<HTMLElement>('#tp-place-list');
             if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
             const nextHotelList = this.querySelector<HTMLElement>('.tp-hotels-list-col');
@@ -85,7 +84,7 @@ export class RenderMethods {
             } else if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
             }
-            if (!skipScrollRestore) {
+            if (!shouldSkipScrollRestore) {
                 window.scrollTo(prevWinX, prevWinY);
                 requestAnimationFrame(() => {
                     window.scrollTo(prevWinX, prevWinY);
@@ -100,7 +99,7 @@ export class RenderMethods {
     }
 
     syncHotelMapElement(this: ItineraryViewElement): void {
-        if (!this._plan || this._activeTab !== 'hotels' || !this._showHotelMap) return;
+        if (!this._plan || this._activeTab !== 'hotels' || !this._shouldShowHotelMap) return;
         const mapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
         if (!mapEl) return;
         const destCtx = this.resolveDestinationCoords();
@@ -140,21 +139,29 @@ export class RenderMethods {
         if (addPlaceDialogElement && !addPlaceDialogElement.open) {
             addPlaceDialogElement.showModal();
         }
+        const notebookDialogElement = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
+        if (notebookDialogElement && !notebookDialogElement.open) {
+            notebookDialogElement.showModal();
+        }
     }
 
     syncMapElement(this: ItineraryViewElement): void {
         const destCtx = this.resolveDestinationCoords();
-        if (this._activeTab === 'map') {
+        if (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play') {
             const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
             if (!mapEl) return;
             const preservedTripView = (this._tripMapView && this._tripMapView.destinationKey === destCtx.key)
                 ? this._tripMapView
                 : null;
+            const mapPlaces = (this._activeTab === 'food' || this._activeTab === 'play')
+                ? this.getPlaces().filter(p => p.category === this._activeTab)
+                : this.getPlaces();
+            const mapRoutes = this._activeTab === 'map' ? this._routes : [];
             mapEl.setMapData({
                 tripId: this._plan?.id,
-                places: this.getPlaces(),
-                routes: this._routes,
-                activeDay: this._mapDay,
+                places: mapPlaces,
+                routes: mapRoutes,
+                activeDay: this._activeTab === 'map' ? this._mapDay : 0,
                 focusedPlaceId: this._focusedPlaceId,
                 destinationKey: destCtx.key,
                 destinationCity: this._plan?.request.destination || '',

@@ -1,4 +1,3 @@
-import { t } from '../../../../core';
 import { applyCalendarPreset, renderCalendarPopover } from '../../../trip-form';
 import { calcDaysBetween, formatDisplayDate, parseDisplayDate } from '../../../trip-form';
 import type { ItineraryViewElement } from '../itinerary-view.element';
@@ -26,12 +25,6 @@ export class CalendarMethods {
         if (returnDisplayInput) returnDisplayInput.value = formatDisplayDate(clampedReturn);
         const days = Math.max(1, calcDaysBetween(departIso, clampedReturn));
         if (daysDisplayInput) daysDisplayInput.value = String(days);
-        const sumEl = this.querySelector<HTMLElement>('#tp-inline-summary');
-        if (sumEl) {
-            const ad = Math.max(1, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || this._plan?.request.adults || 2));
-            const ch = Math.max(0, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value || this._plan?.request.children || 0));
-            sumEl.textContent = `${days} ${t('res.metaDays')} · ${ad + ch} ${t('res.metaGuests')}`;
-        }
     }
 
     bindInlineCalendarEvents(this: ItineraryViewElement): void {

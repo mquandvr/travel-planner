@@ -1,6 +1,7 @@
 import { formatVnd, renderFilterChipGroup } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import type { TripPlan } from '../../../core';
+import { renderNotebookTriggerButton } from '../../notebook-bridge';
 import { ensureDefaultTransportsRegistered } from '../domain/flight-transport.strategy';
 import { TransportRegistry } from '../domain/transport-registry';
 import {
@@ -30,7 +31,7 @@ function renderTransportModeBar(): string {
                 data-transport-mode="${escapeHtml(m.id)}">
                 <span aria-hidden="true">${escapeHtml(m.icon)}</span>
                 <span>${escapeHtml(t(m.labelKey))}</span>
-                ${!m.available && m.badgeKey ? `<small class="tp-coming-badge">${escapeHtml(t(m.badgeKey))}</small>` : ''}
+                ${!m.available && m.badgeKey ? `<small class="tp-coming-badge">${escapeHtml(t('transport.comingSoonShort'))}</small>` : ''}
             </button>
         `).join('')}
     </div>`;
@@ -144,9 +145,8 @@ export function renderFlightsSection(
             </div>
         ` : ''}
 
-        <div class="tp-step-search-bar">
+        <div class="tp-step-search-bar tp-flight-search-bar">
             <div class="tp-filter-labeled is-chips">
-                <span class="tp-filter-lbl">${escapeHtml(t('flight.lblStops'))}</span>
                 ${renderFilterChipGroup({
                     items: [
                         { key: 'all', label: t('flight.filterAllStops'), count: all.length },
@@ -161,18 +161,16 @@ export function renderFlightsSection(
                 })}
             </div>
 
-            <label class="tp-filter-labeled">
-                <span class="tp-filter-lbl">${escapeHtml(t('flight.lblTime'))}</span>
+            <div class="tp-filter-labeled">
                 <select id="tp-flight-time-select" class="tp-gf-select" aria-label="${escapeHtml(t('flight.timeAria'))}">
                     <option value="all"${state.timeWindow === 'all' ? ' selected' : ''}>${escapeHtml(t('flight.timeAll'))}</option>
                     ${timeOpts.map(o => `<option value="${o.key}"${state.timeWindow === o.key ? ' selected' : ''}>${escapeHtml(o.label)} (${o.count})</option>`).join('')}
                 </select>
-            </label>
+            </div>
 
             <div class="tp-filter-labeled">
-                <span class="tp-filter-lbl">${escapeHtml(t('flight.lblAirline'))}</span>
                 <details class="tp-filter-pop" id="tp-flight-airline-pop">
-                    <summary class="tp-gf-select tp-pop-trigger${selectedAirlines.length > 0 ? ' is-active' : ''}">
+                    <summary class="tp-gf-select tp-pop-trigger${selectedAirlines.length > 0 ? ' is-active' : ''}" aria-label="${escapeHtml(t('flight.lblAirline'))}">
                         <span>${escapeHtml(t('flight.airlinesAllBtn'))}${selectedAirlines.length > 0 ? ` (${selectedAirlines.length})` : ''}</span>
                     </summary>
                     <div class="tp-filter-pop-body" role="group" aria-label="${escapeHtml(t('flight.airlineAria'))}">
@@ -189,20 +187,18 @@ export function renderFlightsSection(
                 </details>
             </div>
 
-            <label class="tp-filter-labeled">
-                <span class="tp-filter-lbl">${escapeHtml(t('flight.lblCabin'))}</span>
+            <div class="tp-filter-labeled">
                 <select id="tp-flight-cabin-select" class="tp-gf-select" aria-label="${escapeHtml(t('form.flightCabin'))}">
                     <option value=""${!cabinValue ? ' selected' : ''}>${escapeHtml(t('flight.cabinAll'))}</option>
                     <option value="Economy"${/^economy$/i.test(cabinValue) ? ' selected' : ''}>${escapeHtml(t('form.cabinEconomy'))}</option>
                     <option value="Premium Economy"${/premium/i.test(cabinValue) ? ' selected' : ''}>${escapeHtml(t('form.cabinPremium'))}</option>
                     <option value="Business"${/business|thương/i.test(cabinValue) ? ' selected' : ''}>${escapeHtml(t('form.cabinBusiness'))}</option>
                 </select>
-            </label>
+            </div>
 
             <div class="tp-filter-labeled">
-                <span class="tp-filter-lbl">${escapeHtml(t('flight.lblMore'))}</span>
                 <details class="tp-filter-pop" id="tp-flight-more-pop">
-                    <summary class="tp-gf-select tp-pop-trigger${moreActiveCount > 0 ? ' is-active' : ''}">
+                    <summary class="tp-gf-select tp-pop-trigger${moreActiveCount > 0 ? ' is-active' : ''}" aria-label="${escapeHtml(t('flight.lblMore'))}">
                         <span>${escapeHtml(t('flight.moreBtn').replace(' ▾', ''))}${moreActiveCount > 0 ? ` (${moreActiveCount})` : ''} ▾</span>
                     </summary>
                     <div class="tp-filter-pop-body tp-pop-wide">
@@ -222,6 +218,7 @@ export function renderFlightsSection(
 
             <div class="tp-step-search-action">
                 <span class="tp-search-count tp-mono">${visible.length}/${all.length} ${escapeHtml(t('flight.countLabel'))}</span>
+                ${renderNotebookTriggerButton('flights')}
                 <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-flights"${isFlightsLoading ? ' disabled' : ''}>
                     ${escapeHtml(isFlightsLoading ? t('flight.reloading') : t('flight.btnSearch'))}
                 </button>

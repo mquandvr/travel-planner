@@ -52,7 +52,7 @@ export function exportPlanToMarkdown(plan: TripPlan): string {
 
 const s = (value: string, isBold = false): CellValue => ({ type: 'string', value, isBold });
 const n = (value: number, isBold = false): CellValue => ({ type: 'number', value, isBold });
-const b = (value: boolean): CellValue => ({ type: 'boolean', value });
+const b = (isChecked: boolean): CellValue => ({ type: 'boolean', value: isChecked });
 const f = (formula: string, value?: number, isBold = false): CellValue => ({ type: 'formula', formula, value, isBold });
 
 function buildPlacesSheet(sheetName: string, places: TripPlace[], isEn: boolean): XlsxSheet {

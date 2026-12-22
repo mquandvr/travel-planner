@@ -6,6 +6,14 @@ import { type FlightFilterState, type FlightLegTab, type PriceDisplayMode } from
 import { type CalendarViewState } from '../../trip-form';
 import { type BudgetPanelSide, type TimelineMobilePane } from './renderers/itinerary-days.renderer';
 import { type PlaceFilter, type PlaceHoursFilter } from './renderers/itinerary-map-tab.renderer';
+import { type FoodSubFilter, type PlaySubFilter } from './renderers/place-category-picker.renderer';
+import type {
+    NotebookHydrationProgress,
+    NotebookImportMode,
+    NotebookModalTab,
+    NotebookScope,
+    NotebookValidationReport
+} from '../../notebook-bridge';
 import { syncGliders } from '../../../core/ui/glider.helper';
 import { localizePlanFromCatalog } from '../../../services/bilingual-catalog.service';
 import { buildItineraryFromRoutes } from '../domain/route-optimizer';
@@ -26,8 +34,9 @@ import { BindTimelineMethods } from './bindings/bind-timeline';
 import { BindPlacesMethods } from './bindings/bind-places';
 import { BindAddPlaceSearchMethods } from './bindings/bind-add-place-search';
 import { BindAddPlaceMethods } from './bindings/bind-add-place';
+import { BindNotebookMethods } from './bindings/bind-notebook';
 
-export type TabKey = 'flights' | 'hotels' | 'days' | 'map' | 'budget' | 'sources';
+export type TabKey = 'flights' | 'hotels' | 'food' | 'play' | 'days' | 'map' | 'budget' | 'sources';
 
 export type TripToolAction =
     | 'trip-edit'
@@ -49,7 +58,6 @@ export interface ActiveTripToolsContext {
 export interface AddPlaceUi {
     hotelExtra: HTMLElement | null;
     imgUrlInput: HTMLInputElement | null;
-    refreshSampleButtons: (cat: PlaceCategory, activeUrl?: string) => void;
     updatePreviewSrc: (url?: string) => void;
 }
 
@@ -59,7 +67,19 @@ class ItineraryViewBase extends CoreElement {
     _activeDay = 0;
     _mapDay = 0;
     _activeCategory: PlaceFilter = 'all';
+    _foodSubFilter: FoodSubFilter = 'all';
+    _playSubFilter: PlaySubFilter = 'all';
     _placeHoursFilter: PlaceHoursFilter = 'all';
+    _isNotebookOpen = false;
+    _notebookScope: NotebookScope = 'all';
+    _notebookTab: NotebookModalTab = 'research';
+    _notebookImportMode: NotebookImportMode = 'merge';
+    _isNotebookSampleVisible = false;
+    _isNotebookHydrating = false;
+    _notebookJsonText = '';
+    _notebookValidation: NotebookValidationReport | null = null;
+    _notebookProgress: NotebookHydrationProgress | null = null;
+    _notebookHydrateCtrl: AbortController | null = null;
     _placeSearch = '';
     _tlBudgetSide: BudgetPanelSide = ItineraryViewBase.loadBudgetSide();
     _isBudgetRailCollapsed: boolean = ItineraryViewBase.loadBudgetRailCollapsed();
@@ -71,23 +91,23 @@ class ItineraryViewBase extends CoreElement {
     _expandedFlightId: string | null = null;
     _hotelFilter: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [], budgetPreset: 'all', minRating: 'all', bedType: 'any', rooms: 1, sort: 'recommended' };
     _flightPage = 1;
-    _flightsLoading = false;
+    _isFlightsLoading = false;
     _hotelPage = 1;
-    _hotelsLoading = false;
+    _isHotelsLoading = false;
     _focusedHotelId: string | null = null;
-    _showHotelMap = true;
+    _shouldShowHotelMap = true;
     _priceMode: PriceDisplayMode = 'group';
     _inlineCal: CalendarViewState = { isOpen: false, picking: 'depart', viewYear: new Date().getFullYear(), viewMonth: new Date().getMonth() };
     _activePhotoByHotel: Record<string, number> = {};
     _galleryHotelId: string | null = null;
     _galleryIdx = 0;
-    _addPlaceOpen = false;
+    _isAddPlaceOpen = false;
     _editingPlaceId: string | null = null;
     _hotelLazyObserver: IntersectionObserver | null = null;
-    _weatherLoading = false;
-    _editingTripBar = false;
+    _isWeatherLoading = false;
+    _isEditingTripBar = false;
     _viewMode: 'workspace' | 'timeline' = 'workspace';
-    _mobileMapMode = false;
+    _isMobileMapMode = false;
     _tlFocusedPlaceId: string | null = null;
 
     static loadBudgetSide(): BudgetPanelSide {
@@ -109,8 +129,6 @@ class ItineraryViewBase extends CoreElement {
     _tripMapView: { destinationKey: string; lat: number; lng: number; zoom: number } | null = null;
     _hotelDestKey = '';
     _detachPopoverDismiss: (() => void) | null = null;
-    handleWindowScroll: (() => void) | null = null;
-    _scrollRaf = 0;
     _localClockTimer: number | null = null;
 
     public getTripToolsContext(this: ItineraryViewElement): ActiveTripToolsContext {
@@ -120,7 +138,7 @@ class ItineraryViewBase extends CoreElement {
         return {
             hasTrip: true,
             routeLabel: `${this._plan.request.origin} → ${this._plan.request.destination}`,
-            isEditingTripBar: this._editingTripBar
+            isEditingTripBar: this._isEditingTripBar
         };
     }
 
@@ -132,15 +150,6 @@ class ItineraryViewBase extends CoreElement {
         const lang = currentLang();
         clockElement.textContent = formatCompactLocalClock(destination, lang);
         clockElement.title = formatLocalClockNote(destination, lang);
-    }
-
-    syncStickyBarState(this: ItineraryViewElement): void {
-        const barElement = this.querySelector<HTMLElement>('.tp-trip-sticky-bar');
-        if (!barElement) return;
-        const topPx = parseFloat(getComputedStyle(barElement).top) || 0;
-        const rect = barElement.getBoundingClientRect();
-        const isStuck = window.scrollY > 12 && rect.top <= topPx + 2;
-        barElement.classList.toggle('is-scrolled', isStuck);
     }
 
     public refreshLanguage(this: ItineraryViewElement): void {
@@ -166,28 +175,11 @@ class ItineraryViewBase extends CoreElement {
         this.bindEvents();
         this.syncMapElement();
         syncGliders(this);
-        this.syncStickyBarState();
         this.syncLocalClockDisplay();
         if (this._localClockTimer === null) {
             this._localClockTimer = window.setInterval(() => {
                 this.syncLocalClockDisplay();
             }, 30000);
-        }
-        if (!this.handleWindowScroll) {
-            this.handleWindowScroll = () => {
-                if (this._scrollRaf) return;
-                this._scrollRaf = requestAnimationFrame(() => {
-                    this._scrollRaf = 0;
-                    this.syncStickyBarState();
-        this.syncLocalClockDisplay();
-        if (this._localClockTimer === null) {
-            this._localClockTimer = window.setInterval(() => {
-                this.syncLocalClockDisplay();
-            }, 30000);
-        }
-                });
-            };
-            window.addEventListener('scroll', this.handleWindowScroll, { passive: true });
         }
         if (!this._detachPopoverDismiss) {
             this._detachPopoverDismiss = bindPopoverDismiss(
@@ -203,14 +195,6 @@ class ItineraryViewBase extends CoreElement {
             this._hotelLazyObserver.disconnect();
             this._hotelLazyObserver = null;
         }
-        if (this.handleWindowScroll) {
-            window.removeEventListener('scroll', this.handleWindowScroll);
-            this.handleWindowScroll = null;
-        }
-        if (this._scrollRaf) {
-            cancelAnimationFrame(this._scrollRaf);
-            this._scrollRaf = 0;
-        }
         if (this._localClockTimer !== null) {
             window.clearInterval(this._localClockTimer);
             this._localClockTimer = null;
@@ -220,7 +204,7 @@ class ItineraryViewBase extends CoreElement {
     }
 }
 
-export type ItineraryViewElement = ItineraryViewBase & PlanStateMethods & SearchMethods & AsyncDataMethods & RenderMethods & MarkupMethods & CalendarMethods & TripMergeMethods & TripEditMethods & BindCoreMethods & BindFlightsMethods & BindHotelsMethods & BindHotelFiltersMethods & BindTimelineMethods & BindPlacesMethods & BindAddPlaceSearchMethods & BindAddPlaceMethods;
+export type ItineraryViewElement = ItineraryViewBase & PlanStateMethods & SearchMethods & AsyncDataMethods & RenderMethods & MarkupMethods & CalendarMethods & TripMergeMethods & TripEditMethods & BindCoreMethods & BindFlightsMethods & BindHotelsMethods & BindHotelFiltersMethods & BindTimelineMethods & BindPlacesMethods & BindAddPlaceSearchMethods & BindAddPlaceMethods & BindNotebookMethods;
 
 export const ItineraryViewElement = ItineraryViewBase as unknown as {
     new (): ItineraryViewElement;
@@ -238,7 +222,7 @@ function applyMixins(target: { prototype: object }, sources: Array<{ prototype: 
     }
 }
 
-applyMixins(ItineraryViewBase, [PlanStateMethods, SearchMethods, AsyncDataMethods, RenderMethods, MarkupMethods, CalendarMethods, TripMergeMethods, TripEditMethods, BindCoreMethods, BindFlightsMethods, BindHotelsMethods, BindHotelFiltersMethods, BindTimelineMethods, BindPlacesMethods, BindAddPlaceSearchMethods, BindAddPlaceMethods]);
+applyMixins(ItineraryViewBase, [PlanStateMethods, SearchMethods, AsyncDataMethods, RenderMethods, MarkupMethods, CalendarMethods, TripMergeMethods, TripEditMethods, BindCoreMethods, BindFlightsMethods, BindHotelsMethods, BindHotelFiltersMethods, BindTimelineMethods, BindPlacesMethods, BindAddPlaceSearchMethods, BindAddPlaceMethods, BindNotebookMethods]);
 
 export function registerItineraryViewElement(): void {
     defineElement('tp-itinerary-view', ItineraryViewBase);

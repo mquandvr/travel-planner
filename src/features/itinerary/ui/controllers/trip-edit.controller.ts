@@ -53,7 +53,7 @@ export class TripEditMethods {
             return false;
         }
         if (inlineForm) clearAllFormErrors(inlineForm);
-        this._editingTripBar = false;
+        this._isEditingTripBar = false;
 
         const nextOrigin = resolveValidCity(rawOrigin, this._plan.request.origin, currentLang());
         const nextDest = resolveValidCity(rawDest, this._plan.request.destination, currentLang());

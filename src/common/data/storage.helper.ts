@@ -181,11 +181,11 @@ export function runIndexedDbWrite(
 ): Promise<boolean> {
     return new Promise(resolve => {
         let isSettled = false;
-        const finish = (ok: boolean) => {
+        const finish = (isOk: boolean) => {
             if (isSettled) return;
             isSettled = true;
             closeDbQuietly(db);
-            resolve(ok);
+            resolve(isOk);
         };
         try {
             const tx = db.transaction(storeNames, 'readwrite');

@@ -79,26 +79,12 @@ html body[data-color-scheme="dark"] .tp-day-card-pill.is-active {
     line-height: 1.25;
 }
 
-.tp-tl-bottom-cta {
-    padding-top: 4px;
-}
+.tp-tl-bottom-cta { padding-top: 4px; }
 
-.tp-tl-save-cta {
-    width: 100%;
-    height: 44px;
-    border-radius: var(--radius-full);
-    font-size: 0.94rem;
-    font-weight: 700;
-}
+.tp-tl-save-cta { width: 100%; height: 44px; border-radius: var(--radius-full); font-size: 0.94rem; font-weight: 700; }
 
 /* Minimal 3-Column Vertical Timeline */
-.tp-vtimeline {
-    list-style: none;
-    margin: 0;
-    padding: 2px 0 0;
-    display: flex;
-    flex-direction: column;
-}
+.tp-vtimeline { list-style: none; margin: 0; padding: 2px 0 0; display: flex; flex-direction: column; }
 
 .tp-vtl-item {
     display: grid;
@@ -272,22 +258,8 @@ body[data-color-scheme="dark"] .tp-vtl-line {
 }
 
 @media (width <= 920px) {
-    .tp-result-shell.is-timeline-view .tp-trip-summary-row {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-    }
-
-    .tp-result-shell.is-timeline-view .tp-trip-summary-meta,
     .tp-result-shell.is-timeline-view .tp-wx-inline-host {
         display: none;
-    }
-
-    .tp-result-shell.is-timeline-view .tp-trip-summary-right {
-        width: 100%;
-        justify-content: space-between;
-        gap: 6px;
-        flex-wrap: wrap;
     }
 
     .tp-result-shell.is-timeline-view .tp-tabs {
@@ -303,10 +275,10 @@ body[data-color-scheme="dark"] .tp-vtl-line {
     }
 
     .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tab {
-        height: 32px;
-        min-height: 32px;
-        padding: 0 14px;
-        font-size: 0.8125rem;
+        height: 30px;
+        min-height: 30px;
+        padding: 0 12px;
+        font-size: 0.8rem;
         background: var(--surface-100);
         border: 1px solid var(--surface-200);
     }

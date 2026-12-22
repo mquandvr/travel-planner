@@ -55,7 +55,7 @@ export class HistoryPageElement extends CoreElement {
         return d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
     }
 
-    private buildMarkup(cloudOpen = false): string {
+    private buildMarkup(isCloudOpen = false): string {
         const filtered = filterSavedTrips(this._trips, this._query);
 
         return `
@@ -81,7 +81,7 @@ export class HistoryPageElement extends CoreElement {
                 </div>
             </div>
 
-            ${renderCloudCard(cloudOpen)}
+            ${renderCloudCard(isCloudOpen)}
 
             ${filtered.length === 0 ? renderEmptyHistory() : `
                 <div class="tp-hist-grid">
@@ -139,7 +139,6 @@ export class HistoryPageElement extends CoreElement {
 
         const handleCreateNewTrip = () => this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true }));
         this.querySelector('#btn-hist-new')?.addEventListener('click', handleCreateNewTrip);
-        this.querySelector('#btn-hist-empty-new')?.addEventListener('click', handleCreateNewTrip);
 
         this.querySelector('#btn-hist-export-json')?.addEventListener('click', () => {
             if (this._trips.length === 0) return;

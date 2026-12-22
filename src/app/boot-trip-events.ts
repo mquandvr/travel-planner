@@ -191,7 +191,9 @@ export function installTripEvents(): void {
     });
 
     document.addEventListener('tp:open-saved-trip', e => {
-        const plan = (e as CustomEvent<TripPlan>).detail;
+        const raw = (e as CustomEvent<TripPlan | { plan: TripPlan; tab?: 'stay' | 'map' }>).detail;
+        const plan = 'plan' in raw ? raw.plan : raw;
+        const targetTab = 'plan' in raw ? raw.tab : undefined;
         const routeLabel = `${plan.request.origin} → ${plan.request.destination}`;
         saveIntentState({
             lastTripId: plan.id,
@@ -209,6 +211,11 @@ export function installTripEvents(): void {
                 // Keep original plan on offline hydrate error.
             }
             return hydrated;
+        }).then(() => {
+            if (targetTab === 'map') {
+                const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+                itineraryEl?.querySelector<HTMLButtonElement>('#tp-tab-map')?.click();
+            }
         });
     });
 

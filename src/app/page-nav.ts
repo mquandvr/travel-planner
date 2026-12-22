@@ -9,7 +9,7 @@ import { loadIntentState, pushRouteHash, runViewTransition, saveIntentState } fr
 import { S } from './app-state';
 import { ensureItineraryReady } from './lazy-itinerary';
 
-export function setVisiblePage(page: AppPage, pushHash = true): void {
+export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
     const prevPage = S.activePage;
     S.activePage = page;
     const syncNavButtons = () => {
@@ -66,7 +66,7 @@ export function setVisiblePage(page: AppPage, pushHash = true): void {
         apply();
     }
     saveIntentState({ lastPage: page });
-    if (pushHash) pushRouteHash(page === 'home' ? '#home' : (page === 'timeline' ? '#timeline' : '#planner'));
+    if (shouldPushHash) pushRouteHash(page === 'home' ? '#home' : (page === 'timeline' ? '#timeline' : '#planner'));
 }
 
 export function setPlannerStep(step: PlannerStep): void {

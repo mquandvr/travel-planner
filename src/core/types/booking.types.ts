@@ -1,3 +1,20 @@
+import type { BilingualMap } from './bilingual.models';
+
+export interface FlightBilingualFields {
+    badge?: BilingualMap<string>;
+    reason?: BilingualMap<string>;
+    stops?: BilingualMap<string>;
+    cabin?: BilingualMap<string>;
+}
+
+export interface HotelBilingualFields {
+    name?: BilingualMap<string>;
+    area?: BilingualMap<string>;
+    address?: BilingualMap<string>;
+    reason?: BilingualMap<string>;
+    amenities?: BilingualMap<string[]>;
+}
+
 export interface FlightOption {
     id: string;
     leg?: 'outbound' | 'return';
@@ -28,6 +45,8 @@ export interface FlightOption {
         traveloka?: string;
     };
     selected?: boolean;
+    verifiedSource?: string;
+    bilingual?: FlightBilingualFields;
 }
 
 export interface HotelReview {
@@ -87,4 +106,6 @@ export interface HotelOption {
         traveloka?: string;
     };
     selected?: boolean;
+    verifiedSource?: string;
+    bilingual?: HotelBilingualFields;
 }

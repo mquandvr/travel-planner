@@ -12,7 +12,7 @@ import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class SearchMethods {
     async searchFlightsExplicit(this: ItineraryViewElement): Promise<void> {
-        if (!this._plan || this._flightsLoading) return;
+        if (!this._plan || this._isFlightsLoading) return;
         ensureDefaultTransportsRegistered();
         const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
         const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
@@ -22,7 +22,7 @@ export class SearchMethods {
             return;
         }
         const req = this._plan.request;
-        this._flightsLoading = true;
+        this._isFlightsLoading = true;
         this.renderView('#btn-search-flights');
         try {
             await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -52,13 +52,13 @@ export class SearchMethods {
             this.persistPlan(nextPlan);
             showToast(`${t('flight.reloadedToast')} (${nextOut.length})`, 'success');
         } finally {
-            this._flightsLoading = false;
+            this._isFlightsLoading = false;
             this.renderView('#btn-search-flights');
         }
     }
 
     async searchHotelsExplicit(this: ItineraryViewElement): Promise<void> {
-        if (!this._plan || this._hotelsLoading) return;
+        if (!this._plan || this._isHotelsLoading) return;
         const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
         const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
         const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || isProdBuild || !isLocal;
@@ -67,7 +67,7 @@ export class SearchMethods {
             return;
         }
         const startPlanId = this._plan.id;
-        this._hotelsLoading = true;
+        this._isHotelsLoading = true;
         this.renderView('#btn-search-hotels');
         try {
             const cat = await syncDynamicBilingualCatalog(this._plan);
@@ -95,20 +95,20 @@ export class SearchMethods {
         } catch {
             if (this._plan && this._plan.id === startPlanId) showToast(t('hotel.reloadFailed'), 'error');
         } finally {
-            this._hotelsLoading = false;
+            this._isHotelsLoading = false;
             if (this._plan && this._plan.id === startPlanId) this.renderView('#btn-search-hotels');
         }
     }
 
     async reloadFlights(this: ItineraryViewElement): Promise<void> {
-        if (!this._plan || this._flightsLoading) return;
+        if (!this._plan || this._isFlightsLoading) return;
         const startPlanId = this._plan.id;
         const req = this._plan.request;
         this._flightReloadCtrl?.abort();
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         this._flightReloadCtrl = ctrl;
-        this._flightsLoading = true;
-        this.renderView('#btn-reload-flights');
+        this._isFlightsLoading = true;
+        this.renderView('#btn-search-flights');
         try {
             const qs = new URLSearchParams({
                 origin: req.origin,
@@ -123,7 +123,6 @@ export class SearchMethods {
                 refresh: '1'
             });
             const res = await fetch(`/api/flights?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined);
-            // eslint-disable-next-line @typescript-eslint/naming-convention
             const data = await res.json() as { ok?: boolean; flights?: TripPlan['flights']; returnFlights?: TripPlan['returnFlights'] };
             if (ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
             if (!res.ok || !data?.ok || !Array.isArray(data.flights) || data.flights.length === 0) {
@@ -147,20 +146,20 @@ export class SearchMethods {
             if (this._plan && this._plan.id === startPlanId) showToast(t('flight.reloadFailed'), 'error');
         } finally {
             if (this._flightReloadCtrl === ctrl) this._flightReloadCtrl = null;
-            this._flightsLoading = false;
+            this._isFlightsLoading = false;
             if (this._plan && this._plan.id === startPlanId) this.renderView('#btn-search-flights');
         }
     }
 
     async reloadHotels(this: ItineraryViewElement): Promise<void> {
-        if (!this._plan || this._hotelsLoading) return;
+        if (!this._plan || this._isHotelsLoading) return;
         const startPlanId = this._plan.id;
         const req = this._plan.request;
         this._hotelReloadCtrl?.abort();
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         this._hotelReloadCtrl = ctrl;
-        this._hotelsLoading = true;
-        this.renderView('#btn-reload-hotels');
+        this._isHotelsLoading = true;
+        this.renderView('#btn-search-hotels');
         try {
             const qs = new URLSearchParams({
                 destination: req.destination,
@@ -173,7 +172,6 @@ export class SearchMethods {
                 refresh: '1'
             });
             const res = await fetch(`/api/hotels?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined);
-            // eslint-disable-next-line @typescript-eslint/naming-convention
             const data = await res.json() as { ok?: boolean; hotels?: HotelOption[] };
             if (ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
             if (!res.ok || !data?.ok || !Array.isArray(data.hotels) || data.hotels.length === 0) {
@@ -202,7 +200,7 @@ export class SearchMethods {
             if (this._plan && this._plan.id === startPlanId) showToast(t('hotel.reloadFailed'), 'error');
         } finally {
             if (this._hotelReloadCtrl === ctrl) this._hotelReloadCtrl = null;
-            this._hotelsLoading = false;
+            this._isHotelsLoading = false;
             if (this._plan && this._plan.id === startPlanId) this.renderView('#btn-search-hotels');
         }
     }

@@ -1,0 +1,358 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createShanghaiTrip, seedTrips } from './fixtures/trip-fixtures';
+
+async function openFirstTripFromHistory(page: Page, mode: 'edit' | 'view' = 'edit'): Promise<void> {
+    await page.locator(mode === 'view' ? '[data-timeline-id]' : '[data-open-id]').first().click();
+    await page.locator('#tp-res-headline').waitFor({ state: 'visible' });
+}
+
+const RAW_I18N_KEY_RE = /\b(?:res|nb|food|play|hotel|flight|map|step5|tl|guide|hist|ux|cloud|visa)\.[a-z][a-zA-Z0-9]{2,}\b/;
+
+interface ContrastIssue {
+    selector: string;
+    text: string;
+    ratio: number;
+    fg: string;
+    bg: string;
+}
+
+async function checkHorizontalOverflow(page: Page, label: string): Promise<void> {
+    const info = await page.evaluate(() => ({
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth
+    }));
+    expect(info.scrollW, `${label}: overflow ${info.scrollW} > ${info.innerW}`).toBeLessThanOrEqual(info.innerW + 1);
+}
+
+async function checkNoRawI18nKeys(page: Page, label: string): Promise<void> {
+    const leaked = await page.evaluate((patternSource: string) => {
+        const re = new RegExp(patternSource, 'g');
+        const text = document.body.innerText || '';
+        return [...new Set(text.match(re) || [])];
+    }, RAW_I18N_KEY_RE.source);
+    expect(leaked, `${label}: raw i18n key(s) visible: ${leaked.join(', ')}`).toEqual([]);
+}
+
+async function checkPrimaryContrast(page: Page, label: string): Promise<void> {
+    const issues = await page.evaluate((): ContrastIssue[] => {
+        const parseRgba = (raw: string): [number, number, number, number] => {
+            const m = raw.match(/rgba?\(([^)]+)\)/);
+            if (!m) return [255, 255, 255, 1];
+            const parts = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+            return [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts.length > 3 && !Number.isNaN(parts[3]) ? parts[3] : 1];
+        };
+        const lum = (r: number, g: number, b: number): number => {
+            const toLin = (c: number) => {
+                const v = c / 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+        };
+        const ratio = (c1: [number, number, number], c2: [number, number, number]) => {
+            const l1 = lum(c1[0], c1[1], c1[2]);
+            const l2 = lum(c2[0], c2[1], c2[2]);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        };
+        const getEffectiveBg = (el: HTMLElement): [number, number, number] => {
+            let cur: HTMLElement | null = el;
+            while (cur) {
+                const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+                if (bg[3] >= 0.85) return [bg[0], bg[1], bg[2]];
+                cur = cur.parentElement;
+            }
+            const bodyBg = parseRgba(getComputedStyle(document.body).backgroundColor);
+            return [bodyBg[0], bodyBg[1], bodyBg[2]];
+        };
+
+        const bad: ContrastIssue[] = [];
+        const targets = document.querySelectorAll<HTMLElement>('h1, h2, h3, .tp-tab.is-active, .tp-verified-badge, .tp-step5-chip.is-ready');
+        for (const el of Array.from(targets).slice(0, 12)) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+            const style = getComputedStyle(el);
+            const fg = parseRgba(style.color);
+            const bg = getEffectiveBg(el);
+            const r = Math.round(ratio([fg[0], fg[1], fg[2]], bg) * 100) / 100;
+            const threshold = parseFloat(style.fontSize) >= 18 ? 3.0 : 4.5;
+            if (r < threshold) {
+                bad.push({ selector: el.className || el.tagName, text: (el.textContent || '').trim().slice(0, 40), ratio: r, fg: style.color, bg: `rgb(${bg.join(',')})` });
+            }
+        }
+        return bad;
+    });
+    expect(issues, `${label}: contrast issue(s): ${JSON.stringify(issues)}`).toEqual([]);
+}
+
+async function applyPreferences(page: Page, lang: 'vi' | 'en', scheme: 'light' | 'dark'): Promise<void> {
+    await page.evaluate(({ nextScheme }) => {
+        localStorage.setItem('tp_ui_prefs_v1', JSON.stringify({
+            theme: 'default-theme',
+            layout: 'topbar',
+            colorScheme: nextScheme
+        }));
+    }, { nextScheme: scheme });
+    await page.reload();
+    await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
+    const curLang = await page.evaluate(() => document.documentElement.lang || 'vi');
+    if (curLang !== lang) {
+        await page.evaluate(() => {
+            document.querySelector<HTMLButtonElement>('#btn-lang')?.click();
+        });
+    }
+    await page.waitForFunction(expected => document.documentElement.lang === expected, lang);
+}
+
+test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight', () => {
+    test('1. 4x2 UI/UX Matrix (VI/EN x Light/Dark) across all 8 screens', async ({ page, isMobile }) => {
+        test.skip(page.viewportSize()?.width === 393 && test.info().project.name === 'iPhone 14 Pro', 'Run mobile matrix once on iPhone 15 Pro');
+        const viewport = isMobile ? { width: 375, height: 812 } : { width: 1440, height: 900 };
+        await page.setViewportSize(viewport);
+        const consoleErrors: string[] = [];
+        const failed404s: string[] = [];
+        page.on('console', msg => {
+            if (msg.type() === 'error') consoleErrors.push(msg.text());
+        });
+        page.on('response', res => {
+            if (res.status() === 404 && res.url().startsWith('http://127.0.0.1:3730')) {
+                failed404s.push(`${res.status()} ${res.url()}`);
+            }
+        });
+
+        await page.goto('/');
+        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+
+        const combos: Array<{ lang: 'vi' | 'en'; scheme: 'light' | 'dark'; expectedTab1: string; expectedTab3: string; expectedTab4: string }> = [
+            { lang: 'vi', scheme: 'light', expectedTab1: '1. Chuyến bay', expectedTab3: '3. Món ăn', expectedTab4: '4. Vui chơi' },
+            { lang: 'vi', scheme: 'dark', expectedTab1: '1. Chuyến bay', expectedTab3: '3. Món ăn', expectedTab4: '4. Vui chơi' },
+            { lang: 'en', scheme: 'light', expectedTab1: '1. Flights', expectedTab3: '3. Dining', expectedTab4: '4. Activities' },
+            { lang: 'en', scheme: 'dark', expectedTab1: '1. Flights', expectedTab3: '3. Dining', expectedTab4: '4. Activities' }
+        ];
+
+        for (const combo of combos) {
+            const tag = `${isMobile ? 'mob' : 'desk'}-${combo.lang}-${combo.scheme}`;
+            await applyPreferences(page, combo.lang, combo.scheme);
+            await checkHorizontalOverflow(page, `${tag}-history`);
+            await checkNoRawI18nKeys(page, `${tag}-history`);
+            await checkPrimaryContrast(page, `${tag}-history`);
+
+            if (isMobile) {
+                const bottomNavBottom = await page.evaluate(() => {
+                    const nav = document.querySelector('#el-bottom-nav');
+                    return nav ? nav.getBoundingClientRect().bottom : 0;
+                });
+                expect(Math.abs(bottomNavBottom - 812), `${tag}: bottom nav not pinned (${bottomNavBottom})`).toBeLessThanOrEqual(2);
+            }
+
+            // Open workspace
+            await openFirstTripFromHistory(page, 'edit');
+            const tab1Text = (await page.locator('#tp-tab-flights').textContent() || '').trim();
+            const tab3Text = (await page.locator('#tp-tab-food').textContent() || '').trim();
+            const tab4Text = (await page.locator('#tp-tab-play').textContent() || '').trim();
+            expect(tab1Text).toContain(combo.lang === 'vi' && isMobile ? '1. Bay' : combo.expectedTab1);
+            expect(tab3Text).toContain(combo.expectedTab3);
+            expect(tab4Text).toContain(isMobile && combo.lang === 'en' ? '4. Play' : combo.expectedTab4);
+
+            for (const step of ['#tp-tab-flights', '#tp-tab-hotels', '#tp-tab-food', '#tp-tab-play', '#tp-tab-map']) {
+                await page.locator(step).click();
+                await checkHorizontalOverflow(page, `${tag}-${step}`);
+                await checkNoRawI18nKeys(page, `${tag}-${step}`);
+                await checkPrimaryContrast(page, `${tag}-${step}`);
+            }
+
+            // Detailed Timeline
+            if (isMobile) {
+                await page.evaluate(() => {
+                    document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="timeline"]')?.click();
+                });
+            } else {
+                await page.locator('#btn-nav-timeline').click();
+            }
+            await page.locator('.tp-vtl-item').first().waitFor({ state: 'visible' });
+            await checkHorizontalOverflow(page, `${tag}-timeline`);
+            await checkNoRawI18nKeys(page, `${tag}-timeline`);
+
+            // Tools sheet
+            if (isMobile) {
+                await page.evaluate(() => {
+                    document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
+                });
+            } else {
+                await page.locator('#btn-nav-tools').click();
+            }
+            await page.locator('#el-bottom-sheet').waitFor({ state: 'attached' });
+            await checkHorizontalOverflow(page, `${tag}-tools`);
+            await page.keyboard.press('Escape');
+
+            // Back home for next combo
+            if (isMobile) {
+                await page.evaluate(() => {
+                    document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="home"]')?.click();
+                });
+            } else {
+                await page.locator('#btn-nav-home').click();
+            }
+            await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
+        }
+
+        expect(failed404s, `404 requests: ${failed404s.join(', ')}`).toEqual([]);
+        expect(consoleErrors.filter(e => !e.includes('Failed to fetch') && !e.includes('ERR_')), `Console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+    });
+
+    test('2. NotebookLM Import (imageUrls + imageUrl) & VI <-> EN localization', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/');
+        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+        await applyPreferences(page, 'vi', 'light');
+        await openFirstTripFromHistory(page, 'edit');
+
+        await page.locator('[data-open-notebook="flights"]').first().click();
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
+        await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('overpass-api.de');
+        await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('nominatim.openstreetmap.org');
+        await page.locator('.tp-nb-tab[data-nb-tab="schema"]').click();
+        await expect(page.locator('#tp-nb-prompt2-preview')).toContainText('imageUrls');
+        await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
+
+        const fencedPayload = [
+            'Output from NotebookLM:',
+            '```json',
+            JSON.stringify({
+                flights: [{
+                    id: 'nb-e2e-fl', leg: 'outbound', airline: 'Vietnam Airlines', flightNumber: 'VN 888',
+                    route: 'SGN → PVG', departureTime: '07:05', arrivalTime: '12:00', duration: '3h 55m',
+                    stops: { vi: 'Bay thẳng', en: 'Nonstop' }, cabin: { vi: 'Phổ thông', en: 'Economy' },
+                    estimatedPriceVnd: 4100000, badge: { vi: 'E2E Mới', en: 'E2E New' },
+                    reason: { vi: 'Vé kiểm thử.', en: 'E2E ticket.' }, verifiedSource: 'Google Flights'
+                }],
+                hotels: [{
+                    id: 'nb-e2e-ht',
+                    name: { vi: 'Khách sạn Bến Thượng Hải E2E', en: 'The Bund E2E Hotel' },
+                    area: { vi: 'Hoàng Phố', en: 'Huangpu' },
+                    address: { vi: '88 Bund Rd, Shanghai', en: '88 Bund Rd, Shanghai' },
+                    description: { vi: 'Nhìn thẳng sông Hoàng Phố.', en: 'Facing Huangpu River.' },
+                    stars: '5★', rating: 9.2, estimatedNightlyVnd: 2600000,
+                    lat: 31.2397, lng: 121.4905,
+                    imageUrls: ['http://127.0.0.1:3730/assets/hotels/hotel-city-design.webp'],
+                    verifiedSource: 'Booking & OSM'
+                }],
+                foods: [{
+                    id: 'nb-e2e-food', category: 'food', subCategory: 'specialty',
+                    name: { vi: 'Tiểu Long Bao E2E', en: 'E2E Xiaolongbao' },
+                    area: { vi: 'Hoàng Phố', en: 'Huangpu' },
+                    address: { vi: '100 Nanjing East Rd', en: '100 Nanjing East Rd' },
+                    description: { vi: 'Đặc sản bánh bao hấp.', en: 'Steamed soup dumplings.' },
+                    priceVnd: 120000, openingHours: '08:00-22:00',
+                    lat: 31.2355, lng: 121.4745,
+                    imageUrl: 'http://127.0.0.1:3730/assets/hotels/hotel-breakfast-buffet.webp',
+                    verifiedSource: 'Michelin & OSM'
+                }],
+                activities: [{
+                    id: 'nb-e2e-act', category: 'play', subCategory: 'culture',
+                    name: { vi: 'Bảo tàng Thượng Hải E2E', en: 'Shanghai Museum E2E' },
+                    area: { vi: 'Quảng trường Nhân Dân', en: 'People Square' },
+                    address: { vi: '201 Renmin Ave', en: '201 Renmin Ave' },
+                    description: { vi: 'Hiện vật cổ đại Trung Hoa.', en: 'Ancient Chinese art.' },
+                    priceVnd: 0, openingHours: '09:00-17:00',
+                    lat: 31.2286, lng: 121.4755,
+                    imageUrls: ['http://127.0.0.1:3730/assets/hotels/hotel-lobby-lounge.webp'],
+                    verifiedSource: 'Wikipedia'
+                }]
+            }),
+            '```'
+        ].join('\n');
+
+        await page.locator('#tp-nb-json-input').fill(fencedPayload);
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('1 chuyến bay');
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('1 khách sạn');
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('1 quán ăn');
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('1 điểm vui chơi');
+        await page.locator('#btn-nb-import-apply').click();
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+
+        await page.locator('#tp-tab-food').click();
+        await expect(page.locator('#tp-place-list')).toContainText('Tiểu Long Bao E2E');
+        await expect(page.locator('.tp-verified-badge').first()).toBeVisible();
+
+        await page.locator('#tp-tab-play').click();
+        await expect(page.locator('#tp-place-list')).toContainText('Bảo tàng Thượng Hải E2E');
+
+        // Switch VI -> EN and verify inline bilingual fields update
+        await page.evaluate(() => {
+            const btn = document.querySelector<HTMLButtonElement>('#btn-lang');
+            btn?.click();
+        });
+        await expect(page.locator('#tp-place-list')).toContainText('Shanghai Museum E2E');
+        await page.locator('#tp-tab-food').click();
+        await expect(page.locator('#tp-place-list')).toContainText('E2E Xiaolongbao');
+    });
+
+    test('3. Slow/hanging image (>6s) shows blur loading state then auto-falls back to default SVG', async ({ page }) => {
+        test.setTimeout(30_000);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.route('**/hang-timeout-test.jpg', () => {
+            // Intentionally leave request hanging forever to trigger timeout fallback.
+        });
+        await page.goto('/');
+        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+        await applyPreferences(page, 'vi', 'light');
+        await openFirstTripFromHistory(page, 'edit');
+
+        // Import a food spot pointing at the hanging image URL
+        await page.locator('#tp-tab-food').click();
+        await page.locator('[data-open-notebook="foods"]').click();
+        await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
+        await page.locator('#tp-nb-json-input').fill(JSON.stringify({
+            foods: [{
+                id: 'nb-hang-food', category: 'food', subCategory: 'cafe',
+                name: { vi: 'Quán Ảnh Treo', en: 'Hung Image Cafe' },
+                area: { vi: 'Trung tâm', en: 'Center' },
+                address: { vi: '1 Test St', en: '1 Test St' },
+                description: { vi: 'Kiểm thử timeout ảnh.', en: 'Image timeout test.' },
+                priceVnd: 45000, openingHours: '08:00-22:00',
+                lat: 31.236, lng: 121.476,
+                imageUrls: ['http://127.0.0.1:3730/hang-timeout-test.jpg'],
+                verifiedSource: 'Timeout QA'
+            }]
+        }));
+        await page.locator('#btn-nb-import-apply').click();
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+
+        const targetImg = page.locator('[data-place-row-id="nb-hang-food"] img.tp-place-thumb');
+        await targetImg.waitFor({ state: 'visible' });
+        await expect(targetImg).toHaveClass(/is-loading/);
+
+        // Wait past 6s timeout -> auto-fallback to SVG data URI
+        await expect(targetImg).toHaveClass(/is-fallback/, { timeout: 10_000 });
+        await expect(targetImg).toHaveClass(/is-loaded/);
+        await expect(targetImg).not.toHaveClass(/is-loading/);
+        const resolvedSrc = await targetImg.getAttribute('src');
+        expect(resolvedSrc || '').toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+    });
+
+    test('4. Quick Guide tour spotlight advances step on click and ignores backdrop clicks', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/');
+        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+        await applyPreferences(page, 'vi', 'light');
+
+        await page.locator('#btn-guide').click();
+        await page.locator('#tp-guide-root').waitFor({ state: 'visible' });
+        await page.locator('[data-guide-tab="tour"]').click();
+        await expect(page.locator('#tp-guide-spotlight')).toBeVisible();
+
+        const beforeTitle = (await page.locator('.tp-guide-step-title').textContent() || '').trim();
+        // Click dark backdrop corner -> guide must stay open
+        await page.mouse.click(4, 4);
+        await expect(page.locator('#tp-guide-root')).toBeVisible();
+
+        // Click spotlight -> advances to next step (or closes if single step)
+        await page.locator('#tp-guide-spotlight').click();
+        const isStillOpen = await page.locator('#tp-guide-root').isVisible();
+        if (isStillOpen) {
+            const afterTitle = (await page.locator('.tp-guide-step-title').textContent() || '').trim();
+            expect(afterTitle).not.toBe(beforeTitle);
+            await page.locator('.tp-guide-close[data-guide-act="close"]').click();
+            await expect(page.locator('#tp-guide-root')).toBeHidden();
+        }
+    });
+});

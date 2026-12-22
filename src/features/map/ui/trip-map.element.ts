@@ -20,8 +20,8 @@ export type { TripMapData } from './trip-map.renderer';
 
 export class TripMapElement extends TripMapBase {
     protected renderView(): void {
-        this._dragging = false;
-        this._dragMoved = false;
+        this._isDragging = false;
+        this._hasDragMoved = false;
         const seq = ++this._renderSeq;
         this.innerHTML = this.buildMarkup();
         this.bindEvents();
@@ -203,11 +203,11 @@ export class TripMapElement extends TripMapBase {
 
         this.querySelectorAll<HTMLButtonElement>('[data-pin-id]').forEach(btn => {
             btn.addEventListener('pointerdown', () => {
-                this._dragMoved = false;
+                this._hasDragMoved = false;
             });
             btn.addEventListener('click', e => {
                 e.stopPropagation();
-                if (this._dragMoved) return;
+                if (this._hasDragMoved) return;
                 const id = btn.dataset.pinId || null;
                 const nextId = this._data.focusedPlaceId === id ? null : id;
                 this.closePopup();
@@ -223,9 +223,9 @@ export class TripMapElement extends TripMapBase {
                 ignoreSelector: 'button, .tp-map-popup',
                 getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')),
                 thresholdPx: 3,
-                onStateChange: (dragging, moved) => {
-                    this._dragging = dragging;
-                    this._dragMoved = moved;
+                onStateChange: (isDragging, hasMoved) => {
+                    this._isDragging = isDragging;
+                    this._hasDragMoved = hasMoved;
                 },
                 onPanCommit: (dragDx, dragDy) => {
                     const scale = TILE_SIZE * Math.pow(2, Math.round(this._zoom));

@@ -34,6 +34,7 @@ export interface BilingualHotelRecord extends BilingualBaseRecord {
     nearBeach: boolean;
     hasBidet: boolean;
     propertyType: string;
+    verifiedSource?: string;
 }
 
 export interface BilingualDiningRecord extends BilingualBaseRecord {
@@ -50,6 +51,9 @@ export interface BilingualDiningRecord extends BilingualBaseRecord {
     lat: number;
     lng: number;
     recommendedPeriod: 'morning' | 'lunch' | 'afternoon' | 'evening';
+    subCategory?: string;
+    verifiedSource?: string;
+    transportHint?: BilingualMap<string>;
 }
 
 export interface BilingualAttractionRecord extends BilingualBaseRecord {
@@ -66,6 +70,9 @@ export interface BilingualAttractionRecord extends BilingualBaseRecord {
     lat: number;
     lng: number;
     recommendedPeriod: 'morning' | 'lunch' | 'afternoon' | 'evening';
+    subCategory?: string;
+    verifiedSource?: string;
+    transportHint?: BilingualMap<string>;
 }
 
 export interface BilingualReviewRecord extends BilingualBaseRecord {

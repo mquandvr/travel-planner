@@ -2,10 +2,6 @@ import { escapeHtml, t } from '../../../../core';
 import type { PlaceCategory, TripPlace } from '../../../../core';
 import { getPlaceCategoryIcon, isValidImageUrl } from '../../domain/place-media.helper';
 
-export function renderPlaceSampleButtons(_category: PlaceCategory, _selectedUrl = ''): string {
-    return '';
-}
-
 export function renderAddPlaceDialog(
     isOpen: boolean,
     defaultCategory: PlaceCategory,

@@ -1,6 +1,7 @@
 import { renderFilterChipGroup } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
+import { renderNotebookTriggerButton } from '../../notebook-bridge';
 import { classifyHotelPropType, matchesQuickFlag } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 
@@ -100,6 +101,7 @@ export function renderHotelToolbar(
 
                 <div class="tp-step-search-action">
                     <span class="tp-search-count tp-mono">${visibleCount}/${allHotels.length} ${escapeHtml(t('hotel.countLabel'))}</span>
+                    ${renderNotebookTriggerButton('hotels')}
                     <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-hotels"${isHotelsLoading ? ' disabled' : ''}>
                         ${escapeHtml(t(isHotelsLoading ? 'hotel.reloading' : 'hotel.btnSearch'))}
                     </button>

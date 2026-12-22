@@ -15,6 +15,7 @@ export default [
           allowDefaultProject: [
             'playwright.config.ts',
             'tests/e2e/iphone-touch-and-full-flow.spec.ts',
+            'tests/e2e/full-matrix-and-audit.spec.ts',
             'tests/e2e/fixtures/trip-fixtures.ts',
           ],
         },
@@ -47,7 +48,14 @@ export default [
         {
           selector: 'variable',
           modifiers: ['const', 'global'],
+          types: ['string', 'number'],
           format: ['UPPER_CASE'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'variable',
+          modifiers: ['const', 'global'],
+          format: ['camelCase', 'PascalCase', 'UPPER_CASE'],
           leadingUnderscore: 'allow',
         },
         {
@@ -82,7 +90,7 @@ export default [
           leadingUnderscore: 'allow',
         },
         {
-          selector: ['classProperty', 'typeProperty', 'parameterProperty', 'parameter'],
+          selector: ['classProperty', 'parameterProperty', 'parameter'],
           types: ['boolean'],
           format: ['PascalCase'],
           prefix: ['is', 'has', 'should', 'can'],

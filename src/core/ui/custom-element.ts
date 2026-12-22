@@ -1,9 +1,9 @@
 export abstract class CoreElement extends HTMLElement {
-    private _mounted = false;
+    private _isMounted = false;
 
     connectedCallback(): void {
-        if (this._mounted) return;
-        this._mounted = true;
+        if (this._isMounted) return;
+        this._isMounted = true;
         this.innerHTML = this.template();
         this.onMount();
     }

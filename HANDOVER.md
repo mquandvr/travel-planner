@@ -3,19 +3,71 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-22 22:32 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Đã hoàn tất chuyển Tùy chọn chuyến đi vào mục Công cụ, thay pill số tiền bằng Giờ địa phương & sửa bố cục Mobile`
+- **Cập nhật lần cuối:** `2026-12-23 06:42 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất kiểm toán mã nguồn, Timeout Fallback ảnh, Unit Test, Playwright E2E Matrix & Lighthouse Audit`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
 
 ## 1. Active Request / In Progress
 
-- _(Không có tác vụ dang dở — Toàn bộ kiểm tra tĩnh, build & Browser QA Desktop/Mobile đều PASS với 0 lỗi.)_
+- Không có tác vụ đang chạy (`IDLE`).
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT): Kiểm toán toàn diện mã nguồn (`npm run check` 0 lỗi/0 warning, rà soát tính thống nhất & DOM selector chết), bổ sung timeout fallback (`6000ms` + lưu trạng thái qua re-render) cho `image-progressive-loader`, mở rộng hỗ trợ `imageUrls: string[]` cho NotebookLM JSON Import, viết & chạy Unit Test (`137/137`), Playwright E2E Matrix (`14/14` active pass), nâng touch target Mobile `>= 40×40px`, preload ảnh LCP và chạy Lighthouse Audit (Mobile & Desktop).
 
 ---
 
-## 2. Completed Work (Session 2026-12-21 → 2026-12-22)
+## 2. Completed Work (Session 2026-12-21 → 2026-12-23)
+
+### Kiểm toán toàn diện mã nguồn, Timeout Fallback ảnh, Unit Test, E2E Matrix & Lighthouse Audit (DONE)
+- **Dọn selector chết & kiểm tra tính thống nhất**:
+  - Xóa `#btn-reload-flights`, `#btn-reload-hotels`, `#btn-toggle-trip-edit`, `#tp-inline-summary`, `#btn-hist-empty-new`, `#tp-add-img-samples` và helper thừa `renderPlaceSampleButtons` / `refreshSampleButtons`.
+  - Xác nhận tất cả 5 màn hình bản đồ dùng chung `.tp-map-popup`, chỉ focus khi `click` (không `hover`); mọi tác vụ fetch/search/import/mở chuyến đi dùng chung `<app-scraper-stage>` + `.tp-results-region.is-loading-locked` (`aria-busy="true"`, `pointer-events: none`); `0` lời gọi `window.confirm/alert/prompt` trong `src/`.
+- **Timeout Fallback & lưu trạng thái qua re-render (`src/common/ui/image-progressive-loader.ts`)**:
+  - Thêm `DEFAULT_IMAGE_LOAD_TIMEOUT_MS = 6000`, `setImageLoadTimeoutMs()`, `getImageLoadTimeoutMs()`, `resetProgressiveImageCache()`.
+  - Lưu `LOADING_STARTED_AT` (`Map<string, number>`) và `TIMED_OUT_IMAGE_URLS` (`Set<string>`) để khi `renderView()` thay thế node `<img>` đang chờ tải treo thì đồng hồ không reset lại từ đầu; tự động gỡ blur/shimmer và hiển thị SVG placeholder (`.is-fallback.is-loaded`).
+- **Mở rộng `imageUrls: string[]` (`src/features/notebook-bridge/domain/notebook-schema.types.ts`, `notebook-json.validator.ts`, `notebook-prompt.helper.ts`)**:
+  - Hỗ trợ `imageUrls: string[]` song song với tương thích ngược `imageUrl` chuỗi đơn, lọc URL an toàn (`^https?://`) và khử trùng URL.
+- **Đưa `npm run check` về `0` lỗi, `0` warning**:
+  - Tinh chỉnh `eslint.config.mjs` (giữ nguyên field boolean schema JSON/API; cho phép `Map`/`Set`/singleton ở module scope; thêm `tests/e2e/full-matrix-and-audit.spec.ts` vào `allowDefaultProject`).
+  - Đổi tên 57 biến/thuộc tính boolean nội bộ theo prefix `is`/`has`/`should` trên 23 file + xóa 3 comment `eslint-disable` thừa.
+- **Sửa touch targets Mobile & tối ưu LCP**:
+  - `src/features/itinerary/ui/styles/itinerary-mobile-responsive.css`: nâng `.tp-day-chip` trên Mobile từ `32px` lên `40×40px` (vẫn giữ 1 hàng vuốt ngang).
+  - `src/features/itinerary/ui/styles/itinerary-menus.css`: nâng `.tp-trip-sticky-bar .tp-back-icon-btn` (`#btn-back-home`) trên Mobile từ `30px` lên `40×40px`.
+  - `src/index.html`: thêm `<link rel="preload" as="image" href="./assets/hotels/hotel-river-tower.webp" fetchpriority="high">` giảm Mobile `resourceLoadDelay` (`1.9s`) và kéo Mobile LCP từ **`3.7s` → `2.3s`**.
+- **Tests (`package.json`, `tests/ut/`, `tests/e2e/`)**:
+  - Thêm scripts `"test:unit": "npm test"` và `"build": "npm run build:web"`.
+  - Mở rộng `tests/ut/notebook-bridge.test.js`, `tests/ut/timezone-and-budget.test.js`, thêm mới `tests/ut/image-progressive-loader.test.js` (gồm test timeout & cross-re-render cache).
+  - Thêm mới `tests/e2e/full-matrix-and-audit.spec.ts` (Ma trận `VI/EN × Light/Dark × Desktop/Mobile` qua 8 màn hình, Import NotebookLM `imageUrls` + `imageUrl` & đổi `VI ↔ EN`, ảnh treo `> 6s` auto-fallback SVG, Quick Guide Tour Spotlight).
+  - Cập nhật `tests/e2e/fixtures/trip-fixtures.ts` (`http://127.0.0.1:3730/...` qua `isRealHotelImageUrl()`) và 3 assertion responsive trong `tests/e2e/iphone-touch-and-full-flow.spec.ts` (`#btn-toggle-hotel-map` Desktop / `#btn-mobile-map-fab` Mobile, `.tp-vtl-addr-inline`, `.tp-day-wx-inline`).
+
+### Nâng cấp luồng Lập kế hoạch 5 bước & tích hợp `NotebookLM Data Bridge` (DONE)
+- **Mở rộng luồng 5 bước (`itinerary-view.element.ts`, `markup.controller.ts`, `render.controller.ts`, `plan-state.controller.ts`, `bind-core.ts`, `bind-places.ts`, `itinerary-days.renderer.ts`, `place-category-picker.renderer.ts`, `itinerary-map-tab.renderer.ts`, `vi.ts`, `en.ts`)**:
+  - Tách bước chọn địa điểm cũ thành 2 bước chuyên biệt: **Bước 3: `3. Món ăn`** (`Tất cả`, `Đặc sản`, `Quán ăn`, `Cà phê / Tráng miệng`, `Đang mở cửa`, `Mở khuya`, nút `+ Chọn món` / `✓ Đã chọn`) và **Bước 4: `4. Vui chơi`** (`Tất cả`, `Tham quan`, `Vui chơi`, `Check-in / Văn hóa`, `Đang mở cửa`, `Mở khuya`, nút `+ Chọn điểm` / `✓ Đã chọn`), giữ layout 2 cột Desktop (list + sticky map) & Mobile (tab vuốt ngang + chuyển đổi Danh sách | Bản đồ).
+  - Nâng cấp **Bước 5: `5. Lập lịch trình`** với thanh tổng hợp `.tp-step5-summary` (Chuyến bay, Khách sạn, số Món ăn, số Điểm vui chơi đã chọn kèm jump nhanh), thêm chip lọc `Đã chọn` (`selected`) và ưu tiên sắp xếp mục đã chọn lên đầu.
+- **Module mới `src/features/notebook-bridge/` (đúng biên DDD, 0 import vòng, mọi file `<= 289` dòng)**:
+  - `domain/notebook-schema.types.ts`, `domain/notebook-prompt.helper.ts` (Prompt 1 thu thập đa nguồn quốc tế + bản địa kèm đúng API URLs Overpass/Nominatim/Wikimedia/Wikipedia; Prompt 2 song ngữ `vi`/`en` + JSON Schema; `buildSampleJsonSchema`), `domain/notebook-json.validator.ts` (tách khối ```` ```json ... ``` ````, bỏ chữ thừa AI, lọc bản ghi lỗi/URL ảnh không an toàn, kiểm tra tọa độ & báo số lượng).
+  - `infrastructure/notebook-hydration.service.ts` (skip API khi đã có `lat/lng` & `imageUrl` hợp lệ, hydrate song song tối đa 4 workers cho mục thiếu, lưu song song qua `Promise.allSettled`, hỗ trợ `Merge & khử trùng` hoặc `Replace`).
+  - `ui/notebook-bridge-dialog.renderer.ts`, `ui/notebook-bridge.css`, `bindings/bind-notebook.ts` (modal Desktop + bottom sheet Mobile `<= 640px`, drag-drop/upload `.json`, paste clipboard, loading `<app-scraper-stage mode="compact">` + `AbortController`).
+- **Core Types, `✓ Verified` Badge & Song ngữ inline (`booking.types.ts`, `itinerary.types.ts`, `bilingual.models.ts`, `action-cluster.ts`, `bilingual-catalog.service.ts`, `flights.renderer.ts`, `flight-transport.renderer.ts`, `hotel-toolbar.renderer.ts`, `hotel-card.renderer.ts`, `hotel-map.element.ts`, `trip-map.renderer.ts`)**:
+  - Thêm `renderVerifiedBadge()` dùng chung (`tp-verified-badge`, WCAG AA Light/Dark) và trigger `NotebookLM` gọn nhẹ trên thanh công cụ các bước 1–5.
+  - Hỗ trợ `bilingual` inline trên chuyến bay, khách sạn, quán ăn và điểm vui chơi để `VI ↔ EN` cập nhật ngay cả khi `catalog` chưa cache.
+- **Unit test (`tests/ut/notebook-bridge.test.js`)**: kiểm thử Prompt 1/2, Schema, Validator/Sanitizer (fenced JSON, bare array, invalid coords/image URLs), Hydration fast-path skip API, Merge/Replace, `VI ↔ EN`, phân loại `specialty`/`cafe`/`culture`/`entertainment`.
+
+### Sửa giật khung cuộn Mobile, Rút gọn giờ Header/Bản đồ, Làm gọn Phương tiện/Bộ lọc Chuyến bay & Blur-up/Loading (DONE)
+- **Sticky Header ổn định không giật layout (`markup.controller.ts`, `itinerary-view.element.ts`, `render.controller.ts`, `itinerary-summary-bar.css`, `itinerary-menus.css`, `itinerary-minimal-timeline.css`, `itinerary-mobile-responsive.css`)**:
+  - Gỡ bỏ hoàn toàn JS scroll listener (`handleWindowScroll` / `syncStickyBarState`) và lớp `.is-scrolled` gây nhảy padding/chiều cao khi cuộn.
+  - Bọc `.tp-trip-sticky-bar` + `.tp-tabs-scroll-wrap` trong `.tp-itinerary-sticky-header` (`position: sticky; top: 0; z-index: 50; background: var(--bg-canvas)` nền đặc, chiều cao cố định `delta = 0px` khi cuộn trên cả Mobile & Desktop, Light & Dark Mode).
+  - Giữ dòng tóm tắt ngày tháng (`06/02/2027 – 11/02/2027 · 6 ngày · 2 khách`, `12px`) luôn hiển thị ổn định trên cả Lập kế hoạch lẫn Lịch trình chi tiết.
+- **Gộp 1 hàng `Cả nhóm | 1 người` + Giờ địa phương & Rút gọn định dạng Giờ (`timezone-hours.helper.ts`, `trip-map.renderer.ts`, `trip-map-legend.css`, `tests/ut/timezone-and-budget.test.js`)**:
+  - Mobile `.tp-trip-summary-right` đặt `Cả nhóm | 1 người` và pill giờ trên cùng 1 hàng ngang (`justify-content: space-between; gap: 8px; flex-wrap: nowrap`).
+  - Header `formatCompactLocalClock`: bỏ `"Giờ địa phương:"` → `🕒 HH:mm (GMT+X)` nếu khác GMT+7 và chỉ `🕒 HH:mm` nếu cùng giờ VN (GMT+7).
+  - Bản đồ `formatMapLocalClock`: 1 dòng gọn (`white-space: nowrap`) → `🕒 <Điểm đến> · HH:mm (+Xh VN)` / `(-Xh VN)` nếu khác GMT+7 và `🕒 <Điểm đến> · HH:mm` nếu cùng giờ VN; bổ sung 2 unit tests.
+- **Thanh phương tiện 1 hàng & Lưới 2 cột Bộ lọc Chuyến bay (`flights.renderer.ts`, `itinerary-shell.css`, `itinerary-flights.css`, `itinerary-mobile-responsive.css`, `vi.ts`, `en.ts`)**:
+  - Giữ `Máy bay`, `Tàu hỏa (Sắp có)`, `Ô tô (Sắp có)` trên 1 hàng ngang duy nhất (`flex-wrap: nowrap; overflow-x: auto`, cùng chiều cao `32px`).
+  - Bỏ 5 nhãn phụ thừa (`.tp-filter-lbl`) ở bộ lọc Chuyến bay, thu gọn `padding: 6px 10px; font-size: 12px` và bố trí 4 bộ lọc (`Khung giờ`, `Hãng bay`, `Hạng ghế`, `Tùy chọn`) thành lưới 2 cột đều đẹp trên Mobile.
+- **Image Blur-up & Khóa vùng kết quả đồng bộ khi Fetch (`image-progressive-loader.ts`, `image-progressive-loader.css`, `action-cluster.css`, `search.controller.ts`, `async-data.controller.ts`, `boot-shell.ts`, `boot-trip-events.ts`)**:
+  - Nâng cấp hiệu ứng tải ảnh Blur-up (`opacity: 0; filter: blur(12px); transform: scale(1.04)` → `1 / blur(0) / scale(1)` trong `300ms`) kèm shimmer giữ chỗ và `MutationObserver` toàn cục (bỏ qua `.tp-map-tile` và `.leaflet-tile`).
+  - Đồng bộ loading vali xoay (`<app-scraper-stage>`) + khóa nút & khóa bảng kết quả (`.tp-results-region.is-loading-locked`: `opacity: 0.5; pointer-events: none; aria-busy="true"`, mở khóa trong `finally`) cho tìm kiếm chuyến bay, tìm kiếm khách sạn, tìm khách sạn trong vùng bản đồ (`searchHotelsInMapBounds`), cập nhật thời tiết (`refreshWeather`) và mở lại chuyến đi từ `app:intent-resume`.
 
 ### Chuyển Tùy chọn chuyến đi vào Công cụ, Thay pill số tiền bằng Giờ địa phương & Sửa bố cục Mobile (DONE)
 - **Thanh thông tin chuyến đi & Giờ địa phương (`timezone-hours.helper.ts`, `markup.controller.ts`, `itinerary-view.element.ts`, `itinerary-weather-cards.css`, `itinerary-empty-state.css`, `common-ui.css`)**:
@@ -221,12 +273,13 @@
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npx tsc --noEmit` | **PASS** | `0` errors |
-| `npx eslint` (các file TS mới/sửa đổi) | **PASS** | `0` errors, `0` warnings |
-| `npx stylelint "**/*.css"` | **PASS** | `0` errors, `0` warnings trên toàn bộ file CSS (gồm `itinerary-mobile-responsive.css`) |
-| `npm run check:all` | **PASS** | `0` errors, `12` warnings (`2.43s`); Startup payload **`111.5 KB raw / 25.3 KB gz` (`≤ 550 KB`)**; toàn bộ unit/CFT tests PASS |
-| `npm run build:web` | **PASS** | `dist-web/` (`cache: prod-c9f8a3d097`) |
-| Browser Visual & Interactive QA (`flash`) | **PASS** | PASS toàn bộ trên Desktop `1440×900` (Light & Dark, Workspace & Timeline) và Mobile `375×812`: `.tp-hero-budget-pill = 0`, `.tp-trip-options-menu = 0`, `.tp-trip-local-clock` hiển thị `🕒 Giờ địa phương: HH:mm (GMT+7)` ở góc phải & không lặp ở dòng phụ; mục **Công cụ** mở chuẩn cả Desktop (`#btn-nav-tools`) & Mobile (`#el-bottom-nav [data-act="tools"]`) với đủ 9 hành động hoạt động bình thường (`Sửa`, `Lưu lịch sử`, `Xuất PDF Visa`...); trên Mobile hiện đủ `Cả nhóm | 1 người` + giờ địa phương, thứ tự dọc chuẩn không đè tab/tiêu đề ngày khi cuộn, Bottom Nav ghim sát đáy (`bottom: 812px`); `0` console errors, `0` HTTP `>= 400` |
+| `npm run check` (`tsc --noEmit && eslint . && stylelint "**/*.css"`) | **PASS** | `0` errors, `0` warnings trên toàn bộ repository |
+| `npm run test:unit` (`node --test tests/ut/*.test.js tests/cft/*.test.js`) | **PASS** | **`137 / 137` tests pass**, `0` fail (gồm `notebook-bridge`, `timezone-and-budget`, `image-progressive-loader` timeout + re-render) |
+| `npm run check:all` (`scripts/check-all.js`) | **PASS** | `0` errors, `15` warnings (`2.40s`); Startup payload **`115.1 KB raw / 26.2 KB gz <= 550 KB`** |
+| `npm run build` (`dist-web/`) | **PASS** | `dist-web/` (`cache: prod-a59f42404e`) |
+| Playwright E2E (`Desktop` & `iPhone 15 Pro`) | **PASS** | **`14 / 14` active pass, `0` fail, `2` intentional viewport skips**: `full-matrix-and-audit.spec.ts` **8/8 PASS** (`4×2 VI/EN × Light/Dark` qua 8 màn hình, NotebookLM `imageUrls`/`imageUrl`, ảnh treo `> 6s` fallback SVG ~7.7s, Tour Spotlight); `iphone-touch-and-full-flow.spec.ts` **3/3 Desktop + 3/3 iPhone 15 Pro PASS** |
+| Lighthouse Audit — **Mobile** (`dist-web/`, gzip + cache) | **PASS** | **Performance `98`** (từ `90`), **Accessibility `100`**, **SEO `100`**, **Best Practices `73`** (2 cookie bên thứ 3 `NetworkProbeLimit`/`WMF-Uniq` từ `thumb.wikimedia.org` + 1 cảnh báo CSP cross-port `3730` vs `3739` do dữ liệu `test_trips` trên localhost) · **LCP `2.3s`** (từ `3.7s`), **CLS `0`**, **TBT `40ms`**, **FCP `0.8s`**, **SI `1.7s`** |
+| Lighthouse Audit — **Desktop** (`dist-web/`, gzip + cache) | **PASS** | **Performance `94`**, **Accessibility `100`**, **SEO `100`**, **Best Practices `73`** (cùng nguyên nhân Wikimedia/cross-port `test_trips`) · **LCP `1.6s`**, **CLS `0.002`**, **TBT `0ms`**, **FCP `0.2s`**, **SI `0.7s`** |
 
 ---
 
@@ -243,6 +296,6 @@
 
 ## 5. Next Steps (Đề xuất cho Session mới)
 
-1. Review & commit các thay đổi của Bước 1, Bước 2 và Option A Naming Standardization (nếu người dùng yêu cầu).
-2. Ghi chú nhỏ từ Browser QA (tùy chọn sửa ở đợt sau): kiểm tra độ rộng `<select>` chủ đề trong menu `Tùy chỉnh` và lỗi gõ thiếu chữ `n` ở `aria-label` `"Đang bật chế độ Ngoại tuyế"` khi bật chế độ Ngoại tuyến.
-3. Ghi chú kỹ thuật: `src/features/itinerary/domain/visa-export.helper.ts` hiện `306` dòng (có sẵn từ trước, chưa đụng tới).
+1. Review & commit toàn bộ thay đổi (luồng 5 bước, `NotebookLM Data Bridge`, audit fixes, touch targets, preload LCP, unit & E2E suites) khi người dùng yêu cầu (`git push` chỉ chạy khi được chỉ định rõ).
+2. Tùy chọn: đổi ảnh cover mẫu trong `test_trips` sang URL `https://` hoặc đường dẫn tương đối (`./assets/...`) và tối ưu PNG `960px` từ Wikimedia sang thumbnail WebP/nhỏ hơn để nâng `Best Practices` từ `73` → `96–100` trên Lighthouse.
+3. Ghi chú nhỏ từ Browser QA: ở Step 3/4 Desktop sidebar (`4:6`), có thể cân nhắc rút gọn nhãn chip hoặc thêm fade nhẹ mép phải cho thanh chip ngang `.tp-cat-filters`.

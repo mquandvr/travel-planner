@@ -32,10 +32,10 @@ export function getDataSaverPref(storage: Storage | null = typeof localStorage !
     }
 }
 
-export function setDataSaverPref(enabled: boolean, storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): void {
+export function setDataSaverPref(isEnabled: boolean, storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): void {
     if (!storage) return;
     try {
-        if (enabled) storage.setItem(DATA_SAVER_KEY, '1');
+        if (isEnabled) storage.setItem(DATA_SAVER_KEY, '1');
         else storage.removeItem(DATA_SAVER_KEY);
     } catch {
         // Ignore storage quota errors.

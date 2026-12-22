@@ -15,19 +15,49 @@ const HOTEL_FALLBACK_SVG = [
 const PLACE_FALLBACK_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PLACE_FALLBACK_SVG)}`;
 const HOTEL_FALLBACK_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(HOTEL_FALLBACK_SVG)}`;
 
+export const DEFAULT_IMAGE_LOAD_TIMEOUT_MS = 6000;
+
 const MEDIA_CONTAINER_SELECTOR = [
     '.tp-map-popup-cover',
     '.tp-hotel-media',
     '.tp-popup-thumb',
     '.tp-gallery-stage',
     '.tp-gallery-thumb',
-    '.tp-trip-cover'
+    '.tp-trip-cover',
+    '.tp-history-cover'
 ].join(', ');
 
+const IMAGE_TIMEOUT_MAP = new WeakMap<HTMLImageElement, ReturnType<typeof setTimeout>>();
+const LOADING_STARTED_AT = new Map<string, number>();
+const TIMED_OUT_IMAGE_URLS = new Set<string>();
+
 let isLoaderInitialized = false;
+let currentTimeoutMs = DEFAULT_IMAGE_LOAD_TIMEOUT_MS;
+
+export function resetProgressiveImageCache(): void {
+    LOADING_STARTED_AT.clear();
+    TIMED_OUT_IMAGE_URLS.clear();
+}
+
+export function setImageLoadTimeoutMs(timeoutMs: number): void {
+    currentTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_IMAGE_LOAD_TIMEOUT_MS;
+    resetProgressiveImageCache();
+}
+
+export function getImageLoadTimeoutMs(): number {
+    return currentTimeoutMs;
+}
 
 export function getFallbackImageDataUri(kind: 'hotel' | 'place' = 'place'): string {
     return kind === 'hotel' ? HOTEL_FALLBACK_DATA_URI : PLACE_FALLBACK_DATA_URI;
+}
+
+function clearImageTimeout(imageElement: HTMLImageElement): void {
+    const existingTimer = IMAGE_TIMEOUT_MAP.get(imageElement);
+    if (existingTimer !== undefined) {
+        clearTimeout(existingTimer);
+        IMAGE_TIMEOUT_MAP.delete(imageElement);
+    }
 }
 
 function resolveFallbackKind(imageElement: HTMLImageElement): 'hotel' | 'place' {
@@ -39,7 +69,11 @@ function resolveFallbackKind(imageElement: HTMLImageElement): 'hotel' | 'place' 
 }
 
 function shouldSkipImage(imageElement: HTMLImageElement): boolean {
-    if (imageElement.classList.contains('tp-map-tile') || imageElement.dataset.noProgressiveImg === '1') {
+    if (
+        imageElement.classList.contains('tp-map-tile')
+        || imageElement.classList.contains('leaflet-tile')
+        || imageElement.dataset.noProgressiveImg === '1'
+    ) {
         return true;
     }
     const attrW = Number(imageElement.getAttribute('width') || 0);
@@ -74,27 +108,25 @@ function applyImageLoadingAttributes(imageElement: HTMLImageElement): void {
 }
 
 function markImageLoaded(imageElement: HTMLImageElement): void {
+    clearImageTimeout(imageElement);
+    if (!imageElement.classList.contains('is-fallback')) {
+        const rawSrc = (imageElement.getAttribute('src') || '').trim();
+        if (rawSrc) {
+            LOADING_STARTED_AT.delete(rawSrc);
+            TIMED_OUT_IMAGE_URLS.delete(rawSrc);
+        }
+    }
     imageElement.classList.add('is-loaded');
     imageElement.classList.remove('is-loading');
     const host = findMediaHost(imageElement);
     if (host) host.classList.remove('tp-img-skeleton');
 }
 
-function markImageLoading(imageElement: HTMLImageElement): void {
-    imageElement.classList.remove('is-loaded', 'is-fallback');
-    imageElement.classList.add('is-loading');
-    const host = findMediaHost(imageElement);
-    if (host) {
-        imageElement.classList.remove('is-standalone');
-        host.classList.add('tp-img-skeleton');
-    } else {
-        imageElement.classList.add('is-standalone');
-    }
-}
-
 function handleImageError(imageElement: HTMLImageElement): void {
+    clearImageTimeout(imageElement);
+    const isTimedOut = imageElement.dataset.progTimedOut === '1';
     const customFallback = imageElement.dataset.fallbackSrc;
-    if (customFallback && imageElement.dataset.fbApplied !== '1') {
+    if (!isTimedOut && customFallback && imageElement.dataset.fbApplied !== '1') {
         imageElement.dataset.fbApplied = '1';
         imageElement.src = customFallback;
         return;
@@ -108,6 +140,61 @@ function handleImageError(imageElement: HTMLImageElement): void {
     imageElement.classList.add('is-fallback');
     imageElement.src = getFallbackImageDataUri(resolveFallbackKind(imageElement));
     markImageLoaded(imageElement);
+}
+
+function markImageLoading(imageElement: HTMLImageElement): void {
+    clearImageTimeout(imageElement);
+    const rawSrc = (imageElement.getAttribute('src') || '').trim();
+    if (rawSrc && TIMED_OUT_IMAGE_URLS.has(rawSrc)) {
+        imageElement.dataset.progTimedOut = '1';
+        imageElement.classList.remove('is-loading');
+        handleImageError(imageElement);
+        return;
+    }
+    const now = Date.now();
+    let startedAt = now;
+    if (rawSrc) {
+        const existingStart = LOADING_STARTED_AT.get(rawSrc);
+        if (existingStart !== undefined) {
+            startedAt = existingStart;
+        } else {
+            LOADING_STARTED_AT.set(rawSrc, now);
+        }
+    }
+    const remainingMs = Math.max(0, currentTimeoutMs - (now - startedAt));
+    if (remainingMs === 0) {
+        if (rawSrc) {
+            TIMED_OUT_IMAGE_URLS.add(rawSrc);
+            LOADING_STARTED_AT.delete(rawSrc);
+        }
+        imageElement.dataset.progTimedOut = '1';
+        imageElement.classList.remove('is-loading');
+        handleImageError(imageElement);
+        return;
+    }
+    imageElement.classList.remove('is-loaded', 'is-fallback');
+    imageElement.classList.add('is-loading');
+    const host = findMediaHost(imageElement);
+    if (host) {
+        imageElement.classList.remove('is-standalone');
+        host.classList.add('tp-img-skeleton');
+    } else {
+        imageElement.classList.add('is-standalone');
+    }
+    const timer = setTimeout(() => {
+        IMAGE_TIMEOUT_MAP.delete(imageElement);
+        if (imageElement.classList.contains('is-loaded') || imageElement.dataset.progFallbackApplied === '1') {
+            return;
+        }
+        if (rawSrc) {
+            TIMED_OUT_IMAGE_URLS.add(rawSrc);
+            LOADING_STARTED_AT.delete(rawSrc);
+        }
+        imageElement.dataset.progTimedOut = '1';
+        imageElement.classList.remove('is-loading');
+        handleImageError(imageElement);
+    }, remainingMs);
+    IMAGE_TIMEOUT_MAP.set(imageElement, timer);
 }
 
 export function enhanceImageElement(imageElement: HTMLImageElement): void {
@@ -165,7 +252,9 @@ export function initProgressiveImageLoader(): void {
                 const targetImage = mutation.target;
                 const nextSrc = (targetImage.getAttribute('src') || '').trim();
                 if (nextSrc && nextSrc !== PLACE_FALLBACK_DATA_URI && nextSrc !== HOTEL_FALLBACK_DATA_URI) {
+                    clearImageTimeout(targetImage);
                     delete targetImage.dataset.progFallbackApplied;
+                    delete targetImage.dataset.progTimedOut;
                     enhanceImageElement(targetImage);
                 }
             }

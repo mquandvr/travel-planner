@@ -129,7 +129,7 @@ export class BindTimelineMethods {
 
         this.querySelector('#btn-open-add-place')?.addEventListener('click', () => {
             this._editingPlaceId = null;
-            this._addPlaceOpen = true;
+            this._isAddPlaceOpen = true;
             this.renderView('#tp-add-online-search');
         });
 
@@ -139,7 +139,7 @@ export class BindTimelineMethods {
                 const id = btn.dataset.placeEdit || null;
                 if (!id) return;
                 this._editingPlaceId = id;
-                this._addPlaceOpen = true;
+                this._isAddPlaceOpen = true;
                 this.renderView('#tp-add-name');
             });
         });

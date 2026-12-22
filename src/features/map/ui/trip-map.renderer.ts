@@ -5,12 +5,13 @@ import {
     copyButtonWithFeedback,
     renderCopyAddressButton as renderCommonCopyAddressButton,
     renderMapLinkCluster,
+    renderVerifiedBadge,
     latLngToWorld,
     type MapLinksInput
 } from '../../../common';
 import { currentLang, escapeHtml, isOfflineOrDataSaverMode, sanitizeAddressText, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace } from '../../../core';
-import { checkOpeningStatus, formatLocalClockNote, getDestinationTimeZone } from '../../itinerary/domain/timezone-hours.helper';
+import { checkOpeningStatus, formatLocalClockNote, formatMapLocalClock, getDestinationTimeZone } from '../../itinerary/domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon, getPlaceImages } from '../../itinerary/domain/place-media.helper';
 
 export { TILE_SIZE, buildCopyAddressText, latLngToWorld };
@@ -114,7 +115,8 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
             : status.code === 'closed'
                 ? 'is-closed'
                 : 'is-unknown';
-    const clockNote = destCity ? formatLocalClockNote(destCity, lang) : '';
+    const clockNote = destCity ? formatMapLocalClock(destCity, lang) : '';
+    const clockTitle = destCity ? formatLocalClockNote(destCity, lang) : '';
     const catIcon = getPlaceCategoryIcon(focused.category);
     const displayAddr = sanitizeAddressText(focused.address || focused.area, destCity);
     return `
@@ -150,6 +152,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
         <div class="tp-map-popup-body">
             <div class="tp-map-popup-head">
                 <span class="tp-cat-pill is-${focused.category}">${escapeHtml(t(`map.cat.${focused.category}`))}</span>
+                ${renderVerifiedBadge(focused.verifiedSource, t('nb.verifiedBadge'))}
                 <span class="tp-open-badge ${statusCls}">${escapeHtml(status.label)}</span>
                 <button type="button" class="tp-map-popup-close" id="btn-map-close-popup" aria-label="${escapeHtml(t('btn.close'))}">×</button>
             </div>
@@ -162,7 +165,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
                 </div>
             ` : ''}
             ${focused.openHours ? `<p class="tp-popup-hours tp-mono">🕐 ${escapeHtml(focused.openHours)}</p>` : ''}
-            ${clockNote ? `<p class="tp-popup-tz-note">${escapeHtml(clockNote)}</p>` : ''}
+            ${clockNote ? `<p class="tp-popup-tz-note tp-mono" title="${escapeHtml(clockTitle)}">${escapeHtml(clockNote)}</p>` : ''}
             <div class="tp-map-popup-addr-row">
                 <p class="tp-map-popup-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</p>
             </div>

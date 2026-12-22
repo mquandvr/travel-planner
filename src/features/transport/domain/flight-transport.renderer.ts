@@ -1,3 +1,4 @@
+import { renderVerifiedBadge } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import type { FlightOption } from '../../../core';
 import { formatVnd } from '../../itinerary/domain/itinerary-export';
@@ -97,6 +98,7 @@ export function renderFlightCard(f: FlightOption, leg: TransportLeg, ctx: Transp
             <div class="tp-gf-col-stops">
                 <span class="tp-gf-stop-chip">${escapeHtml(f.stops)}</span>
                 ${f.badge ? `<small class="tp-muted">${escapeHtml(f.badge)}</small>` : ''}
+                ${renderVerifiedBadge(f.verifiedSource, t('nb.verifiedBadge'))}
             </div>
             <div class="tp-gf-col-price">
                 <strong class="tp-price tp-mono">${escapeHtml(formatVnd(ctx.displayPriceVnd))}</strong>
