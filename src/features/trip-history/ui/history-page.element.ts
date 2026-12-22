@@ -35,15 +35,15 @@ export class HistoryPageElement extends CoreElement {
     }
 
     private renderView(): void {
-        const focusedSearch = this.querySelector('#tp-hist-search') === document.activeElement;
-        const cloudOpen = Boolean(this.querySelector<HTMLDetailsElement>('.tp-cloud-card')?.open);
-        this.innerHTML = this.buildMarkup(cloudOpen);
+        const isSearchFocused = this.querySelector('#tp-hist-search') === document.activeElement;
+        const isCloudPanelOpen = Boolean(this.querySelector<HTMLDetailsElement>('.tp-cloud-card')?.open);
+        this.innerHTML = this.buildMarkup(isCloudPanelOpen);
         this.bindEvents();
-        if (focusedSearch) {
-            const input = this.querySelector<HTMLInputElement>('#tp-hist-search');
-            if (input) {
-                input.focus();
-                input.setSelectionRange(input.value.length, input.value.length);
+        if (isSearchFocused) {
+            const inputInput = this.querySelector<HTMLInputElement>('#tp-hist-search');
+            if (inputInput) {
+                inputInput.focus();
+                inputInput.setSelectionRange(inputInput.value.length, inputInput.value.length);
             }
         }
     }
@@ -137,19 +137,19 @@ export class HistoryPageElement extends CoreElement {
             this.renderView();
         });
 
-        const goNew = () => this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true }));
-        this.querySelector('#btn-hist-new')?.addEventListener('click', goNew);
-        this.querySelector('#btn-hist-empty-new')?.addEventListener('click', goNew);
+        const handleCreateNewTrip = () => this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true }));
+        this.querySelector('#btn-hist-new')?.addEventListener('click', handleCreateNewTrip);
+        this.querySelector('#btn-hist-empty-new')?.addEventListener('click', handleCreateNewTrip);
 
         this.querySelector('#btn-hist-export-json')?.addEventListener('click', () => {
             if (this._trips.length === 0) return;
             const json = serializeTripsExport(this._trips);
             const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `travel-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
-            a.click();
+            const downloadAnchorElement = document.createElement('a');
+            downloadAnchorElement.href = url;
+            downloadAnchorElement.download = `travel-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            downloadAnchorElement.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             showToast(t('toast.exportedJson'), 'success');
         });
@@ -164,7 +164,7 @@ export class HistoryPageElement extends CoreElement {
             try {
                 const text = await file.text();
                 const parsed = parseImportedTrips(text);
-                if (!parsed.ok) {
+                if (!parsed.isOk) {
                     showToast(t(parsed.errorKey || 'io.errInvalidJson'), 'error');
                     return;
                 }
@@ -178,23 +178,23 @@ export class HistoryPageElement extends CoreElement {
 
         this.querySelector('#btn-cloud-save')?.addEventListener('click', async () => {
             const databaseUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
-            const savedCfg = saveCloudDbConfig({ databaseUrl, disabled: false });
+            const savedCfg = saveCloudDbConfig({ databaseUrl, isDisabled: false });
             this.renderView();
             if (isCloudDbConfigured(savedCfg)) {
                 const pulled = await pullTripsFromCloud(savedCfg);
                 if (pulled) {
                     this.dispatchEvent(new CustomEvent('tp:cloud-pulled', { bubbles: true, detail: pulled }));
                 }
-                const ok = await pushTripsToCloud(this._trips, loadDeletedTombstones(), savedCfg);
-                showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
+                const isOk = await pushTripsToCloud(this._trips, loadDeletedTombstones(), savedCfg);
+                showToast(t(isOk ? 'cloud.pushOk' : 'cloud.err'), isOk ? 'success' : 'error');
             } else {
                 showToast(t('cloud.savedCfg'), 'success');
             }
         });
 
         this.querySelector('#btn-cloud-push')?.addEventListener('click', async () => {
-            const ok = await pushTripsToCloud(this._trips, loadDeletedTombstones());
-            showToast(t(ok ? 'cloud.pushOk' : 'cloud.err'), ok ? 'success' : 'error');
+            const isOk = await pushTripsToCloud(this._trips, loadDeletedTombstones());
+            showToast(t(isOk ? 'cloud.pushOk' : 'cloud.err'), isOk ? 'success' : 'error');
         });
 
         this.querySelector('#btn-cloud-pull')?.addEventListener('click', async () => {

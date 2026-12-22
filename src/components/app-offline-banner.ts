@@ -82,18 +82,18 @@ export class AppOfflineBanner extends HTMLElement {
 
     private render(): void {
         if (!this.shadowRoot) return;
-        const showUpdate = Boolean(this._waitingWorker);
-        const showOffline = this._offline;
-        if (!showUpdate && !showOffline) {
+        const shouldShowUpdate = Boolean(this._waitingWorker);
+        const shouldShowOffline = this._offline;
+        if (!shouldShowUpdate && !shouldShowOffline) {
             this.shadowRoot.innerHTML = '<div class="banner" hidden></div>';
             return;
         }
-        const cls = showUpdate ? 'banner is-update' : 'banner';
-        const msg = showUpdate ? t('ux.swUpdateBanner') : t('ux.offlineBanner');
+        const cls = shouldShowUpdate ? 'banner is-update' : 'banner';
+        const msg = shouldShowUpdate ? t('ux.swUpdateBanner') : t('ux.offlineBanner');
         this.shadowRoot.innerHTML = `
             <div class="${cls}">
                 <span>${escapeHtml(msg)}</span>
-                ${showUpdate ? `<button type="button" class="btn-upd" id="btn-sw-upd">${escapeHtml(t('ux.swUpdateBtn'))}</button>` : ''}
+                ${shouldShowUpdate ? `<button type="button" class="btn-upd" id="btn-sw-upd">${escapeHtml(t('ux.swUpdateBtn'))}</button>` : ''}
             </div>
         `;
         this.shadowRoot.getElementById('btn-sw-upd')?.addEventListener('click', () => {

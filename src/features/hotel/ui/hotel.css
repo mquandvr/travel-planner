@@ -1,8 +1,8 @@
-@import "./styles/hotel-01.css";
-@import "./styles/hotel-02.css";
-@import "./styles/hotel-03.css";
-@import "./styles/hotel-04.css";
-@import "./styles/hotel-05.css";
-@import "./styles/hotel-06.css";
-@import "./styles/hotel-07.css";
-@import "./styles/hotel-08.css";
+@import url("./styles/hotel-pinned.css");
+@import url("./styles/hotel-empty-state.css");
+@import url("./styles/hotel-card.css");
+@import url("./styles/hotel-policies.css");
+@import url("./styles/hotel-toolbar.css");
+@import url("./styles/hotel-split-map.css");
+@import url("./styles/hotel-subitems.css");
+@import url("./styles/hotel-filter-popovers.css");

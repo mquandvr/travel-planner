@@ -53,10 +53,10 @@ export function isOfflineOrDataSaverMode(): boolean {
     return getNetworkModeReason() !== 'online';
 }
 
-export function onNetworkConditionChange(cb: () => void): () => void {
+export function onNetworkConditionChange(handleNetworkChange: () => void): () => void {
     const conn = getConnection();
     if (!conn?.addEventListener) return () => {};
-    conn.addEventListener('change', cb);
+    conn.addEventListener('change', handleNetworkChange);
     return () => {};
 }
 
@@ -75,13 +75,13 @@ export async function fetchWithFailFastTimeout(
         ctrl.abort();
         throw new Error('ABORTED');
     }
-    const onExternalAbort = () => ctrl.abort();
-    external?.addEventListener('abort', onExternalAbort, { once: true });
+    const handleExternalAbort = () => ctrl.abort();
+    external?.addEventListener('abort', handleExternalAbort, { once: true });
     const timer = setTimeout(() => ctrl.abort(), Math.max(100, timeoutMs));
     try {
         return await fetchFn(input, { ...init, signal: ctrl.signal });
     } finally {
         clearTimeout(timer);
-        external?.removeEventListener('abort', onExternalAbort);
+        external?.removeEventListener('abort', handleExternalAbort);
     }
 }

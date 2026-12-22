@@ -1,14 +1,15 @@
-import { currentLang, escapeHtml, formatDateDdMmYyyy, sanitizeAddressText, t } from '../../../../core';
+import { formatFullAddress, formatVnd } from '../../../../common';
+import { currentLang, escapeHtml, formatDateDdMmYyyy, t } from '../../../../core';
 import type { HotelOption, OptimizedDayRoute, TripPlan } from '../../../../core';
 import { renderHotelsSection, type HotelFilterState } from '../../../hotel';
-import { DAY_COLORS, buildCopyAddressText, renderCopyAddrButton, renderDirectionsGroup } from '../../../map';
+import { buildCopyAddressText, renderDirectionsGroup } from '../../../map';
 import { renderFlightsSection, type FlightFilterState, type FlightLegTab, type PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
-import { formatVnd } from '../../domain/itinerary-export';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { getPlaceImages } from '../../domain/place-media.helper';
 import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
+import { dayColorFor } from './itinerary-map-tab.renderer';
 
 export {
     renderChecklistCard, renderBudgetChecklistRail, renderBudgetBreakdownCard,
@@ -18,18 +19,18 @@ export {
 export type TimelineMobilePane = 'schedule' | 'map';
 export type StaySubTab = 'flights' | 'hotels';
 
-export interface StayTabViewOpts {
+export interface StayTabViewOptions {
     subTab: StaySubTab;
     flightFilter: FlightFilterState;
     expandedFlightId: string | null;
     flightPage: number;
-    flightsLoading: boolean;
+    isFlightsLoading: boolean;
     hotelFilter: HotelFilterState;
     activePhotoByHotel: Record<string, number>;
     hotelPage: number;
-    hotelsLoading: boolean;
+    isHotelsLoading: boolean;
     focusedHotelId: string | null;
-    showHotelMap: boolean;
+    shouldShowHotelMap: boolean;
     priceMode: PriceDisplayMode;
     activeFlightLeg: FlightLegTab;
     regionHotels?: HotelOption[];
@@ -39,38 +40,34 @@ export interface StayTabViewOpts {
 const DEFAULT_HOTEL_FILTER: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
 const DEFAULT_FLIGHT_FILTER: FlightFilterState = { sort: 'best', stops: 'all', airline: 'all', timeWindow: 'all' };
 
-function dayColorFor(day: number): string {
-    return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
-}
-
 export function renderMissingPrereqNote(plan: TripPlan, tab: 'hotels' | 'map' | 'days'): string {
     const hasOut = (plan.flights || []).some(f => f.selected);
     const hasRetList = Array.isArray(plan.returnFlights) && plan.returnFlights.length > 0;
     const hasRet = !hasRetList || (plan.returnFlights || []).some(f => f.selected);
-    const missingFlight = !hasOut || !hasRet;
-    const missingHotel = !(plan.hotels || []).some(h => h.selected);
+    const isMissingFlight = !hasOut || !hasRet;
+    const isMissingHotel = !(plan.hotels || []).some(h => h.selected);
 
     if (tab === 'hotels') {
-        if (!missingFlight) return '';
+        if (!isMissingFlight) return '';
         return `
         <div class="tp-step-note-banner" role="status">
             <span>ℹ️ ${escapeHtml(t('note.missingFlight'))}</span>
             <button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="flights">${escapeHtml(t('note.goStep1'))}</button>
         </div>`;
     }
-    if (!missingFlight && !missingHotel) return '';
-    const msgKey = missingFlight && missingHotel ? 'note.missingBoth' : (missingFlight ? 'note.missingFlight' : 'note.missingHotel');
+    if (!isMissingFlight && !isMissingHotel) return '';
+    const msgKey = isMissingFlight && isMissingHotel ? 'note.missingBoth' : (isMissingFlight ? 'note.missingFlight' : 'note.missingHotel');
     return `
     <div class="tp-step-note-banner" role="status">
         <span>ℹ️ ${escapeHtml(t(msgKey))}</span>
         <div class="tp-note-actions">
-            ${missingFlight ? `<button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="flights">${escapeHtml(t('note.goStep1'))}</button>` : ''}
-            ${missingHotel ? `<button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="hotels">${escapeHtml(t('note.goStep2'))}</button>` : ''}
+            ${isMissingFlight ? `<button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="flights">${escapeHtml(t('note.goStep1'))}</button>` : ''}
+            ${isMissingHotel ? `<button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="hotels">${escapeHtml(t('note.goStep2'))}</button>` : ''}
         </div>
     </div>`;
 }
 
-export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOpts> = {}): string {
+export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOptions> = {}): string {
     const chosenOut = plan.flights.find(f => f.selected) || null;
     const chosenRet = (plan.returnFlights || []).find(f => f.selected) || null;
     const pickedParts: string[] = [];
@@ -84,7 +81,7 @@ export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOpts>
             {
                 expandedFlightId: opts.expandedFlightId ?? null,
                 flightPage: opts.flightPage || 1,
-                flightsLoading: Boolean(opts.flightsLoading),
+                isFlightsLoading: Boolean(opts.isFlightsLoading),
                 priceMode: opts.priceMode || 'group',
                 activeLeg: opts.activeFlightLeg || 'outbound'
             }
@@ -100,7 +97,7 @@ export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOpts>
     </div>`;
 }
 
-export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOpts> = {}): string {
+export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOptions> = {}): string {
     const chosenHotels = plan.hotels.filter(h => h.selected);
     const pickedText = chosenHotels.length > 0
         ? chosenHotels.map(h => h.name).join(', ')
@@ -114,9 +111,9 @@ export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOpts> 
             {
                 activePhotoByHotel: opts.activePhotoByHotel || {},
                 hotelPage: opts.hotelPage || 1,
-                hotelsLoading: Boolean(opts.hotelsLoading),
+                isHotelsLoading: Boolean(opts.isHotelsLoading),
                 focusedHotelId: opts.focusedHotelId ?? null,
-                showHotelMap: opts.showHotelMap !== false,
+                shouldShowHotelMap: opts.shouldShowHotelMap !== false,
                 priceMode: opts.priceMode || 'group',
                 regionHotels: opts.regionHotels,
                 outOfBoundsSelected: opts.outOfBoundsSelected || []
@@ -216,8 +213,12 @@ export function renderDaysTab(
                                 const cleanCost = typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0
                                     ? formatVnd(b.estimatedCostVnd)
                                     : (b.costNote && !/chưa có giá|chưa nêu|tùy món/i.test(b.costNote) ? b.costNote : '');
-                                const cleanAddr = sanitizeAddressText(b.address || linkedPlace?.address || linkedPlace?.area, destCity);
-                                const addrText = cleanAddr || `${b.place}, ${destCity}`;
+                                const addrText = formatFullAddress({
+                                    address: b.address || linkedPlace?.address,
+                                    area: linkedPlace?.area,
+                                    name: b.place,
+                                    destination: destCity
+                                });
                                 const copyText = buildCopyAddressText(b.place, addrText);
                                 const isFocused = Boolean(focusedPlaceId && focusId && focusId === focusedPlaceId);
                                 const thumbUrl = getPlaceImages({
@@ -256,9 +257,8 @@ export function renderDaysTab(
                                         <div class="tp-vtl-addr-row">
                                             <div class="tp-vtl-addr-group">
                                                 <span class="tp-vtl-addr" title="${escapeHtml(addrText)}">📍 ${escapeHtml(addrText)}</span>
-                                                ${renderCopyAddrButton(copyText)}
                                             </div>
-                                            ${renderDirectionsGroup({ name: b.place, address: addrText, lat: b.lat, lng: b.lng, destination: destCity })}
+                                            ${renderDirectionsGroup({ name: b.place, address: addrText, lat: b.lat, lng: b.lng, destination: destCity, copyText })}
                                         </div>
                                     </div>
                                 </li>`;

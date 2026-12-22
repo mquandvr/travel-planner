@@ -1,8 +1,8 @@
 import type { HotelOption } from '../../../core';
 import {
     clearPlaceImageCache,
-    isAcceptableRealPhotoUrl,
     resolvePlaceRealImage,
+    stableHash,
     TARGET_GALLERY_PHOTOS,
     type PlaceImageResolveOptions,
     type PlaceImageSource
@@ -20,7 +20,7 @@ export interface HotelImageResolution {
     url: string;
     urls: string[];
     source: PlaceImageSource;
-    cached: boolean;
+    isCached: boolean;
 }
 
 export type WikimediaImageOptions = PlaceImageResolveOptions;
@@ -34,20 +34,6 @@ export const LOCAL_HOTEL_FALLBACK_IMAGES: readonly string[] = [
     './assets/hotels/hotel-lobby-lounge.webp'
 ];
 
-function stableHash(str: string): number {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-    }
-    return Math.abs(h);
-}
-
-export function pickLocalHotelFallbackImage(seed: string): string {
-    const idx = stableHash(String(seed || 'hotel')) % LOCAL_HOTEL_FALLBACK_IMAGES.length;
-    return LOCAL_HOTEL_FALLBACK_IMAGES[idx];
-}
-
 export function pickLocalHotelFallbackGallery(seed: string, count = TARGET_GALLERY_PHOTOS): string[] {
     const start = stableHash(String(seed || 'hotel')) % LOCAL_HOTEL_FALLBACK_IMAGES.length;
     const total = Math.min(Math.max(1, count), LOCAL_HOTEL_FALLBACK_IMAGES.length);
@@ -56,10 +42,6 @@ export function pickLocalHotelFallbackGallery(seed: string, count = TARGET_GALLE
         out.push(LOCAL_HOTEL_FALLBACK_IMAGES[(start + i) % LOCAL_HOTEL_FALLBACK_IMAGES.length]);
     }
     return out;
-}
-
-export function isAcceptableWikimediaImageUrl(url: string): boolean {
-    return isAcceptableRealPhotoUrl(url);
 }
 
 export function clearHotelWikimediaImageCache(): void {
@@ -87,7 +69,7 @@ export async function resolveHotelImageFromWikimedia(
         url: fallbacks[0],
         urls: fallbacks,
         source: 'local-fallback',
-        cached: false
+        isCached: false
     };
 }
 

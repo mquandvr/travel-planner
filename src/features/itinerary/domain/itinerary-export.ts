@@ -1,4 +1,4 @@
-import { formatVnd } from '../../../core';
+import { formatVnd } from '../../../common';
 import type { LangCode, TripPlace, TripPlan } from '../../../core';
 import { buildXlsxWorkbook, type CellValue, type XlsxSheet } from './xlsx-writer';
 
@@ -50,10 +50,10 @@ export function exportPlanToMarkdown(plan: TripPlan): string {
     return lines.join('\n');
 }
 
-const s = (value: string, bold = false): CellValue => ({ type: 'string', value, bold });
-const n = (value: number, bold = false): CellValue => ({ type: 'number', value, bold });
+const s = (value: string, isBold = false): CellValue => ({ type: 'string', value, isBold });
+const n = (value: number, isBold = false): CellValue => ({ type: 'number', value, isBold });
 const b = (value: boolean): CellValue => ({ type: 'boolean', value });
-const f = (formula: string, value?: number, bold = false): CellValue => ({ type: 'formula', formula, value, bold });
+const f = (formula: string, value?: number, isBold = false): CellValue => ({ type: 'formula', formula, value, isBold });
 
 function buildPlacesSheet(sheetName: string, places: TripPlace[], isEn: boolean): XlsxSheet {
     const header = isEn

@@ -1,0 +1,83 @@
+@media print {
+    @page {
+        size: a4 portrait;
+        margin: 0;
+    }
+
+    .tp-header,
+    .tp-hero-actions,
+    .tp-tabs,
+    .tp-day-pills,
+    .tp-demo-banner {
+        display: none !important;
+    }
+
+    body {
+        background: #fff !important;
+        color: #111 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body.tp-printing-visa > *:not(#tp-visa-preview-dialog) {
+        display: none !important;
+    }
+
+    body.tp-printing-visa #tp-visa-preview-dialog {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        overflow: visible !important;
+    }
+
+    body.tp-printing-visa #tp-visa-preview-dialog::backdrop,
+    body.tp-printing-visa .tp-visa-toolbar {
+        display: none !important;
+    }
+
+    body.tp-printing-visa .tp-visa-modal-wrap,
+    body.tp-printing-visa .tp-visa-scroll-area {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        background: #fff !important;
+    }
+
+    body.tp-printing-visa .tp-visa-sheet {
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 15mm 18mm !important;
+        box-sizing: border-box !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    body.tp-printing-visa .tp-visa-table thead {
+        display: table-header-group;
+    }
+
+    body.tp-printing-visa .tp-visa-table tbody tr,
+    body.tp-printing-visa .tp-visa-sign-box {
+        break-inside: avoid;
+    }
+
+    body.tp-printing-visa .tp-visa-fill-input {
+        border-bottom-color: #64748b;
+    }
+
+    body.tp-printing-visa .tp-visa-fill-input::placeholder {
+        color: transparent;
+    }
+}

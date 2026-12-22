@@ -14,13 +14,13 @@ function renderScreensParts(selectedScreen: GuideScreenId, detectedScreen: Guide
     const isLast = idx === GUIDE_SCREENS.length - 1;
 
     const pills = GUIDE_SCREENS.map(item => {
-        const active = item.id === screen.id;
+        const isActive = item.id === screen.id;
         const isCurrent = item.id === detectedScreen;
         return `
             <button type="button" role="tab"
-                class="tp-guide-screen-pill${active ? ' is-active' : ''}${isCurrent ? ' is-current' : ''}"
+                class="tp-guide-screen-pill${isActive ? ' is-active' : ''}${isCurrent ? ' is-current' : ''}"
                 data-guide-screen="${item.id}"
-                aria-selected="${active ? 'true' : 'false'}">
+                aria-selected="${isActive ? 'true' : 'false'}">
                 <span>${escapeHtml(t(item.shortKey))}</span>
                 ${isCurrent ? `<span class="tp-guide-current-tag">${escapeHtml(t('guide.currentBadge'))}</span>` : ''}
             </button>
@@ -80,9 +80,9 @@ function renderTourParts(
     const tourBadge = `${t('guide.tourPrefix')}: ${cleanScreenName} • ${t('guide.stepLabel')} ${clamped + 1}/${total}`;
 
     const dots = steps.map((item, idx) => {
-        const active = idx === clamped;
-        const done = idx < clamped;
-        return `<button type="button" class="tp-guide-dot${active ? ' is-active' : ''}${done ? ' is-done' : ''}" data-guide-jump="${idx}" aria-label="${escapeHtml(t('guide.stepLabel'))} ${idx + 1}/${total}: ${escapeHtml(t(item.titleKey))}" aria-current="${active ? 'step' : 'false'}"></button>`;
+        const isActive = idx === clamped;
+        const isDone = idx < clamped;
+        return `<button type="button" class="tp-guide-dot${isActive ? ' is-active' : ''}${isDone ? ' is-done' : ''}" data-guide-jump="${idx}" aria-label="${escapeHtml(t('guide.stepLabel'))} ${idx + 1}/${total}: ${escapeHtml(t(item.titleKey))}" aria-current="${isActive ? 'step' : 'false'}"></button>`;
     }).join('');
 
     const bodyHtml = `

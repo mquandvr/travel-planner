@@ -6,7 +6,7 @@ body[data-theme="anime-sakura"] {
     --accent-warm: #db2777;
     --accent-warm-soft: #fce7f3;
     --bg-canvas: #f3f7ff;
-    --card-bg: #ffffff;
+    --card-bg: #fff;
     --surface-100: #ebf2ff;
     --surface-200: #d4e3fc;
     --surface-300: #b2ccf8;
@@ -15,8 +15,8 @@ body[data-theme="anime-sakura"] {
     --surface-900: #10192b;
     --radius-md: 14px;
     --radius-lg: 18px;
-    --shadow-card: 0 3px 0 rgba(2, 132, 199, 0.14), 0 6px 18px rgba(15, 23, 42, 0.05);
-    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(2, 132, 199, 0.24);
+    --shadow-card: 0 3px 0 rgb(2 132 199 / 14%), 0 6px 18px rgb(15 23 42 / 5%);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgb(2 132 199 / 24%);
 }
 
 html body[data-theme="anime-sakura"][data-color-scheme="dark"] {
@@ -34,6 +34,6 @@ html body[data-theme="anime-sakura"][data-color-scheme="dark"] {
     --brand-700: #7dd3fc;
     --brand-soft: #132c4c;
     --accent-warm: #f472b6;
-    --accent-warm-soft: rgba(244, 114, 182, 0.16);
-    --shadow-card: 0 3px 0 rgba(56, 189, 248, 0.16), 0 10px 26px rgba(0, 0, 0, 0.35);
+    --accent-warm-soft: rgb(244 114 182 / 16%);
+    --shadow-card: 0 3px 0 rgb(56 189 248 / 16%), 0 10px 26px rgb(0 0 0 / 35%);
 }

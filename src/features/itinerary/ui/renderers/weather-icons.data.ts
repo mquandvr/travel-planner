@@ -120,7 +120,7 @@ export function resolveWeatherIconSvg(icon: string): string | null {
     if (/🌡/.test(raw)) return WEATHER_ICON_SVGS.cold;
     if (/💧/.test(raw)) return WEATHER_ICON_SVGS.humid;
 
-    // Legacy saved trips that stored raw <svg> from older weather-sim.data.ts
+    // Legacy saved trips that stored raw <svg> from older weather-simulation.data.ts
     if (/^<svg\b/i.test(raw)) {
         if (/#F97316|#EA580C/i.test(raw)) return WEATHER_ICON_SVGS.sunHot;
         if (/M13 13l-2\.5 4\.5/i.test(raw)) return WEATHER_ICON_SVGS.storm;

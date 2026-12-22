@@ -1,3 +1,4 @@
+import { bindPopoverDismiss, lsGet } from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlan } from '../../../core';
 import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
@@ -47,7 +48,7 @@ class ItineraryViewBase extends CoreElement {
     _focusedPlaceId: string | null = null;
     _routes: OptimizedDayRoute[] = [];
     _activeFlightLeg: FlightLegTab = 'outbound';
-    _flightFilter: FlightFilterState = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', checkedBag: false, flightNotes: '' };
+    _flightFilter: FlightFilterState = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', hasCheckedBag: false, flightNotes: '' };
     _expandedFlightId: string | null = null;
     _hotelFilter: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [], budgetPreset: 'all', minRating: 'all', bedType: 'any', rooms: 1, sort: 'recommended' };
     _flightPage = 1;
@@ -57,7 +58,7 @@ class ItineraryViewBase extends CoreElement {
     _focusedHotelId: string | null = null;
     _showHotelMap = true;
     _priceMode: PriceDisplayMode = 'group';
-    _inlineCal: CalendarViewState = { open: false, picking: 'depart', viewYear: new Date().getFullYear(), viewMonth: new Date().getMonth() };
+    _inlineCal: CalendarViewState = { isOpen: false, picking: 'depart', viewYear: new Date().getFullYear(), viewMonth: new Date().getMonth() };
     _activePhotoByHotel: Record<string, number> = {};
     _galleryHotelId: string | null = null;
     _galleryIdx = 0;
@@ -71,11 +72,7 @@ class ItineraryViewBase extends CoreElement {
     _tlFocusedPlaceId: string | null = null;
 
     static loadBudgetSide(): BudgetPanelSide {
-        try {
-            return localStorage.getItem('tp_tl_budget_side_v1') === 'left' ? 'left' : 'right';
-        } catch {
-            return 'right';
-        }
+        return lsGet('tp_tl_budget_side_v1') === 'left' ? 'left' : 'right';
     }
     _onlineSearchTimer: number | null = null;
     _onlineSearchSeq = 0;
@@ -85,20 +82,19 @@ class ItineraryViewBase extends CoreElement {
     _flightReloadCtrl: AbortController | null = null;
     _hotelReloadCtrl: AbortController | null = null;
     _hotelCache = new HotelBoundsCache();
-    _hotelMapView: { destinationKey: string; lat: number; lng: number; zoom: number; areaDirty: boolean } | null = null;
+    _hotelMapView: { destinationKey: string; lat: number; lng: number; zoom: number; isAreaDirty: boolean } | null = null;
     _hotelDestKey = '';
-    _onDocPopClick: ((e: MouseEvent) => void) | null = null;
-    _onDocPopKey: ((e: KeyboardEvent) => void) | null = null;
-    _onWinScroll: (() => void) | null = null;
+    _detachPopoverDismiss: (() => void) | null = null;
+    handleWindowScroll: (() => void) | null = null;
     _scrollRaf = 0;
 
     syncStickyBarState(this: ItineraryViewElement): void {
-        const bar = this.querySelector<HTMLElement>('.tp-trip-sticky-bar');
-        if (!bar) return;
-        const topPx = parseFloat(getComputedStyle(bar).top) || 0;
-        const rect = bar.getBoundingClientRect();
+        const barElement = this.querySelector<HTMLElement>('.tp-trip-sticky-bar');
+        if (!barElement) return;
+        const topPx = parseFloat(getComputedStyle(barElement).top) || 0;
+        const rect = barElement.getBoundingClientRect();
         const isStuck = window.scrollY > 12 && rect.top <= topPx + 2;
-        bar.classList.toggle('is-scrolled', isStuck);
+        barElement.classList.toggle('is-scrolled', isStuck);
     }
 
     public refreshLanguage(this: ItineraryViewElement): void {
@@ -125,39 +121,21 @@ class ItineraryViewBase extends CoreElement {
         this.syncMapElement();
         syncGliders(this);
         this.syncStickyBarState();
-        if (!this._onWinScroll) {
-            this._onWinScroll = () => {
+        if (!this.handleWindowScroll) {
+            this.handleWindowScroll = () => {
                 if (this._scrollRaf) return;
                 this._scrollRaf = requestAnimationFrame(() => {
                     this._scrollRaf = 0;
                     this.syncStickyBarState();
                 });
             };
-            window.addEventListener('scroll', this._onWinScroll, { passive: true });
+            window.addEventListener('scroll', this.handleWindowScroll, { passive: true });
         }
-        if (!this._onDocPopClick) {
-            this._onDocPopClick = (e: MouseEvent) => {
-                const target = e.target as Node | null;
-                this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-wx-pop[open]').forEach(pop => {
-                    if (!target || !pop.contains(target)) {
-                        pop.open = false;
-                    }
-                });
-            };
-            document.addEventListener('click', this._onDocPopClick);
-        }
-        if (!this._onDocPopKey) {
-            this._onDocPopKey = (e: KeyboardEvent) => {
-                if (e.key !== 'Escape') return;
-                const openPops = this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-wx-pop[open]');
-                if (openPops.length === 0) return;
-                openPops.forEach(pop => {
-                    pop.open = false;
-                });
-                const lastSummary = openPops[openPops.length - 1].querySelector<HTMLElement>('summary');
-                lastSummary?.focus();
-            };
-            document.addEventListener('keydown', this._onDocPopKey);
+        if (!this._detachPopoverDismiss) {
+            this._detachPopoverDismiss = bindPopoverDismiss(
+                this,
+                'details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-wx-pop[open], details.tp-pop-menu[open]'
+            );
         }
     }
 
@@ -167,22 +145,16 @@ class ItineraryViewBase extends CoreElement {
             this._hotelLazyObserver.disconnect();
             this._hotelLazyObserver = null;
         }
-        if (this._onWinScroll) {
-            window.removeEventListener('scroll', this._onWinScroll);
-            this._onWinScroll = null;
+        if (this.handleWindowScroll) {
+            window.removeEventListener('scroll', this.handleWindowScroll);
+            this.handleWindowScroll = null;
         }
         if (this._scrollRaf) {
             cancelAnimationFrame(this._scrollRaf);
             this._scrollRaf = 0;
         }
-        if (this._onDocPopClick) {
-            document.removeEventListener('click', this._onDocPopClick);
-            this._onDocPopClick = null;
-        }
-        if (this._onDocPopKey) {
-            document.removeEventListener('keydown', this._onDocPopKey);
-            this._onDocPopKey = null;
-        }
+        this._detachPopoverDismiss?.();
+        this._detachPopoverDismiss = null;
     }
 }
 

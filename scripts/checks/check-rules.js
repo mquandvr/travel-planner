@@ -11,7 +11,7 @@ const path = require('path');
 const {
     ROOT, walkFiles, relPath, listSubdirs,
     stripComments, lineNumberAt, parseCliFlags, emitReport,
-} = require('./_common');
+} = require('./check-common');
 
 const ALLOWED_EXTERNAL_HOSTS = ['overpass-api.de', 'nominatim.openstreetmap.org'];
 const SRP_WARN_LINES = 350;

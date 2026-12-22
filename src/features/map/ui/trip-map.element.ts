@@ -1,3 +1,4 @@
+import { bindMapPanGesture, bindSafeImages } from '../../../common';
 import { defineElement, escapeHtml, t } from '../../../core';
 import { getPlaceDays } from '../../itinerary/domain/route-optimizer';
 import { getPlaceImages } from '../../itinerary/domain/place-media.helper';
@@ -24,16 +25,16 @@ export class TripMapElement extends TripMapBase {
         const seq = ++this._renderSeq;
         this.innerHTML = this.buildMarkup();
         this.bindEvents();
-        const offlineMode = isLowBandwidthOrOffline();
-        void hydrateMapTileImages(this, offlineMode, () => this._renderSeq === seq);
+        const isOfflineMode = isLowBandwidthOrOffline();
+        void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq);
     }
 
     protected buildMarkup(): string {
-        const offlineMode = isLowBandwidthOrOffline();
-        const browserOnline = isBrowserOnline();
-        const useOfflineSvgFallback = offlineMode && this._offlineState.cacheChecked && !this._offlineState.cachedRange;
+        const isOfflineMode = isLowBandwidthOrOffline();
+        const hasBrowserOnline = isBrowserOnline();
+        const shouldUseOfflineSvgFallback = isOfflineMode && this._offlineState.isCacheChecked && !this._offlineState.cachedRange;
 
-        const limits = this.getZoomLimits(offlineMode);
+        const limits = this.getZoomLimits(isOfflineMode);
         const z = Math.max(limits.min, Math.min(limits.max, Math.round(this._zoom)));
         this._zoom = z;
         const centerWorld = latLngToWorld(this._centerLat, this._centerLng, z);
@@ -96,21 +97,21 @@ export class TripMapElement extends TripMapBase {
         }).join('');
 
         const destCity = this._data.destinationCity || focused?.area || '';
-        const popupHtml = focused ? renderTripMapPopup(focused, destCity, offlineMode, this._popupPhotoIdx) : '';
-        if (useOfflineSvgFallback) {
+        const popupHtml = focused ? renderTripMapPopup(focused, destCity, isOfflineMode, this._popupPhotoIdx) : '';
+        if (shouldUseOfflineSvgFallback) {
             const vectorHtml = renderOfflineRouteSchematic({
                 routes: this._data.routes, places: pins, activeDay: this._data.activeDay,
                 width: this._width, height: this._height, destinationCity: destCity, focusedPlace: focused
             });
-            return `<div class="tp-map-card"><div class="tp-map-stage is-vector-fallback" role="region" aria-label="${escapeHtml(t('map.stageAria'))}">${vectorHtml}${renderOfflineReminderBar(this._offlineState, browserOnline)}${popupHtml}</div></div>`;
+            return `<div class="tp-map-card"><div class="tp-map-stage is-vector-fallback" role="region" aria-label="${escapeHtml(t('map.stageAria'))}">${vectorHtml}${renderOfflineReminderBar(this._offlineState, hasBrowserOnline)}${popupHtml}</div></div>`;
         }
         const estTiles = this._offlineState.cachedRange ? 0 : estimateTileCountForPoints(this.getPrecachePoints());
-        const toolbarHtml = renderOfflineMapToolbar(this._offlineState, offlineMode, browserOnline, estTiles);
+        const toolbarHtml = renderOfflineMapToolbar(this._offlineState, isOfflineMode, hasBrowserOnline, estTiles);
 
         return `
         <div class="tp-map-card">
             <div class="tp-map-stage${this._mapStyle === 'minimal' ? ' is-minimal' : ''}" role="region" aria-label="${escapeHtml(t('map.stageAria'))}">
-                <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, offlineMode, TILE_SIZE)}</div>
+                <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, isOfflineMode, TILE_SIZE)}</div>
                 <svg class="tp-map-svg" viewBox="0 0 ${this._width} ${this._height}" width="${this._width}" height="${this._height}" aria-hidden="true">
                     ${polylinesHtml}
                 </svg>
@@ -137,7 +138,7 @@ export class TripMapElement extends TripMapBase {
     private bindEvents(): void {
         this.querySelector('#btn-map-offline-dl')?.addEventListener('click', e => {
             e.stopPropagation();
-            if (this._offlineState.downloading) return;
+            if (this._offlineState.isDownloading) return;
             this._precacheAbort?.abort();
             this._precacheAbort = new AbortController();
             const placeImgUrls = this._data.places.flatMap(p => getPlaceImages(p));
@@ -180,10 +181,7 @@ export class TripMapElement extends TripMapBase {
             closeOpenDirectionMenus(this, e.target);
         });
 
-        this.querySelector<HTMLImageElement>('.tp-map-popup-img')?.addEventListener('error', e => {
-            const img = e.currentTarget as HTMLImageElement;
-            img.hidden = true;
-        });
+        bindSafeImages(this);
 
         const focusedForCarousel = this.findFocusedPlace();
         const setPopupPhoto = (nextIdx: number, e: Event) => {
@@ -198,9 +196,9 @@ export class TripMapElement extends TripMapBase {
             if (imgEl) { imgEl.hidden = false; imgEl.src = imgs[this._popupPhotoIdx]; }
             if (cntEl) cntEl.textContent = `${this._popupPhotoIdx + 1}/${imgs.length}`;
             this.querySelectorAll<HTMLButtonElement>('[data-popup-thumb-idx]').forEach(tBtn => {
-                const active = Number(tBtn.dataset.popupThumbIdx) === this._popupPhotoIdx;
-                tBtn.classList.toggle('is-active', active);
-                tBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                const isActive = Number(tBtn.dataset.popupThumbIdx) === this._popupPhotoIdx;
+                tBtn.classList.toggle('is-active', isActive);
+                tBtn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
             });
         };
         this.querySelector('#btn-popup-img-prev')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx - 1, e));
@@ -225,66 +223,34 @@ export class TripMapElement extends TripMapBase {
             });
         });
 
-        const stage = this.querySelector<HTMLElement>('.tp-map-stage');
-        const panLayers = (): HTMLElement[] => Array.from(
-            this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')
-        );
-        let dragDx = 0;
-        let dragDy = 0;
-        stage?.addEventListener('pointerdown', e => {
-            if ((e.target as HTMLElement).closest('button, .tp-map-popup')) return;
-            this._dragging = true;
-            this._dragMoved = false;
-            this._dragStartX = e.clientX;
-            this._dragStartY = e.clientY;
-            dragDx = 0;
-            dragDy = 0;
-            stage.setPointerCapture(e.pointerId);
-        });
-        stage?.addEventListener('pointermove', e => {
-            if (!this._dragging) return;
-            const dx = e.clientX - this._dragStartX;
-            const dy = e.clientY - this._dragStartY;
-            if (!this._dragMoved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
-            this._dragMoved = true;
-            dragDx = dx;
-            dragDy = dy;
-            for (const layer of panLayers()) {
-                layer.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-            }
-        });
-        const commitPan = (e: PointerEvent, allowPopupClose: boolean) => {
-            const wasDragging = this._dragging;
-            const hadMoved = this._dragMoved;
-            this._dragging = false;
-            this._dragMoved = false;
-            if (wasDragging && hadMoved) {
-                const scale = TILE_SIZE * Math.pow(2, Math.round(this._zoom));
-                const lngPerPx = 360 / scale;
-                const latPerPx = (360 / scale) * Math.cos((this._centerLat * Math.PI) / 180);
-                this._centerLng -= dragDx * lngPerPx;
-                this._centerLat = Math.max(-80, Math.min(80, this._centerLat + dragDy * latPerPx));
-                dragDx = 0;
-                dragDy = 0;
-                this.renderView();
-                return;
-            }
-            if (allowPopupClose && wasDragging && !hadMoved && this._data.focusedPlaceId) {
-                const target = e.target as HTMLElement | null;
-                if (!target?.closest('.tp-map-popup, [data-pin-id], .tp-map-controls')) {
-                    this._data.focusedPlaceId = null;
+        const stageElement = this.querySelector<HTMLElement>('.tp-map-stage');
+        if (stageElement) {
+            bindMapPanGesture(stageElement, {
+                ignoreSelector: 'button, .tp-map-popup',
+                getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')),
+                thresholdPx: 3,
+                onStateChange: (dragging, moved) => {
+                    this._dragging = dragging;
+                    this._dragMoved = moved;
+                },
+                onPanCommit: (dragDx, dragDy) => {
+                    const scale = TILE_SIZE * Math.pow(2, Math.round(this._zoom));
+                    const lngPerPx = 360 / scale;
+                    const latPerPx = (360 / scale) * Math.cos((this._centerLat * Math.PI) / 180);
+                    this._centerLng -= dragDx * lngPerPx;
+                    this._centerLat = Math.max(-80, Math.min(80, this._centerLat + dragDy * latPerPx));
                     this.renderView();
+                },
+                onTapWithoutMove: e => {
+                    if (!this._data.focusedPlaceId) return;
+                    const targetElement = e.target as HTMLElement | null;
+                    if (!targetElement?.closest('.tp-map-popup, [data-pin-id], .tp-map-controls')) {
+                        this._data.focusedPlaceId = null;
+                        this.renderView();
+                    }
                 }
-            }
-        };
-        stage?.addEventListener('pointerup', e => commitPan(e, true));
-        stage?.addEventListener('pointercancel', () => {
-            this._dragging = false;
-            this._dragMoved = false;
-            stage.classList.remove('is-dragging');
-            this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')
-                .forEach(layer => { layer.style.transform = ''; });
-        });
+            });
+        }
         this.querySelector<HTMLElement>('.tp-map-popup')?.addEventListener('keydown', e => {
             if (e.key === 'Escape') {
                 this._data.focusedPlaceId = null;

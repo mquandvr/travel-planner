@@ -35,9 +35,9 @@ function startTimer(entry: ToastEntry): void {
 }
 
 export function showToast(msg: string, type: ToastType = 'success'): void {
-    const stack = document.getElementById('toast-stack');
+    const stackElement = document.getElementById('toast-stack');
     const cleanMsg = String(msg || '').trim();
-    if (!stack || !cleanMsg) return;
+    if (!stackElement || !cleanMsg) return;
 
     const key = `${type}::${cleanMsg}`;
     const existing = activeToasts.find(item => item.key === key);
@@ -53,13 +53,13 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
         else break;
     }
 
-    const item = document.createElement('div');
-    item.className = `toast-item toast-item--${type}`;
-    item.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    const itemDiv = document.createElement('div');
+    itemDiv.className = `toast-item toast-item-${type}`;
+    itemDiv.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
-    const text = document.createElement('div');
-    text.className = 'toast-item-msg';
-    text.textContent = cleanMsg;
+    const textDiv = document.createElement('div');
+    textDiv.className = 'toast-item-msg';
+    textDiv.textContent = cleanMsg;
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -67,12 +67,12 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
     closeBtn.setAttribute('aria-label', t('btn.close'));
     closeBtn.textContent = '×';
 
-    item.appendChild(text);
-    item.appendChild(closeBtn);
-    stack.appendChild(item);
+    itemDiv.appendChild(textDiv);
+    itemDiv.appendChild(closeBtn);
+    stackElement.appendChild(itemDiv);
 
     const entry: ToastEntry = {
-        el: item,
+        el: itemDiv,
         key,
         remaining: DURATIONS[type],
         startedAt: Date.now(),
@@ -81,13 +81,13 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
     activeToasts.push(entry);
 
     closeBtn.addEventListener('click', () => dismiss(entry));
-    item.addEventListener('mouseenter', () => {
+    itemDiv.addEventListener('mouseenter', () => {
         if (entry.timer) clearTimeout(entry.timer);
         entry.remaining = Math.max(400, entry.remaining - (Date.now() - entry.startedAt));
     });
-    item.addEventListener('mouseleave', () => startTimer(entry));
+    itemDiv.addEventListener('mouseleave', () => startTimer(entry));
 
-    requestAnimationFrame(() => item.classList.add('is-visible'));
+    requestAnimationFrame(() => itemDiv.classList.add('is-visible'));
     startTimer(entry);
 }
 

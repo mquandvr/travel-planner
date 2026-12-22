@@ -1,4 +1,13 @@
-import { FAIL_FAST_TIMEOUT_MS, fetchWithFailFastTimeout } from '../core';
+import {
+    fetchWithTimeout,
+    lsReadTtlBagEntry,
+    lsRemove,
+    lsWriteTtlBagEntry,
+    openIndexedDb,
+    runIndexedDbRead,
+    runIndexedDbWrite
+} from '../common';
+import { FAIL_FAST_TIMEOUT_MS } from '../core';
 
 export type PlaceImageSource =
     | 'osm-tag'
@@ -31,39 +40,28 @@ const memUrlCache = new Map<string, CachedPlaceImageEntry>();
 const memBlobUrlCache = new Map<string, string>();
 
 function openImageCacheDb(): Promise<IDBDatabase | null> {
-    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    return new Promise(resolve => {
-        try {
-            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-            req.onupgradeneeded = () => {
-                const db = req.result;
-                if (!db.objectStoreNames.contains(STORE_URLS)) {
-                    db.createObjectStore(STORE_URLS, { keyPath: 'key' });
-                }
-                if (!db.objectStoreNames.contains(STORE_BLOBS)) {
-                    db.createObjectStore(STORE_BLOBS, { keyPath: 'url' });
-                }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-        } catch {
-            resolve(null);
+    return openIndexedDb(IDB_NAME, IDB_VERSION, db => {
+        if (!db.objectStoreNames.contains(STORE_URLS)) {
+            db.createObjectStore(STORE_URLS, { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains(STORE_BLOBS)) {
+            db.createObjectStore(STORE_BLOBS, { keyPath: 'url' });
         }
     });
 }
 
 function readLocalStorageEntry(storeKey: string, key: string, now: number): CachedPlaceImageEntry | null {
-    if (typeof localStorage === 'undefined') return null;
-    try {
-        const raw = localStorage.getItem(storeKey);
-        if (!raw) return null;
-        const bag = JSON.parse(raw) as Record<string, CachedPlaceImageEntry>;
-        const hit = bag[key];
-        if (!hit || !hit.url || now - hit.ts >= IMAGE_CACHE_TTL_MS) return null;
-        return hit;
-    } catch {
-        return null;
+    const hit = lsReadTtlBagEntry<CachedPlaceImageEntry>(storeKey, key, IMAGE_CACHE_TTL_MS, now);
+    return hit && hit.url ? hit : null;
+}
+
+export function stableHash(str: string): number {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
     }
+    return Math.abs(h);
 }
 
 export function readPlaceImageCacheSync(key: string, now: number): CachedPlaceImageEntry | null {
@@ -83,76 +81,36 @@ export async function readPlaceImageCache(key: string, now: number): Promise<Cac
 
     const db = await openImageCacheDb();
     if (!db) return null;
-    return new Promise(resolve => {
-        let settled = false;
-        const done = (val: CachedPlaceImageEntry | null) => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            if (val) memUrlCache.set(key, val);
-            resolve(val);
-        };
-        try {
-            const tx = db.transaction(STORE_URLS, 'readonly');
-            const req = tx.objectStore(STORE_URLS).get(key);
-            req.onsuccess = () => {
-                const row = req.result as (CachedPlaceImageEntry & { key: string }) | undefined;
-                if (row && row.url && now - row.ts < IMAGE_CACHE_TTL_MS) {
-                    const urls = Array.isArray(row.urls) && row.urls.length > 0 ? row.urls : [row.url];
-                    done({ ts: row.ts, url: row.url, urls, source: row.source });
-                } else {
-                    done(null);
-                }
-            };
-            req.onerror = () => done(null);
-            tx.onabort = () => done(null);
-        } catch {
-            done(null);
-        }
-    });
+    const row = await runIndexedDbRead<(CachedPlaceImageEntry & { key: string }) | undefined>(
+        db,
+        STORE_URLS,
+        store => store.get(key),
+        undefined
+    );
+    if (row && row.url && now - row.ts < IMAGE_CACHE_TTL_MS) {
+        const urls = Array.isArray(row.urls) && row.urls.length > 0 ? row.urls : [row.url];
+        const entry: CachedPlaceImageEntry = { ts: row.ts, url: row.url, urls, source: row.source };
+        memUrlCache.set(key, entry);
+        return entry;
+    }
+    return null;
 }
 
 export function writePlaceImageCache(key: string, entry: CachedPlaceImageEntry): void {
     memUrlCache.set(key, entry);
-    if (typeof localStorage !== 'undefined') {
-        try {
-            const raw = localStorage.getItem(IMAGE_CACHE_KEY);
-            const bag = raw ? (JSON.parse(raw) as Record<string, CachedPlaceImageEntry>) : {};
-            bag[key] = entry;
-            const keys = Object.keys(bag);
-            if (keys.length > MAX_LOCAL_ENTRIES) {
-                keys.sort((a, b) => (bag[a]?.ts || 0) - (bag[b]?.ts || 0));
-                for (const old of keys.slice(0, keys.length - MAX_LOCAL_ENTRIES)) delete bag[old];
-            }
-            localStorage.setItem(IMAGE_CACHE_KEY, JSON.stringify(bag));
-        } catch {
-            // Ignore storage quota errors.
-        }
-    }
+    lsWriteTtlBagEntry(IMAGE_CACHE_KEY, key, entry, MAX_LOCAL_ENTRIES);
     void openImageCacheDb().then(db => {
         if (!db) return;
-        try {
-            const tx = db.transaction(STORE_URLS, 'readwrite');
+        return runIndexedDbWrite(db, STORE_URLS, tx => {
             tx.objectStore(STORE_URLS).put({ key, ...entry });
-            tx.oncomplete = () => { try { db.close(); } catch { /* ignore */ } };
-            tx.onerror = () => { try { db.close(); } catch { /* ignore */ } };
-            tx.onabort = () => { try { db.close(); } catch { /* ignore */ } };
-        } catch {
-            try { db.close(); } catch { /* ignore */ }
-        }
+        });
     });
 }
 
 export function clearPlaceImageCache(): void {
     memUrlCache.clear();
     memBlobUrlCache.clear();
-    if (typeof localStorage !== 'undefined') {
-        try {
-            localStorage.removeItem(IMAGE_CACHE_KEY);
-        } catch {
-            // Ignore storage errors.
-        }
-    }
+    lsRemove(IMAGE_CACHE_KEY);
 }
 
 export async function saveImageBlobOffline(url: string, blob: Blob): Promise<void> {
@@ -166,23 +124,8 @@ export async function saveImageBlobOffline(url: string, blob: Blob): Promise<voi
     }
     const db = await openImageCacheDb();
     if (!db) return;
-    await new Promise<void>(resolve => {
-        let settled = false;
-        const done = () => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve();
-        };
-        try {
-            const tx = db.transaction(STORE_BLOBS, 'readwrite');
-            tx.objectStore(STORE_BLOBS).put({ url, blob, ts: Date.now() });
-            tx.oncomplete = done;
-            tx.onerror = done;
-            tx.onabort = done;
-        } catch {
-            done();
-        }
+    await runIndexedDbWrite(db, STORE_BLOBS, tx => {
+        tx.objectStore(STORE_BLOBS).put({ url, blob, ts: Date.now() });
     });
 }
 
@@ -195,33 +138,18 @@ export async function getCachedImageBlobUrl(remoteUrl: string): Promise<string |
 
     const db = await openImageCacheDb();
     if (!db) return null;
-    return new Promise(resolve => {
-        let settled = false;
-        const done = (val: string | null) => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve(val);
-        };
-        try {
-            const tx = db.transaction(STORE_BLOBS, 'readonly');
-            const req = tx.objectStore(STORE_BLOBS).get(clean);
-            req.onsuccess = () => {
-                const row = req.result as { url: string; blob?: Blob } | undefined;
-                if (row?.blob) {
-                    const objUrl = URL.createObjectURL(row.blob);
-                    memBlobUrlCache.set(clean, objUrl);
-                    done(objUrl);
-                } else {
-                    done(null);
-                }
-            };
-            req.onerror = () => done(null);
-            tx.onabort = () => done(null);
-        } catch {
-            done(null);
-        }
-    });
+    const row = await runIndexedDbRead<{ url: string; blob?: Blob } | undefined>(
+        db,
+        STORE_BLOBS,
+        store => store.get(clean),
+        undefined
+    );
+    if (row?.blob) {
+        const objUrl = URL.createObjectURL(row.blob);
+        memBlobUrlCache.set(clean, objUrl);
+        return objUrl;
+    }
+    return null;
 }
 
 export async function precachePlaceImageBlobs(
@@ -253,7 +181,7 @@ export async function precachePlaceImageBlobs(
             const url = queue.shift();
             if (!url) break;
             try {
-                const res = await fetchWithFailFastTimeout(url, { signal: opts.signal, mode: 'cors' }, FAIL_FAST_TIMEOUT_MS, doFetch);
+                const res = await fetchWithTimeout(url, { signal: opts.signal, mode: 'cors' }, FAIL_FAST_TIMEOUT_MS, doFetch);
                 if (!res.ok) continue;
                 const blob = await res.blob();
                 if (!blob || blob.size === 0) continue;

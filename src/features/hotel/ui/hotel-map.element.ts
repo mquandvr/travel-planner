@@ -1,3 +1,4 @@
+import { bindMapPanGesture } from '../../../common';
 import { defineElement, escapeHtml, t } from '../../../core';
 import {
     buildTileLayerMarkup, clearAreaPrecache, estimateTileCountForPoints,
@@ -15,18 +16,18 @@ export class HotelMapElement extends HotelMapBase {
         const seq = ++this._renderSeq;
         this.innerHTML = this.buildMarkup();
         this.bindEvents();
-        const offlineMode = isLowBandwidthOrOffline();
-        void hydrateMapTileImages(this, offlineMode, () => this._renderSeq === seq);
+        const isOfflineMode = isLowBandwidthOrOffline();
+        void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq);
     }
 
     protected buildMarkup(): string {
-        const offlineMode = isLowBandwidthOrOffline();
-        const browserOnline = isBrowserOnline();
-        if (offlineMode && this._offlineState.cacheChecked && !this._offlineState.cachedRange) {
-            return renderOfflineEmptyState(this._offlineState, browserOnline);
+        const isOfflineMode = isLowBandwidthOrOffline();
+        const hasBrowserOnline = isBrowserOnline();
+        if (isOfflineMode && this._offlineState.isCacheChecked && !this._offlineState.cachedRange) {
+            return renderOfflineEmptyState(this._offlineState, hasBrowserOnline);
         }
 
-        const limits = this.getZoomLimits(offlineMode);
+        const limits = this.getZoomLimits(isOfflineMode);
         const z = Math.max(limits.min, Math.min(limits.max, Math.round(this._zoom)));
         this._zoom = z;
         const centerWorld = latLngToWorld(this._centerLat, this._centerLng, z);
@@ -59,10 +60,10 @@ export class HotelMapElement extends HotelMapBase {
         const estTiles = this._offlineState.cachedRange ? 0 : estimateTileCountForPoints(this.getPrecachePoints());
         return `
         <div class="tp-hmap-stage" role="region" aria-label="${escapeHtml(t('hotel.mapAria'))}">
-            <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, offlineMode, TILE_SIZE)}</div>
+            <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, isOfflineMode, TILE_SIZE)}</div>
             <div class="tp-map-pins">${pinsHtml}</div>
-            ${renderOfflineMapToolbar(this._offlineState, offlineMode, browserOnline, estTiles)}
-            ${!offlineMode && (this._areaDirty || this._searchingArea) ? `
+            ${renderOfflineMapToolbar(this._offlineState, isOfflineMode, hasBrowserOnline, estTiles)}
+            ${!isOfflineMode && (this._areaDirty || this._searchingArea) ? `
                 <button type="button" class="tp-hmap-search-area-btn" id="btn-hmap-search-area"${this._searchingArea ? ' disabled' : ''}>
                     ${escapeHtml(t(this._searchingArea ? 'hotel.searchingArea' : 'hotel.searchThisArea'))}
                 </button>` : ''}
@@ -78,7 +79,7 @@ export class HotelMapElement extends HotelMapBase {
     private bindEvents(): void {
         this.querySelector('#btn-map-offline-dl')?.addEventListener('click', e => {
             e.stopPropagation();
-            if (this._offlineState.downloading) return;
+            if (this._offlineState.isDownloading) return;
             this._precacheAbort?.abort();
             this._precacheAbort = new AbortController();
             const hotelImgUrls = this._hotels.flatMap(h => [h.imageUrl, ...(h.images || [])].filter((u): u is string => Boolean(u)));
@@ -102,7 +103,7 @@ export class HotelMapElement extends HotelMapBase {
             this.renderView();
             this.dispatchEvent(new CustomEvent('tp:hotel-map-moveend', {
                 bubbles: true,
-                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, areaDirty: this._areaDirty }
+                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
             }));
         });
         this.querySelector('#btn-hmap-out')?.addEventListener('click', () => {
@@ -112,7 +113,7 @@ export class HotelMapElement extends HotelMapBase {
             this.renderView();
             this.dispatchEvent(new CustomEvent('tp:hotel-map-moveend', {
                 bubbles: true,
-                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, areaDirty: this._areaDirty }
+                detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
             }));
         });
         this.querySelector('#btn-hmap-fit')?.addEventListener('click', () => {
@@ -142,41 +143,18 @@ export class HotelMapElement extends HotelMapBase {
             });
         });
 
-        const stage = this.querySelector<HTMLElement>('.tp-hmap-stage');
-        if (!stage) return;
-        const panLayers = (): HTMLElement[] => Array.from(
-            this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-pins')
-        );
-        let dragDx = 0;
-        let dragDy = 0;
-        stage.addEventListener('pointerdown', e => {
-            if ((e.target as HTMLElement).closest('button, a')) return;
-            this._dragging = true;
-            this._dragMoved = false;
-            this._dragStartX = e.clientX;
-            this._dragStartY = e.clientY;
-            dragDx = 0;
-            dragDy = 0;
-            stage.setPointerCapture(e.pointerId);
-        });
-        stage.addEventListener('pointermove', e => {
-            if (!this._dragging) return;
-            const dx = e.clientX - this._dragStartX;
-            const dy = e.clientY - this._dragStartY;
-            if (!this._dragMoved && Math.abs(dx) + Math.abs(dy) <= 4) return;
-            this._dragMoved = true;
-            dragDx = dx;
-            dragDy = dy;
-            for (const layer of panLayers()) {
-                layer.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-            }
-        });
-        const endDrag = () => {
-            const wasDragging = this._dragging;
-            const hadMoved = this._dragMoved;
-            this._dragging = false;
-            this._dragMoved = false;
-            if (wasDragging && hadMoved) {
+        const stageElement = this.querySelector<HTMLElement>('.tp-hmap-stage');
+        if (!stageElement) return;
+        bindMapPanGesture(stageElement, {
+            ignoreSelector: 'button, a',
+            getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-pins')),
+            thresholdPx: 4,
+            shouldUseManhattanThreshold: true,
+            onStateChange: (dragging, moved) => {
+                this._dragging = dragging;
+                this._dragMoved = moved;
+            },
+            onPanCommit: (dragDx, dragDy) => {
                 const z = Math.round(this._zoom);
                 const scale = TILE_SIZE * Math.pow(2, z);
                 const world = latLngToWorld(this._centerLat, this._centerLng, z);
@@ -185,24 +163,12 @@ export class HotelMapElement extends HotelMapBase {
                 this._centerLng = (nextX / scale) * 360 - 180;
                 const n = Math.PI - (2 * Math.PI * nextY) / scale;
                 this._centerLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-                dragDx = 0;
-                dragDy = 0;
                 this._areaDirty = true;
                 this.renderView();
                 this.dispatchEvent(new CustomEvent('tp:hotel-map-moveend', {
                     bubbles: true,
-                    detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, areaDirty: this._areaDirty }
+                    detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
                 }));
-            }
-        };
-        stage.addEventListener('pointerup', endDrag);
-        stage.addEventListener('pointercancel', () => {
-            this._dragging = false;
-            this._dragMoved = false;
-            dragDx = 0;
-            dragDy = 0;
-            for (const layer of panLayers()) {
-                layer.style.transform = '';
             }
         });
     }

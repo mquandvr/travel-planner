@@ -13,7 +13,7 @@ body[data-theme="coastal-indigo"] {
     --surface-500: #4c5d72;
     --surface-700: #283647;
     --surface-900: #111926;
-    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(29, 78, 216, 0.22);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgb(29 78 216 / 22%);
 }
 
 html body[data-theme="coastal-indigo"][data-color-scheme="dark"] {

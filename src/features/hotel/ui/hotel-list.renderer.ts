@@ -64,9 +64,9 @@ export function renderHotelGalleryDialog(
 export interface HotelsSectionOptions {
     activePhotoByHotel?: Record<string, number>;
     hotelPage?: number;
-    hotelsLoading?: boolean;
+    isHotelsLoading?: boolean;
     focusedHotelId?: string | null;
-    showHotelMap?: boolean;
+    shouldShowHotelMap?: boolean;
     priceMode?: 'group' | 'perPerson';
     regionHotels?: HotelOption[];
     outOfBoundsSelected?: HotelOption[];
@@ -79,9 +79,9 @@ export function renderHotelsSection(
 ): string {
     const activePhotoByHotel = opts.activePhotoByHotel ?? {};
     const hotelPage = opts.hotelPage ?? 1;
-    const hotelsLoading = opts.hotelsLoading ?? false;
+    const isHotelsLoading = opts.isHotelsLoading ?? false;
     const focusedHotelId = opts.focusedHotelId ?? null;
-    const showHotelMap = opts.showHotelMap ?? true;
+    const shouldShowHotelMap = opts.shouldShowHotelMap ?? true;
     const priceMode = opts.priceMode ?? 'group';
     const regionHotels = opts.regionHotels;
     const outOfBoundsSelected = opts.outOfBoundsSelected ?? [];
@@ -111,7 +111,7 @@ export function renderHotelsSection(
                             ${stayTotal > 0 ? `<span class="tp-mono tp-price">${escapeHtml(formatVnd(scaleHotelPrice(stayTotal)))}</span>` : ''}
                         </div>
                         <div class="tp-hotel-pinned-oob-actions">
-                            ${showHotelMap && Number.isFinite(ph.lat) ? `<button type="button" class="btn btn-sm" data-focus-pinned-hotel="${escapeHtml(ph.id)}">${escapeHtml(t('hotel.jumpToSelected'))}</button>` : ''}
+                            ${shouldShowHotelMap && Number.isFinite(ph.lat) ? `<button type="button" class="btn btn-sm" data-focus-pinned-hotel="${escapeHtml(ph.id)}">${escapeHtml(t('hotel.jumpToSelected'))}</button>` : ''}
                             <button type="button" class="btn btn-sm" data-select-hotel-id="${escapeHtml(ph.id)}">${escapeHtml(t('hotel.deselectShort'))}</button>
                         </div>
                     </li>`;
@@ -119,15 +119,15 @@ export function renderHotelsSection(
             </ul>
         </aside>` : '';
 
-    const cardCtx = { activePhotoByHotel, focusedHotelId, showHotelMap, priceMode, nights, rooms, scaleHotelPrice };
+    const cardCtx = { activePhotoByHotel, focusedHotelId, shouldShowHotelMap, priceMode, nights, rooms, scaleHotelPrice };
 
     return `
     <section class="tp-group" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
-        ${renderHotelToolbar(state, allHotels, visibleHotels.length, rooms, hotelsLoading, showHotelMap)}
+        ${renderHotelToolbar(state, allHotels, visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap)}
 
         ${renderHotelFilterChips(plan, state, allHotels)}
 
-        <div class="tp-hotels-split${showHotelMap ? ' has-map' : ''}">
+        <div class="tp-hotels-split${shouldShowHotelMap ? ' has-map' : ''}">
             <div class="tp-hotels-list-col">
                 ${pinnedOobHtml}
                 ${visibleHotels.length === 0 ? `
@@ -148,7 +148,7 @@ export function renderHotelsSection(
                     ` : ''}
                 `}
             </div>
-            ${showHotelMap ? `
+            ${shouldShowHotelMap ? `
                 <aside class="tp-hotels-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
                     <tp-hotel-map id="el-hotel-map"></tp-hotel-map>
                 </aside>

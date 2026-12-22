@@ -28,13 +28,13 @@ export interface FirestorePersistenceAdapter {
 }
 
 export interface FirebaseRuntimeState {
-    initialized: boolean;
+    isInitialized: boolean;
     env: AppEnv;
     isTestEnv: boolean;
     config: FirebaseAppConfig;
     collections: FirebaseCollections;
     persistenceMode: 'persistentLocalCache' | 'enablePersistence' | 'indexeddb-fallback' | 'none';
-    persistenceReady: boolean;
+    isPersistenceReady: boolean;
     persistenceError: string;
 }
 
@@ -76,8 +76,8 @@ export function hasDedicatedTestFirebaseConfig(
 ): boolean {
     const hasProject = Boolean(String(rawTest.projectId || '').trim());
     const hasDbUrl = Boolean(String(rawTest.databaseUrl || '').trim());
-    const needsApiKey = Boolean(String(prod.apiKey || '').trim());
-    const hasApiKey = !needsApiKey || Boolean(String(rawTest.apiKey || '').trim());
+    const shouldRequireApiKey = Boolean(String(prod.apiKey || '').trim());
+    const hasApiKey = !shouldRequireApiKey || Boolean(String(rawTest.apiKey || '').trim());
     return hasProject && hasDbUrl && hasApiKey;
 }
 
@@ -184,7 +184,7 @@ export async function initFirebaseApp(
         const sdk = adapter ?? resolveGlobalCompatAdapter();
 
         let persistenceMode: FirebaseRuntimeState['persistenceMode'] = 'none';
-        let persistenceReady = false;
+        let isPersistenceReady = false;
         let persistenceError = '';
 
         // Configure Offline Persistence immediately after Firebase App init and before any Firestore read/write
@@ -200,18 +200,18 @@ export async function initFirebaseApp(
                         : sdk.persistentLocalCache();
                     sdk.initializeFirestore(app, { localCache });
                     persistenceMode = 'persistentLocalCache';
-                    persistenceReady = true;
+                    isPersistenceReady = true;
                 } else if (typeof sdk.getFirestore === 'function') {
                     const db = sdk.getFirestore(app);
                     if (typeof db?.enablePersistence === 'function') {
                         await db.enablePersistence({ synchronizeTabs: true });
                         persistenceMode = 'enablePersistence';
-                        persistenceReady = true;
+                        isPersistenceReady = true;
                     }
                 }
             } else if (typeof indexedDB !== 'undefined') {
                 persistenceMode = 'indexeddb-fallback';
-                persistenceReady = true;
+                isPersistenceReady = true;
             }
         } catch (err) {
             const errObj = err as { code?: string; message?: string } | null;
@@ -227,23 +227,19 @@ export async function initFirebaseApp(
         }
 
         _runtimeState = {
-            initialized: true,
+            isInitialized: true,
             env,
             isTestEnv: isTest,
             config,
             collections,
             persistenceMode,
-            persistenceReady,
+            isPersistenceReady,
             persistenceError
         };
         return _runtimeState;
     })();
 
     return _initPromise;
-}
-
-export function getFirebaseRuntimeState(): FirebaseRuntimeState | null {
-    return _runtimeState;
 }
 
 export function ensureFirebaseInitialized(

@@ -12,7 +12,7 @@
 - [src/main.ts](../src/main.ts) — App bootstrap, page/step routing, event bus (`tp:save-plan`, `tp:update-plan`, `tp:delete-saved-trip`, `tp:cloud-pulled`, `tp:submit-trip`), duplicate-save `<dialog>`, auto-sync Cloud DB.
 - [src/main.css](../src/main.css) — Shell layout, Uiverse switch, sliding glider pill styles, checkboxes/radios/view-transitions, mobile responsive rules.
 - [src/sw.js](../src/sw.js) — Offline-first Service Worker with versioned pre-cache.
-- [src/core/](../src/core/index.ts) — `CoreElement`, `models.ts`, `virtual.d.ts`, `i18n/` (`vi.ts`, `en.ts`), `ThemeRegistry`, `EventRegistry`, `ui/glider.helper.ts`, `ui/ui-prefs.store.ts`, `ui/styles/theme-tokens.css`.
+- [src/core/](../src/core/index.ts) — `CoreElement`, `models.ts`, `virtual.d.ts`, `i18n/` (`vi.ts`, `en.ts`), `ThemeRegistry`, `EventRegistry`, `ui/glider.helper.ts`, `ui/ui-preferences.store.ts`, `ui/styles/theme-tokens.css`.
 - [src/services/cloud-db.service.ts](../src/services/cloud-db.service.ts) — Default Cloudflare Worker Proxy (`du-hi-cloud-proxy.mquandvr.workers.dev`), single-flight sync queue, sparse-array & tombstone parsing.
 - [src/services/db.service.ts](../src/services/db.service.ts) — IndexedDB persistence + `BroadcastChannel` multi-tab sync + `navigator.storage.persist()`.
 - [src/services/ux.service.ts](../src/services/ux.service.ts) — `startViewTransition`, Navigation API / hash routing, Intent state, Screen Wake Lock, Haptics.

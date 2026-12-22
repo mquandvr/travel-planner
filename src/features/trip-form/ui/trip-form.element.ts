@@ -33,7 +33,7 @@ import {
 export class TripFormElement extends CoreElement {
     private _state: TripRequest = createDefaultTripRequest(currentLang());
     private _cal: CalendarViewState = {
-        open: false,
+        isOpen: false,
         picking: 'depart',
         ...(() => {
             const ym = parseIsoYearMonth(this._state.departDate);
@@ -44,7 +44,7 @@ export class TripFormElement extends CoreElement {
     public setRequest(req: TripRequest): void {
         this._state = { ...req, lang: currentLang() };
         const ym = parseIsoYearMonth(this._state.departDate);
-        this._cal = { open: false, picking: 'depart', viewYear: ym.year, viewMonth: ym.month };
+        this._cal = { isOpen: false, picking: 'depart', viewYear: ym.year, viewMonth: ym.month };
         this.renderView();
     }
 
@@ -57,7 +57,7 @@ export class TripFormElement extends CoreElement {
             extraNotes: ''
         };
         const ym = parseIsoYearMonth(this._state.departDate);
-        this._cal = { open: false, picking: 'depart', viewYear: ym.year, viewMonth: ym.month };
+        this._cal = { isOpen: false, picking: 'depart', viewYear: ym.year, viewMonth: ym.month };
         this.renderView();
     }
 
@@ -81,11 +81,11 @@ export class TripFormElement extends CoreElement {
     }
 
     private renderCalendarHost(): void {
-        const host = this.querySelector<HTMLElement>('#tp-cal-host');
-        if (!host) return;
+        const hostElement = this.querySelector<HTMLElement>('#tp-cal-host');
+        if (!hostElement) return;
         const departIso = this.querySelector<HTMLInputElement>('#tp-depart')?.value || this._state.departDate;
         const returnIso = this.querySelector<HTMLInputElement>('#tp-return')?.value || this._state.returnDate;
-        host.innerHTML = renderCalendarPopover(this._cal, departIso, returnIso);
+        hostElement.innerHTML = renderCalendarPopover(this._cal, departIso, returnIso);
         this.bindCalendarEvents();
     }
 
@@ -106,7 +106,7 @@ export class TripFormElement extends CoreElement {
             ? (this.querySelector<HTMLInputElement>('#tp-return')?.value || this._state.returnDate)
             : (this.querySelector<HTMLInputElement>('#tp-depart')?.value || this._state.departDate);
         const ym = parseIsoYearMonth(refIso);
-        this._cal = { open: true, picking: mode, viewYear: ym.year, viewMonth: ym.month };
+        this._cal = { isOpen: true, picking: mode, viewYear: ym.year, viewMonth: ym.month };
         this.renderCalendarHost();
     }
 
@@ -121,15 +121,15 @@ export class TripFormElement extends CoreElement {
     }
 
     private bindEvents(): void {
-        const form = this.querySelector<HTMLFormElement>('#tp-trip-form');
-        const departDisp = this.querySelector<HTMLInputElement>('#tp-depart-display');
-        const returnDisp = this.querySelector<HTMLInputElement>('#tp-return-display');
+        const formForm = this.querySelector<HTMLFormElement>('#tp-trip-form');
+        const departDisplayInput = this.querySelector<HTMLInputElement>('#tp-depart-display');
+        const returnDisplayInput = this.querySelector<HTMLInputElement>('#tp-return-display');
         const daysEl = this.querySelector<HTMLInputElement>('#tp-days');
         const errBox = this.querySelector<HTMLElement>('#tp-form-error');
         const origEl = this.querySelector<HTMLInputElement>('#tp-origin');
         const destEl = this.querySelector<HTMLInputElement>('#tp-destination');
         const submitBtn = this.querySelector<HTMLButtonElement>('#btn-submit-trip');
-        bindAutoClearErrors(form);
+        bindAutoClearErrors(formForm);
         bindCityComboboxes(this);
 
         const syncSubmitState = () => {
@@ -139,17 +139,18 @@ export class TripFormElement extends CoreElement {
             submitBtn.disabled = !origVal || !destVal;
         };
         const syncIataBadge = (inputEl: HTMLInputElement | null) => {
-            const badge = inputEl?.closest('[data-city-combo]')?.querySelector<HTMLElement>('[data-city-iata]');
-            if (!badge || !inputEl) return;
+            const badgeElement = inputEl?.closest('[data-city-combo]')?.querySelector<HTMLElement>('[data-city-iata]');
+            if (!badgeElement || !inputEl) return;
             const hit = findCityEntry(inputEl.value);
-            badge.textContent = hit ? hit.iata : '';
-            badge.hidden = !hit;
+            badgeElement.textContent = hit ? hit.iata : '';
+            badgeElement.hidden = !hit;
         };
+        const handleFormFieldChange = () => syncSubmitState();
         syncSubmitState();
-        origEl?.addEventListener('input', syncSubmitState);
-        origEl?.addEventListener('change', syncSubmitState);
-        destEl?.addEventListener('input', syncSubmitState);
-        destEl?.addEventListener('change', syncSubmitState);
+        origEl?.addEventListener('input', handleFormFieldChange);
+        origEl?.addEventListener('change', handleFormFieldChange);
+        destEl?.addEventListener('input', handleFormFieldChange);
+        destEl?.addEventListener('change', handleFormFieldChange);
 
         this.querySelector('#btn-swap-route')?.addEventListener('click', () => {
             if (!origEl || !destEl) return;
@@ -169,14 +170,14 @@ export class TripFormElement extends CoreElement {
             this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
         });
 
-        departDisp?.addEventListener('click', () => this.openCalendar('depart'));
-        returnDisp?.addEventListener('click', () => this.openCalendar('return'));
+        departDisplayInput?.addEventListener('click', () => this.openCalendar('depart'));
+        returnDisplayInput?.addEventListener('click', () => this.openCalendar('return'));
 
         this.querySelectorAll<HTMLButtonElement>('[data-open-cal]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const mode = btn.dataset.openCal === 'return' ? 'return' : 'depart';
-                if (this._cal.open && this._cal.picking === mode) {
-                    this._cal.open = false;
+                if (this._cal.isOpen && this._cal.picking === mode) {
+                    this._cal.isOpen = false;
                     this.renderCalendarHost();
                 } else {
                     this.openCalendar(mode);
@@ -184,57 +185,57 @@ export class TripFormElement extends CoreElement {
             });
         });
 
-        departDisp?.addEventListener('change', () => {
-            const iso = parseDisplayDate(departDisp.value);
+        departDisplayInput?.addEventListener('change', () => {
+            const iso = parseDisplayDate(departDisplayInput.value);
             const curReturn = this.querySelector<HTMLInputElement>('#tp-return')?.value || this._state.returnDate;
             if (!iso) {
-                departDisp.value = formatDisplayDate(this.querySelector<HTMLInputElement>('#tp-depart')?.value || this._state.departDate);
+                departDisplayInput.value = formatDisplayDate(this.querySelector<HTMLInputElement>('#tp-depart')?.value || this._state.departDate);
                 return;
             }
             const nextReturn = !curReturn || curReturn < iso ? iso : curReturn;
             this.applyDateValues(iso, nextReturn);
-            if (this._cal.open) this.renderCalendarHost();
+            if (this._cal.isOpen) this.renderCalendarHost();
         });
 
-        returnDisp?.addEventListener('change', () => {
-            const iso = parseDisplayDate(returnDisp.value);
+        returnDisplayInput?.addEventListener('change', () => {
+            const iso = parseDisplayDate(returnDisplayInput.value);
             const curDepart = this.querySelector<HTMLInputElement>('#tp-depart')?.value || this._state.departDate;
             if (!iso) {
-                returnDisp.value = formatDisplayDate(this.querySelector<HTMLInputElement>('#tp-return')?.value || this._state.returnDate);
+                returnDisplayInput.value = formatDisplayDate(this.querySelector<HTMLInputElement>('#tp-return')?.value || this._state.returnDate);
                 return;
             }
             const nextReturn = iso < curDepart ? curDepart : iso;
             this.applyDateValues(curDepart, nextReturn);
-            if (this._cal.open) this.renderCalendarHost();
+            if (this._cal.isOpen) this.renderCalendarHost();
         });
 
         daysEl?.addEventListener('change', () => {
             const curDepart = this.querySelector<HTMLInputElement>('#tp-depart')?.value || this._state.departDate;
             const d = Math.max(1, Math.min(30, Number(daysEl.value) || 1));
             daysEl.value = String(d);
-            const daysDisp = this.querySelector<HTMLInputElement>('#tp-days-display');
-            if (daysDisp) daysDisp.value = formatDaysNightsLabel(d);
+            const daysDisplayInput = this.querySelector<HTMLInputElement>('#tp-days-display');
+            if (daysDisplayInput) daysDisplayInput.value = formatDaysNightsLabel(d);
             if (curDepart) this.applyDateValues(curDepart, addDaysToIso(curDepart, d - 1));
-            if (this._cal.open) this.renderCalendarHost();
+            if (this._cal.isOpen) this.renderCalendarHost();
         });
 
         this.bindCalendarEvents();
 
         this.querySelector('#btn-reset-form')?.addEventListener('click', () => {
-            if (form) clearAllFormErrors(form);
+            if (formForm) clearAllFormErrors(formForm);
             this._state = createDefaultTripRequest(currentLang());
-            this._cal.open = false;
+            this._cal.isOpen = false;
             this.renderView();
         });
 
-        form?.addEventListener('submit', e => {
+        formForm?.addEventListener('submit', e => {
             e.preventDefault();
             const req = this.readFormValues();
             const check = validateTripRequest(req);
-            const fieldErrors = collectSubmitFieldErrors(this, req, departDisp, returnDisp);
-            if (!check.valid || fieldErrors.length > 0) {
+            const fieldErrors = collectSubmitFieldErrors(this, req, departDisplayInput, returnDisplayInput);
+            if (!check.isValid || fieldErrors.length > 0) {
                 if (fieldErrors.length > 0) {
-                    applyFieldErrors(form, fieldErrors, { scroll: true, focus: true });
+                    applyFieldErrors(formForm, fieldErrors, { shouldScroll: true, shouldFocus: true });
                 }
                 if (errBox) {
                     errBox.hidden = false;
@@ -243,9 +244,9 @@ export class TripFormElement extends CoreElement {
                 showToast(t('toast.formInvalid'), 'warn');
                 return;
             }
-            clearAllFormErrors(form);
+            clearAllFormErrors(formForm);
             if (errBox) errBox.hidden = true;
-            this._cal.open = false;
+            this._cal.isOpen = false;
             this._state = req;
             this.dispatchEvent(new CustomEvent('tp:submit-trip', { bubbles: true, detail: req }));
         });

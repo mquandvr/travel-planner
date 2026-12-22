@@ -1,5 +1,5 @@
 import type { LangCode, PlaceCategory, TripPlace } from '../../../core/types/models';
-import { buildGoogleMapsUrl } from '../../map/domain/map-links.helper';
+import { buildGoogleMapsUrl } from '../../../common';
 
 export { buildGoogleMapsUrl };
 
@@ -41,10 +41,6 @@ export function isValidImageUrl(raw?: string): boolean {
     return /^(https?:\/\/|blob:).+/i.test(trimmed);
 }
 
-export function getLocalFallbackPhoto(_category: PlaceCategory): string {
-    return '';
-}
-
 export function getPlaceImages(place: PlaceImageInput): string[] {
     const result: string[] = [];
     const seen = new Set<string>();
@@ -60,14 +56,6 @@ export function getPlaceImages(place: PlaceImageInput): string[] {
     }
     push(place.imageUrl);
     return result;
-}
-
-export function getPlaceSampleImages(_category: PlaceCategory): PlaceSampleImage[] {
-    return [];
-}
-
-export function getPlaceFallbackCover(_category: PlaceCategory, _seedKey: string): string {
-    return '';
 }
 
 export function buildPlaceTripComUrl(name: string, area?: string, category?: PlaceCategory): string {

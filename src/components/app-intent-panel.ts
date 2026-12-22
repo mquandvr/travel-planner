@@ -103,8 +103,8 @@ export class AppIntentPanel extends HTMLElement {
             this.shadowRoot.innerHTML = '<div class="card" hidden></div>';
             return;
         }
-        const tpl = document.createElement('template');
-        tpl.innerHTML = `
+        const templateElement = document.createElement('template');
+        templateElement.innerHTML = `
             <div class="card" part="card">
                 <div class="copy">
                     <span class="eyebrow">${escapeHtml(t('ux.intentEyebrow'))}</span>
@@ -116,7 +116,7 @@ export class AppIntentPanel extends HTMLElement {
                 </div>
             </div>
         `;
-        this.shadowRoot.replaceChildren(tpl.content.cloneNode(true));
+        this.shadowRoot.replaceChildren(templateElement.content.cloneNode(true));
         this.shadowRoot.getElementById('btn-resume')?.addEventListener('click', () => {
             this.dispatchEvent(new CustomEvent('app:intent-resume', {
                 bubbles: true,

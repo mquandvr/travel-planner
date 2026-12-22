@@ -1,3 +1,3 @@
-@import "./styles/trip-form-01.css";
-@import "./styles/trip-form-02.css";
-@import "./styles/trip-form-03.css";
+@import url("./styles/trip-form-base.css");
+@import url("./styles/trip-form-calendar.css");
+@import url("./styles/trip-form-city-combo.css");

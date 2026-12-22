@@ -3,7 +3,7 @@ import type { HotelOption, TripPlan } from '../../../../core';
 import { fetchTripWeatherApi } from '../../infrastructure/weather.api';
 import { fetchHotelsInBounds, type MapBounds } from '../../infrastructure/osm-places.api';
 import { reverseGeocodeCoordinate } from '../../infrastructure/osm-reverse-geocode.service';
-import { ensureVariedTripWeather } from '../../domain/weather-sim.helper';
+import { ensureVariedTripWeather } from '../../domain/weather-simulation.helper';
 import { findCityEntry } from '../../../trip-form';
 import { HotelMapElement } from '../../../hotel';
 import { showToast } from '../../../notifications';
@@ -33,7 +33,7 @@ export class AsyncDataMethods {
                     lat: vp.lat,
                     lng: vp.lng,
                     zoom: vp.zoom,
-                    areaDirty: false
+                    isAreaDirty: false
                 };
             }
         }
@@ -49,20 +49,20 @@ export class AsyncDataMethods {
         const nights = Math.max(1, (this._plan.request.days || 2) - 1);
         const rooms = Math.max(1, Number(this._plan.request.hotelRooms || 1));
         const res = await fetchHotelsInBounds(bounds, this._plan.request.destination, nights, rooms, currentLang(), ctrl?.signal);
-        if (seq !== this._areaSearchSeq || res.aborted) return;
+        if (seq !== this._areaSearchSeq || res.isAborted) return;
         if (!this._plan || this._plan.id !== startPlanId) return;
         const liveMapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
-        if (res.tooWide) {
+        if (res.isTooWide) {
             liveMapEl?.setAreaSearching(false);
             showToast(t('hotel.areaZoomWide'), 'warn');
             return;
         }
-        if (res.unavailable) {
+        if (res.isUnavailable) {
             liveMapEl?.setAreaSearching(false);
             showToast(t('hotel.areaUnavailable'), 'warn');
             return;
         }
-        if (!res.ok || res.hotels.length === 0) {
+        if (!res.isOk || res.hotels.length === 0) {
             liveMapEl?.setAreaSearching(false);
             this.renderView();
             showToast(t('hotel.areaNoResults'), 'info');
@@ -130,12 +130,12 @@ export class AsyncDataMethods {
             hotels: allCached
         });
         if (this._hotelMapView) {
-            this._hotelMapView = { ...this._hotelMapView, areaDirty: false };
+            this._hotelMapView = { ...this._hotelMapView, isAreaDirty: false };
         }
         this.renderView();
         const regionCount = this._hotelCache.getHotelsInActiveBounds().length;
-        const noteKey = res.fallback ? 'hotel.areaFallbackLoaded' : 'hotel.areaLoaded';
-        showToast(`${t(noteKey)} (${regionCount})`, res.fallback ? 'info' : 'success');
+        const noteKey = res.isFallback ? 'hotel.areaFallbackLoaded' : 'hotel.areaLoaded';
+        showToast(`${t(noteKey)} (${regionCount})`, res.isFallback ? 'info' : 'success');
     }
 
     async enrichPlaceAddress(this: ItineraryViewElement, placeId: string): Promise<void> {

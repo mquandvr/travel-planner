@@ -1,7 +1,7 @@
+import { formatVnd } from '../../../common';
 import { escapeHtml, sanitizeAddressText, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
-import { formatVnd } from '../../itinerary/domain/itinerary-export';
-import { buildCopyAddressText, buildGoogleMapsUrl, renderCopyAddrButton } from '../../map';
+import { buildCopyAddressText, buildGoogleMapsUrl, renderCopyAddressButton } from '../../map';
 import { buildHotelGalleryUrls } from '../domain/hotel-gallery.helper';
 import type { HotelGroup } from './hotel-filters.helper';
 
@@ -13,7 +13,7 @@ interface AmenityGroup {
 export interface HotelCardContext {
     activePhotoByHotel: Record<string, number>;
     focusedHotelId: string | null;
-    showHotelMap: boolean;
+    shouldShowHotelMap: boolean;
     priceMode: 'group' | 'perPerson';
     nights: number;
     rooms: number;
@@ -133,7 +133,7 @@ export function getHotelImages(h: HotelOption): string[] {
 }
 
 export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: HotelCardContext): string {
-    const { activePhotoByHotel, focusedHotelId, showHotelMap, priceMode, nights, rooms, scaleHotelPrice } = ctx;
+    const { activePhotoByHotel, focusedHotelId, shouldShowHotelMap, priceMode, nights, rooms, scaleHotelPrice } = ctx;
     const h = group.lead;
     const amenities = (h.amenities && h.amenities.length > 0 ? h.amenities : h.highlights) || [];
     const photos = getHotelImages(h);
@@ -160,9 +160,9 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                             <span class="tp-muted">${[sub.stars, sub.rating && sub.rating !== '—' ? sub.rating : '', subAddr].filter(Boolean).map(escapeHtml).join(' · ')}</span>
                         </div>
                         <div class="tp-hotel-sub-act">
-                            ${renderCopyAddrButton(buildCopyAddressText(sub.name, subAddr))}
+                            ${renderCopyAddressButton(buildCopyAddressText(sub.name, subAddr))}
                             <span class="tp-mono tp-price">${sub.estimatedNightlyVnd > 0 ? escapeHtml(formatVnd(scaleHotelPrice(sub.estimatedNightlyVnd))) : escapeHtml(t('hotel.checkLivePrice'))}</span>
-                            ${showHotelMap && Number.isFinite(sub.lat) ? `<button type="button" class="btn btn-sm tp-btn-map-jump" data-focus-hotel-map="${escapeHtml(sub.id)}">Map</button>` : ''}
+                            ${shouldShowHotelMap && Number.isFinite(sub.lat) ? `<button type="button" class="btn btn-sm tp-btn-map-jump" data-focus-hotel-map="${escapeHtml(sub.id)}">Map</button>` : ''}
                             <button type="button" class="btn btn-sm${sub.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(sub.id)}">
                                 ${escapeHtml(sub.selected ? t('hotel.btnSelected') : t('hotel.groupPick'))}
                             </button>
@@ -209,7 +209,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                     `).join('')}
                 </div>
             ` : ''}
-            ${!showHotelMap && amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
+            ${!shouldShowHotelMap && amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
         </div>
 
         <div class="tp-hotel-body">
@@ -224,7 +224,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                         const fullAddr = sanitizeAddressText(h.address || h.area, plan.request.destination);
                         const dist = h.distanceNote && h.distanceNote !== h.address && h.distanceNote !== h.area ? h.distanceNote : '';
                         return `
-                        ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddrButton(buildCopyAddressText(h.name, fullAddr))}</div>` : ''}
+                        ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddressButton(buildCopyAddressText(h.name, fullAddr))}</div>` : ''}
                         ${dist ? `<p class="tp-hotel-dist">${escapeHtml(dist)}</p>` : ''}`;
                     })()}
                 </div>
@@ -239,7 +239,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
 
             <p class="tp-option-reason" title="${escapeHtml(h.reason)}">${escapeHtml(h.reason)}</p>
 
-            ${renderReviews(h, !showHotelMap)}
+            ${renderReviews(h, !shouldShowHotelMap)}
         </div>
 
         <div class="tp-hotel-aside">
@@ -249,7 +249,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                 ${typeof h.hasBidet === 'boolean'
                     ? `<span class="${h.hasBidet ? 'tp-policy-ok' : 'tp-policy-warn'}" title="${escapeHtml(h.bidetNote || '')}">${h.hasBidet ? '✓' : '✕'} ${escapeHtml(t(h.hasBidet ? 'hotel.bidetYes' : 'hotel.bidetNo'))}</span>`
                     : ''}
-                ${showHotelMap && amenities.length > 0 ? `
+                ${shouldShowHotelMap && amenities.length > 0 ? `
                     <p class="tp-hotel-aside-list tp-hotel-aside-amenities" title="${escapeHtml(amenities.join(' · '))}">${escapeHtml(amenities.slice(0, 4).join(' · '))}${amenities.length > 4 ? ` (+${amenities.length - 4})` : ''}</p>
                 ` : ''}
             </div>
@@ -264,7 +264,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                 <button type="button" class="btn${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">
                     ${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}
                 </button>
-                ${showHotelMap && Number.isFinite(h.lat) ? `
+                ${shouldShowHotelMap && Number.isFinite(h.lat) ? `
                     <button type="button" class="btn btn-sm tp-btn-map-jump" data-focus-hotel-map="${escapeHtml(h.id)}">
                         ${escapeHtml(t('hotel.btnPinMap'))}
                     </button>

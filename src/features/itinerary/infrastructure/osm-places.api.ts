@@ -1,6 +1,8 @@
+import { fetchWithTimeout } from '../../../common';
 import { formatNominatimReverseAddress, formatOverpassAddress } from '../../../core';
 import type { HotelOption, LangCode, PlaceCategory } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
+import { stableHash } from '../../../services/place-image.helper';
 import { fetchAreaHotelElements } from '../../hotel';
 
 export interface MapBounds {
@@ -19,15 +21,6 @@ export interface PlaceSuggestion {
     lat: number;
     lng: number;
     typeLabel: string;
-}
-
-function stableHash(str: string): number {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-    }
-    return Math.abs(h);
 }
 
 function extractOsmRealImage(tags: Record<string, string>): string | undefined {
@@ -101,30 +94,30 @@ export async function fetchHotelsInBounds(
     lang: LangCode,
     externalSignal?: AbortSignal
 ): Promise<{
-    ok: boolean;
+    isOk: boolean;
     hotels: HotelOption[];
     osmTagsByHotelId?: Record<string, Record<string, string>>;
-    tooWide?: boolean;
-    aborted?: boolean;
-    unavailable?: boolean;
-    fallback?: boolean;
+    isTooWide?: boolean;
+    isAborted?: boolean;
+    isUnavailable?: boolean;
+    isFallback?: boolean;
 }> {
     const midLat = (bounds.north + bounds.south) / 2;
     const midLng = (bounds.east + bounds.west) / 2;
     const widthKm = haversineKm(midLat, bounds.west, midLat, bounds.east);
     const heightKm = haversineKm(bounds.south, midLng, bounds.north, midLng);
     if (widthKm > 35 || heightKm > 35) {
-        return { ok: false, hotels: [], tooWide: true };
+        return { isOk: false, hotels: [], isTooWide: true };
     }
 
-    if (externalSignal?.aborted) return { ok: false, hotels: [], aborted: true };
+    if (externalSignal?.aborted) return { isOk: false, hotels: [], isAborted: true };
     const source = await fetchAreaHotelElements(bounds, lang, externalSignal);
-    if (source.status === 'aborted') return { ok: false, hotels: [], aborted: true };
+    if (source.status === 'aborted') return { isOk: false, hotels: [], isAborted: true };
     if (source.status === 'unavailable') {
         return {
-            ok: true,
+            isOk: true,
             hotels: buildAreaFallbackHotels(bounds, destination, nights, rooms, lang),
-            fallback: true
+            isFallback: true
         };
     }
     const isEn = lang === 'en';
@@ -206,7 +199,7 @@ export async function fetchHotelsInBounds(
         });
         if (hotels.length >= 45) break;
     }
-    return { ok: true, hotels, osmTagsByHotelId };
+    return { isOk: true, hotels, osmTagsByHotelId };
 }
 
 function classifyNominatimCategory(cls: string, typ: string): PlaceCategory {
@@ -241,17 +234,12 @@ export async function searchPlacesInCity(
         bounded: '1',
         'accept-language': lang === 'en' ? 'en,vi' : 'vi,en'
     });
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const onExternalAbort = () => ctrl?.abort();
-    if (externalSignal && ctrl) {
-        if (externalSignal.aborted) return [];
-        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
     try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
-            signal: ctrl ? ctrl.signal : undefined
-        });
+        const res = await fetchWithTimeout(
+            `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+            { signal: externalSignal },
+            7000
+        );
         if (!res.ok) return [];
         const items = await res.json() as Array<{
             place_id?: number;
@@ -289,8 +277,5 @@ export async function searchPlacesInCity(
         }).filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng));
     } catch {
         return [];
-    } finally {
-        if (timer) clearTimeout(timer);
-        if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
     }
 }

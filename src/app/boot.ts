@@ -1,5 +1,7 @@
+import { registerCommonNotifier } from '../common';
 import { applyLanguage, currentLang } from '../core';
-import { applyUiPrefsToDom, loadUiPrefs } from '../core/ui/ui-prefs.store';
+import { showToast } from '../features/notifications';
+import { applyUiPreferencesToDom, loadUiPreferences } from '../core/ui/ui-preferences.store';
 import { enhanceCustomSelects } from '../components/app-select';
 import { syncGliders } from '../core/ui/glider.helper';
 import { attachAutoHideScrollbars } from '../core/ui/scrollbar.helper';
@@ -17,10 +19,11 @@ import { maybeShowFirstVisitGuideHint } from './guide-hint';
 import { attachBilingualAssertIfTest } from './lazy-itinerary';
 
 export function boot(): void {
+    registerCommonNotifier(showToast);
     void initFirebaseApp();
     attachBilingualAssertIfTest();
-    S.uiPrefs = loadUiPrefs();
-    applyUiPrefsToDom(S.uiPrefs);
+    S.uiPrefs = loadUiPreferences();
+    applyUiPreferencesToDom(S.uiPrefs);
     applyLanguage(currentLang());
     syncTestEnvBadge();
     syncHistoryViews();
@@ -51,8 +54,8 @@ export function boot(): void {
         void syncServerHealth();
         void requestPersistentStorage();
         void loadTripsFromDb().then(dbTrips => {
-            const hadLocalBefore = loadSavedTrips().length > 0;
-            if (dbTrips.length > 0 && !hadLocalBefore) {
+            const hasLocalTripsBefore = loadSavedTrips().length > 0;
+            if (dbTrips.length > 0 && !hasLocalTripsBefore) {
                 const tombstones = loadDeletedTombstones();
                 const restored = mergeTrips([], dbTrips, tombstones);
                 if (restored.length > 0) {
@@ -78,8 +81,8 @@ export function boot(): void {
     subscribeSync(type => {
         if (type === 'trips-updated') syncHistoryViews();
         if (type === 'prefs-updated') {
-            S.uiPrefs = loadUiPrefs();
-            applyUiPrefsToDom(S.uiPrefs);
+            S.uiPrefs = loadUiPreferences();
+            applyUiPreferencesToDom(S.uiPrefs);
             updatePrefButtons();
         }
     });

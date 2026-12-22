@@ -1,7 +1,7 @@
 import { escapeHtml, t } from '../../../core';
 import type { OptimizedDayRoute, TripPlace } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
-import { buildMultiMapLinks } from '../domain/map-links.helper';
+import { buildMultiMapLinks } from '../../../common';
 import { DAY_COLORS } from './trip-map.renderer';
 
 export interface OfflineSchematicInput {

@@ -8,8 +8,8 @@ function getErrorAnchor(el: HTMLElement): HTMLElement {
 }
 
 function getErrorContainer(el: HTMLElement): HTMLElement | null {
-    const anchor = getErrorAnchor(el);
-    return anchor.parentElement;
+    const anchorElement = getErrorAnchor(el);
+    return anchorElement.parentElement;
 }
 
 export function clearFieldError(el: HTMLElement | null): void {
@@ -24,15 +24,15 @@ export function clearFieldError(el: HTMLElement | null): void {
         }
         el.removeAttribute('aria-describedby');
     }
-    const container = getErrorContainer(el);
-    const next = getErrorAnchor(el).nextElementSibling;
-    if (next?.classList.contains('tp-field-error')) {
-        next.remove();
-    } else if (container) {
+    const containerElement = getErrorContainer(el);
+    const nextElement = getErrorAnchor(el).nextElementSibling;
+    if (nextElement?.classList.contains('tp-field-error')) {
+        nextElement.remove();
+    } else if (containerElement) {
         const errId = el.id ? `${el.id}-err` : '';
         if (errId) {
             const errNode = el.ownerDocument.getElementById(errId);
-            if (errNode && container.contains(errNode) && errNode.classList.contains('tp-field-error')) {
+            if (errNode && containerElement.contains(errNode) && errNode.classList.contains('tp-field-error')) {
                 errNode.remove();
             }
         }
@@ -54,42 +54,42 @@ export function clearAllFormErrors(root: ParentNode): void {
 export function applyFieldErrors(
     root: ParentNode,
     errors: FieldErrorSpec[],
-    options: { scroll?: boolean; focus?: boolean } = {}
+    options: { shouldScroll?: boolean; shouldFocus?: boolean } = {}
 ): HTMLElement | null {
-    const { scroll = true, focus = true } = options;
+    const { shouldScroll = true, shouldFocus = true } = options;
     clearAllFormErrors(root);
 
-    let firstInvalid: HTMLElement | null = null;
+    let firstInvalidElement: HTMLElement | null = null;
     for (const item of errors) {
-        const el = item.el;
-        if (!el || !item.message) continue;
-        el.classList.add('input-error');
-        el.setAttribute('aria-invalid', 'true');
-        if (!firstInvalid) firstInvalid = el;
+        const targetElement = item.el;
+        if (!targetElement || !item.message) continue;
+        targetElement.classList.add('input-error');
+        targetElement.setAttribute('aria-invalid', 'true');
+        if (!firstInvalidElement) firstInvalidElement = targetElement;
 
-        const anchor = getErrorAnchor(el);
-        const msgEl = el.ownerDocument.createElement('span');
+        const anchorElement = getErrorAnchor(targetElement);
+        const msgEl = targetElement.ownerDocument.createElement('span');
         msgEl.className = 'tp-field-error';
         msgEl.setAttribute('role', 'alert');
         msgEl.textContent = item.message;
-        if (el.id) {
-            const errId = `${el.id}-err`;
+        if (targetElement.id) {
+            const errId = `${targetElement.id}-err`;
             msgEl.id = errId;
-            el.setAttribute('aria-describedby', errId);
+            targetElement.setAttribute('aria-describedby', errId);
         }
-        anchor.insertAdjacentElement('afterend', msgEl);
+        anchorElement.insertAdjacentElement('afterend', msgEl);
     }
 
-    if (firstInvalid) {
-        if (scroll && typeof firstInvalid.scrollIntoView === 'function') {
-            firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (firstInvalidElement) {
+        if (shouldScroll && typeof firstInvalidElement.scrollIntoView === 'function') {
+            firstInvalidElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-        if (focus && typeof firstInvalid.focus === 'function') {
-            firstInvalid.focus({ preventScroll: scroll });
+        if (shouldFocus && typeof firstInvalidElement.focus === 'function') {
+            firstInvalidElement.focus({ preventScroll: shouldScroll });
         }
     }
 
-    return firstInvalid;
+    return firstInvalidElement;
 }
 
 export function bindAutoClearErrors(form: HTMLElement | null): void {

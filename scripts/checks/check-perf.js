@@ -12,7 +12,7 @@ const zlib = require('zlib');
 const {
     ROOT, walkFiles, relPath, listSubdirs,
     stripComments, lineNumberAt, parseCliFlags, emitReport,
-} = require('./_common');
+} = require('./check-common');
 
 const BUDGET = {
     startupRawKB: 550,      // bundle.min.js + index.min.css raw budget

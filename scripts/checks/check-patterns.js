@@ -11,7 +11,7 @@ const path = require('path');
 const {
     ROOT, walkFiles, relPath,
     stripComments, lineNumberAt, parseCliFlags, emitReport,
-} = require('./_common');
+} = require('./check-common');
 
 const VIET_DIACRITIC_RE = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
 

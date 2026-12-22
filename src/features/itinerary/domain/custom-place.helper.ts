@@ -18,15 +18,15 @@ export interface CustomPlaceInput {
 }
 
 export interface CustomPlaceValidation {
-    valid: boolean;
+    isValid: boolean;
     errorKey?: string;
 }
 
 export function validateCustomPlace(input: CustomPlaceInput): CustomPlaceValidation {
     if (!String(input.name || '').trim()) {
-        return { valid: false, errorKey: 'map.addErrName' };
+        return { isValid: false, errorKey: 'map.addErrName' };
     }
-    return { valid: true };
+    return { isValid: true };
 }
 
 export function computeFallbackCoords(

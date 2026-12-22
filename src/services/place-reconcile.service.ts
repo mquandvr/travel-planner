@@ -43,7 +43,7 @@ export interface IncomingPlaceData {
 
 export interface ReconcileItemOutcome<T extends BilingualBaseRecord> {
     record: T;
-    matchedExisting: boolean;
+    hasMatchedExisting: boolean;
 }
 
 export interface ReconcileResult<T extends BilingualBaseRecord> {
@@ -71,11 +71,11 @@ export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: 
         return Infinity;
     }
     const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const R = 6371000;
+    const earthRadiusMeters = 6371000;
     const dLat = toRad(lat2 - lat1);
     const dLng = toRad(lng2 - lng1);
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return 2 * earthRadiusMeters * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -136,7 +136,7 @@ export async function reconcileAndUpsertPlaces(
             working.push(merged);
         }
         upserts.push(merged);
-        outcomes.push({ record: merged, matchedExisting: Boolean(prev) });
+        outcomes.push({ record: merged, hasMatchedExisting: Boolean(prev) });
     }
 
     if (upserts.length > 0) {

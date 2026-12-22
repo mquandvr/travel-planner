@@ -1,3 +1,4 @@
+import { renderFilterChipGroup } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { classifyHotelPropType, matchesQuickFlag } from './hotel-filters.helper';
@@ -8,8 +9,8 @@ export function renderHotelToolbar(
     allHotels: HotelOption[],
     visibleCount: number,
     rooms: number,
-    hotelsLoading: boolean,
-    showHotelMap: boolean
+    isHotelsLoading: boolean,
+    shouldShowHotelMap: boolean
 ): string {
     const budgetPreset = state.budgetPreset || 'all';
     const hasBudgetFilter = budgetPreset !== 'all' || Boolean(String(state.minPriceM || '').trim() || String(state.maxPriceM || '').trim());
@@ -99,11 +100,11 @@ export function renderHotelToolbar(
 
                 <div class="tp-step-search-action">
                     <span class="tp-search-count tp-mono">${visibleCount}/${allHotels.length} ${escapeHtml(t('hotel.countLabel'))}</span>
-                    <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-hotels"${hotelsLoading ? ' disabled' : ''}>
-                        ${escapeHtml(t(hotelsLoading ? 'hotel.reloading' : 'hotel.btnSearch'))}
+                    <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-hotels"${isHotelsLoading ? ' disabled' : ''}>
+                        ${escapeHtml(t(isHotelsLoading ? 'hotel.reloading' : 'hotel.btnSearch'))}
                     </button>
-                    <button type="button" class="btn btn-sm${showHotelMap ? ' tp-btn-gmaps' : ''}" id="btn-toggle-hotel-map">
-                        ${escapeHtml(t(showHotelMap ? 'hotel.btnHideMap' : 'hotel.btnShowMap'))}
+                    <button type="button" class="btn btn-sm${shouldShowHotelMap ? ' tp-btn-gmaps' : ''}" id="btn-toggle-hotel-map">
+                        ${escapeHtml(t(shouldShowHotelMap ? 'hotel.btnHideMap' : 'hotel.btnShowMap'))}
                     </button>
                 </div>
             </div>
@@ -147,25 +148,37 @@ export function renderHotelFilterChips(plan: TripPlan, state: HotelFilterState, 
     const extraCount = activeExtraPerks.size + (String(state.extraNotes || '').trim() ? 1 : 0);
     return `
         <div class="tp-hotel-filters">
-            <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('hotel.quickFilterAria'))}">
-                ${stars.map(s => `
-                    <button type="button" class="tp-cat-btn${state.star === s.key ? ' is-active' : ''}" data-hotel-star="${s.key}">
-                        <span>${escapeHtml(s.label)}</span>
-                        <span class="tp-cat-count tp-mono">${s.count}</span>
-                    </button>
-                `).join('')}
-                ${propTypes.map(pt => `
-                    <button type="button" class="tp-cat-btn${(state.propType || 'all') === pt.key ? ' is-active' : ''}" data-hotel-type="${pt.key}">
-                        <span>${escapeHtml(pt.label)}</span>
-                        <span class="tp-cat-count tp-mono">${pt.count}</span>
-                    </button>
-                `).join('')}
-                ${quickChips.map(q => `
-                    <button type="button" class="tp-cat-btn${activeQuickToggles.has(q.key) ? ' is-active' : ''}" data-hotel-quick-toggle="${q.key}">
-                        <span>${escapeHtml(q.label)}</span>
-                        <span class="tp-cat-count tp-mono">${q.count}</span>
-                    </button>
-                `).join('')}
+            ${renderFilterChipGroup({
+                items: [
+                    ...stars.map(s => ({
+                        key: `star-${s.key}`,
+                        label: s.label,
+                        count: s.count,
+                        dataAttr: 'data-hotel-star',
+                        value: s.key,
+                        active: state.star === s.key
+                    })),
+                    ...propTypes.map(pt => ({
+                        key: `type-${pt.key}`,
+                        label: pt.label,
+                        count: pt.count,
+                        dataAttr: 'data-hotel-type',
+                        value: pt.key,
+                        active: (state.propType || 'all') === pt.key
+                    })),
+                    ...quickChips.map(q => ({
+                        key: `quick-${q.key}`,
+                        label: q.label,
+                        count: q.count,
+                        dataAttr: 'data-hotel-quick-toggle',
+                        value: q.key,
+                        active: activeQuickToggles.has(q.key)
+                    }))
+                ],
+                ariaLabel: t('hotel.quickFilterAria'),
+                listClass: 'tp-cat-filters',
+                chipClass: 'tp-cat-btn',
+                trailingHtml: `
                 <details class="tp-filter-pop" id="tp-hotel-extra-pop">
                     <summary class="tp-cat-btn tp-pop-trigger${extraCount > 0 ? ' is-active' : ''}">
                         <span>${escapeHtml(t('hotel.extraPerksBtn'))}${extraCount > 0 ? ` (${extraCount})` : ' (+)'}</span>
@@ -186,8 +199,8 @@ export function renderHotelFilterChips(plan: TripPlan, state: HotelFilterState, 
                                 placeholder="${escapeHtml(t('hotel.extraNotesPh'))}">
                         </label>
                     </div>
-                </details>
-            </div>
+                </details>`
+            })}
         </div>
     `;
 }

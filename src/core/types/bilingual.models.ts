@@ -1,5 +1,3 @@
-import type { LangCode } from './models';
-
 export interface BilingualMap<T = string> {
     vi?: T;
     en?: T;
@@ -89,16 +87,14 @@ export interface BilingualCatalogData {
 }
 
 export interface BilingualAssertResult {
-    ok: boolean;
+    isOk: boolean;
     env: 'test' | 'production';
     destinationKey: string;
     collectionNames: Record<BilingualCollectionKey, string>;
     counts: Record<BilingualCollectionKey, number>;
-    uniqueIdsOk: boolean;
-    upsertUpdatedAtOk: boolean;
+    hasUniqueIds: boolean;
+    isUpsertUpdatedAtValid: boolean;
     missingBilingual: Array<{ collection: BilingualCollectionKey; id: string; fields: string[] }>;
-    fallbackCheckOk: boolean;
+    isFallbackValid: boolean;
     errors: string[];
 }
-
-export type BilingualLanguage = LangCode;

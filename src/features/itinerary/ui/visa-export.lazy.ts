@@ -23,115 +23,115 @@ export function downloadVisaDocx(
         type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${buildVisaFileSlug(plan)}.docx`;
-    a.click();
+    const downloadAnchorElement = document.createElement('a');
+    downloadAnchorElement.href = url;
+    downloadAnchorElement.download = `${buildVisaFileSlug(plan)}.docx`;
+    downloadAnchorElement.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     showToast(t('visa.toastDocxReady'), 'success');
 }
 
 export function openVisaPdfPreview(plan: TripPlan): void {
-    let dialog = document.getElementById(DIALOG_ID) as HTMLDialogElement | null;
-    if (!dialog) {
-        dialog = document.createElement('dialog');
-        dialog.id = DIALOG_ID;
-        dialog.className = 'tp-visa-dialog';
-        dialog.setAttribute('aria-labelledby', 'tp-visa-dialog-title');
-        document.body.appendChild(dialog);
+    let dialogDialog = document.getElementById(DIALOG_ID) as HTMLDialogElement | null;
+    if (!dialogDialog) {
+        dialogDialog = document.createElement('dialog');
+        dialogDialog.id = DIALOG_ID;
+        dialogDialog.className = 'tp-visa-dialog';
+        dialogDialog.setAttribute('aria-labelledby', 'tp-visa-dialog-title');
+        document.body.appendChild(dialogDialog);
     }
 
     let langMode: VisaLangMode = currentLang() === 'en' ? 'en' : 'bilingual';
     const applicant: VisaApplicantInfo = { fullName: '', passportNumber: '', contact: '' };
 
     const syncApplicantFromDom = () => {
-        if (!dialog) return;
-        const nameEl = dialog.querySelector<HTMLInputElement>('[data-visa-field="fullName"]');
-        const passEl = dialog.querySelector<HTMLInputElement>('[data-visa-field="passportNumber"]');
-        const contactEl = dialog.querySelector<HTMLInputElement>('[data-visa-field="contact"]');
+        if (!dialogDialog) return;
+        const nameEl = dialogDialog.querySelector<HTMLInputElement>('[data-visa-field="fullName"]');
+        const passEl = dialogDialog.querySelector<HTMLInputElement>('[data-visa-field="passportNumber"]');
+        const contactEl = dialogDialog.querySelector<HTMLInputElement>('[data-visa-field="contact"]');
         if (nameEl) applicant.fullName = nameEl.value;
         if (passEl) applicant.passportNumber = passEl.value;
         if (contactEl) applicant.contact = contactEl.value;
     };
 
     const bindSheetInputs = () => {
-        if (!dialog) return;
-        dialog.querySelectorAll<HTMLInputElement>('[data-visa-field]').forEach(input => {
+        if (!dialogDialog) return;
+        dialogDialog.querySelectorAll<HTMLInputElement>('[data-visa-field]').forEach(input => {
             input.addEventListener('input', () => {
                 const key = input.dataset.visaField as keyof VisaApplicantInfo | undefined;
                 if (key) applicant[key] = input.value;
                 if (key === 'fullName') {
-                    const signHint = dialog?.querySelector('#tp-visa-sign-name');
+                    const signHint = dialogDialog?.querySelector('#tp-visa-sign-name');
                     if (signHint) signHint.textContent = input.value.trim() || '(Sign & Print Full Name)';
                 }
             });
         });
     };
 
-    const cleanupAndClose = () => {
+    const handleCloseVisaDialog = () => {
         document.body.classList.remove('tp-printing-visa');
-        if (dialog?.open) dialog.close();
+        if (dialogDialog?.open) dialogDialog.close();
     };
 
     const renderDialog = () => {
-        if (!dialog) return;
+        if (!dialogDialog) return;
         const doc = buildVisaItineraryDoc(plan, langMode, applicant);
-        dialog.innerHTML = renderVisaPreviewDialogMarkup(doc);
+        dialogDialog.innerHTML = renderVisaPreviewDialogMarkup(doc);
 
-        dialog.querySelectorAll<HTMLButtonElement>('[data-visa-lang]').forEach(btn => {
+        dialogDialog.querySelectorAll<HTMLButtonElement>('[data-visa-lang]').forEach(btn => {
             btn.addEventListener('click', () => {
                 syncApplicantFromDom();
                 const next = btn.dataset.visaLang as VisaLangMode | undefined;
                 if (!next || next === langMode) return;
                 langMode = next;
-                const host = dialog?.querySelector('#tp-visa-sheet-host');
-                if (host) {
-                    host.innerHTML = renderVisaSheetMarkup(buildVisaItineraryDoc(plan, langMode, applicant));
+                const hostElement = dialogDialog?.querySelector('#tp-visa-sheet-host');
+                if (hostElement) {
+                    hostElement.innerHTML = renderVisaSheetMarkup(buildVisaItineraryDoc(plan, langMode, applicant));
                     bindSheetInputs();
                 }
-                dialog?.querySelectorAll<HTMLButtonElement>('[data-visa-lang]').forEach(b => {
+                dialogDialog?.querySelectorAll<HTMLButtonElement>('[data-visa-lang]').forEach(b => {
                     b.classList.toggle('btn-accent', b.dataset.visaLang === langMode);
                 });
             });
         });
 
-        dialog.querySelector('#btn-visa-print-now')?.addEventListener('click', () => {
+        dialogDialog.querySelector('#btn-visa-print-now')?.addEventListener('click', () => {
             syncApplicantFromDom();
             document.body.classList.add('tp-printing-visa');
             const prevTitle = document.title;
             const pdfTitle = buildVisaDocumentTitle(plan);
             document.title = pdfTitle;
-            let restored = false;
-            const restoreTitle = () => {
-                if (restored) return;
-                restored = true;
+            let isRestored = false;
+            const handleAfterPrint = () => {
+                if (isRestored) return;
+                isRestored = true;
                 if (document.title === pdfTitle) document.title = prevTitle;
-                window.removeEventListener('afterprint', restoreTitle);
+                window.removeEventListener('afterprint', handleAfterPrint);
             };
-            window.addEventListener('afterprint', restoreTitle);
+            window.addEventListener('afterprint', handleAfterPrint);
             window.print();
-            setTimeout(restoreTitle, 3000);
+            setTimeout(handleAfterPrint, 3000);
         });
 
-        dialog.querySelector('#btn-visa-download-docx')?.addEventListener('click', () => {
+        dialogDialog.querySelector('#btn-visa-download-docx')?.addEventListener('click', () => {
             syncApplicantFromDom();
             downloadVisaDocx(plan, langMode, applicant);
         });
 
-        dialog.querySelector('#btn-visa-close')?.addEventListener('click', cleanupAndClose);
+        dialogDialog.querySelector('#btn-visa-close')?.addEventListener('click', handleCloseVisaDialog);
         bindSheetInputs();
     };
 
-    dialog.oncancel = e => {
+    dialogDialog.oncancel = e => {
         e.preventDefault();
-        cleanupAndClose();
+        handleCloseVisaDialog();
     };
-    dialog.onclick = e => {
-        if (e.target === dialog) cleanupAndClose();
+    dialogDialog.onclick = e => {
+        if (e.target === dialogDialog) handleCloseVisaDialog();
     };
 
     renderDialog();
     document.body.classList.add('tp-printing-visa');
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector<HTMLButtonElement>('#btn-visa-print-now')?.focus();
+    if (!dialogDialog.open) dialogDialog.showModal();
+    dialogDialog.querySelector<HTMLButtonElement>('#btn-visa-print-now')?.focus();
 }

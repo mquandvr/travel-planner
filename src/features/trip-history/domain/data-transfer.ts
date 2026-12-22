@@ -8,7 +8,7 @@ export interface TravelPlannerExportBundle {
 }
 
 export interface ImportParseResult {
-    ok: boolean;
+    isOk: boolean;
     trips: TripPlan[];
     errorKey?: string;
 }
@@ -43,7 +43,7 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
     try {
         parsed = JSON.parse(String(rawJson || ''));
     } catch {
-        return { ok: false, trips: [], errorKey: 'io.errInvalidJson' };
+        return { isOk: false, trips: [], errorKey: 'io.errInvalidJson' };
     }
 
     let candidates: unknown[] = [];
@@ -70,10 +70,10 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
     }));
 
     if (validTrips.length === 0) {
-        return { ok: false, trips: [], errorKey: 'io.errNoTrips' };
+        return { isOk: false, trips: [], errorKey: 'io.errNoTrips' };
     }
 
-    return { ok: true, trips: validTrips };
+    return { isOk: true, trips: validTrips };
 }
 
 export function mergeTrips(

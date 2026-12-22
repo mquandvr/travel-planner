@@ -13,7 +13,7 @@ body[data-theme="sunset-terracotta"] {
     --surface-500: #6b5444;
     --surface-700: #402e23;
     --surface-900: #1f140e;
-    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(194, 65, 12, 0.22);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgb(194 65 12 / 22%);
 }
 
 html body[data-theme="sunset-terracotta"][data-color-scheme="dark"] {
@@ -31,5 +31,5 @@ html body[data-theme="sunset-terracotta"][data-color-scheme="dark"] {
     --brand-700: #fdba74;
     --brand-soft: #361d12;
     --accent-warm: #2dd4bf;
-    --accent-warm-soft: rgba(45, 212, 191, 0.14);
+    --accent-warm-soft: rgb(45 212 191 / 14%);
 }

@@ -1,5 +1,8 @@
+import { formatCompactVnd } from '../../../common';
 import type { LangCode, OptimizedDayRoute, TripPlan } from '../../../core/types/models';
 import { getPlaceDays } from './route-optimizer';
+
+export { formatCompactVnd };
 
 export type BudgetPriceMode = 'group' | 'perPerson';
 
@@ -29,21 +32,6 @@ export interface DetailedBudgetReport {
     displayedSecondaryVnd: number;
     sections: DetailedBudgetSection[];
     dayTotals: Record<number, number>;
-}
-
-export function formatCompactVnd(vnd: number, lang: LangCode = 'vi'): string {
-    const val = Math.round(Number(vnd) || 0);
-    if (val <= 0) return '0 đ';
-    if (val >= 1_000_000) {
-        const m = val / 1_000_000;
-        const txt = m % 1 === 0 ? m.toFixed(0) : m.toFixed(1);
-        return lang === 'en' ? `${txt}M VND` : `${txt.replace('.', ',')}M đ`;
-    }
-    if (val >= 1_000) {
-        const k = Math.round(val / 1_000);
-        return lang === 'en' ? `${k}K VND` : `${k}K đ`;
-    }
-    return lang === 'en' ? `${val} VND` : `${val} đ`;
 }
 
 export function buildDetailedBudgetBreakdown(

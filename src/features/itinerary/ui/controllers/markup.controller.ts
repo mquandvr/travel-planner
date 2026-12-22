@@ -1,5 +1,5 @@
+import { formatVnd } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
-import { formatVnd } from '../../domain/itinerary-export';
 import { renderAddPlaceDialog } from '../renderers/add-place-dialog.renderer';
 import {
     renderBudgetChecklistRail,
@@ -54,23 +54,23 @@ export class MarkupMethods {
             { key: 'budget', label: t('res.tabBudget') },
             { key: 'sources', label: t('res.tabSources') }
         ];
-        const timelinePrimaryTabs: Array<{ key: TabKey; label: string; isSub?: boolean; mobileOnly?: boolean }> = [
+        const timelinePrimaryTabs: Array<{ key: TabKey; label: string; isSub?: boolean; isMobileOnly?: boolean }> = [
             { key: 'days', label: t('res.tabDays') },
-            { key: 'sources', label: t('res.tabSources'), isSub: true },
-            { key: 'budget', label: t('res.tabBudget'), mobileOnly: true }
+            { key: 'sources', label: t('res.tabSources') },
+            { key: 'budget', label: t('res.tabBudget'), isMobileOnly: true }
         ];
 
         const stayOpts = {
             flightFilter: this._flightFilter,
             expandedFlightId: this._expandedFlightId,
             flightPage: this._flightPage,
-            flightsLoading: this._flightsLoading,
+            isFlightsLoading: this._flightsLoading,
             hotelFilter: this._hotelFilter,
             activePhotoByHotel: this._activePhotoByHotel,
             hotelPage: this._hotelPage,
-            hotelsLoading: this._hotelsLoading,
+            isHotelsLoading: this._hotelsLoading,
             focusedHotelId: this._focusedHotelId,
-            showHotelMap: this._showHotelMap,
+            shouldShowHotelMap: this._showHotelMap,
             priceMode: this._priceMode,
             activeFlightLeg: this._activeFlightLeg,
             regionHotels: this._hotelCache.getHotelsInActiveBounds(),
@@ -95,7 +95,7 @@ export class MarkupMethods {
 
         const shownBudgetVnd = this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
         const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
-        const showMobileMapFab = !isTimelineView && (
+        const shouldShowMobileMapFab = !isTimelineView && (
             effectiveTab === 'map'
             || (effectiveTab === 'hotels' && this._showHotelMap)
         );
@@ -103,22 +103,26 @@ export class MarkupMethods {
 
         return `
         <section class="tp-result-shell${isTimelineView ? ' is-timeline-view' : ''}" aria-labelledby="tp-res-headline">
-            <div class="tp-view-back-row">
-                <button type="button" class="btn btn-sm tp-back-home-btn" id="btn-back-home">${escapeHtml(t('res.btnBackHome'))}</button>
-            </div>
             <div class="tp-trip-sticky-bar${this._editingTripBar ? ' is-editing' : ''}">
                 <div class="tp-trip-summary-row">
-                    <div class="tp-trip-summary-text">
-                        <h2 id="tp-res-headline">${escapeHtml(plan.request.origin)} → ${escapeHtml(plan.request.destination)}</h2>
-                        <p class="tp-trip-summary-meta tp-mono">
-                            <span>${escapeHtml(summaryDates)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>${plan.request.days} ${escapeHtml(t('res.metaDays'))}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
-                            <span aria-hidden="true">·</span>
-                            <span class="tp-trip-local-clock">${escapeHtml(formatLocalClockNote(plan.request.destination, currentLang()))}</span>
-                        </p>
+                    <div class="tp-trip-summary-lead">
+                        <button type="button" class="tp-back-icon-btn" id="btn-back-home"
+                            aria-label="${escapeHtml(t('res.btnBackHome'))}"
+                            title="${escapeHtml(t('res.btnBackHome'))}">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                        </button>
+                        <div class="tp-trip-summary-text">
+                            <h2 id="tp-res-headline">${escapeHtml(plan.request.origin)} → ${escapeHtml(plan.request.destination)}</h2>
+                            <p class="tp-trip-summary-meta tp-mono">
+                                <span>${escapeHtml(summaryDates)}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>${plan.request.days} ${escapeHtml(t('res.metaDays'))}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
+                                <span aria-hidden="true">·</span>
+                                <span class="tp-trip-local-clock">${escapeHtml(formatLocalClockNote(plan.request.destination, currentLang()))}</span>
+                            </p>
+                        </div>
                     </div>
                     <div class="tp-trip-summary-right">
                         <span class="tp-hero-budget-pill tp-mono">${escapeHtml(formatVnd(shownBudgetVnd))}${this._priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}</span>
@@ -202,7 +206,7 @@ export class MarkupMethods {
                 <div class="tp-tabs-group" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
                     ${leftTabs.map(tab => {
                         const subCls = 'isSub' in tab && tab.isSub ? ' is-sub' : '';
-                        const mobCls = 'mobileOnly' in tab && tab.mobileOnly ? ' tp-tab-budget-mobile-only' : '';
+                        const mobCls = 'isMobileOnly' in tab && tab.isMobileOnly ? ' tp-tab-budget-mobile-only' : '';
                         return `
                         <button type="button" role="tab" id="tp-tab-${tab.key}"
                             class="tp-tab${subCls}${mobCls}${effectiveTab === tab.key ? ' is-active' : ''}"
@@ -229,7 +233,7 @@ export class MarkupMethods {
             </div>
 
             <div class="tp-workspace-layout is-rail-${this._tlBudgetSide}${effectiveTab === 'budget' ? ' is-budget-tab' : ''}">
-                <div class="tp-tab-panel${this._mobileMapMode && showMobileMapFab ? ' is-mobile-map-mode' : ''}" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${effectiveTab}">
+                <div class="tp-tab-panel${this._mobileMapMode && shouldShowMobileMapFab ? ' is-mobile-map-mode' : ''}" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${effectiveTab}">
                     ${panelHtml}
                 </div>
                 ${effectiveTab !== 'budget' ? `
@@ -237,7 +241,7 @@ export class MarkupMethods {
                     ${renderBudgetChecklistRail(plan, this._routes, this._priceMode)}
                 </aside>` : ''}
             </div>
-            ${showMobileMapFab ? `
+            ${shouldShowMobileMapFab ? `
                 <button type="button" class="tp-mobile-map-fab" id="btn-mobile-map-fab" aria-pressed="${this._mobileMapMode ? 'true' : 'false'}">
                     ${escapeHtml(t(this._mobileMapMode ? 'mob.fabList' : 'mob.fabMap'))}
                 </button>` : ''}

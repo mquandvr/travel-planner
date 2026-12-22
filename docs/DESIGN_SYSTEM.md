@@ -19,7 +19,7 @@
   - `.tp-price-mode-toggle` (`Cả nhóm / 1 người`)
   - `.tp-stay-subtabs` (`Chuyến bay / Khách sạn`)
   - `.tp-tabs-group` & `.tp-tabs-tools` (Main workflow tabs & utility tabs)
-- **Checkboxes, Radios & Buttons**: Spring checkmark pop (`tpCheckPop`), radio border morph, tactile press (`scale(0.97)`), and `::view-transition` crossfade + subtle vertical slide.
+- **Checkboxes, Radios & Buttons**: Spring checkmark pop (`tp-check-pop`), radio border morph, tactile press (`scale(0.97)`), and `::view-transition` crossfade + subtle vertical slide.
 - **Reduced Motion**: All animations and transitions disable cleanly under `@media (prefers-reduced-motion: reduce)`.
 
 ## 4. Responsive Breakpoints & Ergonomics

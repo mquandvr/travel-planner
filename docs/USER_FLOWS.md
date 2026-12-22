@@ -16,7 +16,7 @@
 4. **Lưu lịch sử (`tp:save-plan`)**:
    - Calls `mergeInlineInputsIntoPlan()` so any unsaved inline edits (dates, guests, rooms, filters, headline, summary, budget, itinerary) are captured before saving.
    - Calls `findDuplicateTrip()` (checks normalized `origin + destination + departDate + returnDate` across different `id`s):
-     - If duplicate exists → opens accessible `<dialog class="tp-dup-dialog">` with **Ghi đè bản cũ** / **Tạo bản mới** / **Hủy**.
+     - If duplicate exists → opens accessible `<dialog class="tp-duplicate-trip-dialog">` with **Ghi đè bản cũ** / **Tạo bản mới** / **Hủy**.
      - Commits to `localStorage` + `IndexedDB` + triggers `autoPushCloud()` to Firebase via Cloudflare Worker.
 
 ## 3. Tab 1 → Tab 2 → Tab 3 Planning Workflow

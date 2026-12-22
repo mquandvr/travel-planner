@@ -10,10 +10,10 @@ import {
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const FONT_RUN = '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Microsoft YaHei" w:cs="Arial"/>';
 
-function wText(text: string, opts: { bold?: boolean; italic?: boolean; size?: number; color?: string } = {}): string {
+function wText(text: string, opts: { isBold?: boolean; isItalic?: boolean; size?: number; color?: string } = {}): string {
     const rPr: string[] = [FONT_RUN];
-    if (opts.bold) rPr.push('<w:b/>');
-    if (opts.italic) rPr.push('<w:i/>');
+    if (opts.isBold) rPr.push('<w:b/>');
+    if (opts.isItalic) rPr.push('<w:i/>');
     if (opts.size) rPr.push(`<w:sz w:val="${opts.size}"/><w:szCs w:val="${opts.size}"/>`);
     if (opts.color) rPr.push(`<w:color w:val="${opts.color}"/>`);
     return `<w:r><w:rPr>${rPr.join('')}</w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
@@ -21,14 +21,14 @@ function wText(text: string, opts: { bold?: boolean; italic?: boolean; size?: nu
 
 function wPara(
     runs: string,
-    opts: { align?: 'left' | 'center' | 'right'; before?: number; after?: number; keepNext?: boolean; borderBottom?: string } = {}
+    opts: { align?: 'left' | 'center' | 'right'; before?: number; after?: number; shouldKeepNext?: boolean; borderBottom?: string } = {}
 ): string {
     const pPr: string[] = [];
     if (opts.align) pPr.push(`<w:jc w:val="${opts.align}"/>`);
     if (opts.before !== undefined || opts.after !== undefined) {
         pPr.push(`<w:spacing w:before="${opts.before ?? 0}" w:after="${opts.after ?? 60}" w:line="260" w:lineRule="auto"/>`);
     }
-    if (opts.keepNext) pPr.push('<w:keepNext/>');
+    if (opts.shouldKeepNext) pPr.push('<w:shouldKeepNext/>');
     if (opts.borderBottom) {
         pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="${opts.borderBottom}"/></w:pBdr>`);
     }
@@ -69,10 +69,10 @@ function wTable(colWidths: number[], rowsXml: string[], borderColor = 'CBD5E1'):
 }
 
 function sectionHeading(title: string): string {
-    return wPara(wText(title, { bold: true, size: 22, color: '1B365D' }), {
+    return wPara(wText(title, { isBold: true, size: 22, color: '1B365D' }), {
         before: 180,
         after: 80,
-        keepNext: true,
+        shouldKeepNext: true,
         borderBottom: '1B365D'
     });
 }
@@ -82,16 +82,16 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
     const parts: string[] = [];
 
     // Title Banner
-    parts.push(wPara(wText(doc.title, { bold: true, size: 32, color: '1B365D' }), { align: 'center', before: 0, after: 40 }));
-    parts.push(wPara(wText(doc.subtitle, { italic: true, size: 18, color: '475569' }), { align: 'center', before: 0, after: 160 }));
+    parts.push(wPara(wText(doc.title, { isBold: true, size: 32, color: '1B365D' }), { align: 'center', before: 0, after: 40 }));
+    parts.push(wPara(wText(doc.subtitle, { isItalic: true, size: 18, color: '475569' }), { align: 'center', before: 0, after: 160 }));
 
     // 1. General Trip & Applicant Information (Total width = 9866 twips for A4 with 18mm margins)
     parts.push(sectionHeading(isBi ? '1. TRIP & APPLICANT INFORMATION / THÔNG TIN CHUYẾN ĐI & ĐƯƠNG ĐƠN' : '1. TRIP & APPLICANT INFORMATION'));
     const infoWidths = [2200, 2733, 2200, 2733];
     const infoRow = (l1: string, v1: string, l2: string, v2: string) => wRow([
-        wCell(wPara(wText(l1, { bold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[0], { fill: 'F1F5F9' }),
+        wCell(wPara(wText(l1, { isBold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[0], { fill: 'F1F5F9' }),
         wCell(wPara(wText(v1, { size: 18 }), { after: 0 }), infoWidths[1]),
-        wCell(wPara(wText(l2, { bold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[2], { fill: 'F1F5F9' }),
+        wCell(wPara(wText(l2, { isBold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[2], { fill: 'F1F5F9' }),
         wCell(wPara(wText(v2, { size: 18 }), { after: 0 }), infoWidths[3])
     ]);
     parts.push(wTable(infoWidths, [
@@ -100,7 +100,7 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
         infoRow(isBi ? 'Purpose / Mục đích' : 'Purpose of Visit', doc.purposeLabel, isBi ? 'Prepared Date / Ngày lập' : 'Prepared Date', doc.generatedDate),
         infoRow(isBi ? 'Full Name / Họ và tên' : 'Full Name (Passport)', doc.applicant.fullName || '____________________________', isBi ? 'Passport No. / Số hộ chiếu' : 'Passport Number', doc.applicant.passportNumber || '____________________________'),
         wRow([
-            wCell(wPara(wText(isBi ? 'Phone / Email' : 'Phone / Email', { bold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[0], { fill: 'F1F5F9' }),
+            wCell(wPara(wText(isBi ? 'Phone / Email' : 'Phone / Email', { isBold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[0], { fill: 'F1F5F9' }),
             wCell(wPara(wText(doc.applicant.contact || '____________________________________________________________', { size: 18 }), { after: 0 }), infoWidths[1] + infoWidths[2] + infoWidths[3], { span: 3 })
         ])
     ]));
@@ -110,17 +110,17 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
     const flWidths = [1500, 1700, 1766, 1200, 2100, 1600];
     const flHeaders = ['Leg', 'Airline / Flight No.', 'Route', 'Date', 'Departure – Arrival', 'Class / Stops'];
     const flRows: string[] = [
-        wRow(flHeaders.map((h, i) => wCell(wPara(wText(h, { bold: true, size: 17, color: 'FFFFFF' }), { after: 0 }), flWidths[i], { fill: '1B365D' })), true),
+        wRow(flHeaders.map((h, i) => wCell(wPara(wText(h, { isBold: true, size: 17, color: 'FFFFFF' }), { after: 0 }), flWidths[i], { fill: '1B365D' })), true),
         ...(doc.flights.length > 0
             ? doc.flights.map((f, idx) => wRow([
-                wCell(wPara(wText(f.legLabel, { bold: true, size: 17 }), { after: 0 }), flWidths[0], { fill: idx % 2 ? 'F8FAFC' : undefined }),
+                wCell(wPara(wText(f.legLabel, { isBold: true, size: 17 }), { after: 0 }), flWidths[0], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(`${f.airline}${f.flightNumber && f.flightNumber !== '—' ? ` (${f.flightNumber})` : ''}`, { size: 17 }), { after: 0 }), flWidths[1], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(f.route, { size: 17 }), { after: 0 }), flWidths[2], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(f.date, { size: 17 }), { after: 0 }), flWidths[3], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(f.schedule, { size: 17 }), { after: 0 }), flWidths[4], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(f.cabinStops, { size: 17 }), { after: 0 }), flWidths[5], { fill: idx % 2 ? 'F8FAFC' : undefined })
             ]))
-            : [wRow([wCell(wPara(wText('Flight details to be confirmed.', { italic: true, size: 17, color: '64748B' }), { after: 0 }), 9866, { span: 6 })])])
+            : [wRow([wCell(wPara(wText('Flight details to be confirmed.', { isItalic: true, size: 17, color: '64748B' }), { after: 0 }), 9866, { span: 6 })])])
     ];
     parts.push(wTable(flWidths, flRows));
     parts.push(wPara('', { before: 40, after: 40 }));
@@ -128,16 +128,16 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
     const htWidths = [2400, 3566, 1150, 1150, 1600];
     const htHeaders = ['Hotel Name', 'Full Address', 'Check-in', 'Check-out', 'Room / Notes'];
     const htRows: string[] = [
-        wRow(htHeaders.map((h, i) => wCell(wPara(wText(h, { bold: true, size: 17, color: 'FFFFFF' }), { after: 0 }), htWidths[i], { fill: '1B365D' })), true),
+        wRow(htHeaders.map((h, i) => wCell(wPara(wText(h, { isBold: true, size: 17, color: 'FFFFFF' }), { after: 0 }), htWidths[i], { fill: '1B365D' })), true),
         ...(doc.hotels.length > 0
             ? doc.hotels.map((h, idx) => wRow([
-                wCell(wPara(wText(h.name, { bold: true, size: 17 }), { after: 0 }), htWidths[0], { fill: idx % 2 ? 'F8FAFC' : undefined }),
+                wCell(wPara(wText(h.name, { isBold: true, size: 17 }), { after: 0 }), htWidths[0], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(h.address, { size: 17 }), { after: 0 }), htWidths[1], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(h.checkIn, { size: 17 }), { after: 0 }), htWidths[2], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(h.checkOut, { size: 17 }), { after: 0 }), htWidths[3], { fill: idx % 2 ? 'F8FAFC' : undefined }),
                 wCell(wPara(wText(h.roomNote, { size: 17 }), { after: 0 }), htWidths[4], { fill: idx % 2 ? 'F8FAFC' : undefined })
             ]))
-            : [wRow([wCell(wPara(wText('Accommodation details to be confirmed.', { italic: true, size: 17, color: '64748B' }), { after: 0 }), 9866, { span: 5 })])])
+            : [wRow([wCell(wPara(wText('Accommodation details to be confirmed.', { isItalic: true, size: 17, color: '64748B' }), { after: 0 }), 9866, { span: 5 })])])
     ];
     parts.push(wTable(htWidths, htRows));
 
@@ -146,12 +146,12 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
     const dayWidths = [1250, 1150, 3866, 1400, 2200];
     const dayHeaders = ['Date', 'City', 'Specific Attractions & Activities', 'Transportation', 'Accommodation (Hotel Name & Address)'];
     const dayRows: string[] = [
-        wRow(dayHeaders.map((h, i) => wCell(wPara(wText(h, { bold: true, size: 17, color: 'FFFFFF' }), { after: 0 }), dayWidths[i], { fill: '1B365D' })), true),
+        wRow(dayHeaders.map((h, i) => wCell(wPara(wText(h, { isBold: true, size: 17, color: 'FFFFFF' }), { after: 0 }), dayWidths[i], { fill: '1B365D' })), true),
         ...doc.itineraryDays.map((d, idx) => {
             const fill = idx % 2 ? 'F8FAFC' : undefined;
             const actParas = d.activities.map(act => wPara(wText(`• ${act}`, { size: 16 }), { after: 36 })).join('');
             return wRow([
-                wCell(wPara(wText(d.dateLabel, { bold: true, size: 16 }), { after: 0 }), dayWidths[0], { fill }),
+                wCell(wPara(wText(d.dateLabel, { isBold: true, size: 16 }), { after: 0 }), dayWidths[0], { fill }),
                 wCell(wPara(wText(d.city, { size: 16 }), { after: 0 }), dayWidths[1], { fill }),
                 wCell(actParas, dayWidths[2], { fill }),
                 wCell(wPara(wText(d.transportation, { size: 16 }), { after: 0 }), dayWidths[3], { fill }),
@@ -162,20 +162,20 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
     parts.push(wTable(dayWidths, dayRows));
 
     // 4. Declaration & Signature Block
-    parts.push(wPara(wText(doc.declaration, { italic: true, size: 17, color: '334155' }), { before: 200, after: 140, keepNext: true }));
+    parts.push(wPara(wText(doc.declaration, { isItalic: true, size: 17, color: '334155' }), { before: 200, after: 140, shouldKeepNext: true }));
     const signWidths = [4933, 4933];
     parts.push(wTable(signWidths, [
         wRow([
             wCell(
-                wPara(wText(doc.signatureLabel, { bold: true, size: 18, color: '1B365D' }), { after: 280 })
+                wPara(wText(doc.signatureLabel, { isBold: true, size: 18, color: '1B365D' }), { after: 280 })
                 + wPara(wText('________________________________________', { size: 18, color: '64748B' }), { after: 40 })
-                + wPara(wText(doc.applicant.fullName || '(Sign & Print Full Name)', { italic: true, size: 16, color: '64748B' }), { after: 0 }),
+                + wPara(wText(doc.applicant.fullName || '(Sign & Print Full Name)', { isItalic: true, size: 16, color: '64748B' }), { after: 0 }),
                 signWidths[0]
             ),
             wCell(
-                wPara(wText(doc.dateSignedLabel, { bold: true, size: 18, color: '1B365D' }), { after: 280 })
+                wPara(wText(doc.dateSignedLabel, { isBold: true, size: 18, color: '1B365D' }), { after: 280 })
                 + wPara(wText('________ / ________ / 202____', { size: 18, color: '64748B' }), { after: 40 })
-                + wPara(wText('(DD / MM / YYYY)', { italic: true, size: 16, color: '64748B' }), { after: 0 }),
+                + wPara(wText('(DD / MM / YYYY)', { isItalic: true, size: 16, color: '64748B' }), { after: 0 }),
                 signWidths[1]
             )
         ])

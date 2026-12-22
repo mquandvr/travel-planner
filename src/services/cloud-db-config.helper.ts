@@ -1,11 +1,12 @@
+import { lsGetJson, lsSetJson } from '../common';
 import type { TripPlan } from '../core';
 import { getActiveFirebaseConfig, getCollectionName, isTestEnvironment } from './firebase-env';
 
 export interface FirebaseConfig {
     databaseUrl: string;
     lastSyncedAt?: string;
-    usingDefault?: boolean;
-    disabled?: boolean;
+    isUsingDefault?: boolean;
+    isDisabled?: boolean;
 }
 
 export interface CloudPullResult {
@@ -113,24 +114,16 @@ export function extractTombstones(raw: unknown): Record<string, string> {
 
 export function loadCloudDbConfig(): FirebaseConfig {
     const defaultUrl = getDefaultCloudUrl();
-    if (typeof localStorage === 'undefined') {
-        return { databaseUrl: defaultUrl, usingDefault: true, disabled: false };
-    }
-    try {
-        const raw = localStorage.getItem(getActiveCfgStorageKey());
-        if (!raw) return { databaseUrl: defaultUrl, usingDefault: true, disabled: false };
-        const parsed = JSON.parse(raw) as Partial<FirebaseConfig & { endpointUrl?: string }>;
-        const manualUrl = String(parsed.databaseUrl || parsed.endpointUrl || '').trim();
-        const isDefault = !manualUrl || manualUrl === defaultUrl;
-        return {
-            databaseUrl: isDefault ? defaultUrl : manualUrl,
-            lastSyncedAt: parsed.lastSyncedAt || '',
-            usingDefault: isDefault,
-            disabled: Boolean(parsed.disabled)
-        };
-    } catch {
-        return { databaseUrl: defaultUrl, usingDefault: true, disabled: false };
-    }
+    const parsed = lsGetJson<Partial<FirebaseConfig & { endpointUrl?: string; disabled?: boolean }> | null>(getActiveCfgStorageKey(), null);
+    if (!parsed) return { databaseUrl: defaultUrl, isUsingDefault: true, isDisabled: false };
+    const manualUrl = String(parsed.databaseUrl || parsed.endpointUrl || '').trim();
+    const isDefault = !manualUrl || manualUrl === defaultUrl;
+    return {
+        databaseUrl: isDefault ? defaultUrl : manualUrl,
+        lastSyncedAt: parsed.lastSyncedAt || '',
+        isUsingDefault: isDefault,
+        isDisabled: Boolean(parsed.isDisabled ?? parsed.disabled)
+    };
 }
 
 export function saveCloudDbConfig(cfg: Partial<FirebaseConfig>): FirebaseConfig {
@@ -138,25 +131,19 @@ export function saveCloudDbConfig(cfg: Partial<FirebaseConfig>): FirebaseConfig 
     const prev = loadCloudDbConfig();
     const rawNextUrl = cfg.databaseUrl !== undefined
         ? String(cfg.databaseUrl).trim()
-        : (prev.usingDefault ? '' : prev.databaseUrl);
+        : (prev.isUsingDefault ? '' : prev.databaseUrl);
     const storedUrl = rawNextUrl === defaultUrl ? '' : rawNextUrl;
-    const nextDisabled = cfg.disabled !== undefined ? Boolean(cfg.disabled) : Boolean(prev.disabled);
+    const isNextDisabled = cfg.isDisabled !== undefined ? Boolean(cfg.isDisabled) : Boolean(prev.isDisabled);
     const next: FirebaseConfig = {
         databaseUrl: storedUrl,
         lastSyncedAt: cfg.lastSyncedAt !== undefined ? cfg.lastSyncedAt : prev.lastSyncedAt,
-        disabled: nextDisabled
+        isDisabled: isNextDisabled
     };
-    if (typeof localStorage !== 'undefined') {
-        try {
-            localStorage.setItem(getActiveCfgStorageKey(), JSON.stringify(next));
-        } catch {
-            // Ignore localStorage quota errors.
-        }
-    }
-    return { ...next, databaseUrl: storedUrl || defaultUrl, usingDefault: !storedUrl };
+    lsSetJson(getActiveCfgStorageKey(), next);
+    return { ...next, databaseUrl: storedUrl || defaultUrl, isUsingDefault: !storedUrl };
 }
 
 export function isCloudDbConfigured(cfg: FirebaseConfig = loadCloudDbConfig()): boolean {
-    if (cfg.disabled) return false;
+    if (cfg.isDisabled) return false;
     return Boolean(normalizeCloudEndpoint(cfg.databaseUrl));
 }

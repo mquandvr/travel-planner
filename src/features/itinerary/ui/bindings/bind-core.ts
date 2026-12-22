@@ -74,14 +74,14 @@ export class BindCoreMethods {
             clearFieldError(origEl);
             clearFieldError(destEl);
             [origEl, destEl].forEach(el => {
-                const box = el.closest<HTMLElement>('[data-city-combo]');
-                const iata = box?.querySelector<HTMLElement>('[data-city-iata]');
+                const boxElement = el.closest<HTMLElement>('[data-city-combo]');
+                const iataLabelElement = boxElement?.querySelector<HTMLElement>('[data-city-iata]');
                 const hit = findCityEntry(el.value);
-                if (iata) {
-                    iata.textContent = hit?.iata || '';
-                    iata.hidden = !hit;
+                if (iataLabelElement) {
+                    iataLabelElement.textContent = hit?.iata || '';
+                    iataLabelElement.hidden = !hit;
                 }
-                box?.classList.remove('is-open');
+                boxElement?.classList.remove('is-open');
                 el.setAttribute('aria-expanded', 'false');
             });
             this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
@@ -170,22 +170,22 @@ export class BindCoreMethods {
             });
         });
 
-        const dlg = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
-        if (dlg) {
-            const closeGallery = () => {
+        const dialogElement = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
+        if (dialogElement) {
+            const handleCloseGallery = () => {
                 const prevId = this._galleryHotelId;
                 this._galleryHotelId = null;
-                if (dlg.open) dlg.close();
+                if (dialogElement.open) dialogElement.close();
                 this.renderView(prevId ? `[data-open-gallery-id="${prevId}"]` : undefined);
             };
-            dlg.addEventListener('cancel', e => {
+            dialogElement.addEventListener('cancel', e => {
                 e.preventDefault();
-                closeGallery();
+                handleCloseGallery();
             });
-            dlg.addEventListener('click', e => {
-                if (e.target === dlg) closeGallery();
+            dialogElement.addEventListener('click', e => {
+                if (e.target === dialogElement) handleCloseGallery();
             });
-            this.querySelector('#btn-gallery-close')?.addEventListener('click', closeGallery);
+            this.querySelector('#btn-gallery-close')?.addEventListener('click', handleCloseGallery);
             this.querySelector('#btn-gallery-prev')?.addEventListener('click', () => {
                 this._galleryIdx--;
                 this.renderView('#btn-gallery-prev');
@@ -200,7 +200,7 @@ export class BindCoreMethods {
                     this.renderView(`[data-dialog-thumb-idx="${this._galleryIdx}"]`);
                 });
             });
-            dlg.addEventListener('keydown', e => {
+            dialogElement.addEventListener('keydown', e => {
                 if (e.key === 'ArrowLeft') {
                     e.preventDefault();
                     this._galleryIdx--;

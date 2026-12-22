@@ -9,7 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./_common');
+const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./check-common');
 
 function hexToRgb(hex) {
     let h = hex.replace(/^#/, '').trim();

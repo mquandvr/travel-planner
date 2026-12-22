@@ -28,7 +28,7 @@ export class RenderMethods {
                         lat: vp.lat,
                         lng: vp.lng,
                         zoom: vp.zoom,
-                        areaDirty: vp.areaDirty
+                        isAreaDirty: vp.isAreaDirty
                     };
                 }
             }
@@ -51,29 +51,29 @@ export class RenderMethods {
             if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
             const nextHotelList = this.querySelector<HTMLElement>('.tp-hotels-list-col');
             if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
-            const nextTabs = this.querySelector<HTMLElement>('.tp-tabs');
-            if (nextTabs) {
-                nextTabs.scrollLeft = prevTabsScroll;
-                const activeTabEl = nextTabs.querySelector<HTMLElement>('.tp-tab.is-active');
+            const nextTabsElement = this.querySelector<HTMLElement>('.tp-tabs');
+            if (nextTabsElement) {
+                nextTabsElement.scrollLeft = prevTabsScroll;
+                const activeTabEl = nextTabsElement.querySelector<HTMLElement>('.tp-tab.is-active');
                 if (activeTabEl) {
                     const tabLeft = activeTabEl.offsetLeft;
                     const tabRight = tabLeft + activeTabEl.offsetWidth;
-                    if (tabLeft < nextTabs.scrollLeft) {
-                        nextTabs.scrollLeft = Math.max(0, tabLeft - 12);
-                    } else if (tabRight > nextTabs.scrollLeft + nextTabs.clientWidth) {
-                        nextTabs.scrollLeft = tabRight - nextTabs.clientWidth + 12;
+                    if (tabLeft < nextTabsElement.scrollLeft) {
+                        nextTabsElement.scrollLeft = Math.max(0, tabLeft - 12);
+                    } else if (tabRight > nextTabsElement.scrollLeft + nextTabsElement.clientWidth) {
+                        nextTabsElement.scrollLeft = tabRight - nextTabsElement.clientWidth + 12;
                     }
                 }
             }
-            const nextDayPills = this.querySelector<HTMLElement>('.tp-day-pills');
-            if (nextDayPills && prevDayPillsScroll > 0) {
-                nextDayPills.scrollLeft = prevDayPillsScroll;
+            const nextDayPillsElement = this.querySelector<HTMLElement>('.tp-day-pills');
+            if (nextDayPillsElement && prevDayPillsScroll > 0) {
+                nextDayPillsElement.scrollLeft = prevDayPillsScroll;
             }
             if (focusedTextId) {
-                const input = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
-                if (input) {
-                    input.focus({ preventScroll: true });
-                    try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
+                const inputInput = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
+                if (inputInput) {
+                    inputInput.focus({ preventScroll: true });
+                    try { inputInput.setSelectionRange(inputInput.value.length, inputInput.value.length); } catch {}
                 }
             } else if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
@@ -112,10 +112,10 @@ export class RenderMethods {
                 lat: vp.lat,
                 lng: vp.lng,
                 zoom: vp.zoom,
-                areaDirty: false
+                isAreaDirty: false
             };
-            const stage = mapEl.querySelector<HTMLElement>('.tp-hmap-stage');
-            if (this._hotelCache.getActiveBounds() === null && stage && stage.getBoundingClientRect().width > 120) {
+            const stageElement = mapEl.querySelector<HTMLElement>('.tp-hmap-stage');
+            if (this._hotelCache.getActiveBounds() === null && stageElement && stageElement.getBoundingClientRect().width > 120) {
                 const initBounds = mapEl.getBounds();
                 this._hotelCache.setActiveBounds(initBounds);
                 this._hotelCache.upsertHotels([], initBounds);
@@ -125,13 +125,13 @@ export class RenderMethods {
     }
 
     syncGalleryDialog(this: ItineraryViewElement): void {
-        const dlg = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
-        if (dlg && !dlg.open) {
-            dlg.showModal();
+        const dialogElement = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
+        if (dialogElement && !dialogElement.open) {
+            dialogElement.showModal();
         }
-        const addDlg = this.querySelector<HTMLDialogElement>('#tp-add-place-dialog');
-        if (addDlg && !addDlg.open) {
-            addDlg.showModal();
+        const addPlaceDialogElement = this.querySelector<HTMLDialogElement>('#tp-add-place-dialog');
+        if (addPlaceDialogElement && !addPlaceDialogElement.open) {
+            addPlaceDialogElement.showModal();
         }
     }
 

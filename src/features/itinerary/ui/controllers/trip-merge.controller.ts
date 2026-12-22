@@ -95,14 +95,14 @@ export class TripMergeMethods {
         const days = rawDays >= 1 ? Math.min(14, rawDays) : base.request.days;
         const adults = Math.max(1, Math.min(12, Number(this.querySelector<HTMLInputElement>('#tp-inline-adults')?.value || base.request.adults || 2)));
         const children = Math.max(0, Math.min(8, Number(this.querySelector<HTMLInputElement>('#tp-inline-children')?.value ?? base.request.children ?? 0)));
-        const routeChanged = nextOrigin.trim().toLowerCase() !== base.request.origin.trim().toLowerCase()
+        const hasRouteChanged = nextOrigin.trim().toLowerCase() !== base.request.origin.trim().toLowerCase()
             || nextDest.trim().toLowerCase() !== base.request.destination.trim().toLowerCase();
         const nextDepart = rawDays >= 1 ? departInput : base.request.departDate;
         const nextReturn = rawDays >= 1 ? returnInput : base.request.returnDate;
-        const datesChanged = days !== base.request.days || nextDepart !== base.request.departDate || nextReturn !== base.request.returnDate;
+        const hasDatesChanged = days !== base.request.days || nextDepart !== base.request.departDate || nextReturn !== base.request.returnDate;
         const prevGuests = Math.max(1, (base.request.adults || 0) + (base.request.children || 0));
         const nextGuests = Math.max(1, adults + children);
-        const guestsChanged = nextGuests !== prevGuests;
+        const hasGuestsChanged = nextGuests !== prevGuests;
         const nextRequest: TripPlan['request'] = {
             ...base.request,
             origin: nextOrigin,
@@ -115,22 +115,22 @@ export class TripMergeMethods {
         };
         let nextPlan: TripPlan = {
             ...base,
-            id: routeChanged ? `trip-${Date.now()}` : base.id,
+            id: hasRouteChanged ? `trip-${Date.now()}` : base.id,
             headline: this.buildTripHeadline(days, nextDest),
             summary: this.buildTripSummary(nextRequest),
             updatedAt: new Date().toISOString(),
             request: nextRequest
         };
-        if (datesChanged || guestsChanged) {
+        if (hasDatesChanged || hasGuestsChanged) {
             const rooms = Math.max(1, Number(base.request.hotelRooms || 1));
             const startMs = Date.parse(`${nextDepart}T00:00:00Z`);
             const nextNights = Math.max(1, days - 1);
             const guestRatio = nextGuests / prevGuests;
             const dayRatio = days / Math.max(1, base.request.days);
-            const nextFlights = guestsChanged
+            const nextFlights = hasGuestsChanged
                 ? base.flights.map(f => ({ ...f, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio) }))
                 : base.flights;
-            const nextReturnFlights = guestsChanged
+            const nextReturnFlights = hasGuestsChanged
                 ? (base.returnFlights || []).map(f => ({ ...f, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio) }))
                 : (base.returnFlights || []);
             const nextHotels = base.hotels.map(h => ({
@@ -146,7 +146,7 @@ export class TripMergeMethods {
             });
             let nextPlaces = this.getPlaces();
             let nextItinerary = base.itinerary;
-            if (datesChanged) {
+            if (hasDatesChanged) {
                 const prevLastDay = Math.max(1, base.request.days || 1);
                 const clampedPlaces = nextPlaces.map(p => {
                     const isReturnAirport = p.category === 'airport' && (

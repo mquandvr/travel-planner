@@ -1,0 +1,148 @@
+import tseslint from 'typescript-eslint';
+import unicorn from 'eslint-plugin-unicorn';
+import html from '@html-eslint/eslint-plugin';
+
+export default [
+  {
+    ignores: ['node_modules/**', 'dist/**', 'dist-web/**', 'build/**'],
+  },
+  {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: [
+            'playwright.config.ts',
+            'tests/e2e/iphone-touch-and-full-flow.spec.ts',
+            'tests/e2e/fixtures/trip-fixtures.ts',
+          ],
+        },
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    plugins: {
+      '@typescript-eslint': tseslint.plugin,
+      unicorn,
+    },
+    rules: {
+      'unicorn/filename-case': [
+        'error',
+        {
+          case: 'kebabCase',
+        },
+      ],
+      '@typescript-eslint/naming-convention': [
+        'error',
+        {
+          selector: 'default',
+          format: ['camelCase'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'variable',
+          format: ['camelCase'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'variable',
+          modifiers: ['const', 'global'],
+          format: ['UPPER_CASE'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'function',
+          format: ['camelCase'],
+        },
+        {
+          selector: 'parameter',
+          format: ['camelCase'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: ['classProperty', 'parameterProperty'],
+          format: ['camelCase'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: ['objectLiteralProperty', 'typeProperty'],
+          format: ['camelCase', 'snake_case'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: ['objectLiteralProperty', 'typeProperty'],
+          modifiers: ['requiresQuotes'],
+          format: null,
+        },
+        {
+          selector: 'variable',
+          types: ['boolean'],
+          format: ['PascalCase'],
+          prefix: ['is', 'has', 'should', 'can'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: ['classProperty', 'typeProperty', 'parameterProperty', 'parameter'],
+          types: ['boolean'],
+          format: ['PascalCase'],
+          prefix: ['is', 'has', 'should', 'can'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'variable',
+          modifiers: ['const', 'global'],
+          types: ['function'],
+          format: ['camelCase'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'variable',
+          modifiers: ['const', 'global'],
+          types: ['boolean'],
+          format: ['UPPER_CASE'],
+          prefix: ['IS_', 'HAS_', 'SHOULD_', 'CAN_'],
+          leadingUnderscore: 'allow',
+        },
+        {
+          selector: 'enumMember',
+          format: ['UPPER_CASE'],
+        },
+        {
+          selector: ['class', 'typeAlias', 'typeParameter'],
+          format: ['PascalCase'],
+        },
+        {
+          selector: 'interface',
+          format: ['PascalCase'],
+          custom: {
+            regex: '^I[A-Z]',
+            match: false,
+          },
+        },
+        {
+          selector: 'import',
+          format: ['camelCase', 'PascalCase'],
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.html'],
+    plugins: {
+      html,
+      unicorn,
+    },
+    language: 'html/html',
+    rules: {
+      'unicorn/filename-case': [
+        'error',
+        {
+          case: 'kebabCase',
+        },
+      ],
+      'html/id-naming-convention': ['error', 'kebab-case'],
+      'html/no-duplicate-id': 'error',
+      'html/no-duplicate-class': 'error',
+    },
+  },
+];

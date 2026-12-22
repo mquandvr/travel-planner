@@ -1,9 +1,10 @@
+import { bindSafeImages, lsSet } from '../../../../common';
 import { t } from '../../../../core';
 import { copyAddressWithFeedback } from '../../../map';
 import { type TimelineMobilePane } from '../renderers/itinerary-days.renderer';
 import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
-import { enrichSinglePlaceImage } from '../controllers/place-image-sync.helper';
+import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class BindTimelineMethods {
@@ -22,11 +23,7 @@ export class BindTimelineMethods {
 
         this.querySelector('#btn-swap-budget-side')?.addEventListener('click', () => {
             this._tlBudgetSide = this._tlBudgetSide === 'right' ? 'left' : 'right';
-            try {
-                localStorage.setItem('tp_tl_budget_side_v1', this._tlBudgetSide);
-            } catch {
-                // ignore storage quota errors
-            }
+            lsSet('tp_tl_budget_side_v1', this._tlBudgetSide);
             this.renderView('#btn-swap-budget-side');
             this.invalidateVisibleMaps();
         });
@@ -47,12 +44,12 @@ export class BindTimelineMethods {
                 li.classList.toggle('is-map-focused', li.dataset.tlPlaceId === placeId);
             });
             if (panMap) {
-                const switcher = this.querySelector<HTMLElement>('.tp-tl-mobile-switcher');
-                if (switcher && switcher.offsetParent !== null && this._tlMobilePane !== 'map') {
+                const switcherElement = this.querySelector<HTMLElement>('.tp-tl-mobile-switcher');
+                if (switcherElement && switcherElement.offsetParent !== null && this._tlMobilePane !== 'map') {
                     this._tlMobilePane = 'map';
-                    const pair = this.querySelector<HTMLElement>('.tp-tl-main-pair');
-                    pair?.classList.remove('is-mob-schedule');
-                    pair?.classList.add('is-mob-map');
+                    const pairElement = this.querySelector<HTMLElement>('.tp-tl-main-pair');
+                    pairElement?.classList.remove('is-mob-schedule');
+                    pairElement?.classList.add('is-mob-map');
                     this.querySelectorAll<HTMLButtonElement>('[data-tl-pane]').forEach(tab => {
                         const isMap = tab.dataset.tlPane === 'map';
                         tab.classList.toggle('is-active', isMap);
@@ -84,8 +81,8 @@ export class BindTimelineMethods {
             const placeId = li.dataset.tlPlaceId || null;
             if (!placeId) return;
             li.addEventListener('click', e => {
-                const target = e.target as HTMLElement | null;
-                if (target?.closest('a, button, summary, details, input')) return;
+                const targetElement = e.target as HTMLElement | null;
+                if (targetElement?.closest('a, button, summary, details, input')) return;
                 focusTimelinePlace(placeId, true);
             });
             li.addEventListener('mouseenter', () => {
@@ -112,15 +109,7 @@ export class BindTimelineMethods {
             });
         });
 
-        this.querySelectorAll<HTMLImageElement>('.tp-place-thumb').forEach(img => {
-            img.addEventListener('error', () => {
-                const fb = img.dataset.fallbackSrc;
-                if (fb && img.dataset.fbApplied !== '1') {
-                    img.dataset.fbApplied = '1';
-                    img.src = fb;
-                }
-            });
-        });
+        bindSafeImages(this);
 
         this.querySelectorAll<HTMLButtonElement>('[data-copy-addr]').forEach(btn => {
             if (btn.closest('.tp-map-popup')) return;
@@ -173,11 +162,11 @@ export class BindTimelineMethods {
 
         this.querySelector<HTMLInputElement>('#tp-day-return-hotel')?.addEventListener('change', e => {
             if (!this._plan || this._mapDay <= 0) return;
-            const returnToHotel = (e.target as HTMLInputElement).checked;
+            const shouldReturnToHotel = (e.target as HTMLInputElement).checked;
             const prevPrefs = this._plan.dayRoutePrefs || {};
             const nextPrefs = {
                 ...prevPrefs,
-                [this._mapDay]: { ...prevPrefs[this._mapDay], returnToHotel }
+                [this._mapDay]: { ...prevPrefs[this._mapDay], returnToHotel: shouldReturnToHotel }
             };
             this.syncPlacesAndItinerary(this.getPlaces(), nextPrefs);
             this.renderView('#tp-day-return-hotel');

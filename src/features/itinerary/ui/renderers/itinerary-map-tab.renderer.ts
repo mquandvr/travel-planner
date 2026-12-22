@@ -1,12 +1,19 @@
-import { currentLang, escapeHtml, matchesBilingualQuery, sanitizeAddressText, t } from '../../../../core';
+import {
+    formatFullAddress,
+    renderActionCluster,
+    renderDaySelectorPills,
+    renderFilterChipGroup,
+    renderSafeImage
+} from '../../../../common';
+import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
 import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
-import { buildCopyAddressText, DAY_COLORS, renderCopyAddrButton } from '../../../map';
+import { buildCopyAddressText, DAY_COLORS, renderCopyAddressButton } from '../../../map';
 
-function dayColorFor(day: number): string {
+export function dayColorFor(day: number): string {
     return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
 }
 
@@ -150,24 +157,19 @@ export function renderMapPlannerTab(
                         value="${escapeHtml(searchQuery)}"
                         placeholder="${escapeHtml(t('map.searchPh'))}"
                         aria-label="${escapeHtml(t('map.searchPh'))}">
-                    <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('map.catFilterAria'))}">
-                        ${categories.map(cat => `
-                            <button type="button" class="tp-cat-btn${activeCategory === cat.key ? ' is-active' : ''}" data-place-cat="${cat.key}">
-                                <span>${escapeHtml(cat.label)}</span>
-                                <span class="tp-cat-count tp-mono">${cat.count}</span>
-                            </button>
-                        `).join('')}
-                    </div>
-                    <div class="tp-hours-filters" role="group" aria-label="${escapeHtml(t('place.filterOpenNow'))}">
-                        <button type="button" class="tp-hours-chip${hoursFilter === 'open_now' ? ' is-active' : ''}" data-place-hours="${hoursFilter === 'open_now' ? 'all' : 'open_now'}" aria-pressed="${hoursFilter === 'open_now' ? 'true' : 'false'}">
-                            <span>${escapeHtml(t('place.filterOpenNow'))}</span>
-                            <span class="tp-cat-count tp-mono">${openNowCount}</span>
-                        </button>
-                        <button type="button" class="tp-hours-chip${hoursFilter === 'late_night' ? ' is-active' : ''}" data-place-hours="${hoursFilter === 'late_night' ? 'all' : 'late_night'}" aria-pressed="${hoursFilter === 'late_night' ? 'true' : 'false'}">
-                            <span>${escapeHtml(t('place.filterLateNight'))}</span>
-                            <span class="tp-cat-count tp-mono">${lateNightCount}</span>
-                        </button>
-                    </div>
+                    ${renderFilterChipGroup({
+                        items: categories, dataAttr: 'data-place-cat', activeValue: activeCategory,
+                        ariaLabel: t('map.catFilterAria'), groupLabel: t('map.filterGroupCategory'),
+                        listClass: 'tp-cat-filters', chipClass: 'tp-cat-btn'
+                    })}
+                    ${renderFilterChipGroup({
+                        items: [
+                            { key: 'open_now', label: t('place.filterOpenNow'), count: openNowCount, value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
+                            { key: 'late_night', label: t('place.filterLateNight'), count: lateNightCount, value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
+                        ],
+                        dataAttr: 'data-place-hours', ariaLabel: t('map.filterGroupHours'), groupLabel: t('map.filterGroupHours'),
+                        listClass: 'tp-hours-filters', chipClass: 'tp-hours-chip', isPressable: true
+                    })}
                 </div>
 
                 <ul class="tp-place-list" id="tp-place-list">
@@ -182,26 +184,15 @@ export function renderMapPlannerTab(
                         const isCheckedForView = activeDay > 0 ? assignedDays.includes(activeDay) : isSelectedAny;
                         const isCurrentDay = activeDay > 0 && assignedDays.includes(activeDay);
                         const isOtherDay = activeDay > 0 && isSelectedAny && !assignedDays.includes(activeDay);
-                        const rowCls = [
-                            'tp-place-row',
-                            isSelectedAny ? 'is-selected' : '',
-                            isFocused ? 'is-focused' : '',
-                            isCurrentDay ? 'is-current-day' : '',
-                            isOtherDay ? 'is-other-day' : ''
-                        ].filter(Boolean).join(' ');
+                        const rowCls = ['tp-place-row', isSelectedAny ? 'is-selected' : '', isFocused ? 'is-focused' : '', isCurrentDay ? 'is-current-day' : '', isOtherDay ? 'is-other-day' : ''].filter(Boolean).join(' ');
                         const leadDay = isCurrentDay ? activeDay : (assignedDays[0] || place.day || 1);
                         const placeColor = isSelectedAny ? dayColorFor(leadDay) : '';
                         const dayShort = currentLang() === 'en' ? 'D' : 'N';
                         const openSt = statusById.get(place.id);
-                        const statusCls = openSt?.code === 'open' || openSt?.code === 'open_24h'
-                            ? 'is-open'
-                            : openSt?.code === 'closing_soon'
-                                ? 'is-closing'
-                                : openSt?.code === 'closed'
-                                    ? 'is-closed'
-                                    : 'is-unknown';
+                        const statusCls = openSt?.code === 'open' || openSt?.code === 'open_24h' ? 'is-open'
+                            : openSt?.code === 'closing_soon' ? 'is-closing' : openSt?.code === 'closed' ? 'is-closed' : 'is-unknown';
                         const meta = enrichPlaceMeta(place, lang);
-                        const displayAddr = sanitizeAddressText(place.address || place.area, destCity);
+                        const displayAddr = formatFullAddress({ address: place.address, area: place.area, name: place.name, destination: destCity });
                         return `
                         <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}"${placeColor ? ` style="--day-color:${placeColor};"` : ''}>
                             <label class="tp-place-check-wrap">
@@ -211,12 +202,10 @@ export function renderMapPlannerTab(
                             <div class="tp-place-row-content">
                                 <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
                                     <span class="tp-place-row-main">
-                                        ${meta.coverUrl ? `
-                                            <img class="tp-place-thumb" src="${escapeHtml(meta.coverUrl)}"
-                                                alt="${escapeHtml(place.name)}" width="56" height="56" loading="lazy" decoding="async">
-                                        ` : `
-                                            <span class="tp-place-thumb tp-place-thumb-empty" aria-hidden="true">${getPlaceCategoryIcon(place.category)}</span>
-                                        `}
+                                        ${renderSafeImage({
+                                            src: meta.coverUrl, alt: place.name, className: 'tp-place-thumb', width: 56, height: 56,
+                                            emptyHtml: `<span class="tp-place-thumb tp-place-thumb-empty" aria-hidden="true">${getPlaceCategoryIcon(place.category)}</span>`
+                                        })}
                                         <span class="tp-place-row-info">
                                             <span class="tp-place-row-top">
                                                 <strong class="tp-place-name">${escapeHtml(place.name)}</strong>
@@ -242,21 +231,16 @@ export function renderMapPlannerTab(
                                     </span>
                                 </button>
                                 <div class="tp-place-row-controls">
-                                    <div class="tp-day-chips" role="group" aria-label="${escapeHtml(t('map.assignDayAria'))}: ${escapeHtml(place.name)}">
-                                        ${Array.from({ length: totalDays }, (_, i) => {
-                                            const dNum = i + 1;
-                                            const active = assignedDays.includes(dNum);
-                                            const dc = dayColorFor(dNum);
-                                            return `<button type="button" class="tp-day-chip tp-mono${active ? ' is-active' : ''}" data-place-day-chip="${escapeHtml(place.id)}" data-day-num="${dNum}" style="--day-color:${dc};" aria-pressed="${active ? 'true' : 'false'}" title="${escapeHtml(t('res.dayPrefix'))} ${dNum}">${dayShort}${dNum}</button>`;
-                                        }).join('')}
-                                    </div>
-                                    <div class="tp-place-row-btns">
-                                        ${renderCopyAddrButton(buildCopyAddressText(place.name, displayAddr))}
-                                        <button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}"
-                                            aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>
-                                        <button type="button" class="tp-place-del-btn" data-place-remove="${escapeHtml(place.id)}"
-                                            aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}">×</button>
-                                    </div>
+                                    ${renderDaySelectorPills({
+                                        placeId: place.id, placeName: place.name, totalDays, assignedDays,
+                                        dayColors: DAY_COLORS, dayShort, label: t('map.dayAssignLabel'),
+                                        ariaLabel: t('map.assignDayAria'), dayTitlePrefix: t('res.dayPrefix')
+                                    })}
+                                    ${renderActionCluster([
+                                        renderCopyAddressButton(buildCopyAddressText(place.name, displayAddr)),
+                                        `<button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>`,
+                                        `<button type="button" class="tp-place-del-btn" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}">×</button>`
+                                    ], { className: 'tp-place-row-btns' })}
                                 </div>
                             </div>
                         </li>`;

@@ -40,20 +40,20 @@ export function runDynamicBilingualAssertions(
         reviews: catalog?.reviews?.length ?? 0
     };
 
-    let uniqueIdsOk = true;
-    let upsertUpdatedAtOk = true;
+    let hasUniqueCatalogIds = true;
+    let isUpsertUpdatedAtValid = true;
 
     if (!catalog) {
         errors.push('Dynamic bilingual catalog is null or not synced yet.');
-        uniqueIdsOk = false;
-        upsertUpdatedAtOk = false;
+        hasUniqueCatalogIds = false;
+        isUpsertUpdatedAtValid = false;
     } else {
         for (const key of ['hotels', 'dining', 'attractions', 'reviews'] as const) {
             if (counts[key] < MIN_ITEMS_PER_COLLECTION) {
                 errors.push(`Region "${collectionNames[key]}" has ${counts[key]} items (expected >= ${MIN_ITEMS_PER_COLLECTION}).`);
             }
             if (!hasUniqueIds(catalog[key])) {
-                uniqueIdsOk = false;
+                hasUniqueCatalogIds = false;
                 errors.push(`Region "${collectionNames[key]}" contains duplicate or empty IDs.`);
             }
         }
@@ -104,7 +104,7 @@ export function runDynamicBilingualAssertions(
             for (const h of catalog.hotels) {
                 const prevTs = prevUpdatedAtById.get(h.id);
                 if (prevTs && h.updatedAt <= prevTs) {
-                    upsertUpdatedAtOk = false;
+                    isUpsertUpdatedAtValid = false;
                     errors.push(`Upsert did not advance updatedAt for hotel "${h.id}".`);
                     break;
                 }
@@ -116,28 +116,28 @@ export function runDynamicBilingualAssertions(
         errors.push(`Found ${missingBilingual.length} record(s) missing bilingual fields, refs, or updatedAt.`);
     }
 
-    const viOk = tField({ vi: 'Cầu Rồng', en: 'Dragon Bridge' }, 'vi') === 'Cầu Rồng';
-    const enOk = tField({ vi: 'Cầu Rồng', en: 'Dragon Bridge' }, 'en') === 'Dragon Bridge';
-    const viOnlyFallback = tField({ vi: 'Chi co tieng Viet' }, 'en') === 'Chi co tieng Viet';
-    const enOnlyFallback = tField({ en: 'English only' }, 'vi') === 'English only';
-    const emptyEnFallback = tField({ vi: 'Mac dinh VI', en: '   ' }, 'en') === 'Mac dinh VI';
-    const rawStrPass = tField('Plain string', 'en') === 'Plain string';
-    const fallbackCheckOk = viOk && enOk && viOnlyFallback && enOnlyFallback && emptyEnFallback && rawStrPass;
+    const isViOk = tField({ vi: 'Cầu Rồng', en: 'Dragon Bridge' }, 'vi') === 'Cầu Rồng';
+    const isEnOk = tField({ vi: 'Cầu Rồng', en: 'Dragon Bridge' }, 'en') === 'Dragon Bridge';
+    const hasViOnlyFallback = tField({ vi: 'Chi co tieng Viet' }, 'en') === 'Chi co tieng Viet';
+    const hasEnOnlyFallback = tField({ en: 'English only' }, 'vi') === 'English only';
+    const hasEmptyEnFallback = tField({ vi: 'Mac dinh VI', en: '   ' }, 'en') === 'Mac dinh VI';
+    const hasRawStringPass = tField('Plain string', 'en') === 'Plain string';
+    const isFallbackValid = isViOk && isEnOk && hasViOnlyFallback && hasEnOnlyFallback && hasEmptyEnFallback && hasRawStringPass;
 
-    if (!fallbackCheckOk) {
+    if (!isFallbackValid) {
         errors.push('tField bilingual switch or fallback check failed.');
     }
 
     return {
-        ok: errors.length === 0,
+        isOk: errors.length === 0,
         env,
         destinationKey,
         collectionNames,
         counts,
-        uniqueIdsOk,
-        upsertUpdatedAtOk,
+        hasUniqueIds: hasUniqueCatalogIds,
+        isUpsertUpdatedAtValid,
         missingBilingual,
-        fallbackCheckOk,
+        isFallbackValid,
         errors
     };
 }
@@ -158,14 +158,14 @@ export async function assertDynamicBilingualCatalog(
 
     const result = runDynamicBilingualAssertions(resynced, prevTs);
     if (typeof console !== 'undefined') {
-        if (result.ok) {
+        if (result.isOk) {
             console.info(
                 `[assertDynamicBilingualCatalog PASS] (${result.env}) dest=${result.destinationKey} ` +
                 `${result.collectionNames.hotels}=${result.counts.hotels}, ` +
                 `${result.collectionNames.dining}=${result.counts.dining}, ` +
                 `${result.collectionNames.attractions}=${result.counts.attractions}, ` +
                 `${result.collectionNames.reviews}=${result.counts.reviews}, ` +
-                `uniqueIds=${result.uniqueIdsOk}, upsert=${result.upsertUpdatedAtOk}, fallback=${result.fallbackCheckOk}`
+                `uniqueIds=${result.hasUniqueIds}, upsert=${result.isUpsertUpdatedAtValid}, fallback=${result.isFallbackValid}`
             );
         } else {
             console.error('[assertDynamicBilingualCatalog FAIL]', result.errors, result.missingBilingual);

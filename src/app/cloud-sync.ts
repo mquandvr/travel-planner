@@ -11,16 +11,16 @@ export function autoPushCloud(notifySuccess = false): void {
     }
     if (!isCloudDbConfigured()) return;
     if (isOfflineOrDataSaverMode()) {
-        S.cloudDirty = true;
+        S.isCloudDirty = true;
         return;
     }
-    S.cloudDirty = false;
+    S.isCloudDirty = false;
     void pushTripsToCloud(() => ({
         trips: loadSavedTrips(),
         tombstones: loadDeletedTombstones()
     })).then(ok => {
         if (!ok) {
-            S.cloudDirty = true;
+            S.isCloudDirty = true;
             showToast(t('cloud.err'), 'warn');
         } else if (notifySuccess) {
             showToast(t('cloud.pushOk'), 'success');

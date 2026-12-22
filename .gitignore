@@ -1,6 +1,8 @@
 node_modules/
 dist-web/
 dist-static/
+test-results/
+playwright-report/
 .env
 *.log
 *service-account*.json

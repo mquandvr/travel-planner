@@ -47,7 +47,7 @@ export class TripEditMethods {
 
         if (fieldErrors.length > 0) {
             if (inlineForm) {
-                applyFieldErrors(inlineForm, fieldErrors, { scroll: true, focus: true });
+                applyFieldErrors(inlineForm, fieldErrors, { shouldScroll: true, shouldFocus: true });
             }
             showToast(t('toast.formInvalid'), 'warn');
             return false;
@@ -65,12 +65,12 @@ export class TripEditMethods {
         const nextDays = calcDaysBetween(departInput, returnInput);
         if (!departInput || !returnInput || nextDays < 1) {
             if (inlineForm) {
-                applyFieldErrors(inlineForm, [{ el: retDispEl, message: t('res.inlineInvalidDate') }], { scroll: true, focus: true });
+                applyFieldErrors(inlineForm, [{ el: retDispEl, message: t('res.inlineInvalidDate') }], { shouldScroll: true, shouldFocus: true });
             }
             showToast(t('res.inlineInvalidDate'), 'warn');
             return false;
         }
-        this._inlineCal = { ...this._inlineCal, open: false };
+        this._inlineCal = { ...this._inlineCal, isOpen: false };
 
         const sameCity = (a: string, b: string): boolean => {
             const ca = findCityEntry(a);
@@ -79,7 +79,7 @@ export class TripEditMethods {
             return a.trim().toLowerCase() === b.trim().toLowerCase();
         };
 
-        const routeChanged = !sameCity(nextOrigin, this._plan.request.origin)
+        const hasRouteChanged = !sameCity(nextOrigin, this._plan.request.origin)
             || !sameCity(nextDest, this._plan.request.destination);
 
         const nextRequest = {
@@ -94,10 +94,10 @@ export class TripEditMethods {
             lang: currentLang()
         };
 
-        const datesChanged = departInput !== this._plan.request.departDate
+        const hasDatesChanged = departInput !== this._plan.request.departDate
             || returnInput !== this._plan.request.returnDate;
 
-        if (routeChanged || datesChanged) {
+        if (hasRouteChanged || hasDatesChanged) {
             this.dispatchEvent(new CustomEvent('tp:submit-trip', { bubbles: true, detail: nextRequest }));
             return true;
         }

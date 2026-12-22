@@ -1,3 +1,4 @@
+import { lsGetJson, lsSetJson, openIndexedDb, runIndexedDbRead, runIndexedDbWrite } from '../common';
 import type { TripPlan } from '../core/types/models';
 
 const DB_NAME = 'travel-planner-db';
@@ -35,22 +36,22 @@ export function broadcastSync(type: 'trips-updated' | 'prefs-updated'): void {
 export function subscribeSync(handler: (type: 'trips-updated' | 'prefs-updated') => void): () => void {
     const ch = getChannel();
     if (!ch) return () => {};
-    const listener = (ev: MessageEvent) => {
+    const handleDbMessage = (ev: MessageEvent) => {
         const type = ev?.data?.type;
         if (type === 'trips-updated' || type === 'prefs-updated') {
             handler(type);
         }
     };
-    ch.addEventListener('message', listener);
+    ch.addEventListener('message', handleDbMessage);
     (ch as BroadcastChannel & { unref?: () => void }).unref?.();
-    return () => ch.removeEventListener('message', listener);
+    return () => ch.removeEventListener('message', handleDbMessage);
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {
     if (typeof navigator === 'undefined' || !navigator.storage?.persist) return false;
     try {
-        const already = await navigator.storage.persisted?.();
-        if (already) return true;
+        const hasAlreadyProcessed = await navigator.storage.persisted?.();
+        if (hasAlreadyProcessed) return true;
         return await navigator.storage.persist();
     } catch {
         return false;
@@ -58,43 +59,20 @@ export async function requestPersistentStorage(): Promise<boolean> {
 }
 
 function openDb(): Promise<IDBDatabase | null> {
-    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    return new Promise(resolve => {
-        try {
-            const req = indexedDB.open(DB_NAME, DB_VERSION);
-            req.onupgradeneeded = () => {
-                const db = req.result;
-                if (!db.objectStoreNames.contains(STORE_TRIPS)) {
-                    db.createObjectStore(STORE_TRIPS, { keyPath: 'id' });
-                }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-        } catch {
-            resolve(null);
+    return openIndexedDb(DB_NAME, DB_VERSION, db => {
+        if (!db.objectStoreNames.contains(STORE_TRIPS)) {
+            db.createObjectStore(STORE_TRIPS, { keyPath: 'id' });
         }
     });
 }
 
 function readLegacyLocalTrips(): TripPlan[] {
-    if (typeof localStorage === 'undefined') return [];
-    try {
-        const raw = localStorage.getItem(LEGACY_LS_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? (parsed as TripPlan[]) : [];
-    } catch {
-        return [];
-    }
+    const parsed = lsGetJson<unknown>(LEGACY_LS_KEY, []);
+    return Array.isArray(parsed) ? (parsed as TripPlan[]) : [];
 }
 
 function writeLegacyLocalTrips(trips: TripPlan[]): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-        localStorage.setItem(LEGACY_LS_KEY, JSON.stringify(trips.slice(0, MAX_SAVED_TRIPS)));
-    } catch {
-
-    }
+    lsSetJson(LEGACY_LS_KEY, trips.slice(0, MAX_SAVED_TRIPS));
 }
 
 export async function loadTripsFromDb(): Promise<TripPlan[]> {
@@ -102,35 +80,15 @@ export async function loadTripsFromDb(): Promise<TripPlan[]> {
     const db = await openDb();
     if (!db) return legacy;
 
-    let shouldSeedLegacy = false;
-    const rows = await new Promise<TripPlan[] | null>(resolve => {
-        let settled = false;
-        const finish = (val: TripPlan[] | null) => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve(val);
-        };
-        try {
-            const tx = db.transaction(STORE_TRIPS, 'readonly');
-            const store = tx.objectStore(STORE_TRIPS);
-            const req = store.getAll();
-            req.onsuccess = () => {
-                const list = Array.isArray(req.result) ? (req.result as TripPlan[]) : [];
-                if (list.length === 0 && legacy.length > 0) {
-                    shouldSeedLegacy = true;
-                }
-                finish(list);
-            };
-            req.onerror = () => finish(null);
-            tx.onabort = () => finish(null);
-        } catch {
-            finish(null);
-        }
-    });
-
-    if (rows === null) return legacy;
-    if (shouldSeedLegacy) {
+    const rawRows = await runIndexedDbRead<unknown[] | null>(
+        db,
+        STORE_TRIPS,
+        store => store.getAll(),
+        null
+    );
+    if (!Array.isArray(rawRows)) return legacy;
+    const rows = rawRows as TripPlan[];
+    if (rows.length === 0 && legacy.length > 0) {
         await saveAllTripsToDb(legacy);
         return legacy;
     }
@@ -144,26 +102,11 @@ export async function saveAllTripsToDb(trips: TripPlan[]): Promise<void> {
     const db = await openDb();
     if (!db) return;
 
-    await new Promise<void>(resolve => {
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve();
-        };
-        try {
-            const tx = db.transaction(STORE_TRIPS, 'readwrite');
-            const store = tx.objectStore(STORE_TRIPS);
-            store.clear();
-            for (const item of trimmed) {
-                store.put(item);
-            }
-            tx.oncomplete = finish;
-            tx.onerror = finish;
-            tx.onabort = finish;
-        } catch {
-            finish();
+    await runIndexedDbWrite(db, STORE_TRIPS, tx => {
+        const store = tx.objectStore(STORE_TRIPS);
+        store.clear();
+        for (const item of trimmed) {
+            store.put(item);
         }
     });
 }

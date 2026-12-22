@@ -13,7 +13,7 @@ body[data-theme="kyoto-editorial"] {
     --surface-500: #5c5449;
     --surface-700: #332e27;
     --surface-900: #191612;
-    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(153, 38, 31, 0.2);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgb(153 38 31 / 20%);
 }
 
 html body[data-theme="kyoto-editorial"][data-color-scheme="dark"] {

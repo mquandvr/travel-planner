@@ -76,6 +76,8 @@ const GUIDE_CSS = `
 .tp-guide-scroll {
     flex: 1 1 auto; min-height: 0;
     overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     padding: 14px 18px;
 }
@@ -180,13 +182,14 @@ body[data-color-scheme="dark"] .tp-guide-tab.is-active { background: #273341; bo
         max-height: 85vh; max-height: 85dvh;
         border-radius: 18px 18px 0 0; border-bottom: none;
     }
-    .tp-guide-card.is-tour { max-height: 42dvh; }
+    .tp-guide-card.is-tour { max-height: 42vh; max-height: 42dvh; }
     .tp-guide-card.is-tour .tp-guide-sticky-top { padding: 6px 14px 8px; gap: 6px; }
     .tp-guide-card.is-tour .tp-guide-scroll { padding: 10px 14px; }
     .tp-guide-card.is-tour .tp-guide-footer { padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
     .tp-guide-card.is-tour .tp-guide-step-desc { margin: 5px 0 0; font-size: 0.875rem; line-height: 1.45; }
     .tp-guide-card.is-tour.is-mobile-top {
         top: 0 !important; bottom: auto !important;
+        max-height: 42vh;
         max-height: 42dvh;
         border-radius: 0 0 18px 18px;
         border-top: none; border-bottom: 1px solid var(--surface-200);
@@ -206,7 +209,9 @@ body[data-color-scheme="dark"] .tp-guide-tab.is-active { background: #273341; bo
         gap: 8px;
     }
     .tp-guide-act-btn { min-height: 42px; padding: 0 14px; font-size: 0.875rem; }
-    .tp-guide-tab { font-size: 0.78rem; padding: 5px 4px; min-height: 38px; }
+    .tp-guide-screen-strip { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+    .tp-guide-screen-pill { flex-shrink: 0; min-height: 40px; }
+    .tp-guide-tab { font-size: 0.8125rem; padding: 5px 6px; min-height: 40px; }
     .tp-guide-sec-text, .tp-guide-action-list, .tp-guide-step-desc { font-size: 0.9375rem; }
 }
 `;
@@ -214,8 +219,8 @@ body[data-color-scheme="dark"] .tp-guide-tab.is-active { background: #273341; bo
 export function ensureGuideStyles(): void {
     if (typeof document === 'undefined') return;
     if (document.getElementById(GUIDE_STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = GUIDE_STYLE_ID;
-    style.textContent = GUIDE_CSS;
-    document.head.appendChild(style);
+    const styleElement = document.createElement('style');
+    styleElement.id = GUIDE_STYLE_ID;
+    styleElement.textContent = GUIDE_CSS;
+    document.head.appendChild(styleElement);
 }

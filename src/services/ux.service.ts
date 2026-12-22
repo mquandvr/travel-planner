@@ -1,3 +1,4 @@
+import { lsGetJson, lsSetJson } from '../common';
 import { ThemeRegistry } from '../core';
 
 export interface IntentState {
@@ -91,14 +92,7 @@ export async function toggleWakeLock(): Promise<boolean> {
 }
 
 export function loadIntentState(): IntentState | null {
-    if (typeof localStorage === 'undefined') return null;
-    try {
-        const raw = localStorage.getItem(INTENT_KEY);
-        if (!raw) return null;
-        return JSON.parse(raw) as IntentState;
-    } catch {
-        return null;
-    }
+    return lsGetJson<IntentState | null>(INTENT_KEY, null);
 }
 
 export function saveIntentState(partial: Partial<IntentState>): IntentState {
@@ -110,13 +104,7 @@ export function saveIntentState(partial: Partial<IntentState>): IntentState {
         lastRoute: partial.lastRoute ?? prev?.lastRoute,
         updatedAt: new Date().toISOString()
     };
-    if (typeof localStorage !== 'undefined') {
-        try {
-            localStorage.setItem(INTENT_KEY, JSON.stringify(next));
-        } catch {
-
-        }
-    }
+    lsSetJson(INTENT_KEY, next);
     return next;
 }
 
@@ -131,7 +119,7 @@ export function initNavigationSync(onRoute: (hash: string) => void): () => void 
     }).navigation;
 
     if (nav && typeof nav.addEventListener === 'function') {
-        const onNav = (ev: { destination?: { url?: string } }) => {
+        const handleNavigate = (ev: { destination?: { url?: string } }) => {
             try {
                 const url = new URL(ev.destination?.url || window.location.href);
                 if (url.origin === window.location.origin) {
@@ -141,13 +129,13 @@ export function initNavigationSync(onRoute: (hash: string) => void): () => void 
 
             }
         };
-        nav.addEventListener('navigate', onNav);
-        return () => nav.removeEventListener('navigate', onNav);
+        nav.addEventListener('navigate', handleNavigate);
+        return () => nav.removeEventListener('navigate', handleNavigate);
     }
 
-    const onHash = () => onRoute(window.location.hash || '#home');
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const handleHashChange = () => onRoute(window.location.hash || '#home');
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
 }
 
 export function pushRouteHash(hash: string): void {

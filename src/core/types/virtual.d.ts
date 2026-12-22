@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention -- esbuild compile-time define globals */
 declare const __TP_STATIC_MODE__: boolean;
 declare const __TP_PROD_BUILD__: boolean;
 declare const __TP_CLOUD_PROXY_URL__: string | undefined;

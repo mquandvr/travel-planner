@@ -8,10 +8,10 @@ import { DEFAULT_OVERZOOM_MAX_DEPTH, SMART_PRECACHE_MAX_TILES, enumerateSmartTri
 import { clearOverzoomTileCache, resolveOverzoomTile } from './map-tile-overzoom.helper';
 import type { ResolvedTileResult } from './map-tile-overzoom.helper';
 import {
-    OFFLINE_MAPS_DB_NAME, clearTileStores, deleteTilesAndRegionFromStores, loadTileIndexFromIdb,
-    readRegionMetaFromIdb, readTileBlobFromStores, writeRegionMetaToIdb, writeTileBlobToStores
-} from './map-tile-idb.store';
-import type { OfflineMapRegionMeta } from './map-tile-idb.store';
+    OFFLINE_MAPS_DB_NAME, clearTileStores, deleteTilesAndRegionFromStores, loadTileIndexFromIndexedDb,
+    readRegionMetaFromIndexedDb, readTileBlobFromStores, writeRegionMetaToIndexedDb, writeTileBlobToStores
+} from './map-tile-indexeddb.store';
+import type { OfflineMapRegionMeta } from './map-tile-indexeddb.store';
 
 export { OFFLINE_MAPS_DB_NAME };
 export type { OfflineMapRegionMeta, ResolvedTileResult };
@@ -25,7 +25,7 @@ export interface PrecacheProgress {
 }
 
 export interface PrecacheResult extends PrecacheProgress {
-    cancelled: boolean;
+    isCancelled: boolean;
     range: CachedZoomRange | null;
     regionMeta: OfflineMapRegionMeta | null;
 }
@@ -69,7 +69,7 @@ export function buildTileFetchUrl(z: number, x: number, y: number): string {
 async function ensureIndexHydrated(): Promise<void> {
     if (indexHydrated) return;
     if (indexHydratePromise) return indexHydratePromise;
-    indexHydratePromise = loadTileIndexFromIdb(keySizeMap)
+    indexHydratePromise = loadTileIndexFromIndexedDb(keySizeMap)
         .then(() => { indexHydrated = true; })
         .finally(() => { indexHydratePromise = null; });
     return indexHydratePromise;
@@ -108,12 +108,6 @@ export async function getCachedTileObjectUrl(z: number, x: number, y: number): P
 export async function getOverzoomTile(z: number, x: number, y: number, maxDepth = DEFAULT_OVERZOOM_MAX_DEPTH): Promise<ResolvedTileResult | null> {
     await ensureIndexHydrated();
     return resolveOverzoomTile(keySizeMap, getCachedTileBlob, z, x, y, maxDepth);
-}
-
-export async function getCachedOrOverzoomTile(z: number, x: number, y: number, maxDepth = DEFAULT_OVERZOOM_MAX_DEPTH): Promise<ResolvedTileResult | null> {
-    const exactUrl = await getCachedTileObjectUrl(z, x, y);
-    if (exactUrl) return { url: exactUrl, overzoomed: false, parentZ: z, deltaZ: 0 };
-    return getOverzoomTile(z, x, y, maxDepth);
 }
 
 export async function fetchAndCacheTile(
@@ -171,7 +165,7 @@ export async function precacheAreaTiles(points: LatLngPoint[], opts: PrecacheOpt
     const marginKm = opts.marginKm ?? DEFAULT_PRECACHE_MARGIN_KM;
     const bounds = computePaddedBounds(points, marginKm);
     if (!bounds) {
-        return { completed: 0, total: 0, percent: 100, savedBytes: 0, failed: 0, cancelled: false, range: null, regionMeta: null };
+        return { completed: 0, total: 0, percent: 100, savedBytes: 0, failed: 0, isCancelled: false, range: null, regionMeta: null };
     }
 
     const maxTiles = opts.maxTiles ?? SMART_PRECACHE_MAX_TILES;
@@ -192,7 +186,7 @@ export async function precacheAreaTiles(points: LatLngPoint[], opts: PrecacheOpt
     let completed = 0;
     let savedBytes = 0;
     let failed = 0;
-    let cancelled = false;
+    let isCancelled = false;
 
     const emit = () => {
         const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 100;
@@ -201,7 +195,7 @@ export async function precacheAreaTiles(points: LatLngPoint[], opts: PrecacheOpt
     emit();
 
     for (let i = 0; i < total; i += batchSize) {
-        if (opts.signal?.aborted) { cancelled = true; break; }
+        if (opts.signal?.aborted) { isCancelled = true; break; }
         const slice = tiles.slice(i, i + batchSize);
         const sizes = await Promise.all(
             slice.map(tk => fetchAndCacheTile(tk.z, tk.x, tk.y, {
@@ -233,20 +227,20 @@ export async function precacheAreaTiles(points: LatLngPoint[], opts: PrecacheOpt
             updatedAt: Date.now()
         };
         regionMetaMap.set(regionKey, regionMeta);
-        await writeRegionMetaToIdb(regionMeta);
+        await writeRegionMetaToIndexedDb(regionMeta);
     }
 
     if (typeof window !== 'undefined' && completed > 0) {
         window.dispatchEvent(new CustomEvent('tp:map-tiles-updated'));
     }
     const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 100;
-    return { completed, total, percent, savedBytes, failed, cancelled, range, regionMeta };
+    return { completed, total, percent, savedBytes, failed, isCancelled, range, regionMeta };
 }
 
 export async function getRegionMeta(tripId: string): Promise<OfflineMapRegionMeta | null> {
     const mem = regionMetaMap.get(tripId);
     if (mem) return mem;
-    const stored = await readRegionMetaFromIdb(tripId);
+    const stored = await readRegionMetaFromIndexedDb(tripId);
     if (stored) regionMetaMap.set(tripId, stored);
     return stored;
 }

@@ -13,23 +13,22 @@ export function setVisiblePage(page: AppPage, pushHash = true): void {
     const prevPage = S.activePage;
     S.activePage = page;
     const syncNavButtons = () => {
-        const btnHome = document.getElementById('btn-nav-home');
-        const btnPlanner = document.getElementById('btn-nav-planner');
-        const btnTimeline = document.getElementById('btn-nav-timeline');
-        btnHome?.classList.toggle('is-active', page === 'home');
-        btnPlanner?.classList.toggle('is-active', page === 'planner');
-        btnTimeline?.classList.toggle('is-active', page === 'timeline');
-        btnHome?.setAttribute('aria-current', page === 'home' ? 'page' : 'false');
-        btnPlanner?.setAttribute('aria-current', page === 'planner' ? 'page' : 'false');
-        btnTimeline?.setAttribute('aria-current', page === 'timeline' ? 'page' : 'false');
+        const homeNavButton = document.getElementById('btn-nav-home');
+        const plannerNavButton = document.getElementById('btn-nav-planner');
+        const timelineNavButton = document.getElementById('btn-nav-timeline');
+        homeNavButton?.classList.toggle('is-active', page === 'home');
+        plannerNavButton?.classList.toggle('is-active', page === 'planner');
+        timelineNavButton?.classList.toggle('is-active', page === 'timeline');
+        homeNavButton?.setAttribute('aria-current', page === 'home' ? 'page' : 'false');
+        plannerNavButton?.setAttribute('aria-current', page === 'planner' ? 'page' : 'false');
+        timelineNavButton?.setAttribute('aria-current', page === 'timeline' ? 'page' : 'false');
     };
     syncNavButtons();
     const apply = () => {
         S.activePage = page;
         const plannerEl = document.getElementById('tp-page-planner');
         const historyEl = document.getElementById('tp-page-history');
-        const header = document.querySelector('.tp-header');
-        const prefsBtn = document.getElementById('btn-mobile-prefs');
+        const customizePopoverDetails = document.getElementById('tp-customize-pop') as HTMLDetailsElement | null;
         const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
 
         if (page === 'timeline') {
@@ -55,8 +54,7 @@ export function setVisiblePage(page: AppPage, pushHash = true): void {
         if (plannerEl) plannerEl.hidden = page === 'home';
         if (historyEl) historyEl.hidden = page !== 'home';
         syncNavButtons();
-        header?.classList.remove('is-prefs-open');
-        prefsBtn?.setAttribute('aria-expanded', 'false');
+        if (customizePopoverDetails) customizePopoverDetails.open = false;
         const trips = loadSavedTrips();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
         requestAnimationFrame(() => syncGliders(document));

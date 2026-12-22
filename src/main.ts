@@ -21,7 +21,10 @@ registerIntentPanel();
 registerScraperStage();
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    const handleDomContentLoaded = () => {
+        void boot();
+    };
+    document.addEventListener('DOMContentLoaded', handleDomContentLoaded);
 } else {
     boot();
 }

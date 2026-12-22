@@ -1,3 +1,4 @@
+import { copyToClipboard } from '../../../../common';
 import { currentLang, t } from '../../../../core';
 import type { TripPlan } from '../../../../core';
 import { exportPlanToMarkdown } from '../../domain/itinerary-export';
@@ -8,7 +9,7 @@ import { syncHotelSelectionFromPlaces } from '../../domain/hotel-place-sync.help
 import { type PlaceFilter, type PlaceHoursFilter } from '../renderers/itinerary-map-tab.renderer';
 import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
-import { enrichMissingPlanImages, enrichSinglePlaceImage } from '../controllers/place-image-sync.helper';
+import { enrichMissingPlanImages, enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class BindPlacesMethods {
@@ -49,16 +50,16 @@ export class BindPlacesMethods {
                 } else {
                     nextDays = input.checked ? [Math.min(maxDays, Math.max(1, target.day || 1))] : [];
                 }
-                const nextSelected = nextDays.length > 0;
+                const isNextSelected = nextDays.length > 0;
                 const nextPlaces = places.map(p => (p.id === id
-                    ? { ...p, selected: nextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
+                    ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
                     : p));
-                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, nextSelected);
+                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected);
                 if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-                this._focusedPlaceId = nextSelected ? target.id : null;
+                this._focusedPlaceId = isNextSelected ? target.id : null;
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-toggle="${id}"]`);
-                if (nextSelected && id) void this.enrichPlaceAddress(id);
+                if (isNextSelected && id) void this.enrichPlaceAddress(id);
             });
         });
 
@@ -75,16 +76,16 @@ export class BindPlacesMethods {
                 const nextDays = curDays.includes(dayNum)
                     ? curDays.filter(d => d !== dayNum)
                     : [...curDays, dayNum].sort((a, b) => a - b);
-                const nextSelected = nextDays.length > 0;
+                const isNextSelected = nextDays.length > 0;
                 const nextPlaces = places.map(p => (p.id === id
-                    ? { ...p, selected: nextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
+                    ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
                     : p));
-                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, nextSelected);
+                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected);
                 if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-                this._focusedPlaceId = nextSelected ? target.id : null;
+                this._focusedPlaceId = isNextSelected ? target.id : null;
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
-                if (nextSelected && id) void this.enrichPlaceAddress(id);
+                if (isNextSelected && id) void this.enrichPlaceAddress(id);
             });
         });
 
@@ -153,7 +154,7 @@ export class BindPlacesMethods {
             const prev = this._plan;
             const planToSave = this.mergeInlineInputsIntoPlan(prev);
             this._plan = planToSave;
-            const changedDisplay = planToSave.budget.totalVnd !== prev.budget.totalVnd
+            const hasDisplayChanged = planToSave.budget.totalVnd !== prev.budget.totalVnd
                 || planToSave.request.days !== prev.request.days
                 || planToSave.request.adults !== prev.request.adults
                 || planToSave.request.children !== prev.request.children
@@ -161,7 +162,7 @@ export class BindPlacesMethods {
                 || planToSave.request.returnDate !== prev.request.returnDate
                 || planToSave.request.origin !== prev.request.origin
                 || planToSave.request.destination !== prev.request.destination;
-            if (changedDisplay) {
+            if (hasDisplayChanged) {
                 this.renderView('#btn-res-save');
             }
             this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
@@ -177,12 +178,10 @@ export class BindPlacesMethods {
             btn.addEventListener('click', async () => {
                 if (!this._plan) return;
                 closeExportMenu();
-                try {
-                    await navigator.clipboard.writeText(exportPlanToMarkdown(this._plan));
-                    showToast(t('toast.copiedMd'), 'success');
-                } catch {
-                    showToast(t('toast.copyFailed'), 'error');
-                }
+                await copyToClipboard(exportPlanToMarkdown(this._plan), {
+                    successMsg: t('toast.copiedMd'),
+                    errorMsg: t('toast.copyFailed')
+                });
             });
         });
 
@@ -238,13 +237,13 @@ export class BindPlacesMethods {
                 type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `du-hi-${this._plan.request.departDate || 'sheet'}.xlsx`;
-            a.click();
+            const downloadAnchorElement = document.createElement('a');
+            downloadAnchorElement.href = url;
+            downloadAnchorElement.download = `du-hi-${this._plan.request.departDate || 'sheet'}.xlsx`;
+            downloadAnchorElement.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             const tsv = buildGoogleSheetsTsv(this._plan, currentLang());
-            void navigator.clipboard?.writeText(tsv).catch(() => undefined);
+            void copyToClipboard(tsv);
             window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
             showToast(t('toast.openedGSheets'), 'success');
         });
@@ -256,10 +255,10 @@ export class BindPlacesMethods {
                 const json = serializeSingleTripExport(this._plan);
                 const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `trip-${this._plan.request.departDate || 'plan'}.json`;
-                a.click();
+                const downloadAnchorElement = document.createElement('a');
+                downloadAnchorElement.href = url;
+                downloadAnchorElement.download = `trip-${this._plan.request.departDate || 'plan'}.json`;
+                downloadAnchorElement.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
                 showToast(t('toast.exportedJson'), 'success');
             });

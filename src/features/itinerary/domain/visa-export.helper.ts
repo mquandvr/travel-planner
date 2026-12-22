@@ -236,65 +236,45 @@ export function buildVisaItineraryDoc(
 
     const rawDays = Array.isArray(plan.itinerary) ? plan.itinerary : [];
     const hasFlights = flights.length > 0;
-    const itineraryDays: VisaDayRow[] = rawDays.map((day, idx) => {
-        const isFirst = idx === 0;
-        const isLast = idx === rawDays.length - 1 && rawDays.length > 1;
+    const itineraryDays: VisaDayRow[] = rawDays.map((day, dayIndex) => {
+        const isFirst = dayIndex === 0;
+        const isLast = dayIndex === rawDays.length - 1 && rawDays.length > 1;
         const activities = day.blocks.map(blk => {
             if (langMode === 'en') {
                 return formatBlockActivityEn({ ...blk, address: sanitizeAddressText(blk.address, plan.request.destination) }, isFirst, isLast);
             }
             const detail = (blk.dishOrActivity || blk.detail || '').trim();
-            const showDetail = detail && detail.toLowerCase() !== (blk.place || '').trim().toLowerCase();
+            const hasDistinctDetail = detail && detail.toLowerCase() !== (blk.place || '').trim().toLowerCase();
             const addr = sanitizeAddressText(blk.address, plan.request.destination);
             const parts = [`${blk.time || ''} · ${blk.place || ''}`.trim()];
-            if (showDetail) parts.push(`— ${detail}`);
+            if (hasDistinctDetail) parts.push(`— ${detail}`);
             if (addr) parts.push(`(${addr})`);
             return parts.join(' ').replace(/\s+/g, ' ').trim();
         }).filter(Boolean);
-
         const fallbackActivity = langMode === 'en'
             ? (isFirst ? 'Arrival, hotel check-in & city orientation' : isLast ? 'Hotel check-out & return departure' : 'City sightseeing & leisure')
             : (day.title || 'City sightseeing & leisure');
-
         return {
-            dayNumber: day.day || (idx + 1),
-            dateLabel: `Day ${day.day || (idx + 1)} · ${formatConsularDate(day.date)}`,
+            dayNumber: day.day || (dayIndex + 1),
+            dateLabel: `Day ${day.day || (dayIndex + 1)} · ${formatConsularDate(day.date)}`,
             city: destination,
             activities: activities.length > 0 ? activities : [fallbackActivity],
             transportation: inferDayTransportation(day, isFirst, isLast, hasFlights),
-            accommodation: isLast
-                ? (isBi ? `Return Flight / Bay về (${returnDate})` : `Return Flight / Departure (${returnDate})`)
-                : primaryHotelText
+            accommodation: isLast ? (isBi ? `Return Flight / Bay về (${returnDate})` : `Return Flight / Departure (${returnDate})`) : primaryHotelText
         };
     });
 
     const now = new Date();
     const generatedDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-
     return {
         langMode,
         title: 'TRAVEL ITINERARY',
-        subtitle: isBi
-            ? 'For Visa Application & Immigration Border Entry · Lịch trình Xin Visa & Xuất Nhập Cảnh'
-            : 'For Visa Application & Immigration Border Entry',
-        origin,
-        destination,
-        route: `${origin} → ${destination}`,
-        departDate,
-        returnDate,
-        days,
-        nights,
-        travelersLabel,
+        subtitle: isBi ? 'For Visa Application & Immigration Border Entry · Lịch trình Xin Visa & Xuất Nhập Cảnh' : 'For Visa Application & Immigration Border Entry',
+        origin, destination, route: `${origin} → ${destination}`, departDate, returnDate, days, nights, travelersLabel,
         purposeLabel: isBi ? 'Tourism & Sightseeing / Du lịch tham quan' : 'Tourism & Sightseeing',
         generatedDate,
-        applicant: {
-            fullName: String(applicant.fullName || '').trim(),
-            passportNumber: String(applicant.passportNumber || '').trim(),
-            contact: String(applicant.contact || '').trim()
-        },
-        flights,
-        hotels,
-        itineraryDays,
+        applicant: { fullName: String(applicant.fullName || '').trim(), passportNumber: String(applicant.passportNumber || '').trim(), contact: String(applicant.contact || '').trim() },
+        flights, hotels, itineraryDays,
         declaration: isBi
             ? 'I hereby declare that the travel itinerary above is true and accurate to the best of my knowledge. / Tôi xin cam đoan thông tin lịch trình chuyến đi trên là chính xác.'
             : 'I hereby declare that the travel itinerary above is true and accurate to the best of my knowledge.',

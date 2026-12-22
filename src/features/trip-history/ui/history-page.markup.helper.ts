@@ -3,16 +3,16 @@ import { getCloudSyncStatus, isCloudDbConfigured, loadCloudDbConfig } from '../.
 
 export function renderCloudCard(cloudOpen: boolean): string {
     const cfg = loadCloudDbConfig();
-    const ready = isCloudDbConfigured(cfg);
+    const isReady = isCloudDbConfigured(cfg);
     const runtimeStatus = getCloudSyncStatus();
-    const statusKey = !ready
+    const statusKey = !isReady
         ? 'cloud.statusOff'
         : (runtimeStatus === 'ok'
             ? 'cloud.statusReady'
             : (runtimeStatus === 'error' ? 'cloud.statusError' : 'cloud.statusConfigured'));
-    const statusCls = ready && runtimeStatus === 'ok'
+    const statusCls = isReady && runtimeStatus === 'ok'
         ? ' is-ready'
-        : (ready && runtimeStatus === 'error' ? ' is-error' : '');
+        : (isReady && runtimeStatus === 'error' ? ' is-error' : '');
     return `
     <details class="tp-cloud-card"${cloudOpen ? ' open' : ''}>
         <summary class="tp-cloud-summary">
@@ -24,13 +24,13 @@ export function renderCloudCard(cloudOpen: boolean): string {
             <div class="tp-cloud-fields">
                 <label class="tp-cloud-field">
                     <span>${escapeHtml(t('cloud.urlLabel'))}</span>
-                    <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.usingDefault ? '' : cfg.databaseUrl)}" placeholder="${escapeHtml(cfg.databaseUrl)}">
+                    <input type="url" id="tp-cloud-url" value="${escapeHtml(cfg.isUsingDefault ? '' : cfg.databaseUrl)}" placeholder="${escapeHtml(cfg.databaseUrl)}">
                 </label>
             </div>
             <div class="tp-cloud-actions">
                 <button type="button" class="btn btn-sm btn-accent" id="btn-cloud-save">${escapeHtml(t('cloud.btnSaveCfg'))}</button>
-                <button type="button" class="btn btn-sm" id="btn-cloud-push"${ready ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPush'))}</button>
-                <button type="button" class="btn btn-sm" id="btn-cloud-pull"${ready ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPull'))}</button>
+                <button type="button" class="btn btn-sm" id="btn-cloud-push"${isReady ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPush'))}</button>
+                <button type="button" class="btn btn-sm" id="btn-cloud-pull"${isReady ? '' : ' disabled'}>${escapeHtml(t('cloud.btnPull'))}</button>
             </div>
         </div>
     </details>`;

@@ -1,11 +1,18 @@
+import {
+    TILE_SIZE,
+    buildCopyAddressText,
+    copyButtonWithFeedback,
+    renderCopyAddressButton as renderCommonCopyAddressButton,
+    renderMapLinkCluster,
+    latLngToWorld,
+    type MapLinksInput
+} from '../../../common';
 import { currentLang, escapeHtml, isOfflineOrDataSaverMode, sanitizeAddressText, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace } from '../../../core';
-import { showToast } from '../../notifications/toast.element';
 import { checkOpeningStatus, formatLocalClockNote, getDestinationTimeZone } from '../../itinerary/domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon, getPlaceImages } from '../../itinerary/domain/place-media.helper';
-import { buildMultiMapLinks, type MultiMapLinksInput } from '../domain/map-links.helper';
 
-export const TILE_SIZE = 256;
+export { TILE_SIZE, buildCopyAddressText, latLngToWorld };
 export const DAY_COLORS = ['#0f766e', '#2563eb', '#be123c', '#b45309', '#6d28d9', '#0e7490', '#a21caf'];
 
 export interface TripMapData {
@@ -20,14 +27,6 @@ export interface TripMapData {
     destLng?: number;
 }
 
-export function latLngToWorld(lat: number, lng: number, zoom: number): { x: number; y: number } {
-    const scale = TILE_SIZE * Math.pow(2, zoom);
-    const x = ((lng + 180) / 360) * scale;
-    const sinLat = Math.sin((lat * Math.PI) / 180);
-    const clamped = Math.max(-0.9999, Math.min(0.9999, sinLat));
-    const y = (0.5 - Math.log((1 + clamped) / (1 - clamped)) / (4 * Math.PI)) * scale;
-    return { x, y };
-}
 
 export function categoryIconSvg(category: PlaceCategory): string {
     if (category === 'airport') {
@@ -47,65 +46,47 @@ export function isLowBandwidthOrOffline(): boolean {
     return isOfflineOrDataSaverMode();
 }
 
-const COPY_SVG = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
-const timers = new WeakMap<HTMLButtonElement, number>();
-
-export function buildCopyAddressText(name: string, address?: string): string {
-    const n = String(name || '').trim();
-    const a = String(address || '').trim();
-    if (!n || !a) return a || n;
-    return a.toLowerCase().startsWith(n.toLowerCase()) ? a : `${n} - ${a}`;
+export function renderCopyAddressButton(copyText: string): string {
+    return renderCommonCopyAddressButton({
+        copyText,
+        label: t('res.copyBtn'),
+        tip: t('res.copyAddrTip')
+    });
 }
 
-export function renderCopyAddrButton(copyText: string): string {
-    const tip = escapeHtml(t('res.copyAddrTip'));
-    return `<button type="button" class="tp-btn-copy-addr" data-copy-addr="${escapeHtml(copyText)}" title="${tip}" aria-label="${tip}">${COPY_SVG}<span class="tp-copy-label">${escapeHtml(t('res.copyBtn'))}</span></button>`;
-}
-
-export function renderDirectionsGroup(opts: MultiMapLinksInput & { variant?: 'card' | 'popup' }): string {
-    const l = buildMultiMapLinks(opts);
-    const isCn = l.primary === 'amap';
-    const more = escapeHtml(t('place.moreMaps'));
-    const link = (cls: string, href: string, label: string, menu = false) =>
-        `<a class="${cls}"${menu ? ' role="menuitem"' : ''} href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
-    const primaryBtn = isCn
-        ? link('btn btn-sm tp-btn-gmaps tp-btn-map-primary is-amap', l.amapUrl, t('place.openAmap'))
-            + link('btn btn-sm tp-btn-map-alt', l.googleMapsUrl, t('place.openGoogleMaps'))
-        : link('btn btn-sm tp-btn-gmaps tp-btn-map-primary', l.googleMapsUrl, t('place.openGoogleMaps'));
-    const popItems = (isCn ? '' : link('tp-dir-pop-link', l.amapUrl, t('place.openAmapShort'), true))
-        + link('tp-dir-pop-link', l.appleMapsUrl, t('place.openAppleMaps'), true);
-    return `<div class="tp-dir-group${opts.variant === 'popup' ? ' is-popup' : ''}">${primaryBtn}<details class="tp-dir-more"><summary class="btn btn-sm tp-btn-map-more" aria-label="${more}" title="${more}">▾</summary><div class="tp-dir-popover" role="menu">${popItems}</div></details></div>`;
+export function renderDirectionsGroup(
+    opts: MapLinksInput & { variant?: 'card' | 'popup'; copyText?: string }
+): string {
+    return renderMapLinkCluster({
+        ...opts,
+        labels: {
+            amap: t('place.openAmap'),
+            amapShort: t('place.openAmapShort'),
+            googleMaps: t('place.openGoogleMaps'),
+            appleMaps: t('place.openAppleMaps'),
+            moreMaps: t('place.moreMaps'),
+            copyBtn: t('res.copyBtn'),
+            copyTip: t('res.copyAddrTip')
+        }
+    });
 }
 
 export function copyAddressWithFeedback(btn: HTMLButtonElement): void {
-    const addr = btn.dataset.copyAddr || '';
-    if (!addr) return;
-    const lbl = btn.querySelector<HTMLElement>('.tp-copy-label');
-    const prev = timers.get(btn);
-    if (prev !== undefined) window.clearTimeout(prev);
-    const done = () => {
-        btn.classList.add('is-copied');
-        btn.dataset.copied = '1';
-        if (lbl) lbl.textContent = t('res.copiedShort');
-        timers.set(btn, window.setTimeout(() => {
-            btn.classList.remove('is-copied');
-            delete btn.dataset.copied;
-            if (lbl) lbl.textContent = t('res.copyBtn');
-            timers.delete(btn);
-        }, 2000));
-        showToast(t('res.copiedAddr'), 'success');
-    };
-    if (navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(addr).then(done).catch(() => showToast(addr, 'info'));
-    } else {
-        showToast(addr, 'info');
-    }
+    const text = btn.dataset.copyAddr || '';
+    if (!text) return;
+    copyButtonWithFeedback(btn, {
+        text,
+        labelSelector: '.tp-copy-label',
+        copiedLabel: t('res.copiedShort'),
+        defaultLabel: t('res.copyBtn'),
+        successMsg: t('res.copiedAddr')
+    });
 }
 
 export function closeOpenDirectionMenus(root: ParentNode, keepTarget?: EventTarget | null): void {
-    const el = keepTarget instanceof Element ? keepTarget : null;
+    const targetElement = keepTarget instanceof Element ? keepTarget : null;
     root.querySelectorAll<HTMLDetailsElement>('details.tp-dir-more[open]').forEach(d => {
-        if (!el || !d.contains(el)) d.removeAttribute('open');
+        if (!targetElement || !d.contains(targetElement)) d.removeAttribute('open');
     });
 }
 
@@ -175,10 +156,8 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, offline
             ` : ''}
             ${focused.openHours ? `<p class="tp-popup-hours tp-mono">🕐 ${escapeHtml(focused.openHours)}</p>` : ''}
             ${clockNote ? `<p class="tp-popup-tz-note">${escapeHtml(clockNote)}</p>` : ''}
-            ${destCity ? `<p class="tp-popup-tz-sub">${escapeHtml(t('tz.notePrefix'))} ${escapeHtml(destCity)}</p>` : ''}
             <div class="tp-map-popup-addr-row">
                 <p class="tp-map-popup-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</p>
-                ${renderCopyAddrButton(buildCopyAddressText(focused.name, displayAddr))}
             </div>
             <p class="tp-map-popup-hl">${escapeHtml(focused.highlight)}</p>
             <div class="tp-popup-tags">
@@ -206,7 +185,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, offline
             `}
             <div class="tp-map-popup-meta">
                 <span class="tp-mono">${escapeHtml(focused.priceNote)}</span>
-                ${renderDirectionsGroup({ name: focused.name, address: displayAddr, lat: focused.lat, lng: focused.lng, destination: destCity, variant: 'popup' })}
+                ${renderDirectionsGroup({ name: focused.name, address: displayAddr, lat: focused.lat, lng: focused.lng, destination: destCity, copyText: buildCopyAddressText(focused.name, displayAddr), variant: 'popup' })}
             </div>
         </div>
     </aside>`;

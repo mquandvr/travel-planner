@@ -10,7 +10,7 @@ import { deleteTripPlan, findDuplicateTrip, loadDeletedTombstones, loadSavedTrip
 import { addDaysToIso, createDefaultTripRequest } from '../features/trip-form';
 import { S } from './app-state';
 import { autoPushCloud, scheduleCloudAutoPush } from './cloud-sync';
-import { askDuplicateTripAction } from './dup-dialog';
+import { askDuplicateTripAction } from './duplicate-trip-dialog';
 import { createServerlessPlanLazy, ensureItineraryReady } from './lazy-itinerary';
 import { runPlanningPipeline, showBodyLoadingTransition } from './planning-pipeline';
 import { setPlannerStep, setVisiblePage, syncHistoryViews } from './page-nav';
@@ -31,8 +31,8 @@ export function installTripEvents(): void {
             return detail.plan;
         }).then(readyPlan => {
             if (!readyPlan) return;
-            const alreadySaved = loadSavedTrips().some(item => item.id === readyPlan.id);
-            if (alreadySaved || !findDuplicateTrip(readyPlan)) {
+            const isAlreadySaved = loadSavedTrips().some(item => item.id === readyPlan.id);
+            if (isAlreadySaved || !findDuplicateTrip(readyPlan)) {
                 saveTripPlan(readyPlan);
                 autoPushCloud(false);
             }

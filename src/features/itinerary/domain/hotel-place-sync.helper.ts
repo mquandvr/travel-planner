@@ -17,19 +17,19 @@ export function syncHotelSelectionFromPlaces(
         ? toggledPlace.id.slice(idPrefix.length)
         : '';
 
-    let matched = false;
-    let changed = false;
+    let isMatched = false;
+    let hasChanged = false;
     const updated = hotels.map(h => {
         const isMatch = (matchedHotelId && h.id === matchedHotelId)
             || (targetNorm.length > 0 && normalizeName(h.name) === targetNorm);
         if (!isMatch) return h;
-        matched = true;
+        isMatched = true;
         if (Boolean(h.selected) === nextSelected) return h;
-        changed = true;
+        hasChanged = true;
         return { ...h, selected: nextSelected };
     });
 
-    if (matched) return changed ? updated : hotels;
+    if (isMatched) return hasChanged ? updated : hotels;
     if (!nextSelected) return hotels;
 
     const nightlyVnd = Number.isFinite(toggledPlace.priceVnd) ? Math.max(0, Math.round(toggledPlace.priceVnd)) : 0;

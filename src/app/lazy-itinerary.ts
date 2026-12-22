@@ -19,21 +19,21 @@ function getCacheQuery(): string {
 export function ensureItineraryStyles(): Promise<void> {
     if (typeof document === 'undefined') return Promise.resolve();
     if (_cssPromise) return _cssPromise;
-    const existing = document.getElementById('tp-itinerary-stylesheet');
-    if (existing) {
+    const existingElement = document.getElementById('tp-itinerary-stylesheet');
+    if (existingElement) {
         _cssPromise = Promise.resolve();
         return _cssPromise;
     }
     _cssPromise = new Promise<void>(resolve => {
-        const link = document.createElement('link');
-        link.id = 'tp-itinerary-stylesheet';
-        link.rel = 'stylesheet';
-        link.href = isProdBuild()
+        const linkElement = document.createElement('link');
+        linkElement.id = 'tp-itinerary-stylesheet';
+        linkElement.rel = 'stylesheet';
+        linkElement.href = isProdBuild()
             ? `./itinerary.min.css${getCacheQuery()}`
             : './features/itinerary/ui/itinerary.bundle.css';
-        link.onload = () => resolve();
-        link.onerror = () => resolve();
-        document.head.appendChild(link);
+        linkElement.onload = () => resolve();
+        linkElement.onerror = () => resolve();
+        document.head.appendChild(linkElement);
     });
     return _cssPromise;
 }
@@ -90,10 +90,10 @@ export async function enrichPlanWithOsmLazy(plan: TripPlan, lang: LangCode): Pro
             fallbackCenter
         });
         const airportPlaces = (plan.places || []).filter(p => p.category === 'airport');
-        const rawPlaces = osmRes.ok && osmRes.places.length > 0
+        const rawPlaces = osmRes.isOk && osmRes.places.length > 0
             ? [...airportPlaces, ...osmRes.places]
             : (plan.places || []);
-        const rawHotels = osmRes.ok && osmRes.hotels.length > 0 ? osmRes.hotels : plan.hotels;
+        const rawHotels = osmRes.isOk && osmRes.hotels.length > 0 ? osmRes.hotels : plan.hotels;
         const [enrichedHotels, enrichedPlaces] = await Promise.all([
             enrichHotelsWithWikimediaImages(rawHotels, dest, osmRes.osmTagsByHotelId),
             enrichPlacesWithRealImages(rawPlaces, dest, osmRes.osmTagsByPlaceId, {}, 14)

@@ -26,13 +26,13 @@ export class BindHotelsMethods {
 
         this._hotelLazyObserver?.disconnect();
         this._hotelLazyObserver = null;
-        const sentinel = this.querySelector<HTMLElement>('#tp-hotel-load-sentinel');
-        if (sentinel && typeof IntersectionObserver !== 'undefined') {
+        const sentinelElement = this.querySelector<HTMLElement>('#tp-hotel-load-sentinel');
+        if (sentinelElement && typeof IntersectionObserver !== 'undefined') {
             const listCol = this.querySelector<HTMLElement>('.tp-hotels-list-col');
             const isScrollBox = listCol && listCol.scrollHeight > listCol.clientHeight + 8;
             this._hotelLazyObserver = new IntersectionObserver(entries => {
                 if (entries.some(en => en.isIntersecting)) {
-                    const nextPage = Number(sentinel.dataset.hotelNextPage || (this._hotelPage + 1));
+                    const nextPage = Number(sentinelElement.dataset.hotelNextPage || (this._hotelPage + 1));
                     this._hotelLazyObserver?.disconnect();
                     this._hotelLazyObserver = null;
                     this._hotelPage = nextPage;
@@ -42,7 +42,7 @@ export class BindHotelsMethods {
                 root: isScrollBox ? listCol : null,
                 rootMargin: '120px'
             });
-            this._hotelLazyObserver.observe(sentinel);
+            this._hotelLazyObserver.observe(sentinelElement);
         }
 
         this.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
@@ -98,14 +98,14 @@ export class BindHotelsMethods {
         });
 
         this.querySelector<HotelMapElement>('#el-hotel-map')?.addEventListener('tp:hotel-map-moveend', e => {
-            const detail = (e as CustomEvent<{ center?: { lat: number; lng: number }; zoom?: number; areaDirty?: boolean }>).detail;
+            const detail = (e as CustomEvent<{ center?: { lat: number; lng: number }; zoom?: number; isAreaDirty?: boolean }>).detail;
             if (!detail?.center || !Number.isFinite(detail.zoom)) return;
             this._hotelMapView = {
                 destinationKey: this._hotelDestKey || this.resolveDestinationCoords().key,
                 lat: detail.center.lat,
                 lng: detail.center.lng,
                 zoom: detail.zoom!,
-                areaDirty: Boolean(detail.areaDirty)
+                isAreaDirty: Boolean(detail.isAreaDirty)
             };
         });
 
@@ -121,7 +121,7 @@ export class BindHotelsMethods {
                     lat: target.lat!,
                     lng: target.lng!,
                     zoom,
-                    areaDirty: false
+                    isAreaDirty: false
                 };
                 this._hotelCache.setActiveBounds(null);
                 const mapEl = this.querySelector<HotelMapElement>('#el-hotel-map');

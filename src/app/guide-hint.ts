@@ -1,3 +1,4 @@
+import { lsGet, lsSet } from '../common';
 import { escapeHtml, t } from '../core';
 import type { GuideTab } from '../features/guide';
 
@@ -7,19 +8,12 @@ let _guideMod: typeof import('../features/guide') | null = null;
 let _guidePromise: Promise<typeof import('../features/guide')> | null = null;
 
 function isGuideDismissed(): boolean {
-    try {
-        return localStorage.getItem(GUIDE_DISMISSED_KEY) === '1';
-    } catch {
-        return true;
-    }
+    if (typeof localStorage === 'undefined') return true;
+    return lsGet(GUIDE_DISMISSED_KEY) === '1';
 }
 
 export function markGuideDismissed(): void {
-    try {
-        localStorage.setItem(GUIDE_DISMISSED_KEY, '1');
-    } catch {
-        // Ignore storage restrictions
-    }
+    lsSet(GUIDE_DISMISSED_KEY, '1');
 }
 
 export function dismissGuideHint(persist = true): void {
@@ -41,9 +35,9 @@ export async function openUserGuideLazy(initialTab: GuideTab = 'screens'): Promi
 
 export function refreshGuideUiLanguage(): void {
     _guideMod?.refreshGuideLanguage();
-    const hint = document.getElementById('tp-guide-hint');
-    if (hint) {
-        renderHintContent(hint);
+    const hintElement = document.getElementById('tp-guide-hint');
+    if (hintElement) {
+        renderHintContent(hintElement);
     }
 }
 
@@ -72,10 +66,10 @@ export function maybeShowFirstVisitGuideHint(): void {
     if (typeof document === 'undefined' || isGuideDismissed()) return;
     if (document.getElementById('tp-guide-hint')) return;
 
-    const hint = document.createElement('aside');
-    hint.id = 'tp-guide-hint';
-    hint.className = 'tp-guide-hint';
-    hint.setAttribute('role', 'region');
-    renderHintContent(hint);
-    document.body.appendChild(hint);
+    const hintElement = document.createElement('aside');
+    hintElement.id = 'tp-guide-hint';
+    hintElement.className = 'tp-guide-hint';
+    hintElement.setAttribute('role', 'region');
+    renderHintContent(hintElement);
+    document.body.appendChild(hintElement);
 }

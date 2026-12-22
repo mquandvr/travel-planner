@@ -1,5 +1,6 @@
+import { fetchWithTimeout, openIndexedDb, runIndexedDbRead, runIndexedDbWrite } from '../common';
 import type { TripPlan } from '../core';
-import { FAIL_FAST_TIMEOUT_MS, fetchWithFailFastTimeout } from '../core';
+import { FAIL_FAST_TIMEOUT_MS } from '../core';
 import { getCachedImageBlobUrl, saveImageBlobOffline } from './place-image-cache.helper';
 
 export interface RouteStopCoord {
@@ -51,20 +52,9 @@ const memoryStore = new Map<string, OfflinePackageRecord>();
 const blobUrlCache = new Map<string, string>();
 
 function openOfflineDb(): Promise<IDBDatabase | null> {
-    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    return new Promise(resolve => {
-        try {
-            const req = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
-            req.onupgradeneeded = () => {
-                const db = req.result;
-                if (!db.objectStoreNames.contains(STORE_PACKAGES)) {
-                    db.createObjectStore(STORE_PACKAGES, { keyPath: 'tripId' });
-                }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-        } catch {
-            resolve(null);
+    return openIndexedDb(OFFLINE_DB_NAME, OFFLINE_DB_VERSION, db => {
+        if (!db.objectStoreNames.contains(STORE_PACKAGES)) {
+            db.createObjectStore(STORE_PACKAGES, { keyPath: 'tripId' });
         }
     });
 }
@@ -133,7 +123,7 @@ async function fetchBinaryBlob(
     signal?: AbortSignal
 ): Promise<Blob | null> {
     try {
-        const res = await fetchWithFailFastTimeout(url, { signal, mode: 'cors' }, FAIL_FAST_TIMEOUT_MS, doFetch);
+        const res = await fetchWithTimeout(url, { signal, mode: 'cors' }, FAIL_FAST_TIMEOUT_MS, doFetch);
         if (!res.ok) return null;
         const blob = await res.blob();
         if (typeof caches !== 'undefined') {
@@ -154,23 +144,8 @@ export async function saveOfflinePackageRecord(record: OfflinePackageRecord): Pr
     memoryStore.set(record.tripId, record);
     const db = await openOfflineDb();
     if (!db) return;
-    await new Promise<void>(resolve => {
-        let done = false;
-        const finish = () => {
-            if (done) return;
-            done = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve();
-        };
-        try {
-            const tx = db.transaction(STORE_PACKAGES, 'readwrite');
-            tx.objectStore(STORE_PACKAGES).put(record);
-            tx.oncomplete = finish;
-            tx.onerror = finish;
-            tx.onabort = finish;
-        } catch {
-            finish();
-        }
+    await runIndexedDbWrite(db, STORE_PACKAGES, tx => {
+        tx.objectStore(STORE_PACKAGES).put(record);
     });
 }
 
@@ -179,25 +154,17 @@ export async function loadTripOfflinePackage(tripId: string): Promise<OfflinePac
     if (mem) return mem;
     const db = await openOfflineDb();
     if (!db) return null;
-    return new Promise<OfflinePackageRecord | null>(resolve => {
-        let done = false;
-        const finish = (val: OfflinePackageRecord | null) => {
-            if (done) return;
-            done = true;
-            try { db.close(); } catch { /* ignore */ }
-            if (val) memoryStore.set(tripId, val);
-            resolve(val);
-        };
-        try {
-            const tx = db.transaction(STORE_PACKAGES, 'readonly');
-            const req = tx.objectStore(STORE_PACKAGES).get(tripId);
-            req.onsuccess = () => finish((req.result as OfflinePackageRecord | undefined) || null);
-            req.onerror = () => finish(null);
-            tx.onabort = () => finish(null);
-        } catch {
-            finish(null);
-        }
-    });
+    const val = await runIndexedDbRead<OfflinePackageRecord | undefined>(
+        db,
+        STORE_PACKAGES,
+        store => store.get(tripId),
+        undefined
+    );
+    if (val) {
+        memoryStore.set(tripId, val);
+        return val;
+    }
+    return null;
 }
 
 export async function downloadTripOfflinePackage(

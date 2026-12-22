@@ -84,22 +84,22 @@ export function bindCityComboboxes(root: HTMLElement): void {
     const closeAll = (except?: HTMLElement) => {
         combos.forEach(box => {
             if (box === except) return;
-            const list = box.querySelector<HTMLElement>('.tp-city-dropdown');
-            const input = box.querySelector<HTMLInputElement>('.tp-city-input');
-            if (list) list.hidden = true;
-            input?.setAttribute('aria-expanded', 'false');
+            const listElement = box.querySelector<HTMLElement>('.tp-city-dropdown');
+            const inputInput = box.querySelector<HTMLInputElement>('.tp-city-input');
+            if (listElement) listElement.hidden = true;
+            inputInput?.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
         });
     };
 
     combos.forEach(box => {
-        const input = box.querySelector<HTMLInputElement>('.tp-city-input');
-        const list = box.querySelector<HTMLElement>('.tp-city-dropdown');
+        const inputInput = box.querySelector<HTMLInputElement>('.tp-city-input');
+        const listElement = box.querySelector<HTMLElement>('.tp-city-dropdown');
         const toggleBtn = box.querySelector<HTMLButtonElement>('[data-city-toggle]');
         const iataEl = box.querySelector<HTMLElement>('[data-city-iata]');
-        if (!input || !list) return;
+        if (!inputInput || !listElement) return;
 
-        let lastValid = input.value.trim();
+        let lastValid = inputInput.value.trim();
         let activeIdx = 0;
         let currentItems: CityEntry[] = [];
 
@@ -116,27 +116,27 @@ export function bindCityComboboxes(root: HTMLElement): void {
         };
 
         const selectEntry = (label: string, code: string) => {
-            const changed = input.value !== label;
-            input.value = label;
+            const hasChanged = inputInput.value !== label;
+            inputInput.value = label;
             lastValid = label;
             if (iataEl) {
                 iataEl.textContent = code;
                 iataEl.hidden = !code;
             }
-            list.hidden = true;
-            input.setAttribute('aria-expanded', 'false');
+            listElement.hidden = true;
+            inputInput.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
-            if (changed) {
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-                input.dispatchEvent(new Event('change', { bubbles: true }));
+            if (hasChanged) {
+                inputInput.dispatchEvent(new Event('input', { bubbles: true }));
+                inputInput.dispatchEvent(new Event('change', { bubbles: true }));
             }
         };
 
         const renderList = (query: string) => {
             currentItems = searchCities(query);
             activeIdx = Math.min(activeIdx, Math.max(0, currentItems.length - 1));
-            list.innerHTML = renderOptionsMarkup(currentItems, lastValid, activeIdx);
-            list.querySelectorAll<HTMLButtonElement>('[data-city-opt]').forEach(btn => {
+            listElement.innerHTML = renderOptionsMarkup(currentItems, lastValid, activeIdx);
+            listElement.querySelectorAll<HTMLButtonElement>('[data-city-opt]').forEach(btn => {
                 btn.addEventListener('mousedown', e => {
                     e.preventDefault();
                     selectEntry(btn.dataset.cityOpt || lastValid, btn.dataset.cityCode || '');
@@ -147,79 +147,79 @@ export function bindCityComboboxes(root: HTMLElement): void {
         const openDropdown = (showAll: boolean) => {
             closeAll(box);
             activeIdx = 0;
-            renderList(showAll ? '' : input.value);
-            list.hidden = false;
-            input.setAttribute('aria-expanded', 'true');
+            renderList(showAll ? '' : inputInput.value);
+            listElement.hidden = false;
+            inputInput.setAttribute('aria-expanded', 'true');
             box.classList.add('is-open');
         };
 
-        input.addEventListener('focus', () => {
-            input.select();
+        inputInput.addEventListener('focus', () => {
+            inputInput.select();
             openDropdown(true);
         });
 
-        input.addEventListener('click', () => {
-            if (list.hidden) openDropdown(true);
+        inputInput.addEventListener('click', () => {
+            if (listElement.hidden) openDropdown(true);
         });
 
-        input.addEventListener('input', () => {
+        inputInput.addEventListener('input', () => {
             activeIdx = 0;
-            renderList(input.value);
-            if (list.hidden) {
+            renderList(inputInput.value);
+            if (listElement.hidden) {
                 closeAll(box);
-                list.hidden = false;
-                input.setAttribute('aria-expanded', 'true');
+                listElement.hidden = false;
+                inputInput.setAttribute('aria-expanded', 'true');
                 box.classList.add('is-open');
             }
-            updateBadge(input.value);
+            updateBadge(inputInput.value);
         });
 
-        input.addEventListener('keydown', e => {
+        inputInput.addEventListener('keydown', e => {
             if (e.key === 'Escape') {
-                input.value = lastValid;
+                inputInput.value = lastValid;
                 updateBadge(lastValid);
                 closeAll();
                 return;
             }
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                if (list.hidden) openDropdown(false);
+                if (listElement.hidden) openDropdown(false);
                 else if (currentItems.length > 0) {
                     activeIdx = (activeIdx + 1) % currentItems.length;
-                    renderList(input.value === lastValid ? '' : input.value);
-                    list.querySelector<HTMLElement>('.tp-city-opt.is-active')?.scrollIntoView({ block: 'nearest' });
+                    renderList(inputInput.value === lastValid ? '' : inputInput.value);
+                    listElement.querySelector<HTMLElement>('.tp-city-opt.is-active')?.scrollIntoView({ block: 'nearest' });
                 }
                 return;
             }
             if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                if (!list.hidden && currentItems.length > 0) {
+                if (!listElement.hidden && currentItems.length > 0) {
                     activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
-                    renderList(input.value === lastValid ? '' : input.value);
-                    list.querySelector<HTMLElement>('.tp-city-opt.is-active')?.scrollIntoView({ block: 'nearest' });
+                    renderList(inputInput.value === lastValid ? '' : inputInput.value);
+                    listElement.querySelector<HTMLElement>('.tp-city-opt.is-active')?.scrollIntoView({ block: 'nearest' });
                 }
                 return;
             }
-            if (e.key === 'Enter' && !list.hidden && currentItems.length > 0) {
+            if (e.key === 'Enter' && !listElement.hidden && currentItems.length > 0) {
                 e.preventDefault();
                 const chosen = currentItems[activeIdx] || currentItems[0];
                 selectEntry(getCityLabel(chosen, currentLang()), chosen.iata);
             }
         });
 
-        input.addEventListener('blur', () => {
+        inputInput.addEventListener('blur', () => {
             setTimeout(() => {
                 if (!box.contains(document.activeElement)) {
-                    const hit = findCityEntry(input.value);
+                    const hit = findCityEntry(inputInput.value);
                     if (hit) {
                         selectEntry(getCityLabel(hit, currentLang()), hit.iata);
-                    } else if (!input.value.trim()) {
+                    } else if (!inputInput.value.trim()) {
                         selectEntry('', '');
                     } else {
-                        lastValid = input.value.trim();
+                        lastValid = inputInput.value.trim();
                         updateBadge(lastValid);
-                        list.hidden = true;
-                        input.setAttribute('aria-expanded', 'false');
+                        listElement.hidden = true;
+                        inputInput.setAttribute('aria-expanded', 'false');
                         box.classList.remove('is-open');
                     }
                 }
@@ -228,8 +228,8 @@ export function bindCityComboboxes(root: HTMLElement): void {
 
         toggleBtn?.addEventListener('mousedown', e => {
             e.preventDefault();
-            if (list.hidden) {
-                input.focus();
+            if (listElement.hidden) {
+                inputInput.focus();
                 openDropdown(true);
             } else {
                 closeAll();

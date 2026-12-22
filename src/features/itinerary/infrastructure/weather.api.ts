@@ -1,5 +1,5 @@
 import type { DailyWeatherSummary, HourlyWeatherPoint, LangCode, TripRequest, TripWeatherData } from '../../../core';
-import { generateSimulatedTripWeather } from '../domain/weather-sim.helper';
+import { generateSimulatedTripWeather } from '../domain/weather-simulation.helper';
 import { findCityEntry } from '../../trip-form/domain/city-catalog';
 
 function isLocalWeatherHost(): boolean {

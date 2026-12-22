@@ -1,5 +1,6 @@
+import { bindPopoverDismiss } from '../common';
 import { currentLang, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage } from '../core';
-import { applyUiPrefsToDom, saveUiPrefs } from '../core/ui/ui-prefs.store';
+import { applyUiPreferencesToDom, saveUiPreferences } from '../core/ui/ui-preferences.store';
 import { showToast } from '../features/notifications';
 import { t } from '../core';
 import type { TripFormElement } from '../features/trip-form';
@@ -41,22 +42,22 @@ export function installShellListeners(): void {
         const sheet = document.getElementById('el-bottom-sheet') as AppBottomSheet | null;
         if (detail?.action === 'theme' && detail.value) {
             S.uiPrefs = { ...S.uiPrefs, theme: detail.value };
-            applyUiPrefsToDom(S.uiPrefs);
-            saveUiPrefs(S.uiPrefs);
+            applyUiPreferencesToDom(S.uiPrefs);
+            saveUiPreferences(S.uiPrefs);
             broadcastSync('prefs-updated');
             updatePrefButtons();
         } else if (detail?.action === 'scheme') {
             S.uiPrefs = { ...S.uiPrefs, colorScheme: S.uiPrefs.colorScheme === 'dark' ? 'light' : 'dark' };
-            applyUiPrefsToDom(S.uiPrefs);
-            saveUiPrefs(S.uiPrefs);
+            applyUiPreferencesToDom(S.uiPrefs);
+            saveUiPreferences(S.uiPrefs);
             broadcastSync('prefs-updated');
             updatePrefButtons();
             (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage?.();
             sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
         } else if (detail?.action === 'layout') {
             S.uiPrefs = { ...S.uiPrefs, layout: S.uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
-            applyUiPrefsToDom(S.uiPrefs);
-            saveUiPrefs(S.uiPrefs);
+            applyUiPreferencesToDom(S.uiPrefs);
+            saveUiPreferences(S.uiPrefs);
             broadcastSync('prefs-updated');
             updatePrefButtons();
             sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
@@ -86,10 +87,10 @@ export function installShellListeners(): void {
     window.addEventListener('online', () => {
         updateNetworkStatus();
         void syncServerHealth();
-        if (S.cloudDirty) autoPushCloud(false);
+        if (S.isCloudDirty) autoPushCloud(false);
     });
     window.addEventListener('pagehide', () => {
-        if (S.cloudDirty) autoPushCloud(false);
+        if (S.isCloudDirty) autoPushCloud(false);
     });
     window.addEventListener('offline', () => {
         updateNetworkStatus();
@@ -100,41 +101,17 @@ export function installShellListeners(): void {
     });
 
     document.getElementById('btn-data-saver')?.addEventListener('change', e => {
-        const next = (e.target as HTMLInputElement).checked;
-        setDataSaverPref(next);
+        const isNextActive = (e.target as HTMLInputElement).checked;
+        setDataSaverPref(isNextActive);
         updateNetworkStatus();
         window.dispatchEvent(new CustomEvent('tp:network-mode-change'));
-        if (!next && S.cloudDirty) autoPushCloud(false);
-        showToast(t(next ? 'net.dataSaverTip' : 'net.online'), next ? 'info' : 'success');
+        if (!isNextActive && S.isCloudDirty) autoPushCloud(false);
+        showToast(t(isNextActive ? 'net.dataSaverTip' : 'net.online'), isNextActive ? 'info' : 'success');
         const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
         itineraryEl?.refreshLanguage?.();
     });
 
-    document.getElementById('btn-mobile-prefs')?.addEventListener('click', e => {
-        e.stopPropagation();
-        const header = document.querySelector('.tp-header');
-        const btn = document.getElementById('btn-mobile-prefs');
-        if (!header || !btn) return;
-        const expanded = header.classList.toggle('is-prefs-open');
-        btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    });
-
-    document.addEventListener('click', e => {
-        const header = document.querySelector('.tp-header.is-prefs-open');
-        if (!header) return;
-        const target = e.target as Node | null;
-        if (target && header.querySelector('.tp-prefs-wrap')?.contains(target)) return;
-        header.classList.remove('is-prefs-open');
-        document.getElementById('btn-mobile-prefs')?.setAttribute('aria-expanded', 'false');
-    });
-
-    document.addEventListener('keydown', e => {
-        if (e.key !== 'Escape') return;
-        const header = document.querySelector('.tp-header.is-prefs-open');
-        if (!header) return;
-        header.classList.remove('is-prefs-open');
-        document.getElementById('btn-mobile-prefs')?.setAttribute('aria-expanded', 'false');
-    });
+    bindPopoverDismiss(document, 'details.tp-pop-menu[open]');
 
     document.getElementById('btn-nav-home')?.addEventListener('click', () => {
         syncHistoryViews();
@@ -160,24 +137,26 @@ export function installShellListeners(): void {
     document.getElementById('tp-theme-select')?.addEventListener('change', e => {
         const val = (e.target as HTMLSelectElement).value;
         S.uiPrefs = { ...S.uiPrefs, theme: val };
-        applyUiPrefsToDom(S.uiPrefs);
-        saveUiPrefs(S.uiPrefs);
+        applyUiPreferencesToDom(S.uiPrefs);
+        saveUiPreferences(S.uiPrefs);
         broadcastSync('prefs-updated');
     });
 
     document.getElementById('btn-layout')?.addEventListener('click', () => {
         S.uiPrefs = { ...S.uiPrefs, layout: S.uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
-        applyUiPrefsToDom(S.uiPrefs);
-        saveUiPrefs(S.uiPrefs);
+        applyUiPreferencesToDom(S.uiPrefs);
+        saveUiPreferences(S.uiPrefs);
         broadcastSync('prefs-updated');
         updatePrefButtons();
+        const popoverElement = document.getElementById('tp-customize-pop') as HTMLDetailsElement | null;
+        if (popoverElement) popoverElement.open = false;
     });
 
     document.getElementById('btn-scheme')?.addEventListener('change', e => {
-        const checked = (e.target as HTMLInputElement).checked;
-        S.uiPrefs = { ...S.uiPrefs, colorScheme: checked ? 'dark' : 'light' };
-        applyUiPrefsToDom(S.uiPrefs);
-        saveUiPrefs(S.uiPrefs);
+        const isChecked = (e.target as HTMLInputElement).checked;
+        S.uiPrefs = { ...S.uiPrefs, colorScheme: isChecked ? 'dark' : 'light' };
+        applyUiPreferencesToDom(S.uiPrefs);
+        saveUiPreferences(S.uiPrefs);
         broadcastSync('prefs-updated');
         updatePrefButtons();
         (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage?.();

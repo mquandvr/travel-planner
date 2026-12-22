@@ -5,7 +5,7 @@ const CORE_ASSETS = [
     './index.html',
     './main.css',
     './sw-register.js',
-    './ui-prefs-boot.js',
+    './ui-preferences-boot.js',
     './core/ui/styles/theme-tokens.css',
     './themes/default-theme/theme.css',
     './assets/logo.svg',

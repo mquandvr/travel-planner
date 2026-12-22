@@ -63,19 +63,19 @@ export const GUIDE_SCREENS: readonly GuideScreenSpec[] = [
 export function detectCurrentGuideScreen(): GuideScreenId {
     if (typeof document === 'undefined') return 'history';
 
-    const historyPage = document.getElementById('tp-page-history');
-    if (historyPage && !historyPage.hidden) {
+    const historyPageElement = document.getElementById('tp-page-history');
+    if (historyPageElement && !historyPageElement.hidden) {
         return 'history';
     }
 
-    const formStep = document.getElementById('tp-step-form');
-    if (formStep && !formStep.hidden) {
+    const formStepElement = document.getElementById('tp-step-form');
+    if (formStepElement && !formStepElement.hidden) {
         return 'create';
     }
 
-    const navTimeline = document.getElementById('btn-nav-timeline');
+    const timelineNavButton = document.getElementById('btn-nav-timeline');
     const itineraryEl = document.getElementById('el-itinerary');
-    if (navTimeline?.classList.contains('is-active') || itineraryEl?.querySelector('.tp-tl-readonly-wrap')) {
+    if (timelineNavButton?.classList.contains('is-active') || itineraryEl?.querySelector('.tp-tl-readonly-wrap')) {
         return 'timeline';
     }
 

@@ -1,0 +1,253 @@
+/* Common UI primitives shared across shell and features */
+
+.tp-pop-menu {
+    position: relative;
+    display: inline-block;
+}
+
+.tp-pop-menu > summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.tp-pop-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.tp-pop-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.tp-pop-menu-caret {
+    font-size: 0.72rem;
+    color: var(--surface-500);
+    transition: transform 140ms var(--ease-ios);
+}
+
+.tp-pop-menu[open] .tp-pop-menu-caret {
+    transform: rotate(180deg);
+}
+
+.tp-pop-menu-body {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 220;
+    min-width: 240px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: visible;
+}
+
+body[data-color-scheme="dark"] .tp-pop-menu-body {
+    border-color: rgb(255 255 255 / 14%);
+    box-shadow: 0 16px 38px rgb(0 0 0 / 48%);
+}
+
+.tp-customize-pop[open] .tp-customize-trigger {
+    background: var(--surface-100);
+    border-color: var(--brand-500);
+}
+
+.tp-customize-pop .tp-pref-field {
+    width: 100%;
+}
+
+.tp-customize-pop .tp-pref-label {
+    display: block;
+    font-size: 0.8125rem;
+}
+
+.tp-customize-pop #tp-theme-select,
+.tp-customize-pop .tp-pref-select,
+.tp-customize-pop .tp-cselect-wrap {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+}
+
+.tp-customize-pop #btn-layout {
+    width: 100%;
+    justify-content: center;
+}
+
+body[data-layout="sidebar"] .tp-customize-pop {
+    display: block;
+    width: 100%;
+}
+
+body[data-layout="sidebar"] .tp-customize-pop .tp-customize-trigger {
+    width: 100%;
+    justify-content: space-between;
+}
+
+body[data-layout="sidebar"] .tp-customize-pop .tp-pop-menu-body {
+    position: static;
+    min-width: 0;
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+    box-shadow: none;
+    background: var(--surface-100);
+}
+
+/* Back icon button merged inside trip summary bar */
+.tp-trip-summary-lead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tp-back-icon-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-100);
+    color: var(--surface-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-ios), border-color 140ms var(--ease-ios), color 140ms var(--ease-ios);
+}
+
+.tp-back-icon-btn:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand-500);
+    color: var(--brand-700);
+}
+
+.tp-back-icon-btn:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+body[data-color-scheme="dark"] .tp-back-icon-btn {
+    background: var(--surface-200);
+    border-color: var(--surface-300);
+    color: var(--surface-900);
+}
+
+body[data-color-scheme="dark"] .tp-back-icon-btn:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand-500);
+    color: var(--brand-700);
+}
+
+/* Common Filter Group & Day Selector Labels */
+.tp-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.tp-filter-group-lbl {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--surface-600);
+    line-height: 1.25;
+}
+
+.tp-day-chips-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--surface-600);
+    margin-right: 2px;
+    white-space: nowrap;
+}
+
+/* Common Action Cluster */
+.tp-action-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+/* Unified topbar controls spacing */
+body[data-layout="topbar"] .tp-prefs .tp-customize-trigger {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 0.8125rem;
+}
+
+@media (width <= 920px) {
+    .tp-back-icon-btn {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    body[data-layout="sidebar"] .tp-prefs .tp-customize-pop,
+    body[data-layout="topbar"] .tp-prefs .tp-customize-pop {
+        display: none;
+    }
+}
+
+/* Mid-width container safety for 4:6 split */
+@container tp-main (max-width: 980px) {
+    .tp-atlas-frame {
+        grid-template-columns: minmax(320px, 4fr) minmax(0, 6fr);
+    }
+}
+
+/* Defensive Dark Mode WCAG contrast for topbar controls */
+html body[data-color-scheme="dark"] .tp-nav-btn:not(.is-active) {
+    color: #e2e8f0;
+}
+
+html body[data-color-scheme="dark"] .tp-customize-trigger,
+html body[data-color-scheme="dark"] #btn-lang {
+    background: var(--white);
+    border-color: var(--surface-300);
+    color: var(--surface-900);
+}
+
+/* Defensive long-word / WWWW... wrapping guards */
+.tp-slot-desc,
+.tp-slot-focus-title,
+.tp-hotel-room-line,
+.tp-place-row-hl,
+.tp-place-name,
+.tp-vtl-title-row,
+.tp-budget-line,
+.tp-sig-chip,
+.tp-trip-summary-text {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Keep hotel map usable with touch drag on iPhone */
+.tp-hmap-stage {
+    touch-action: none;
+}
+
+/* Ensure touch targets on hotel/timeline action links stay comfortable on mobile */
+@media (width <= 820px) {
+    .tp-place-list {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+    }
+}

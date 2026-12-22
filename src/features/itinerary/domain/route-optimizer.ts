@@ -41,10 +41,10 @@ export function optimizeDayStops(anchor: TripPlace | null, stops: TripPlace[]): 
 
     // Light 2-opt refinement keeping anchor fixed at index 0
     const startIdx = anchor ? 1 : 0;
-    let improved = true;
+    let hasImproved = true;
     let guard = 0;
-    while (improved && guard < 12) {
-        improved = false;
+    while (hasImproved && guard < 12) {
+        hasImproved = false;
         guard++;
         for (let i = startIdx; i < ordered.length - 1; i++) {
             for (let j = i + 1; j < ordered.length; j++) {
@@ -58,7 +58,7 @@ export function optimizeDayStops(anchor: TripPlace | null, stops: TripPlace[]): 
                 ];
                 if (calcPathDistance(candidate) + 0.05 < calcPathDistance(ordered)) {
                     ordered.splice(0, ordered.length, ...candidate);
-                    improved = true;
+                    hasImproved = true;
                 }
             }
         }

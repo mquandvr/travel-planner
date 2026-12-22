@@ -1,5 +1,5 @@
 import { currentLang, escapeHtml, t } from '../core';
-import type { UiPrefs } from '../core/ui/ui-prefs.store';
+import type { UiPreferences } from '../core/ui/ui-preferences.store';
 import { hapticTap, isWakeLockActive, isWakeLockSupported, listRegisteredThemes } from '../services/ux.service';
 
 const sheetCss = new CSSStyleSheet();
@@ -15,6 +15,7 @@ dialog {
     color: var(--surface-900, #181816);
     box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
     font-family: var(--font-sans, system-ui, sans-serif);
+    overscroll-behavior: contain;
     touch-action: pan-y;
 }
 dialog::backdrop {
@@ -83,8 +84,8 @@ select, .btn {
     color: var(--on-brand, #ffffff);
 }
 .btn-close {
-    min-height: 2.1rem;
-    min-width: 2.1rem;
+    min-height: 2.5rem;
+    min-width: 2.5rem;
     padding: 0 0.55rem;
 }
 select:focus-visible, .btn:focus-visible {
@@ -95,7 +96,7 @@ select:focus-visible, .btn:focus-visible {
 `);
 
 export class AppBottomSheet extends HTMLElement {
-    private _prefs: UiPrefs = { theme: 'default-theme', layout: 'topbar', colorScheme: 'light' };
+    private _prefs: UiPreferences = { theme: 'default-theme', layout: 'topbar', colorScheme: 'light' };
     private _startY = 0;
     private _deltaY = 0;
 
@@ -105,37 +106,37 @@ export class AppBottomSheet extends HTMLElement {
         shadow.adoptedStyleSheets = [sheetCss];
     }
 
-    public openSheet(prefs: UiPrefs, _isStatic?: boolean): void {
+    public openSheet(prefs: UiPreferences, _isStatic?: boolean): void {
         this._prefs = prefs;
-        const existingDlg = this.shadowRoot?.querySelector('dialog');
-        if (existingDlg?.open) {
-            this.render(existingDlg);
+        const existingDialogElement = this.shadowRoot?.querySelector('dialog');
+        if (existingDialogElement?.open) {
+            this.render(existingDialogElement);
             return;
         }
         this.render();
-        const dlg = this.shadowRoot?.querySelector('dialog');
-        if (dlg && !dlg.open) {
-            dlg.showModal();
+        const dialogElement = this.shadowRoot?.querySelector('dialog');
+        if (dialogElement && !dialogElement.open) {
+            dialogElement.showModal();
         }
     }
 
     public closeSheet(): void {
-        const dlg = this.shadowRoot?.querySelector('dialog');
-        if (dlg?.open) dlg.close();
+        const dialogElement = this.shadowRoot?.querySelector('dialog');
+        if (dialogElement?.open) dialogElement.close();
     }
 
     private render(targetDlg?: HTMLDialogElement): void {
         if (!this.shadowRoot) return;
         const themes = listRegisteredThemes(currentLang());
-        const wakeSupported = isWakeLockSupported();
-        const wakeActive = isWakeLockActive();
+        const hasWakeLockSupport = isWakeLockSupported();
+        const hasWakeLockActive = isWakeLockActive();
 
-        const dlg = targetDlg || document.createElement('dialog');
+        const dialogElement = targetDlg || document.createElement('dialog');
         if (!targetDlg) {
-            dlg.setAttribute('aria-labelledby', 'sheet-title');
-            this.shadowRoot.replaceChildren(dlg);
+            dialogElement.setAttribute('aria-labelledby', 'sheet-title');
+            this.shadowRoot.replaceChildren(dialogElement);
         }
-        dlg.innerHTML = `
+        dialogElement.innerHTML = `
                 <div class="handle-wrap" id="sheet-handle" aria-hidden="true"><span class="handle"></span></div>
                 <header class="head">
                     <h3 id="sheet-title">${escapeHtml(t('ux.sheetTitle'))}</h3>
@@ -153,36 +154,36 @@ export class AppBottomSheet extends HTMLElement {
                         <button type="button" class="btn" data-sheet-act="lang">${escapeHtml(currentLang() === 'vi' ? 'EN' : 'VI')}</button>
                     </div>
                     <button type="button" class="btn" data-sheet-act="layout">${escapeHtml(t(this._prefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide'))}</button>
-                    ${wakeSupported ? `
-                        <button type="button" class="btn${wakeActive ? ' btn-accent' : ''}" data-sheet-act="wakelock">
-                            ${escapeHtml(t('ux.wakeLockLabel'))}: ${escapeHtml(t(wakeActive ? 'ux.wakeLockOn' : 'ux.wakeLockOff'))}
+                    ${hasWakeLockSupport ? `
+                        <button type="button" class="btn${hasWakeLockActive ? ' btn-accent' : ''}" data-sheet-act="wakelock">
+                            ${escapeHtml(t('ux.wakeLockLabel'))}: ${escapeHtml(t(hasWakeLockActive ? 'ux.wakeLockOn' : 'ux.wakeLockOff'))}
                         </button>
                     ` : ''}
                 </div>
         `;
 
-        const handle = this.shadowRoot.getElementById('sheet-handle');
+        const handleElement = this.shadowRoot.getElementById('sheet-handle');
 
         this.shadowRoot.getElementById('btn-close')?.addEventListener('click', () => this.closeSheet());
         if (!targetDlg) {
-            dlg?.addEventListener('click', e => {
-                if (e.target === dlg) this.closeSheet();
+            dialogElement?.addEventListener('click', e => {
+                if (e.target === dialogElement) this.closeSheet();
             });
         }
 
-        handle?.addEventListener('pointerdown', e => {
+        handleElement?.addEventListener('pointerdown', e => {
             this._startY = e.clientY;
             this._deltaY = 0;
-            handle.setPointerCapture(e.pointerId);
+            handleElement.setPointerCapture(e.pointerId);
         });
-        handle?.addEventListener('pointermove', e => {
-            if (!this._startY || !dlg) return;
+        handleElement?.addEventListener('pointermove', e => {
+            if (!this._startY || !dialogElement) return;
             this._deltaY = Math.max(0, e.clientY - this._startY);
-            dlg.style.transform = `translateY(${this._deltaY}px)`;
+            dialogElement.style.transform = `translateY(${this._deltaY}px)`;
         });
-        handle?.addEventListener('pointerup', () => {
-            if (!dlg) return;
-            dlg.style.transform = '';
+        handleElement?.addEventListener('pointerup', () => {
+            if (!dialogElement) return;
+            dialogElement.style.transform = '';
             if (this._deltaY > 75) {
                 hapticTap(8);
                 this.closeSheet();

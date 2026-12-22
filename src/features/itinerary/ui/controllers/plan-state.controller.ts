@@ -1,6 +1,6 @@
 import { currentLang } from '../../../../core';
 import type { DayRoutePref, HotelOption, TripPlace, TripPlan } from '../../../../core';
-import { ensureVariedTripWeather } from '../../domain/weather-sim.helper';
+import { ensureVariedTripWeather } from '../../domain/weather-simulation.helper';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from '../../domain/route-optimizer';
 import { type FlightTimeFilter } from '../../../transport';
 import { findCityEntry } from '../../../trip-form';
@@ -15,7 +15,7 @@ import { HotelMapElement } from '../../../hotel';
 import { localizePlanFromCatalog, syncDynamicBilingualCatalog } from '../../../../services/bilingual-catalog.service';
 import { toDestinationKey } from '../../../../services/bilingual-store.service';
 import { haversineKm } from '../../../../services/place-reconcile.service';
-import { enrichMissingPlanImages } from './place-image-sync.helper';
+import { enrichMissingPlanImages } from './place-image-sync.controller';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class PlanStateMethods {
@@ -61,7 +61,7 @@ export class PlanStateMethods {
         this._plan = null;
         this._routes = [];
         this.resetTransientUiState();
-        this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', checkedBag: false, flightNotes: '' };
+        this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', hasCheckedBag: false, flightNotes: '' };
         this._hotelFilter = { star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [], budgetPreset: 'all', minRating: 'all', bedType: 'any', rooms: 1, sort: 'recommended' };
         this._hotelCache.resetForDestination('', []);
         this._hotelMapView = null;
@@ -72,7 +72,7 @@ export class PlanStateMethods {
     }
 
     setViewMode(this: ItineraryViewElement, mode: 'workspace' | 'timeline'): void {
-        const changed = this._viewMode !== mode;
+        const hasChanged = this._viewMode !== mode;
         this._viewMode = mode;
         if (mode === 'timeline') {
             if (this._activeTab !== 'days' && this._activeTab !== 'budget' && this._activeTab !== 'sources') {
@@ -83,7 +83,7 @@ export class PlanStateMethods {
         } else if (this._activeTab === 'days') {
             this._activeTab = 'flights';
         }
-        if (changed || !this._plan) {
+        if (hasChanged || !this._plan) {
             this.renderView(undefined, true);
         }
     }
@@ -120,7 +120,7 @@ export class PlanStateMethods {
             originLat: origCity?.lat ?? 10.82,
             lang: currentLang()
         });
-        const prepared = wxCheck.changed ? { ...plan, weather: wxCheck.weather } : plan;
+        const prepared = wxCheck.hasChanged ? { ...plan, weather: wxCheck.weather } : plan;
         this._plan = this.sanitizePlanCoordsForCity(this.ensureReturnAirportPlace(prepared));
         const destKey = toDestinationKey(this._plan.request.destination || 'da-nang');
         this._hotelDestKey = destKey;
@@ -134,12 +134,12 @@ export class PlanStateMethods {
             airlines: [],
             timeWindow: (plan.request.flightTime && plan.request.flightTime !== 'any' ? plan.request.flightTime : 'all') as FlightTimeFilter,
             cabin: plan.request.flightCabin || '',
-            checkedBag: false,
+            hasCheckedBag: false,
             flightNotes: plan.request.flightNotes || ''
         };
         const dt = new Date(`${plan.request.departDate}T00:00:00`);
         const ref = Number.isNaN(dt.getTime()) ? new Date() : dt;
-        this._inlineCal = { open: false, picking: 'depart', viewYear: ref.getFullYear(), viewMonth: ref.getMonth() };
+        this._inlineCal = { isOpen: false, picking: 'depart', viewYear: ref.getFullYear(), viewMonth: ref.getMonth() };
         const rawStar = String(plan.request.hotelStars || 'all').replace(/★/g, '').trim();
         const normalizedStar: HotelStarFilter = (rawStar === '3' || rawStar === '4' || rawStar === '5') ? rawStar : 'all';
         const rawProp = String(plan.request.hotelPropertyType || 'all').toLowerCase();
@@ -207,11 +207,11 @@ export class PlanStateMethods {
         const staleLng = 108.2222;
         if (haversineKm(destSeed.lat, destSeed.lng, staleLat, staleLng) <= 150) return plan;
         const places = Array.isArray(plan.places) ? plan.places : [];
-        let changed = false;
+        let hasChanged = false;
         const nextPlaces = places.map(p => {
             if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return p;
             if (haversineKm(p.lat, p.lng, staleLat, staleLng) < 35) {
-                changed = true;
+                hasChanged = true;
                 const dLat = Math.max(-0.04, Math.min(0.04, p.lat - 16.05));
                 const dLng = Math.max(-0.04, Math.min(0.04, p.lng - 108.22));
                 return {
@@ -222,7 +222,7 @@ export class PlanStateMethods {
             }
             return p;
         });
-        if (!changed) return plan;
+        if (!hasChanged) return plan;
         const byId = new Map(nextPlaces.map(p => [p.id, p]));
         const nextItin = (plan.itinerary || []).map(day => ({
             ...day,

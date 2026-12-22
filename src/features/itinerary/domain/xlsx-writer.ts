@@ -1,10 +1,10 @@
 import { buildStoredZip, escapeXml } from './zip-writer';
 
 export type CellValue =
-    | { type: 'string'; value: string; bold?: boolean }
-    | { type: 'number'; value: number; bold?: boolean }
+    | { type: 'string'; value: string; isBold?: boolean }
+    | { type: 'number'; value: number; isBold?: boolean }
     | { type: 'boolean'; value: boolean }
-    | { type: 'formula'; formula: string; value?: number; bold?: boolean };
+    | { type: 'formula'; formula: string; value?: number; isBold?: boolean };
 
 export interface XlsxSheet {
     name: string;
@@ -42,16 +42,16 @@ function buildWorksheetXml(sheet: XlsxSheet): string {
                 return `<c r="${ref}" t="b"><v>${cell.value ? 1 : 0}</v></c>`;
             }
             if (cell.type === 'number') {
-                const style = cell.bold ? ' s="2"' : ' s="3"';
+                const style = cell.isBold ? ' s="2"' : ' s="3"';
                 const num = Number.isFinite(cell.value) ? cell.value : 0;
                 return `<c r="${ref}"${style}><v>${num}</v></c>`;
             }
             if (cell.type === 'formula') {
-                const style = cell.bold ? ' s="2"' : ' s="3"';
+                const style = cell.isBold ? ' s="2"' : ' s="3"';
                 const cached = typeof cell.value === 'number' && Number.isFinite(cell.value) ? `<v>${cell.value}</v>` : '';
                 return `<c r="${ref}"${style}><f>${escapeXml(cell.formula)}</f>${cached}</c>`;
             }
-            const style = cell.bold ? ' s="1"' : '';
+            const style = cell.isBold ? ' s="1"' : '';
             return `<c r="${ref}" t="inlineStr"${style}><is><t>${escapeXml(cell.value)}</t></is></c>`;
         }).join('');
         return `<row r="${rNum}">${cells}</row>`;

@@ -1,6 +1,6 @@
 import { currentLang, escapeHtml, getNetworkModeReason, isOfflineOrDataSaverMode, t, ThemeRegistry } from '../core';
 import type { AppPage, PlannerStep } from '../core';
-import { loadUiPrefs, type UiPrefs } from '../core/ui/ui-prefs.store';
+import { loadUiPreferences, type UiPreferences } from '../core/ui/ui-preferences.store';
 import type { AppOfflineBanner } from '../components/app-offline-banner';
 import { fetchServerHealth } from '../features/planner-pipeline';
 import { isTestEnvironment } from '../services/firebase-env';
@@ -18,16 +18,16 @@ export const S: {
     activePage: AppPage;
     activeStep: PlannerStep;
     runToken: number;
-    uiPrefs: UiPrefs;
+    uiPrefs: UiPreferences;
     cloudSyncTimer: number | null;
-    cloudDirty: boolean;
+    isCloudDirty: boolean;
 } = {
     activePage: 'home',
     activeStep: 'result',
     runToken: 0,
-    uiPrefs: loadUiPrefs(),
+    uiPrefs: loadUiPreferences(),
     cloudSyncTimer: null,
-    cloudDirty: false
+    isCloudDirty: false
 };
 
 export function updatePrefButtons(): void {
@@ -43,32 +43,32 @@ export function updatePrefButtons(): void {
     if (layoutBtn) {
         layoutBtn.textContent = t(S.uiPrefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide');
     }
-    const themeSel = document.getElementById('tp-theme-select') as HTMLSelectElement | null;
-    if (themeSel) {
+    const themeSelectElement = document.getElementById('tp-theme-select') as HTMLSelectElement | null;
+    if (themeSelectElement) {
         const lang = currentLang();
         const themes = ThemeRegistry.list();
-        themeSel.innerHTML = '';
+        themeSelectElement.innerHTML = '';
         for (const item of themes) {
-            const opt = document.createElement('option');
-            opt.value = item.id;
-            opt.textContent = item.name[lang] || item.id;
-            if (item.id === S.uiPrefs.theme) opt.selected = true;
-            themeSel.appendChild(opt);
+            const optionElement = document.createElement('option');
+            optionElement.value = item.id;
+            optionElement.textContent = item.name[lang] || item.id;
+            if (item.id === S.uiPrefs.theme) optionElement.selected = true;
+            themeSelectElement.appendChild(optionElement);
         }
-        const themeTriggerLabel = themeSel.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-label');
-        if (themeTriggerLabel && themeSel.selectedOptions[0]) {
-            themeTriggerLabel.textContent = themeSel.selectedOptions[0].textContent || '';
+        const themeTriggerLabel = themeSelectElement.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-label');
+        if (themeTriggerLabel && themeSelectElement.selectedOptions[0]) {
+            themeTriggerLabel.textContent = themeSelectElement.selectedOptions[0].textContent || '';
         }
     }
 }
 
 export function updateNetworkStatus(forceOnline?: boolean): void {
-    const badge = document.getElementById('tp-net-badge');
+    const badgeElement = document.getElementById('tp-net-badge');
     const saverInput = document.getElementById('btn-data-saver') as HTMLInputElement | null;
-    const online = typeof forceOnline === 'boolean'
+    const isOnline = typeof forceOnline === 'boolean'
         ? forceOnline
         : (typeof navigator === 'undefined' ? true : navigator.onLine);
-    const reason = !online ? 'offline' : getNetworkModeReason();
+    const reason = !isOnline ? 'offline' : getNetworkModeReason();
     const isOfflineOrSaver = reason !== 'online';
     if (saverInput) {
         const visibleLabel = t('net.offlineToggle');
@@ -81,20 +81,20 @@ export function updateNetworkStatus(forceOnline?: boolean): void {
             labelEl.title = statusLabel;
         }
     }
-    if (badge) {
+    if (badgeElement) {
         const label = t(reason === 'online' ? 'net.online' : (reason === 'offline' ? 'net.offlineTip' : 'net.dataSaverTip'));
-        badge.className = `tp-net-pill ${reason === 'online' ? 'is-online' : 'is-offline'}`;
-        badge.setAttribute('aria-label', label);
-        badge.setAttribute('title', label);
+        badgeElement.className = `tp-net-pill ${reason === 'online' ? 'is-online' : 'is-offline'}`;
+        badgeElement.setAttribute('aria-label', label);
+        badgeElement.setAttribute('title', label);
         const ico = reason === 'online'
             ? '<svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6.5a8 8 0 0 1 11 0"/><path d="M4.8 9.2a4.8 4.8 0 0 1 6.4 0"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>'
             : '<svg class="tp-net-ico" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12"/><path d="M4.8 9.2a4.8 4.8 0 0 1 4.2-.8"/><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"/></svg>';
         const badgeText = reason === 'online'
             ? 'Live'
             : escapeHtml(t(reason === 'offline' ? 'net.offlineBadge' : 'net.dataSaverBadge'));
-        badge.innerHTML = `${ico}<span>${badgeText}</span>`;
+        badgeElement.innerHTML = `${ico}<span>${badgeText}</span>`;
     }
-    (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!online);
+    (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!isOnline);
 }
 
 export async function syncServerHealth(): Promise<void> {
@@ -115,21 +115,21 @@ export async function syncServerHealth(): Promise<void> {
 }
 
 export function syncTestEnvBadge(): void {
-    const existing = document.getElementById('tp-env-badge');
+    const existingElement = document.getElementById('tp-env-badge');
     if (!isTestEnvironment()) {
-        existing?.remove();
+        existingElement?.remove();
         return;
     }
-    const badge = existing || document.createElement('div');
-    badge.id = 'tp-env-badge';
-    badge.className = 'tp-env-badge';
-    badge.setAttribute('role', 'status');
-    badge.setAttribute('aria-live', 'polite');
-    badge.setAttribute('aria-label', t('env.testBadgeAria'));
-    badge.setAttribute('title', t('env.testBadgeTitle'));
-    badge.textContent = '[TEST ENV]';
-    if (!existing) {
+    const badgeElement = existingElement || document.createElement('div');
+    badgeElement.id = 'tp-env-badge';
+    badgeElement.className = 'tp-env-badge';
+    badgeElement.setAttribute('role', 'status');
+    badgeElement.setAttribute('aria-live', 'polite');
+    badgeElement.setAttribute('aria-label', t('env.testBadgeAria'));
+    badgeElement.setAttribute('title', t('env.testBadgeTitle'));
+    badgeElement.textContent = '[TEST ENV]';
+    if (!existingElement) {
         const brandRow = document.querySelector('.tp-brand-title-row');
-        (brandRow || document.body).appendChild(badge);
+        (brandRow || document.body).appendChild(badgeElement);
     }
 }

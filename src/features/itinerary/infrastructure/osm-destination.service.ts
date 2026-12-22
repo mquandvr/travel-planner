@@ -1,7 +1,13 @@
+import {
+    fetchWithMirrorFallback,
+    fetchWithTimeout,
+    lsReadTtlBagEntry,
+    lsRemove,
+    lsWriteTtlBagEntry
+} from '../../../common';
 import type { HotelOption, LangCode, TripPlace } from '../../../core';
 import {
     FAIL_FAST_TIMEOUT_MS,
-    fetchWithFailFastTimeout,
     isOfflineOrDataSaverMode
 } from '../../../core';
 import {
@@ -14,11 +20,11 @@ export interface GeocodedDestination {
     lat: number;
     lng: number;
     displayName: string;
-    cached: boolean;
+    isCached: boolean;
 }
 
 export interface OsmDestinationResult {
-    ok: boolean;
+    isOk: boolean;
     source: 'overpass' | 'cache' | 'fallback';
     center: { lat: number; lng: number } | null;
     places: TripPlace[];
@@ -69,50 +75,23 @@ function readCache<T>(storeKey: string, entryKey: string, now: number): T | null
     const memKey = `${storeKey}:${entryKey}`;
     const memHit = memCache.get(memKey);
     if (memHit && now - memHit.ts < OSM_CACHE_TTL_MS) return memHit.value as T;
-    if (typeof localStorage === 'undefined') return null;
-    try {
-        const raw = localStorage.getItem(storeKey);
-        if (!raw) return null;
-        const bag = JSON.parse(raw) as Record<string, CacheEntry<T>>;
-        const hit = bag[entryKey];
-        if (!hit || now - hit.ts >= OSM_CACHE_TTL_MS) return null;
-        memCache.set(memKey, hit);
-        return hit.value;
-    } catch {
-        return null;
-    }
+    const hit = lsReadTtlBagEntry<CacheEntry<T>>(storeKey, entryKey, OSM_CACHE_TTL_MS, now);
+    if (!hit) return null;
+    memCache.set(memKey, hit);
+    return hit.value;
 }
 
 function writeCache<T>(storeKey: string, entryKey: string, value: T, now: number): void {
     const entry: CacheEntry<T> = { ts: now, value };
     memCache.set(`${storeKey}:${entryKey}`, entry);
-    if (typeof localStorage === 'undefined') return;
-    try {
-        const raw = localStorage.getItem(storeKey);
-        const bag = raw ? (JSON.parse(raw) as Record<string, CacheEntry<T>>) : {};
-        bag[entryKey] = entry;
-        const keys = Object.keys(bag);
-        if (keys.length > 40) {
-            keys.sort((a, b) => (bag[a]?.ts || 0) - (bag[b]?.ts || 0));
-            for (const old of keys.slice(0, keys.length - 40)) delete bag[old];
-        }
-        localStorage.setItem(storeKey, JSON.stringify(bag));
-    } catch {
-        // Ignore storage quota errors.
-    }
+    lsWriteTtlBagEntry(storeKey, entryKey, entry, 40);
 }
 
 export function clearOsmDestinationCache(): void {
     memCache.clear();
     lastNominatimAt = 0;
-    if (typeof localStorage !== 'undefined') {
-        try {
-            localStorage.removeItem(NOMINATIM_CACHE_KEY);
-            localStorage.removeItem(OVERPASS_CACHE_KEY);
-        } catch {
-            // Ignore storage errors.
-        }
-    }
+    lsRemove(NOMINATIM_CACHE_KEY);
+    lsRemove(OVERPASS_CACHE_KEY);
 }
 
 function waitMs(ms: number): Promise<void> {
@@ -142,7 +121,7 @@ export async function geocodeDestinationWithNominatim(
     const nowFn = opts.nowFn || (() => Date.now());
     const cacheKey = q.toLowerCase();
     const cached = readCache<{ lat: number; lng: number; displayName: string }>(NOMINATIM_CACHE_KEY, cacheKey, nowFn());
-    if (cached) return { ...cached, cached: true };
+    if (cached) return { ...cached, isCached: true };
     if (isOfflineOrDataSaverMode()) return null;
 
     await acquireNominatimSlot(nowFn);
@@ -156,7 +135,7 @@ export async function geocodeDestinationWithNominatim(
         'accept-language': opts.lang === 'en' ? 'en,vi' : 'vi,en'
     });
     try {
-        const res = await fetchWithFailFastTimeout(
+        const res = await fetchWithTimeout(
             `${NOMINATIM_ENDPOINT}?${params.toString()}`,
             { signal: opts.signal },
             FAIL_FAST_TIMEOUT_MS,
@@ -170,7 +149,7 @@ export async function geocodeDestinationWithNominatim(
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
         const result = { lat, lng, displayName: String(first?.display_name || q) };
         writeCache(NOMINATIM_CACHE_KEY, cacheKey, result, nowFn());
-        return { ...result, cached: false };
+        return { ...result, isCached: false };
     } catch {
         return null;
     }
@@ -225,7 +204,7 @@ export async function fetchDestinationPlacesOverpass(
     const radius = opts.radiusMeters ?? 5000;
     const nowFn = opts.nowFn || (() => Date.now());
     const fallbackResult = (center: { lat: number; lng: number } | null): OsmDestinationResult => ({
-        ok: false,
+        isOk: false,
         source: 'fallback',
         center,
         places: opts.fallbackPlaces || [],
@@ -247,7 +226,7 @@ export async function fetchDestinationPlacesOverpass(
     );
     if (cached) {
         return {
-            ok: true,
+            isOk: true,
             source: 'cache',
             center,
             ...cached,
@@ -259,31 +238,31 @@ export async function fetchDestinationPlacesOverpass(
     const query = buildDestinationOverpassQuery(center.lat, center.lng, radius);
     const doFetch = opts.fetchFn || ((input: string, init?: RequestInit) => fetch(input, init));
 
-    for (const endpoint of OVERPASS_MIRRORS) {
-        if (opts.signal?.aborted) break;
-        try {
-            const res = await fetchWithFailFastTimeout(
+    const normalized = await fetchWithMirrorFallback<NormalizedOsmDestination>(
+        OVERPASS_MIRRORS,
+        async (endpoint, signal) => {
+            const res = await fetchWithTimeout(
                 endpoint,
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
                     body: `data=${encodeURIComponent(query)}`,
-                    signal: opts.signal
+                    signal
                 },
                 FAIL_FAST_TIMEOUT_MS,
                 doFetch
             );
-            if (!res.ok) continue;
+            if (!res.ok) return null;
             const data = (await res.json()) as { elements?: RawOverpassElement[] };
-            if (!data || !Array.isArray(data.elements) || data.elements.length === 0) continue;
-            const normalized = normalizeOsmDestinationElements(data.elements, destination, days, nights, rooms, lang);
-            if (normalized.places.length > 0 || normalized.hotels.length > 0) {
-                writeCache(OVERPASS_CACHE_KEY, cacheKey, normalized, nowFn());
-                return { ok: true, source: 'overpass', center, ...normalized };
-            }
-        } catch {
-            // Try fallback mirror.
-        }
+            if (!data || !Array.isArray(data.elements) || data.elements.length === 0) return null;
+            const parsed = normalizeOsmDestinationElements(data.elements, destination, days, nights, rooms, lang);
+            return parsed.places.length > 0 || parsed.hotels.length > 0 ? parsed : null;
+        },
+        { signal: opts.signal }
+    );
+    if (normalized) {
+        writeCache(OVERPASS_CACHE_KEY, cacheKey, normalized, nowFn());
+        return { isOk: true, source: 'overpass', center, ...normalized };
     }
     return fallbackResult(center);
 }

@@ -119,7 +119,7 @@ export function filterAndSortHotels(hotels: HotelOption[], state: HotelFilterSta
         if (q) {
             const cat = getCachedBilingualCatalog();
             const rec = cat?.hotels.find(item => item.id === h.id);
-            const matched = matchesBilingualQuery(q, [
+            const isMatched = matchesBilingualQuery(q, [
                 h.name,
                 h.area,
                 h.address || '',
@@ -131,7 +131,7 @@ export function filterAndSortHotels(hotels: HotelOption[], state: HotelFilterSta
                 rec?.description,
                 rec?.amenities
             ]);
-            if (!matched) return false;
+            if (!isMatched) return false;
         }
         return true;
     });

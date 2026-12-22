@@ -12,14 +12,14 @@ body[data-theme="default-theme"] {
     --surface-600: #4a453c;
     --surface-700: #36332d;
     --surface-900: #1a1916;
-    --focus-ring: inset 0 0 0 1.5px var(--brand-600), 0 0 0 3.5px rgba(15, 95, 88, 0.34);
+    --focus-ring: inset 0 0 0 1.5px var(--brand-600), 0 0 0 3.5px rgb(15 95 88 / 34%);
 }
 
 html body[data-theme="default-theme"][data-color-scheme="dark"] {
     --bg-canvas: #0e1312;
     --card-bg: #151c1a;
     --white: #1b2421;
-    --on-brand: #ffffff;
+    --on-brand: #fff;
     --surface-100: #111716;
     --surface-200: #222d2a;
     --surface-300: #2f3e3a;
@@ -32,6 +32,6 @@ html body[data-theme="default-theme"][data-color-scheme="dark"] {
     --brand-700: #5eead4;
     --brand-soft: #102a28;
     --accent-warm: #f59e0b;
-    --accent-warm-soft: rgba(245, 158, 11, 0.14);
-    --focus-ring: inset 0 0 0 1px var(--brand-500), 0 0 0 3px rgba(20, 184, 166, 0.24);
+    --accent-warm-soft: rgb(245 158 11 / 14%);
+    --focus-ring: inset 0 0 0 1px var(--brand-500), 0 0 0 3px rgb(20 184 166 / 24%);
 }

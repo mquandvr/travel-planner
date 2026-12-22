@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./_common');
+const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./check-common');
 
 function resolveLocalImport(fromAbs, spec, existingSet) {
     if (!spec || !spec.startsWith('.')) return null;
@@ -51,13 +51,23 @@ function runDepsCheck(targetDir = path.join(ROOT, 'src')) {
             // Layer rules apply to both runtime and type imports where appropriate
             const line = lineNumberAt(raw, m.index);
 
-            if (rel.startsWith('src/core/') && /^src\/(features|themes|events)\//.test(target)) {
+            if (rel.startsWith('src/core/') && /^src\/(features|themes|events|common)\//.test(target)) {
                 findings.push({
                     severity: 'error',
                     rule: 'dep-core-boundary',
                     file: rel,
                     line,
                     message: `Core module must not import outside src/core/: ${target}`,
+                });
+            }
+
+            if (rel.startsWith('src/common/') && /^src\/(features|services|app|themes|events)\//.test(target)) {
+                findings.push({
+                    severity: 'error',
+                    rule: 'dep-common-boundary',
+                    file: rel,
+                    line,
+                    message: `Common module must only import from src/core/ or src/common/: ${target}`,
                 });
             }
 

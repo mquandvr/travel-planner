@@ -7,7 +7,7 @@ import { buildTileKey } from '../domain/map-tile-bounds.helper';
 
 export interface ResolvedTileResult {
     url: string;
-    overzoomed: boolean;
+    isOverzoomed: boolean;
     parentZ: number;
     deltaZ: number;
 }
@@ -40,16 +40,16 @@ async function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement | null> {
     }
     const tempUrl = URL.createObjectURL(blob);
     return new Promise<HTMLImageElement | null>(resolve => {
-        const img = new Image();
-        img.onload = () => {
+        const tileImageElement = new Image();
+        tileImageElement.onload = () => {
             revokeIfBlobUrl(tempUrl);
-            resolve(img);
+            resolve(tileImageElement);
         };
-        img.onerror = () => {
+        tileImageElement.onerror = () => {
             revokeIfBlobUrl(tempUrl);
             resolve(null);
         };
-        img.src = tempUrl;
+        tileImageElement.src = tempUrl;
     });
 }
 
@@ -98,17 +98,17 @@ async function cropBlobOnCanvas(
         }
 
         if (!source) {
-            const img = await loadImageFromBlob(parentBlob);
-            if (!img) return null;
-            source = img;
-            srcW = img.naturalWidth || img.width || tileSize;
-            srcH = img.naturalHeight || img.height || tileSize;
+            const tileImageElement = await loadImageFromBlob(parentBlob);
+            if (!tileImageElement) return null;
+            source = tileImageElement;
+            srcW = tileImageElement.naturalWidth || tileImageElement.width || tileSize;
+            srcH = tileImageElement.naturalHeight || tileImageElement.height || tileSize;
         }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = tileSize;
-        canvas.height = tileSize;
-        const ctx = canvas.getContext('2d');
+        const canvasCanvas = document.createElement('canvas');
+        canvasCanvas.width = tileSize;
+        canvasCanvas.height = tileSize;
+        const ctx = canvasCanvas.getContext('2d');
         if (!ctx) return null;
 
         ctx.imageSmoothingEnabled = true;
@@ -120,7 +120,7 @@ async function cropBlobOnCanvas(
         const sh = Math.max(1, lookup.cropSize * srcH);
 
         ctx.drawImage(source, sx, sy, sw, sh, 0, 0, tileSize, tileSize);
-        return await canvasToObjectUrl(canvas);
+        return await canvasToObjectUrl(canvasCanvas);
     } catch {
         return null;
     } finally {
@@ -170,7 +170,7 @@ export async function resolveOverzoomTile(
     if (!parentBlob) return null;
     const url = await renderOverzoomTileUrl(buildTileKey(z, x, y), parentBlob, lookup);
     if (!url) return null;
-    return { url, overzoomed: true, parentZ: lookup.parentZ, deltaZ: lookup.deltaZ };
+    return { url, isOverzoomed: true, parentZ: lookup.parentZ, deltaZ: lookup.deltaZ };
 }
 
 export function clearOverzoomTileCache(): void {

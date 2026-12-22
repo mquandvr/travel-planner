@@ -1,14 +1,20 @@
+import {
+    TILE_SIZE,
+    formatShortPrice as formatShortPriceCommon,
+    latLngToWorld,
+    worldToLatLng
+} from '../../../common';
 import { CoreElement, t } from '../../../core';
 import type { HotelOption } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
 import type { MapBounds } from '../../itinerary/infrastructure/osm-places.api';
 import {
-    MAX_OFFLINE_OVERZOOM, TILE_SIZE, attachMapOfflineListeners, computeFitViewport,
-    createInitialOfflineUiState, inspectAreaCacheState, isLowBandwidthOrOffline, latLngToWorld
+    MAX_OFFLINE_OVERZOOM, attachMapOfflineListeners, computeFitViewport,
+    createInitialOfflineUiState, inspectAreaCacheState, isLowBandwidthOrOffline
 } from '../../map';
 import type { LatLngPoint, OfflineMapUiState } from '../../map';
 
-export { TILE_SIZE, latLngToWorld };
+export { TILE_SIZE, latLngToWorld, worldToLatLng };
 
 export interface MapDestinationContext {
     key: string;
@@ -20,21 +26,11 @@ export interface HotelMapViewportState {
     lat: number;
     lng: number;
     zoom: number;
-    areaDirty?: boolean;
-}
-
-export function worldToLatLng(wx: number, wy: number, zoom: number): { lat: number; lng: number } {
-    const scale = TILE_SIZE * Math.pow(2, zoom);
-    const lng = (wx / scale) * 360 - 180;
-    const n = Math.PI - (2 * Math.PI * Math.max(0, Math.min(scale, wy))) / scale;
-    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-    return { lat, lng };
+    isAreaDirty?: boolean;
 }
 
 export function formatShortPrice(vnd: number): string {
-    if (!Number.isFinite(vnd) || vnd <= 0) return t('hotel.checkLivePrice');
-    if (vnd >= 1000000) return `${(vnd / 1000000).toFixed(2).replace(/\.?0+$/, '')}tr ₫`;
-    return `${Math.round(vnd / 1000)}k ₫`;
+    return formatShortPriceCommon(vnd, t('hotel.checkLivePrice'));
 }
 
 export abstract class HotelMapBase extends CoreElement {
@@ -107,8 +103,8 @@ export abstract class HotelMapBase extends CoreElement {
         });
     }
 
-    public getViewportState(): { lat: number; lng: number; zoom: number; areaDirty: boolean; destinationKey: string } {
-        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, areaDirty: this._areaDirty, destinationKey: this._destinationKey };
+    public getViewportState(): { lat: number; lng: number; zoom: number; isAreaDirty: boolean; destinationKey: string } {
+        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, isAreaDirty: this._areaDirty, destinationKey: this._destinationKey };
     }
 
     public setView(lat: number, lng: number, zoom = 13): void {
@@ -171,7 +167,7 @@ export abstract class HotelMapBase extends CoreElement {
             this._centerLat = preservedView.lat;
             this._centerLng = preservedView.lng;
             this._zoom = preservedView.zoom;
-            this._areaDirty = Boolean(preservedView.areaDirty);
+            this._areaDirty = Boolean(preservedView.isAreaDirty);
             this._hasFitted = true;
             this._hotels = hotels.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
             this._focusedId = focusedId;
@@ -180,11 +176,11 @@ export abstract class HotelMapBase extends CoreElement {
             this.refreshCachedAreaStatus(false);
             return;
         }
-        const destChanged = Boolean(destContext && destContext.key && destContext.key !== this._destinationKey);
+        const hasDestinationChanged = Boolean(destContext && destContext.key && destContext.key !== this._destinationKey);
         if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
             this._destLat = destContext.lat;
             this._destLng = destContext.lng;
-            if (destChanged) {
+            if (hasDestinationChanged) {
                 this._destinationKey = destContext.key;
                 this._hotels = [];
                 this._focusedId = null;
@@ -198,7 +194,7 @@ export abstract class HotelMapBase extends CoreElement {
         this._hotels = hotels.filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
         this._focusedId = focusedId;
         this._priceDivisor = Math.max(1, priceDivisor);
-        if (destChanged || shouldFit || !this._hasFitted) {
+        if (hasDestinationChanged || shouldFit || !this._hasFitted) {
             this.computeFitBounds();
             if (this._hotels.length > 0 || this._destLat !== null) this._hasFitted = true;
         }
@@ -218,9 +214,9 @@ export abstract class HotelMapBase extends CoreElement {
 
     public setHoveredHotel(hotelId: string | null): void {
         this.querySelectorAll<HTMLElement>('[data-hmap-pin]').forEach(btn => {
-            const match = Boolean(hotelId) && btn.dataset.hmapPin === hotelId;
-            btn.classList.toggle('is-hovered', match);
-            btn.closest<HTMLElement>('.tp-hmap-pin')?.classList.toggle('is-hovered', match);
+            const isMatched = Boolean(hotelId) && btn.dataset.hmapPin === hotelId;
+            btn.classList.toggle('is-hovered', isMatched);
+            btn.closest<HTMLElement>('.tp-hmap-pin')?.classList.toggle('is-hovered', isMatched);
         });
     }
 
@@ -232,9 +228,9 @@ export abstract class HotelMapBase extends CoreElement {
     protected abstract buildMarkup(): string;
 
     protected measureViewport(): void {
-        const stage = this.querySelector<HTMLElement>('.tp-hmap-stage');
-        if (!stage) return;
-        const r = stage.getBoundingClientRect();
+        const stageElement = this.querySelector<HTMLElement>('.tp-hmap-stage');
+        if (!stageElement) return;
+        const r = stageElement.getBoundingClientRect();
         if (r.width > 120) this._width = Math.round(r.width);
         if (r.height > 120) this._height = Math.round(r.height);
     }

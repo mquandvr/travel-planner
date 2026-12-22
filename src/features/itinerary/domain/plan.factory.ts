@@ -3,7 +3,7 @@ import { findCityEntry } from '../../trip-form/domain/city-catalog';
 import { ensureDefaultTransportsRegistered } from '../../transport/domain/flight-transport.strategy';
 import { TransportRegistry } from '../../transport/domain/transport-registry';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from './route-optimizer';
-import { generateSimulatedTripWeather } from './weather-sim.helper';
+import { generateSimulatedTripWeather } from './weather-simulation.helper';
 
 function addIsoDays(isoDate: string, offset: number): string {
     const parts = String(isoDate || '').split('-').map(Number);

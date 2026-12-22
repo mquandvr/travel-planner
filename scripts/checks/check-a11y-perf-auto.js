@@ -19,7 +19,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./_common');
+const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./check-common');
 
 function runStaticA11yPerf(targetDir = path.join(ROOT, 'src')) {
     const findings = [];

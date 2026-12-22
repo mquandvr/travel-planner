@@ -8,7 +8,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ROOT, walkFiles, relPath, stripComments, parseCliFlags, emitReport } = require('./_common');
+const { ROOT, walkFiles, relPath, stripComments, parseCliFlags, emitReport } = require('./check-common');
 
 function isEntrypoint(rel) {
     if (['src/main.ts', 'src/main.css', 'src/print.css', 'src/sw.js', 'src/generated_assets.js'].includes(rel)) return true;

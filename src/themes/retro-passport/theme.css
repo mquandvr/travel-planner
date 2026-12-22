@@ -16,7 +16,7 @@ body[data-theme="retro-passport"] {
     --radius-sm: 4px;
     --radius-md: 8px;
     --radius-lg: 12px;
-    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(153, 27, 27, 0.22);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgb(153 27 27 / 22%);
 }
 
 html body[data-theme="retro-passport"][data-color-scheme="dark"] {
@@ -34,5 +34,5 @@ html body[data-theme="retro-passport"][data-color-scheme="dark"] {
     --brand-700: #fca5a5;
     --brand-soft: #361717;
     --accent-warm: #f59e0b;
-    --accent-warm-soft: rgba(245, 158, 11, 0.15);
+    --accent-warm-soft: rgb(245 158 11 / 15%);
 }

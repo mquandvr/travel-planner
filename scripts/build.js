@@ -136,6 +136,7 @@ function createTemplateWhitespacePlugin(srcDir) {
                 if (!norm.startsWith(normalizedSrc)) return null;
                 const isUi = (norm.includes('/features/') && norm.includes('/ui/'))
                     || norm.includes('/components/')
+                    || norm.includes('/common/')
                     || norm.includes('/app/')
                     || norm.endsWith('.renderer.ts')
                     || norm.endsWith('/flight-transport.strategy.ts')
@@ -232,7 +233,7 @@ async function buildAll() {
     if (fs.existsSync(assetsIn)) {
         fs.cpSync(assetsIn, path.join(OUT, 'assets'), { recursive: true });
     }
-    for (const extraFile of ['manifest.webmanifest', 'sw-register.js', 'ui-prefs-boot.js']) {
+    for (const extraFile of ['manifest.webmanifest', 'sw-register.js', 'ui-preferences-boot.js']) {
         const srcFile = path.join(SRC, extraFile);
         if (fs.existsSync(srcFile)) {
             fs.copyFileSync(srcFile, path.join(OUT, extraFile));

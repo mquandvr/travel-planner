@@ -13,7 +13,7 @@ body[data-theme="matcha-calm"] {
     --surface-500: #52614f;
     --surface-700: #2f3b2d;
     --surface-900: #161f15;
-    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgba(47, 111, 78, 0.22);
+    --focus-ring: inset 0 0 0 1px var(--brand-600), 0 0 0 3px rgb(47 111 78 / 22%);
 }
 
 html body[data-theme="matcha-calm"][data-color-scheme="dark"] {
@@ -31,5 +31,5 @@ html body[data-theme="matcha-calm"][data-color-scheme="dark"] {
     --brand-700: #86efac;
     --brand-soft: #152e20;
     --accent-warm: #fbbf24;
-    --accent-warm-soft: rgba(251, 191, 36, 0.14);
+    --accent-warm-soft: rgb(251 191 36 / 14%);
 }

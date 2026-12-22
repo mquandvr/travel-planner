@@ -1,6 +1,6 @@
+import { formatVnd, renderFilterChipGroup } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import type { TripPlan } from '../../../core';
-import { formatVnd } from '../../itinerary/domain/itinerary-export';
 import { ensureDefaultTransportsRegistered } from '../domain/flight-transport.strategy';
 import { TransportRegistry } from '../domain/transport-registry';
 import {
@@ -39,7 +39,7 @@ function renderTransportModeBar(): string {
 export interface FlightsSectionOptions {
     expandedFlightId?: string | null;
     flightPage?: number;
-    flightsLoading?: boolean;
+    isFlightsLoading?: boolean;
     priceMode?: PriceDisplayMode;
     activeLeg?: FlightLegTab;
 }
@@ -51,7 +51,7 @@ export function renderFlightsSection(
 ): string {
     const expandedFlightId = opts.expandedFlightId ?? null;
     const flightPage = opts.flightPage ?? 1;
-    const flightsLoading = opts.flightsLoading ?? false;
+    const isFlightsLoading = opts.isFlightsLoading ?? false;
     const priceMode = opts.priceMode ?? 'group';
     const activeLeg = opts.activeLeg ?? 'outbound';
     ensureDefaultTransportsRegistered();
@@ -81,7 +81,7 @@ export function renderFlightsSection(
     const selectedAirlines = Array.isArray(state.airlines) && state.airlines.length > 0
         ? state.airlines
         : (state.airline && state.airline !== 'all' ? [state.airline] : []);
-    const moreActiveCount = (state.checkedBag ? 1 : 0) + (String(state.flightNotes || '').trim() ? 1 : 0);
+    const moreActiveCount = (state.hasCheckedBag ? 1 : 0) + (String(state.flightNotes || '').trim() ? 1 : 0);
 
     const airlineCounts = new Map<string, number>();
     for (const f of all) airlineCounts.set(f.airline, (airlineCounts.get(f.airline) || 0) + 1);
@@ -102,7 +102,7 @@ export function renderFlightsSection(
             : (priceMode === 'perPerson' ? 'flight.oneWayLegPax' : 'flight.oneWayLeg'))
         : (priceMode === 'perPerson' ? 'price.roundTripPax' : 'flight.roundTrip');
     const cabinValue = state.cabin ?? '';
-    const bothSelected = Boolean(chosenOutbound) && (!hasReturnLeg || Boolean(chosenReturn));
+    const isBothSelected = Boolean(chosenOutbound) && (!hasReturnLeg || Boolean(chosenReturn));
 
     return `
     <section class="tp-group tp-gflights" aria-label="${escapeHtml(t('res.flightsTitle'))}">
@@ -137,7 +137,7 @@ export function renderFlightsSection(
             </div>
         ` : ''}
 
-        ${bothSelected ? `
+        ${isBothSelected ? `
             <div class="tp-ready-next-bar" role="status">
                 <span>✓ ${escapeHtml(t('flight.readyNextHotels'))}</span>
                 <button type="button" class="btn btn-sm btn-accent" data-next-tab="hotels">${escapeHtml(t('stay.btnNextHotels'))}</button>
@@ -147,20 +147,18 @@ export function renderFlightsSection(
         <div class="tp-step-search-bar">
             <div class="tp-filter-labeled is-chips">
                 <span class="tp-filter-lbl">${escapeHtml(t('flight.lblStops'))}</span>
-                <div class="tp-cat-filters" role="group" aria-label="${escapeHtml(t('flight.stopsAria'))}">
-                    <button type="button" class="tp-cat-btn${state.stops === 'all' ? ' is-active' : ''}" data-flight-stops="all">
-                        <span>${escapeHtml(t('flight.filterAllStops'))}</span>
-                        <span class="tp-cat-count tp-mono">${all.length}</span>
-                    </button>
-                    <button type="button" class="tp-cat-btn${state.stops === 'direct' ? ' is-active' : ''}" data-flight-stops="direct">
-                        <span>${escapeHtml(t('flight.filterDirect'))}</span>
-                        <span class="tp-cat-count tp-mono">${directCount}</span>
-                    </button>
-                    <button type="button" class="tp-cat-btn${state.stops === '1stop' ? ' is-active' : ''}" data-flight-stops="1stop">
-                        <span>${escapeHtml(t('flight.filter1Stop'))}</span>
-                        <span class="tp-cat-count tp-mono">${stop1Count}</span>
-                    </button>
-                </div>
+                ${renderFilterChipGroup({
+                    items: [
+                        { key: 'all', label: t('flight.filterAllStops'), count: all.length },
+                        { key: 'direct', label: t('flight.filterDirect'), count: directCount },
+                        { key: '1stop', label: t('flight.filter1Stop'), count: stop1Count }
+                    ],
+                    dataAttr: 'data-flight-stops',
+                    activeValue: state.stops,
+                    ariaLabel: t('flight.stopsAria'),
+                    listClass: 'tp-cat-filters',
+                    chipClass: 'tp-cat-btn'
+                })}
             </div>
 
             <label class="tp-filter-labeled">
@@ -209,7 +207,7 @@ export function renderFlightsSection(
                     </summary>
                     <div class="tp-filter-pop-body tp-pop-wide">
                         <label class="tp-pop-check">
-                            <input type="checkbox" id="tp-flight-checked-bag"${state.checkedBag ? ' checked' : ''}>
+                            <input type="checkbox" id="tp-flight-checked-bag"${state.hasCheckedBag ? ' checked' : ''}>
                             <span>${escapeHtml(t('flight.checkedBagOnly'))}</span>
                         </label>
                         <label class="tp-pop-field">
@@ -224,8 +222,8 @@ export function renderFlightsSection(
 
             <div class="tp-step-search-action">
                 <span class="tp-search-count tp-mono">${visible.length}/${all.length} ${escapeHtml(t('flight.countLabel'))}</span>
-                <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-flights"${flightsLoading ? ' disabled' : ''}>
-                    ${escapeHtml(flightsLoading ? t('flight.reloading') : t('flight.btnSearch'))}
+                <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-flights"${isFlightsLoading ? ' disabled' : ''}>
+                    ${escapeHtml(isFlightsLoading ? t('flight.reloading') : t('flight.btnSearch'))}
                 </button>
             </div>
         </div>

@@ -14,7 +14,7 @@ const REVERSE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REVERSE_CACHE_MAX_ENTRIES = 200;
 
 export interface ReverseGeocodeResult extends FormattedOsmAddress {
-    cached: boolean;
+    isCached: boolean;
 }
 
 export interface ReverseGeocodeOptions {
@@ -99,7 +99,7 @@ export async function reverseGeocodeCoordinate(
     const key = makeCoordKey(lat, lng, lang);
 
     const cached = readReverseCache(key, nowFn());
-    if (cached) return { ...cached, cached: true };
+    if (cached) return { ...cached, isCached: true };
     if (isOfflineOrDataSaverMode()) return null;
 
     const pending = inFlight.get(key);
@@ -134,7 +134,7 @@ export async function reverseGeocodeCoordinate(
             const formatted = formatNominatimReverseAddress(data.address, data.display_name, dest);
             if (!formatted.address) return null;
             writeReverseCache(key, formatted, nowFn());
-            return { ...formatted, cached: false };
+            return { ...formatted, isCached: false };
         } catch {
             return null;
         }

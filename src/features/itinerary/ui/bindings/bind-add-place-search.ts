@@ -85,8 +85,8 @@ export class BindAddPlaceSearchMethods {
                             if (!row) return;
                             const { hit } = row;
                             const setVal = (id: string, v: string) => {
-                                const el = this.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`);
-                                if (el) el.value = v;
+                                const targetElement = this.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`);
+                                if (targetElement) targetElement.value = v;
                             };
                             setVal('tp-add-name', hit.name);
                             setVal('tp-add-area', hit.area);

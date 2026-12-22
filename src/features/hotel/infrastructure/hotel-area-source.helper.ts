@@ -5,6 +5,7 @@
  * and finally fall back to Nominatim's bounded search.
  */
 
+import { fetchWithMirrorFallback, withAbortTimeout } from '../../../common';
 import { FAIL_FAST_TIMEOUT_MS, isOfflineOrDataSaverMode } from '../../../core';
 
 export interface AreaBounds {
@@ -44,21 +45,6 @@ function buildOverpassQuery(b: AreaBounds): string {
     const box = `${b.south.toFixed(5)},${b.west.toFixed(5)},${b.north.toFixed(5)},${b.east.toFixed(5)}`;
     const tag = '["tourism"~"^(hotel|hostel|guest_house|apartment|motel|resort)$"]';
     return `[out:json][timeout:10];(node${tag}(${box});way${tag}(${box}););out center 50;`;
-}
-
-/** Runs `fn` with a timeout-bound signal linked to the caller's signal. */
-async function withTimeout<T>(ms: number, external: AbortSignal | undefined, fn: (signal?: AbortSignal) => Promise<T>): Promise<T> {
-    if (typeof AbortController === 'undefined') return fn(undefined);
-    const ctrl = new AbortController();
-    const onAbort = () => ctrl.abort();
-    external?.addEventListener('abort', onAbort, { once: true });
-    const timer = setTimeout(() => ctrl.abort(), ms);
-    try {
-        return await fn(ctrl.signal);
-    } finally {
-        clearTimeout(timer);
-        external?.removeEventListener('abort', onAbort);
-    }
 }
 
 /** Accepts only a real Overpass JSON payload; rejects HTML/remark error bodies. */
@@ -107,7 +93,7 @@ export function nominatimToElements(rows: unknown): OsmHotelElement[] {
 }
 
 async function tryOverpass(endpoint: string, query: string, signal: AbortSignal | undefined, doFetch: FetchLike): Promise<OsmHotelElement[] | null> {
-    return withTimeout(OVERPASS_TIMEOUT_MS, signal, async (s) => {
+    return withAbortTimeout(OVERPASS_TIMEOUT_MS, signal, async (s) => {
         const res = await doFetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
@@ -131,7 +117,7 @@ async function tryNominatim(b: AreaBounds, lang: string, signal: AbortSignal | u
         extratags: '1',
         'accept-language': lang === 'en' ? 'en,vi' : 'vi,en'
     });
-    return withTimeout(NOMINATIM_TIMEOUT_MS, signal, async (s) => {
+    return withAbortTimeout(NOMINATIM_TIMEOUT_MS, signal, async (s) => {
         const res = await doFetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, { signal: s });
         if (!res.ok) return null;
         return nominatimToElements(await res.json());
@@ -143,16 +129,11 @@ export async function fetchOverpassWithFallback(
     signal?: AbortSignal,
     doFetch: FetchLike = (input, init) => fetch(input, init)
 ): Promise<OsmHotelElement[] | null> {
-    for (const endpoint of OVERPASS_ENDPOINTS) {
-        if (signal?.aborted) return null;
-        try {
-            const elements = await tryOverpass(endpoint, query, signal, doFetch);
-            if (elements) return elements;
-        } catch {
-            // Network/timeout/502/504 on this mirror: rotate to the next one.
-        }
-    }
-    return null;
+    return fetchWithMirrorFallback(
+        OVERPASS_ENDPOINTS,
+        (endpoint, s) => tryOverpass(endpoint, query, s, doFetch),
+        { signal }
+    );
 }
 
 export async function fetchAreaHotelElements(

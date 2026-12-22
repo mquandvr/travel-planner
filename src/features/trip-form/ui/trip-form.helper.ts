@@ -159,22 +159,22 @@ export function readTripFormValues(root: HTMLElement, state: TripRequest): TripR
 export function applyTripFormDates(root: HTMLElement, departIso: string, returnIso: string): void {
     const departEl = root.querySelector<HTMLInputElement>('#tp-depart');
     const returnEl = root.querySelector<HTMLInputElement>('#tp-return');
-    const departDisp = root.querySelector<HTMLInputElement>('#tp-depart-display');
-    const returnDisp = root.querySelector<HTMLInputElement>('#tp-return-display');
+    const departDisplayInput = root.querySelector<HTMLInputElement>('#tp-depart-display');
+    const returnDisplayInput = root.querySelector<HTMLInputElement>('#tp-return-display');
     const daysEl = root.querySelector<HTMLInputElement>('#tp-days');
 
     if (departEl) departEl.value = departIso;
     if (returnEl) returnEl.value = returnIso;
-    if (departDisp) departDisp.value = formatDisplayDate(departIso);
-    if (returnDisp) returnDisp.value = formatDisplayDate(returnIso);
+    if (departDisplayInput) departDisplayInput.value = formatDisplayDate(departIso);
+    if (returnDisplayInput) returnDisplayInput.value = formatDisplayDate(returnIso);
     const days = calcDaysBetween(departIso, returnIso);
-    const daysDisp = root.querySelector<HTMLInputElement>('#tp-days-display');
+    const daysDisplayInput = root.querySelector<HTMLInputElement>('#tp-days-display');
     if (daysEl && days >= 1) {
         daysEl.value = String(days);
-        if (daysDisp) daysDisp.value = formatDaysNightsLabel(days);
+        if (daysDisplayInput) daysDisplayInput.value = formatDaysNightsLabel(days);
     }
-    clearFieldError(departDisp);
-    clearFieldError(returnDisp);
+    clearFieldError(departDisplayInput);
+    clearFieldError(returnDisplayInput);
 }
 
 export function collectSubmitFieldErrors(

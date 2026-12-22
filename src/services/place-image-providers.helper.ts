@@ -62,13 +62,13 @@ function collectImageInfoUrls(
 ): string[] {
     const ranked: Array<{ url: string; score: number }> = [];
     const seen = new Set<string>();
-    const requireMatch = Array.isArray(relevanceTokens) && relevanceTokens.length > 0;
+    const shouldRequireMatch = Array.isArray(relevanceTokens) && relevanceTokens.length > 0;
     for (const p of Object.values(pagesObj || {})) {
         const candidate = p.imageinfo?.[0]?.thumburl || p.imageinfo?.[0]?.url || '';
         const title = p.title || fallbackTitle;
         if (!isAcceptableRealPhotoUrl(candidate, title) || seen.has(candidate)) continue;
         const score = scoreTitleRelevance(candidate, title, relevanceTokens);
-        if (requireMatch && score === 0) continue;
+        if (shouldRequireMatch && score === 0) continue;
         seen.add(candidate);
         ranked.push({ url: candidate, score });
     }
@@ -126,6 +126,7 @@ export async function fetchWikidataP18Image(
     );
     if (!res.ok) return [];
     const data = (await res.json()) as {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- Wikidata API property ID
         claims?: { P18?: Array<{ mainsnak?: { datavalue?: { value?: string } } }> };
     };
     const fileNames = (data.claims?.P18 || [])
@@ -208,15 +209,19 @@ export async function searchWikimediaCommons(
     return collectImageInfoUrls(data.query?.pages, '', maxCount, relevanceTokens);
 }
 
-export async function fetchWikipediaPageImage(
-    lang: 'en' | 'vi',
-    titleOrQuery: string,
-    exactTitle: boolean,
-    doFetch: FetchLike,
-    signal?: AbortSignal,
-    maxCount = 4,
-    relevanceTokens?: string[]
-): Promise<string[]> {
+export interface WikipediaPageImageParams {
+    lang: 'en' | 'vi';
+    titleOrQuery: string;
+    isExactTitle: boolean;
+    doFetch: FetchLike;
+    signal?: AbortSignal;
+    maxCount?: number;
+    relevanceTokens?: string[];
+}
+
+export async function fetchWikipediaPageImage({
+    lang, titleOrQuery, isExactTitle, doFetch, signal, maxCount = 4, relevanceTokens
+}: WikipediaPageImageParams): Promise<string[]> {
     const params = new URLSearchParams({
         action: 'query',
         format: 'json',
@@ -225,7 +230,7 @@ export async function fetchWikipediaPageImage(
         piprop: 'thumbnail',
         pithumbsize: '640'
     });
-    if (exactTitle) {
+    if (isExactTitle) {
         params.set('titles', titleOrQuery);
     } else {
         params.set('generator', 'search');
@@ -244,12 +249,12 @@ export async function fetchWikipediaPageImage(
     };
     const out: string[] = [];
     const seen = new Set<string>();
-    const requireMatch = !exactTitle && Array.isArray(relevanceTokens) && relevanceTokens.length > 0;
+    const shouldRequireMatch = !isExactTitle && Array.isArray(relevanceTokens) && relevanceTokens.length > 0;
     for (const p of Object.values(data.query?.pages || {})) {
         const src = p.thumbnail?.source || '';
         const title = p.title || '';
         if (!isAcceptableRealPhotoUrl(src, title) || seen.has(src)) continue;
-        if (requireMatch && scoreTitleRelevance(src, title, relevanceTokens) === 0) continue;
+        if (shouldRequireMatch && scoreTitleRelevance(src, title, relevanceTokens) === 0) continue;
         seen.add(src);
         out.push(src);
         if (out.length >= maxCount) break;

@@ -30,9 +30,9 @@ function placeDesktopCardAroundSpot(
     for (const c of candidates) {
         const clampedLeft = Math.max(14, Math.min(vw - cardW - 14, c.left));
         const clampedTop = Math.max(14, Math.min(vh - cardH - 14, c.top));
-        const overlapsX = clampedLeft < spotRight + 4 && clampedLeft + cardW > spot.left - 4;
-        const overlapsY = clampedTop < spotBottom + 4 && clampedTop + cardH > spot.top - 4;
-        if (!overlapsX || !overlapsY) {
+        const isOverlappingX = clampedLeft < spotRight + 4 && clampedLeft + cardW > spot.left - 4;
+        const isOverlappingY = clampedTop < spotBottom + 4 && clampedTop + cardH > spot.top - 4;
+        if (!isOverlappingX || !isOverlappingY) {
             cardEl.style.top = `${Math.round(clampedTop)}px`;
             cardEl.style.left = `${Math.round(clampedLeft)}px`;
             return;
@@ -59,8 +59,8 @@ export function positionGuideOverlay(
         cardEl.style.left = '';
     }
 
-    const target = tab === 'tour' && activeStep ? resolveVisibleTourTarget(activeStep.selectors) : null;
-    if (!target) {
+    const targetElement = tab === 'tour' && activeStep ? resolveVisibleTourTarget(activeStep.selectors) : null;
+    if (!targetElement) {
         rootEl.classList.remove('has-spotlight');
         cardEl.classList.remove('is-mobile-top');
         spotlightEl.hidden = true;
@@ -68,7 +68,7 @@ export function positionGuideOverlay(
         return;
     }
 
-    const rect = target.getBoundingClientRect();
+    const rect = targetElement.getBoundingClientRect();
     const pad = 6;
     const spotTop = Math.max(4, Math.round(rect.top - pad));
     const spotLeft = Math.max(4, Math.round(rect.left - pad));

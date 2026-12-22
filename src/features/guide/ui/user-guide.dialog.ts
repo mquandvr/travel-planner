@@ -162,9 +162,9 @@ function renderAndPosition(scrollTarget = false): void {
             ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     } else if (scrollTarget && state.tab === 'tour') {
         const activeStep = state.tourSteps[state.stepIndex];
-        const target = activeStep ? resolveVisibleTourTarget(activeStep.selectors) : null;
-        if (target && typeof target.scrollIntoView === 'function') {
-            target.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center', inline: 'nearest' });
+        const targetElement = activeStep ? resolveVisibleTourTarget(activeStep.selectors) : null;
+        if (targetElement && typeof targetElement.scrollIntoView === 'function') {
+            targetElement.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center', inline: 'nearest' });
             state.settleTimer = window.setTimeout(() => {
                 state.settleTimer = 0;
                 updateOverlayPosition();
@@ -172,10 +172,6 @@ function renderAndPosition(scrollTarget = false): void {
         }
     }
     updateOverlayPosition();
-}
-
-export function isGuideOpen(): boolean {
-    return state.rootEl !== null;
 }
 
 export function openUserGuide(initialTab: GuideTab = 'screens'): void {
@@ -193,41 +189,45 @@ export function openUserGuide(initialTab: GuideTab = 'screens'): void {
     }
 
     state.openerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const root = document.createElement('div');
-    root.id = 'tp-guide-root';
-    root.className = 'tp-guide-root';
+    const rootDiv = document.createElement('div');
+    rootDiv.id = 'tp-guide-root';
+    rootDiv.className = 'tp-guide-root';
 
-    const backdrop = document.createElement('div');
-    backdrop.className = 'tp-guide-backdrop';
-    backdrop.addEventListener('click', () => closeUserGuide());
+    const backdropDiv = document.createElement('div');
+    backdropDiv.className = 'tp-guide-backdrop';
+    backdropDiv.addEventListener('click', () => closeUserGuide());
 
-    const spotlight = document.createElement('div');
-    spotlight.id = 'tp-guide-spotlight';
-    spotlight.className = 'tp-guide-spotlight';
-    spotlight.setAttribute('aria-hidden', 'true');
-    spotlight.hidden = true;
+    const spotlightDiv = document.createElement('div');
+    spotlightDiv.id = 'tp-guide-spotlight';
+    spotlightDiv.className = 'tp-guide-spotlight';
+    spotlightDiv.setAttribute('aria-hidden', 'true');
+    spotlightDiv.hidden = true;
 
-    const card = document.createElement('section');
-    card.id = 'tp-guide-card';
-    card.className = 'tp-guide-card';
-    card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-modal', 'true');
-    card.setAttribute('aria-labelledby', 'tp-guide-title');
-    card.tabIndex = -1;
+    const cardElement = document.createElement('section');
+    cardElement.id = 'tp-guide-card';
+    cardElement.className = 'tp-guide-card';
+    cardElement.setAttribute('role', 'dialog');
+    cardElement.setAttribute('aria-modal', 'true');
+    cardElement.setAttribute('aria-labelledby', 'tp-guide-title');
+    cardElement.tabIndex = -1;
 
-    root.append(backdrop, spotlight, card);
-    document.body.appendChild(root);
+    rootDiv.append(backdropDiv, spotlightDiv, cardElement);
+    document.body.appendChild(rootDiv);
 
-    state.rootEl = root;
-    state.spotlightEl = spotlight;
-    state.cardEl = card;
+    state.rootEl = rootDiv;
+    state.spotlightEl = spotlightDiv;
+    state.cardEl = cardElement;
 
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('resize', schedulePositionUpdate, { passive: true });
-    window.addEventListener('scroll', schedulePositionUpdate, { passive: true, capture: true });
+    window.addEventListener('resize', handleViewportChange, { passive: true });
+    window.addEventListener('scroll', handleViewportChange, { passive: true, capture: true });
 
     renderAndPosition(true);
-    card.focus();
+    cardElement.focus();
+}
+
+function handleViewportChange(): void {
+    schedulePositionUpdate();
 }
 
 export function closeUserGuide(): void {
@@ -235,8 +235,8 @@ export function closeUserGuide(): void {
     if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = 0; }
     if (state.settleTimer) { window.clearTimeout(state.settleTimer); state.settleTimer = 0; }
     window.removeEventListener('keydown', handleKeyDown);
-    window.removeEventListener('resize', schedulePositionUpdate);
-    window.removeEventListener('scroll', schedulePositionUpdate, true);
+    window.removeEventListener('resize', handleViewportChange);
+    window.removeEventListener('scroll', handleViewportChange, true);
     state.rootEl.remove();
     state.rootEl = null;
     state.spotlightEl = null;

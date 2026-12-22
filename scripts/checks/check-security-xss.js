@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./_common');
+const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, emitReport } = require('./check-common');
 
 const SECRET_PATTERNS = [
     { name: 'aws-key', re: /\bAKIA[0-9A-Z]{16}\b/g },

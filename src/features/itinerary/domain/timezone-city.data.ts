@@ -1,3 +1,6 @@
+import { stripDiacritics } from '../../../core/i18n/bilingual.helper';
+
+export { stripDiacritics };
 export const VN_TZ = 'Asia/Ho_Chi_Minh';
 
 const CITY_TZ_ENTRIES: ReadonlyArray<[RegExp, string]> = [
@@ -45,16 +48,6 @@ const CITY_TZ_ENTRIES: ReadonlyArray<[RegExp, string]> = [
     [/\b(toronto|montreal|ottawa)\b/, 'America/Toronto'],
     [/\b(vancouver)\b/, 'America/Vancouver']
 ];
-
-export function stripDiacritics(input: string): string {
-    return String(input || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/g, 'd')
-        .replace(/Đ/g, 'D')
-        .toLowerCase()
-        .trim();
-}
 
 export function getDestinationTimeZone(cityName: string): string {
     const clean = stripDiacritics(cityName);

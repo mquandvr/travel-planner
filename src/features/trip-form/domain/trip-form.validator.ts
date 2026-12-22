@@ -1,7 +1,7 @@
 import type { LangCode, TripRequest } from '../../../core';
 
 export interface TripValidationResult {
-    valid: boolean;
+    isValid: boolean;
     errors: string[];
 }
 
@@ -93,7 +93,7 @@ export function validateTripRequest(req: TripRequest): TripValidationResult {
     if (!req.departDate || !req.returnDate || days < 1) {
         errors.push('form.errDates');
     }
-    return { valid: errors.length === 0, errors };
+    return { isValid: errors.length === 0, errors };
 }
 
 export function buildNotebookLmPrompt(req: TripRequest): string {

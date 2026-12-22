@@ -113,16 +113,6 @@ export async function syncDynamicBilingualCatalog(
     return catalog;
 }
 
-export async function preloadBilingualCatalog(destination = 'Đà Nẵng'): Promise<BilingualCatalogData> {
-    const key = toDestinationKey(destination);
-    const cached = _memoryCache.get(key);
-    if (cached) {
-        _activeDestinationKey = key;
-        return cached;
-    }
-    return syncDynamicBilingualCatalog(destination);
-}
-
 export function getReviewsForTarget(
     category: ReviewCategoryKey,
     targetId: string,

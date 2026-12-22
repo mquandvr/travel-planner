@@ -39,39 +39,39 @@ loaderCss?.replaceSync(`
     transition: stroke-dashoffset 420ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-@keyframes wheelSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes smokePuff {
+@keyframes wheel-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes smoke-puff {
     0% { opacity: 0.88; transform: translate(0, 0) scale(0.7); }
     60% { opacity: 0.55; transform: translate(-11px, -3px) scale(1.12); }
     100% { opacity: 0; transform: translate(-20px, -6px) scale(1.38); }
 }
-@keyframes windStreak {
+@keyframes wind-streak {
     0% { opacity: 0.78; transform: translateX(0); }
     100% { opacity: 0; transform: translateX(-16px); }
 }
 @keyframes treadmill { 0% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 18; } }
-@keyframes scrollFar { from { transform: translateX(0); } to { transform: translateX(-110px); } }
-@keyframes scrollNear { from { transform: translateX(0); } to { transform: translateX(-110px); } }
-@keyframes celestialArc {
+@keyframes scroll-far { from { transform: translateX(0); } to { transform: translateX(-110px); } }
+@keyframes scroll-near { from { transform: translateX(0); } to { transform: translateX(-110px); } }
+@keyframes celestial-arc {
     0% { transform: translate(58px, 14px); opacity: 0; }
     12% { opacity: 1; }
     50% { transform: translate(0px, -10px); opacity: 1; }
     88% { opacity: 1; }
     100% { transform: translate(-58px, 14px); opacity: 0; }
 }
-@keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+@keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 @keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 
-.wheel { transform-box: fill-box; transform-origin: center; animation: wheelSpin 0.4s linear infinite; }
-.smoke-1 { transform-box: fill-box; transform-origin: center; animation: smokePuff 0.75s ease-out infinite; }
-.smoke-2 { transform-box: fill-box; transform-origin: center; animation: smokePuff 0.75s ease-out 0.25s infinite; }
-.smoke-3 { transform-box: fill-box; transform-origin: center; animation: smokePuff 0.75s ease-out 0.5s infinite; }
-.streak { animation: windStreak 0.45s linear infinite; }
+.wheel { transform-box: fill-box; transform-origin: center; animation: wheel-spin 0.4s linear infinite; }
+.smoke-1 { transform-box: fill-box; transform-origin: center; animation: smoke-puff 0.75s ease-out infinite; }
+.smoke-2 { transform-box: fill-box; transform-origin: center; animation: smoke-puff 0.75s ease-out 0.25s infinite; }
+.smoke-3 { transform-box: fill-box; transform-origin: center; animation: smoke-puff 0.75s ease-out 0.5s infinite; }
+.streak { animation: wind-streak 0.45s linear infinite; }
 .treadmill-line { stroke-dasharray: 5 4; animation: treadmill 0.5s linear infinite; }
-.bg-far { animation: scrollFar 8.5s linear infinite; }
-.bg-near { animation: scrollNear 4.6s linear infinite; }
-.celestial { animation: celestialArc 7.5s linear infinite; }
-.orbit-ccw { transform-box: fill-box; transform-origin: center; animation: spinReverse 9s linear infinite; }
+.bg-far { animation: scroll-far 8.5s linear infinite; }
+.bg-near { animation: scroll-near 4.6s linear infinite; }
+.celestial { animation: celestial-arc 7.5s linear infinite; }
+.orbit-ccw { transform-box: fill-box; transform-origin: center; animation: spin-reverse 9s linear infinite; }
 .star-twinkle { animation: twinkle 1.6s ease-in-out infinite; }
 .sub {
     margin: 0;

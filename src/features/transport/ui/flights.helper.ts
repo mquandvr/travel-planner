@@ -14,11 +14,12 @@ export interface FlightFilterState {
     airlines?: string[];
     timeWindow: FlightTimeFilter;
     cabin?: string;
-    checkedBag?: boolean;
+    hasCheckedBag?: boolean;
     flightNotes?: string;
 }
 
 const TRIP_CITY_OVERRIDES: Record<string, string> = {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- IATA airport codes
     PVG: 'sha', SHA: 'sha', PEK: 'bjs', NRT: 'tyo', ICN: 'sel', KIX: 'osa', TFU: 'ctu', CDG: 'par', LHR: 'lon'
 };
 
@@ -106,7 +107,7 @@ export function filterAndSortFlights(flights: FlightOption[], state: FlightFilte
         if (selectedAirlines.length > 0 && !selectedAirlines.includes(f.airline)) return false;
         if (state.timeWindow !== 'all' && classifyTimeWindow(f.departureTime) !== state.timeWindow) return false;
         if (cabinFilter && cabinFilter !== 'all' && String(f.cabin || '').trim().toLowerCase() !== cabinFilter) return false;
-        if (state.checkedBag && !hasCheckedBaggage(`${f.badge || ''} ${f.reason || ''}`)) return false;
+        if (state.hasCheckedBag && !hasCheckedBaggage(`${f.badge || ''} ${f.reason || ''}`)) return false;
         return true;
     });
     if (state.sort === 'cheapest') {

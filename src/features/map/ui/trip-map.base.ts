@@ -29,7 +29,7 @@ export abstract class TripMapBase extends CoreElement {
     protected _hoveredPlaceId: string | null = null;
     protected _hoveredMeta: { time?: string; name?: string } | null = null;
     protected _panTimer: number | null = null;
-    protected _onDocPointerDown: ((e: PointerEvent) => void) | null = null;
+    protected handleDocumentPointerDown: ((e: PointerEvent) => void) | null = null;
     protected _resizeObserver: ResizeObserver | null = null;
     protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
     protected _renderSeq = 0;
@@ -72,9 +72,9 @@ export abstract class TripMapBase extends CoreElement {
             window.clearTimeout(this._panTimer);
             this._panTimer = null;
         }
-        if (this._onDocPointerDown) {
-            document.removeEventListener('pointerdown', this._onDocPointerDown);
-            this._onDocPointerDown = null;
+        if (this.handleDocumentPointerDown) {
+            document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
+            this.handleDocumentPointerDown = null;
         }
         this._detachEnvListeners?.();
         this._detachEnvListeners = null;
@@ -106,21 +106,21 @@ export abstract class TripMapBase extends CoreElement {
     }
 
     public setMapData(data: TripMapData, shouldFit = true): void {
-        const destChanged = Boolean(data.destinationKey && data.destinationKey !== this._destinationKey);
-        const focusChanged = (data.focusedPlaceId ?? null) !== (this._data.focusedPlaceId ?? null);
+        const hasDestinationChanged = Boolean(data.destinationKey && data.destinationKey !== this._destinationKey);
+        const hasFocusChanged = (data.focusedPlaceId ?? null) !== (this._data.focusedPlaceId ?? null);
         this._data = { ...data };
-        if (focusChanged) this._popupPhotoIdx = 0;
+        if (hasFocusChanged) this._popupPhotoIdx = 0;
         if (Number.isFinite(data.destLat) && Number.isFinite(data.destLng)) {
             this._destLat = data.destLat!;
             this._destLng = data.destLng!;
-            if (destChanged) {
+            if (hasDestinationChanged) {
                 this._destinationKey = data.destinationKey!;
                 this.setView(data.destLat!, data.destLng!, 13);
             } else if (haversineKm(this._centerLat, this._centerLng, data.destLat!, data.destLng!) > 100) {
                 this.setView(data.destLat!, data.destLng!, 13);
             }
         }
-        if (destChanged || shouldFit) this.computeFitBounds();
+        if (hasDestinationChanged || shouldFit) this.computeFitBounds();
         this.renderView();
         this.refreshCachedAreaStatus(false);
     }
@@ -148,8 +148,8 @@ export abstract class TripMapBase extends CoreElement {
         this.querySelectorAll<HTMLElement>('[data-pin-id]').forEach(btn => {
             const isHit = Boolean(placeId) && btn.dataset.pinId === placeId;
             btn.classList.toggle('marker-hovered', isHit);
-            const tip = btn.querySelector<HTMLElement>('.tp-map-pin-tip');
-            if (tip) tip.textContent = isHit ? tipLabel(btn) : (btn.dataset.pinName || '');
+            const tooltipElement = btn.querySelector<HTMLElement>('.tp-map-pin-tip');
+            if (tooltipElement) tooltipElement.textContent = isHit ? tipLabel(btn) : (btn.dataset.pinName || '');
         });
         if (placeId) {
             const target = this._data.places.find(p => p.id === placeId)
@@ -177,14 +177,14 @@ export abstract class TripMapBase extends CoreElement {
         const nextWorld = latLngToWorld(lat, lng, z);
         const dx = Math.round(curWorld.x - nextWorld.x);
         const dy = Math.round(curWorld.y - nextWorld.y);
-        const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const isReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const commit = () => {
             this._panTimer = null;
             this._centerLat = lat;
             this._centerLng = lng;
             this.renderView();
         };
-        if (reduced || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) {
+        if (isReducedMotion || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) {
             commit();
             return;
         }
@@ -206,16 +206,16 @@ export abstract class TripMapBase extends CoreElement {
         this.computeFitBounds();
         this.renderView();
         this.refreshCachedAreaStatus(false);
-        if (!this._onDocPointerDown) {
-            this._onDocPointerDown = (e: PointerEvent) => {
+        if (!this.handleDocumentPointerDown) {
+            this.handleDocumentPointerDown = (e: PointerEvent) => {
                 if (!this._data.focusedPlaceId) return;
-                const target = e.target as HTMLElement | null;
-                if (target?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], [data-tl-focus-id], [data-tl-place-id], .tp-map-controls')) return;
+                const targetElement = e.target as HTMLElement | null;
+                if (targetElement?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], [data-tl-focus-id], [data-tl-place-id], .tp-map-controls')) return;
                 closeOpenDirectionMenus(this);
                 this._data.focusedPlaceId = null;
                 this.renderView();
             };
-            document.addEventListener('pointerdown', this._onDocPointerDown);
+            document.addEventListener('pointerdown', this.handleDocumentPointerDown);
         }
     }
 

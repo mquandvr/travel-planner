@@ -179,9 +179,9 @@ function isElementActuallyVisible(el: HTMLElement): boolean {
 export function resolveVisibleTourTarget(selectors: readonly string[]): HTMLElement | null {
     if (typeof document === 'undefined' || typeof window === 'undefined') return null;
     for (const selector of selectors) {
-        const el = document.querySelector<HTMLElement>(selector);
-        if (el && isElementActuallyVisible(el)) {
-            return el;
+        const targetElement = document.querySelector<HTMLElement>(selector);
+        if (targetElement && isElementActuallyVisible(targetElement)) {
+            return targetElement;
         }
     }
     return null;

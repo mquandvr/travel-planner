@@ -23,15 +23,15 @@ import type { AddPlaceUi } from '../itinerary-view.element';
 
 export class BindAddPlaceMethods {
     bindAddPlaceDialog(this: ItineraryViewElement): void {
-        const addDlg = this.querySelector<HTMLDialogElement>('#tp-add-place-dialog');
-        if (!addDlg || !this._plan) return;
-        const ui = this.bindAddPlaceBasics(addDlg);
-        this.bindAddPlaceOnlineSearch(addDlg, ui);
-        this.bindAddPlaceSubmit(addDlg);
+        const addPlaceDialogElement = this.querySelector<HTMLDialogElement>('#tp-add-place-dialog');
+        if (!addPlaceDialogElement || !this._plan) return;
+        const ui = this.bindAddPlaceBasics(addPlaceDialogElement);
+        this.bindAddPlaceOnlineSearch(addPlaceDialogElement, ui);
+        this.bindAddPlaceSubmit(addPlaceDialogElement);
     }
 
     bindAddPlaceBasics(this: ItineraryViewElement, addDlg: HTMLDialogElement): AddPlaceUi {
-        const closeAdd = () => {
+        const handleCloseAddPlaceDialog = () => {
             if (this._onlineSearchTimer) {
                 window.clearTimeout(this._onlineSearchTimer);
                 this._onlineSearchTimer = null;
@@ -47,32 +47,32 @@ export class BindAddPlaceMethods {
 
         addDlg.addEventListener('cancel', e => {
             e.preventDefault();
-            closeAdd();
+            handleCloseAddPlaceDialog();
         });
         addDlg.addEventListener('click', e => {
-            if (e.target === addDlg) closeAdd();
+            if (e.target === addDlg) handleCloseAddPlaceDialog();
         });
-        this.querySelector('#btn-add-place-close')?.addEventListener('click', closeAdd);
-        this.querySelector('#btn-add-place-cancel')?.addEventListener('click', closeAdd);
+        this.querySelector('#btn-add-place-close')?.addEventListener('click', handleCloseAddPlaceDialog);
+        this.querySelector('#btn-add-place-cancel')?.addEventListener('click', handleCloseAddPlaceDialog);
 
-        const catSel = this.querySelector<HTMLSelectElement>('#tp-add-cat');
-        const hotelExtra = this.querySelector<HTMLElement>('#tp-add-hotel-extra');
+        const categorySelectElement = this.querySelector<HTMLSelectElement>('#tp-add-cat');
+        const hotelExtraSection = this.querySelector<HTMLElement>('#tp-add-hotel-extra');
         const imgUrlInput = this.querySelector<HTMLInputElement>('#tp-add-image-url');
-        const imgPreview = this.querySelector<HTMLImageElement>('#tp-add-img-preview');
-        const imgEmpty = this.querySelector<HTMLElement>('#tp-add-img-empty');
+        const imagePreviewElement = this.querySelector<HTMLImageElement>('#tp-add-img-preview');
+        const imageEmptyPlaceholder = this.querySelector<HTMLElement>('#tp-add-img-empty');
         const samplesBox = this.querySelector<HTMLElement>('#tp-add-img-samples');
 
         const updatePreviewSrc = (url?: string) => {
-            if (!imgPreview) return;
+            if (!imagePreviewElement) return;
             const resolved = (url && /^https?:\/\/.+/i.test(url.trim())) ? url.trim() : '';
             if (resolved) {
-                imgPreview.src = resolved;
-                imgPreview.hidden = false;
-                if (imgEmpty) imgEmpty.hidden = true;
+                imagePreviewElement.src = resolved;
+                imagePreviewElement.hidden = false;
+                if (imageEmptyPlaceholder) imageEmptyPlaceholder.hidden = true;
             } else {
-                imgPreview.removeAttribute('src');
-                imgPreview.hidden = true;
-                if (imgEmpty) imgEmpty.hidden = false;
+                imagePreviewElement.removeAttribute('src');
+                imagePreviewElement.hidden = true;
+                if (imageEmptyPlaceholder) imageEmptyPlaceholder.hidden = false;
             }
         };
 
@@ -95,11 +95,11 @@ export class BindAddPlaceMethods {
             bindSampleButtons();
         };
 
-        imgPreview?.addEventListener('error', () => {
-            const fb = imgPreview.dataset.fallbackSrc;
-            if (fb && imgPreview.dataset.fbApplied !== '1') {
-                imgPreview.dataset.fbApplied = '1';
-                imgPreview.src = fb;
+        imagePreviewElement?.addEventListener('error', () => {
+            const fb = imagePreviewElement.dataset.fallbackSrc;
+            if (fb && imagePreviewElement.dataset.fbApplied !== '1') {
+                imagePreviewElement.dataset.fbApplied = '1';
+                imagePreviewElement.src = fb;
             }
         });
         imgUrlInput?.addEventListener('input', () => {
@@ -109,24 +109,24 @@ export class BindAddPlaceMethods {
                 b.classList.toggle('is-active', b.dataset.sampleImgUrl === v);
             });
         });
-        catSel?.addEventListener('change', () => {
-            const cat = ((catSel.value as PlaceCategory) || 'food');
-            if (hotelExtra) hotelExtra.hidden = cat !== 'hotel';
+        categorySelectElement?.addEventListener('change', () => {
+            const cat = ((categorySelectElement.value as PlaceCategory) || 'food');
+            if (hotelExtraSection) hotelExtraSection.hidden = cat !== 'hotel';
             const curUrl = imgUrlInput?.value.trim() || '';
             refreshSampleButtons(cat, curUrl);
             if (!curUrl) updatePreviewSrc('');
         });
         bindSampleButtons();
-        return { hotelExtra, imgUrlInput, refreshSampleButtons, updatePreviewSrc };
+        return { hotelExtra: hotelExtraSection, imgUrlInput, refreshSampleButtons, updatePreviewSrc };
     }
 
     bindAddPlaceSubmit(this: ItineraryViewElement, addDlg: HTMLDialogElement): void {
         const addPlaceForm = this.querySelector<HTMLFormElement>('#tp-add-place-form');
         bindAutoClearErrors(addPlaceForm);
-        let submitting = false;
+        let isSubmitting = false;
         addPlaceForm?.addEventListener('submit', async e => {
             e.preventDefault();
-            if (!this._plan || submitting) return;
+            if (!this._plan || isSubmitting) return;
             const startPlanId = this._plan.id;
             const val = (id: string) => (this.querySelector(`#${id}`) as HTMLInputElement | HTMLSelectElement | null)?.value?.trim() ?? '';
             const rawLat = val('tp-add-lat');
@@ -149,7 +149,7 @@ export class BindAddPlaceMethods {
             const check = validateCustomPlace(input);
             const errEl = this.querySelector<HTMLElement>('#tp-add-error');
             const fieldErrors: FieldErrorSpec[] = [];
-            if (!check.valid) {
+            if (!check.isValid) {
                 fieldErrors.push({
                     el: this.querySelector<HTMLInputElement>('#tp-add-name'),
                     message: t(check.errorKey || 'map.addErrName')
@@ -157,7 +157,7 @@ export class BindAddPlaceMethods {
             }
             if (fieldErrors.length > 0) {
                 if (addPlaceForm) {
-                    applyFieldErrors(addPlaceForm, fieldErrors, { scroll: true, focus: true });
+                    applyFieldErrors(addPlaceForm, fieldErrors, { shouldScroll: true, shouldFocus: true });
                 }
                 if (errEl) {
                     errEl.hidden = false;
@@ -169,7 +169,7 @@ export class BindAddPlaceMethods {
             if (errEl) errEl.hidden = true;
 
             const submitBtn = addPlaceForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
-            submitting = true;
+            isSubmitting = true;
             if (submitBtn) submitBtn.disabled = true;
             try {
                 const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
@@ -254,7 +254,7 @@ export class BindAddPlaceMethods {
                 this.renderView(`[data-place-focus="${focusId}"]`);
                 showToast(t(editingId ? 'toast.placeUpdated' : 'toast.placeAdded'), 'success');
             } finally {
-                submitting = false;
+                isSubmitting = false;
                 if (submitBtn) submitBtn.disabled = false;
             }
         });

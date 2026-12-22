@@ -12,12 +12,12 @@ const ROAD_FACTOR = 1.25;
 
 export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
     const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const R = 6371;
+    const earthRadiusKm = 6371;
     const dLat = toRad(lat2 - lat1);
     const dLng = toRad(lng2 - lng1);
     const a = Math.sin(dLat / 2) ** 2
         + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    const straight = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const straight = 2 * earthRadiusKm * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return Math.round(straight * ROAD_FACTOR * 10) / 10;
 }
 
@@ -98,10 +98,10 @@ function resolveDayTimeWindow(
     totalDays: number,
     firstStopCategory: TripPlace['category'] | undefined,
     isIntl: boolean
-): { startMin: number; endMin: number; flightDriven: boolean } {
+): { startMin: number; endMin: number; isFlightDriven: boolean } {
     let startMin = 8 * 60 + 30;
     let endMin = 21 * 60;
-    let flightDriven = false;
+    let isFlightDriven = false;
 
     if (dayIdx === 0) {
         const outFl = (plan.flights || []).find(f => f.selected);
@@ -110,7 +110,7 @@ function resolveDayTimeWindow(
             const buffer = firstStopCategory === 'airport' ? 0 : (isIntl ? 90 : 60);
             startMin = Math.min(22 * 60, Math.round((arrMin + buffer) / 5) * 5);
             endMin = Math.max(startMin + 60, 22 * 60 + 30);
-            flightDriven = true;
+            isFlightDriven = true;
         }
     } else if (dayIdx === totalDays - 1 && totalDays > 1) {
         const retFl = (plan.returnFlights || []).find(f => f.selected);
@@ -118,10 +118,10 @@ function resolveDayTimeWindow(
         if (depMin >= 11 * 60) {
             const airportLead = isIntl ? 150 : 120;
             endMin = Math.max(startMin + 60, Math.min(21 * 60, Math.round((depMin - airportLead) / 5) * 5));
-            flightDriven = true;
+            isFlightDriven = true;
         }
     }
-    return { startMin, endMin, flightDriven };
+    return { startMin, endMin, isFlightDriven };
 }
 
 function periodForMins(mins: number, lang: LangCode): string {
@@ -152,7 +152,7 @@ export function buildItineraryFromRoutes(
             }
         }
         const total = route.stops.length;
-        const { startMin: dayStartMin, endMin: dayEndMin, flightDriven } = resolveDayTimeWindow(
+        const { startMin: dayStartMin, endMin: dayEndMin, isFlightDriven } = resolveDayTimeWindow(
             plan,
             idx,
             routes.length,
@@ -169,7 +169,7 @@ export function buildItineraryFromRoutes(
             const prevTime = !isReturnHotel ? prevTimeByPlace.get(stop.id) : undefined;
             const prevMin = prevTime ? toMins(prevTime) : -1;
             const defaultMin = toMins(defaultTime);
-            const canKeepPrev = !flightDriven
+            const canKeepPrev = !isFlightDriven
                 && prevTime !== undefined
                 && prevMin >= 0
                 && prevMin > lastAssignedMin

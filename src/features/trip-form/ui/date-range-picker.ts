@@ -3,7 +3,7 @@ import type { TripRequest } from '../../../core';
 import { addDaysToIso, calcDaysBetween, formatDisplayDate, formatIsoDate } from '../domain/trip-form.validator';
 
 export interface CalendarViewState {
-    open: boolean;
+    isOpen: boolean;
     picking: 'depart' | 'return';
     viewYear: number;
     viewMonth: number;
@@ -12,7 +12,7 @@ export interface CalendarViewState {
 export interface CalendarCell {
     iso: string;
     day: number;
-    inMonth: boolean;
+    isInMonth: boolean;
     isToday: boolean;
     isPast: boolean;
     isStart: boolean;
@@ -20,7 +20,7 @@ export interface CalendarCell {
     isInRange: boolean;
 }
 
-export interface CalendarBindCtx {
+export interface CalendarBindContext {
     root: HTMLElement;
     getCal: () => CalendarViewState;
     getState: () => TripRequest;
@@ -56,7 +56,7 @@ export function buildMonthCells(
         cells.push({
             iso,
             day: cursor.getDate(),
-            inMonth: cursor.getMonth() === month,
+            isInMonth: cursor.getMonth() === month,
             isToday: iso === todayIso,
             isPast: iso < todayIso,
             isStart,
@@ -73,7 +73,7 @@ export function renderCalendarPopover(
     departIso: string,
     returnIso: string
 ): string {
-    if (!state.open) return '';
+    if (!state.isOpen) return '';
 
     const isEn = currentLang() === 'en';
     const monthNamesEn = [
@@ -130,7 +130,7 @@ export function renderCalendarPopover(
             ${cells.map(c => {
                 const cls = [
                     'tp-cal-day',
-                    !c.inMonth ? 'is-muted' : '',
+                    !c.isInMonth ? 'is-muted' : '',
                     c.isToday ? 'is-today' : '',
                     c.isPast ? 'is-past' : '',
                     c.isStart ? 'is-start' : '',
@@ -157,28 +157,28 @@ export function applyCalendarPreset(
     return { departDate: base, returnDate: addDaysToIso(base, nights) };
 }
 
-export function bindCalendarPopover(ctx: CalendarBindCtx): void {
+export function bindCalendarPopover(ctx: CalendarBindContext): void {
     const { root } = ctx;
     const cal = ctx.getCal();
-    const pop = root.querySelector<HTMLElement>('#tp-cal-popover');
-    if (!pop) return;
+    const popoverElement = root.querySelector<HTMLElement>('#tp-cal-popover');
+    if (!popoverElement) return;
     const curDepartIso = () => root.querySelector<HTMLInputElement>('#tp-depart')?.value || ctx.getState().departDate;
     const curReturnIso = () => root.querySelector<HTMLInputElement>('#tp-return')?.value || ctx.getState().returnDate;
 
-    const closeCal = () => {
-        cal.open = false;
+    const handleCloseCalendar = () => {
+        cal.isOpen = false;
         ctx.rerender();
     };
-    root.querySelector('#tp-cal-backdrop')?.addEventListener('click', closeCal);
-    pop.querySelector('#btn-cal-close')?.addEventListener('click', closeCal);
-    pop.addEventListener('keydown', e => {
+    root.querySelector('#tp-cal-backdrop')?.addEventListener('click', handleCloseCalendar);
+    popoverElement.querySelector('#btn-cal-close')?.addEventListener('click', handleCloseCalendar);
+    popoverElement.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
             e.preventDefault();
-            closeCal();
+            handleCloseCalendar();
         }
     });
 
-    pop.querySelectorAll<HTMLButtonElement>('[data-cal-nav]').forEach(btn => {
+    popoverElement.querySelectorAll<HTMLButtonElement>('[data-cal-nav]').forEach(btn => {
         btn.addEventListener('click', () => {
             const delta = Number(btn.dataset.calNav || 0);
             const next = new Date(cal.viewYear, cal.viewMonth + delta, 1);
@@ -188,16 +188,16 @@ export function bindCalendarPopover(ctx: CalendarBindCtx): void {
         });
     });
 
-    pop.querySelectorAll<HTMLButtonElement>('[data-cal-preset]').forEach(btn => {
+    popoverElement.querySelectorAll<HTMLButtonElement>('[data-cal-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
             const range = applyCalendarPreset(btn.dataset.calPreset || '3n', curDepartIso());
             ctx.applyDates(range.departDate, range.returnDate);
-            cal.open = false;
+            cal.isOpen = false;
             ctx.rerender();
         });
     });
 
-    pop.querySelectorAll<HTMLButtonElement>('[data-cal-date]').forEach(btn => {
+    popoverElement.querySelectorAll<HTMLButtonElement>('[data-cal-date]').forEach(btn => {
         btn.addEventListener('click', () => {
             const picked = btn.dataset.calDate || '';
             if (!picked) return;
@@ -212,7 +212,7 @@ export function bindCalendarPopover(ctx: CalendarBindCtx): void {
             } else {
                 const nextReturn = picked < curDepart ? curDepart : picked;
                 ctx.applyDates(curDepart, nextReturn);
-                cal.open = false;
+                cal.isOpen = false;
                 ctx.rerender();
             }
         });

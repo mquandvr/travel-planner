@@ -38,13 +38,13 @@ function isBetterAddress(candidate: string | undefined, current: string | undefi
     if (!c) return false;
     const cur = sanitizeAddressText(current, destination);
     if (!cur) return true;
-    const cHasStreet = hasStreetAddress(c, destination);
-    const curHasStreet = hasStreetAddress(cur, destination);
-    if (cHasStreet && !curHasStreet) return true;
-    if (!cHasStreet && curHasStreet) return false;
+    const hasCandidateStreet = hasStreetAddress(c, destination);
+    const hasCurrentStreet = hasStreetAddress(cur, destination);
+    if (hasCandidateStreet && !hasCurrentStreet) return true;
+    if (!hasCandidateStreet && hasCurrentStreet) return false;
     if (cur.toLowerCase() === destination.trim().toLowerCase() && c.length > cur.length) return true;
     if (/\d/.test(c) && !/\d/.test(cur)) return true;
-    return cHasStreet && c.length > cur.length + 6;
+    return hasCandidateStreet && c.length > cur.length + 6;
 }
 
 export function mergeHotelRecord(
@@ -62,7 +62,7 @@ export function mergeHotelRecord(
     if (prev) {
         const prevAddr = sanitizeAddressText(prev.address?.vi || prev.address?.en, destination);
         const prevArea = sanitizeAreaText(prev.area?.vi || prev.area?.en, destination);
-        const useNewAddr = isBetterAddress(addrText, prevAddr, destination);
+        const shouldUseNewAddress = isBetterAddress(addrText, prevAddr, destination);
         const nextArea = areaText && areaText.toLowerCase() !== destination.trim().toLowerCase() && prevArea.toLowerCase() === destination.trim().toLowerCase()
             ? { vi: areaText, en: areaText }
             : mergeBilingualMap({ vi: prevArea, en: prevArea }, areaText, areaText);
@@ -72,7 +72,7 @@ export function mergeHotelRecord(
             updatedAt: nowIso,
             name: mergeBilingualMap(prev.name, viName, enName),
             area: nextArea,
-            address: useNewAddr ? { vi: addrText, en: addrText } : mergeBilingualMap({ vi: prevAddr, en: prevAddr }, addrText, addrText),
+            address: shouldUseNewAddress ? { vi: addrText, en: addrText } : mergeBilingualMap({ vi: prevAddr, en: prevAddr }, addrText, addrText),
             description: mergeBilingualMap(prev.description, inc.description, inc.description),
             stars: prev.stars || inc.stars || '4★',
             rating: prev.rating > 0 ? prev.rating : (inc.rating ?? 8.6),
@@ -128,7 +128,7 @@ export function mergeDiningRecord(
     if (prev) {
         const prevAddr = sanitizeAddressText(prev.address?.vi || prev.address?.en, destination);
         const prevArea = sanitizeAreaText(prev.area?.vi || prev.area?.en, destination);
-        const useNewAddr = isBetterAddress(addrText, prevAddr, destination);
+        const shouldUseNewAddress = isBetterAddress(addrText, prevAddr, destination);
         const nextArea = areaText && areaText.toLowerCase() !== destination.trim().toLowerCase() && prevArea.toLowerCase() === destination.trim().toLowerCase()
             ? { vi: areaText, en: areaText }
             : mergeBilingualMap({ vi: prevArea, en: prevArea }, areaText, areaText);
@@ -138,7 +138,7 @@ export function mergeDiningRecord(
             updatedAt: nowIso,
             name: mergeBilingualMap(prev.name, viName, enName),
             area: nextArea,
-            address: useNewAddr ? { vi: addrText, en: addrText } : mergeBilingualMap({ vi: prevAddr, en: prevAddr }, addrText, addrText),
+            address: shouldUseNewAddress ? { vi: addrText, en: addrText } : mergeBilingualMap({ vi: prevAddr, en: prevAddr }, addrText, addrText),
             description: mergeBilingualMap(prev.description, inc.description, inc.description),
             openHours: prev.openHours || inc.openHours || '07:00–22:00',
             imageUrl: inc.imageUrl || prev.imageUrl,
@@ -185,7 +185,7 @@ export function mergeAttractionRecord(
     if (prev) {
         const prevAddr = sanitizeAddressText(prev.address?.vi || prev.address?.en, destination);
         const prevArea = sanitizeAreaText(prev.area?.vi || prev.area?.en, destination);
-        const useNewAddr = isBetterAddress(addrText, prevAddr, destination);
+        const shouldUseNewAddress = isBetterAddress(addrText, prevAddr, destination);
         const nextArea = areaText && areaText.toLowerCase() !== destination.trim().toLowerCase() && prevArea.toLowerCase() === destination.trim().toLowerCase()
             ? { vi: areaText, en: areaText }
             : mergeBilingualMap({ vi: prevArea, en: prevArea }, areaText, areaText);
@@ -195,7 +195,7 @@ export function mergeAttractionRecord(
             updatedAt: nowIso,
             name: mergeBilingualMap(prev.name, viName, enName),
             area: nextArea,
-            address: useNewAddr ? { vi: addrText, en: addrText } : mergeBilingualMap({ vi: prevAddr, en: prevAddr }, addrText, addrText),
+            address: shouldUseNewAddress ? { vi: addrText, en: addrText } : mergeBilingualMap({ vi: prevAddr, en: prevAddr }, addrText, addrText),
             description: mergeBilingualMap(prev.description, inc.description, inc.description),
             openHours: prev.openHours || inc.openHours || '08:00–18:00',
             imageUrl: inc.imageUrl || prev.imageUrl,

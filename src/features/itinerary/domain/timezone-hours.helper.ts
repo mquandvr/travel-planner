@@ -1,15 +1,16 @@
+import { formatGmtOffset, formatMinutesToHHmm, parseTimeToMinutes } from '../../../common';
 import type { LangCode } from '../../../core/types/models';
 
 import { VN_TZ, getDestinationTimeZone } from './timezone-city.data';
 
-export { getDestinationTimeZone };
+export { formatGmtOffset, getDestinationTimeZone };
 
 export type OpeningStatusCode = 'open' | 'closing_soon' | 'closed' | 'open_24h' | 'unknown';
 
 export interface TimeShift {
     startMin: number;
     endMin: number;
-    overnight: boolean;
+    isOvernight: boolean;
     raw: string;
 }
 
@@ -56,14 +57,6 @@ export function getTimeZoneOffsetMinutes(timeZone: string, refDate: Date = new D
     } catch {
         return 420; // GMT+7 fallback
     }
-}
-
-export function formatGmtOffset(offsetMinutes: number): string {
-    const sign = offsetMinutes >= 0 ? '+' : '-';
-    const abs = Math.abs(offsetMinutes);
-    const h = Math.floor(abs / 60);
-    const m = abs % 60;
-    return m === 0 ? `GMT${sign}${h}` : `GMT${sign}${h}:${String(m).padStart(2, '0')}`;
 }
 
 export function getLocalClockInfo(timeZone: string, lang: LangCode = 'vi', refDate: Date = new Date()): LocalClockInfo {
@@ -119,23 +112,6 @@ export function formatLocalClockNote(cityName: string, lang: LangCode = 'vi', re
     return `🕒 ${prefix}: ${info.formatted} (${info.gmtLabel}${diffPart})`;
 }
 
-function parseTimeToMin(str: string): number | null {
-    const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})$/);
-    if (!m) return null;
-    const h = Number(m[1]);
-    const min = Number(m[2]);
-    if (h < 0 || h > 24 || min < 0 || min > 59) return null;
-    if (h === 24 && min === 0) return 1440;
-    return h * 60 + min;
-}
-
-function formatMinToTime(totalMin: number): string {
-    const norm = ((totalMin % 1440) + 1440) % 1440;
-    const h = Math.floor(norm / 60);
-    const m = norm % 60;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
 export function parseOpeningShifts(openingHours: string | undefined): { is24h: boolean; shifts: TimeShift[] } {
     const raw = String(openingHours || '').trim();
     if (!raw) return { is24h: false, shifts: [] };
@@ -146,11 +122,11 @@ export function parseOpeningShifts(openingHours: string | undefined): { is24h: b
     const rangeRegex = /(\d{1,2}:\d{2})\s*[-–—~]\s*(\d{1,2}:\d{2})/g;
     let match: RegExpExecArray | null;
     while ((match = rangeRegex.exec(raw)) !== null) {
-        const startMin = parseTimeToMin(match[1]);
-        const endMin = parseTimeToMin(match[2]);
+        const startMin = parseTimeToMinutes(match[1]);
+        const endMin = parseTimeToMinutes(match[2]);
         if (startMin === null || endMin === null) continue;
-        const overnight = endMin <= startMin;
-        shifts.push({ startMin, endMin, overnight, raw: `${match[1]}–${match[2]}` });
+        const isOvernight = endMin <= startMin;
+        shifts.push({ startMin, endMin, isOvernight, raw: `${match[1]}–${match[2]}` });
     }
     return { is24h: false, shifts };
 }
@@ -169,10 +145,10 @@ export function checkOpeningStatus(
     let checkMin = clock.hour * 60 + clock.minute;
     let checkedTime = clock.formatted;
     if (scheduledTimeStr) {
-        const parsed = parseTimeToMin(scheduledTimeStr);
+        const parsed = parseTimeToMinutes(scheduledTimeStr);
         if (parsed !== null) {
             checkMin = parsed % 1440;
-            checkedTime = formatMinToTime(checkMin);
+            checkedTime = formatMinutesToHHmm(checkMin);
         }
     }
 
@@ -202,15 +178,15 @@ export function checkOpeningStatus(
         };
     }
 
-    const isLateNight = shifts.some(s => s.overnight || s.endMin > 22 * 60);
+    const isLateNight = shifts.some(s => s.isOvernight || s.endMin > 22 * 60);
 
     for (const s of shifts) {
-        const inShift = s.overnight
+        const isInShift = s.isOvernight
             ? (checkMin >= s.startMin || checkMin < s.endMin)
             : (checkMin >= s.startMin && checkMin < s.endMin);
 
-        if (inShift) {
-            const remaining = s.overnight
+        if (isInShift) {
+            const remaining = s.isOvernight
                 ? (checkMin >= s.startMin ? (1440 - checkMin) + s.endMin : s.endMin - checkMin)
                 : s.endMin - checkMin;
             if (remaining <= 45) {
@@ -252,7 +228,7 @@ export function checkOpeningStatus(
             nextOpenMin = s.startMin;
         }
     }
-    const nextOpenTime = formatMinToTime(nextOpenMin);
+    const nextOpenTime = formatMinutesToHHmm(nextOpenMin);
     const hoursLabel = shifts.map(s => s.raw).join(', ');
 
     return {

@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
     "test": "node --test tests/ut/*.test.js tests/cft/*.test.js",
-    "check": "node scripts/check-all.js",
+    "test:e2e": "playwright test",
+    "check": "npx tsc --noEmit && npx eslint . && npx stylelint \"**/*.css\"",
+    "check:all": "node scripts/check-all.js",
     "check:fast": "node scripts/check-all.js --fast",
     "check:live": "node scripts/check-all.js --live",
     "check:rules": "node scripts/checks/check-rules.js",
@@ -25,8 +27,15 @@
     "check:clean-oop": "node scripts/checks/check-clean-oop.js"
   },
   "devDependencies": {
+    "@html-eslint/eslint-plugin": "^0.70.0",
+    "@playwright/test": "^1.66.1",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-unicorn": "^81.0.2",
     "oxlint": "^1.96.0",
-    "typescript": "^5.8.0"
+    "stylelint": "^17.16.0",
+    "stylelint-config-standard": "^40.0.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.77.0"
   }
 }

@@ -72,7 +72,7 @@ export class BindFlightsMethods {
         });
 
         this.querySelector<HTMLInputElement>('#tp-flight-checked-bag')?.addEventListener('change', e => {
-            this._flightFilter = { ...this._flightFilter, checkedBag: Boolean((e.target as HTMLInputElement).checked) };
+            this._flightFilter = { ...this._flightFilter, hasCheckedBag: Boolean((e.target as HTMLInputElement).checked) };
             this._flightPage = 1;
             this.renderView('#tp-flight-checked-bag');
         });
@@ -85,13 +85,13 @@ export class BindFlightsMethods {
             }
             const sumSpan = this.querySelector('#tp-flight-more-pop > summary span');
             if (sumSpan) {
-                const cnt = (this._flightFilter.checkedBag ? 1 : 0) + (notes ? 1 : 0);
+                const cnt = (this._flightFilter.hasCheckedBag ? 1 : 0) + (notes ? 1 : 0);
                 sumSpan.textContent = cnt > 0 ? `${t('flight.moreBtn')} (${cnt})` : t('flight.moreBtn');
             }
         });
 
         this.querySelector('#btn-flight-reset-filter')?.addEventListener('click', () => {
-            this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', checkedBag: false, flightNotes: '' };
+            this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', hasCheckedBag: false, flightNotes: '' };
             this._flightPage = 1;
             if (this._plan) {
                 this.persistPlan({
@@ -139,12 +139,12 @@ export class BindFlightsMethods {
                 const hasRet = Array.isArray(this._plan.returnFlights) && this._plan.returnFlights.length > 0;
                 const isRet = leg === 'return' && hasRet;
                 const targetList = isRet ? (this._plan.returnFlights || []) : this._plan.flights;
-                const currentlySelected = Boolean(targetList.find(f => f.id === flightId)?.selected);
+                const isCurrentlySelected = Boolean(targetList.find(f => f.id === flightId)?.selected);
                 const nextFlights = isRet
                     ? this._plan.flights
-                    : this._plan.flights.map(f => ({ ...f, selected: f.id === flightId ? !currentlySelected : false }));
+                    : this._plan.flights.map(f => ({ ...f, selected: f.id === flightId ? !isCurrentlySelected : false }));
                 const nextReturn = isRet
-                    ? (this._plan.returnFlights || []).map(f => ({ ...f, selected: f.id === flightId ? !currentlySelected : false }))
+                    ? (this._plan.returnFlights || []).map(f => ({ ...f, selected: f.id === flightId ? !isCurrentlySelected : false }))
                     : this._plan.returnFlights;
                 const withFlights: TripPlan = {
                     ...this._plan,
@@ -160,7 +160,7 @@ export class BindFlightsMethods {
                     itinerary: nextItinerary
                 });
                 this.persistPlan(updated);
-                const shouldAutoSwitchRet = !isRet && !currentlySelected && hasRet && !(nextReturn || []).some(f => f.selected);
+                const shouldAutoSwitchRet = !isRet && !isCurrentlySelected && hasRet && !(nextReturn || []).some(f => f.selected);
                 if (shouldAutoSwitchRet) {
                     this._activeFlightLeg = 'return';
                     this._flightPage = 1;
@@ -169,7 +169,7 @@ export class BindFlightsMethods {
                     showToast(t('flight.pickedOutboundNext'), 'success');
                 } else {
                     this.renderView(`[data-select-flight-id="${flightId}"]`);
-                    if (!currentlySelected) showToast(t('toast.flightSelected'), 'success');
+                    if (!isCurrentlySelected) showToast(t('toast.flightSelected'), 'success');
                 }
             });
         });
@@ -180,22 +180,22 @@ export class BindFlightsMethods {
                 const hotelId = btn.dataset.selectHotelId;
                 const chosen = this._plan.hotels.find(h => h.id === hotelId);
                 if (!chosen) return;
-                const nextSelected = !chosen.selected;
+                const isNextSelected = !chosen.selected;
                 const nextHotels = this._plan.hotels.map(h =>
-                    h.id === hotelId ? { ...h, selected: nextSelected } : h
+                    h.id === hotelId ? { ...h, selected: isNextSelected } : h
                 );
                 this._hotelCache.syncFromPlanHotels(nextHotels);
                 const chosenNorm = chosen.name.trim().toLowerCase();
-                let matchedPlace = false;
+                let hasMatchedPlace = false;
                 let nextPlaces = this.getPlaces().map(p => {
                     if (p.category === 'hotel' && (p.name.trim().toLowerCase() === chosenNorm || p.id === `pl-ht-${chosen.id}`)) {
-                        matchedPlace = true;
+                        hasMatchedPlace = true;
                         const existingDays = Array.isArray(p.days) && p.days.length > 0 ? p.days : [Math.max(1, p.day || 1)];
-                        return { ...p, selected: nextSelected, days: nextSelected ? existingDays : [] };
+                        return { ...p, selected: isNextSelected, days: isNextSelected ? existingDays : [] };
                     }
                     return p;
                 });
-                if (!matchedPlace && nextSelected) {
+                if (!hasMatchedPlace && isNextSelected) {
                     const destCenter = this.resolveDestinationCoords();
                     const baseLat = chosen.lat ?? this.getPlaces()[0]?.lat ?? destCenter.lat;
                     const baseLng = chosen.lng ?? this.getPlaces()[0]?.lng ?? destCenter.lng;
@@ -232,7 +232,7 @@ export class BindFlightsMethods {
                 };
                 this.persistPlan(this.recalcFlightHotelBudget(withHotels));
                 this.renderView(`[data-select-hotel-id="${hotelId}"]`);
-                if (nextSelected) {
+                if (isNextSelected) {
                     showToast(t('toast.hotelSelected'), 'success');
                     void this.enrichHotelAddress(chosen.id);
                 }

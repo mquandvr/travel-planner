@@ -1,16 +1,16 @@
+import { formatVnd } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../../core';
 import type { PriceDisplayMode } from '../../../transport';
-import { formatVnd } from '../../domain/itinerary-export';
 import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
 
 export type BudgetPanelSide = 'left' | 'right';
 
-export function renderChecklistCard(plan: TripPlan, opts: { compact?: boolean } = {}): string {
+export function renderChecklistCard(plan: TripPlan, opts: { isCompact?: boolean } = {}): string {
     const items = Array.isArray(plan.checklist) ? plan.checklist : [];
     const doneCount = items.filter(i => i.done).length;
     return `
-    <section class="tp-option-card tp-checklist-card${opts.compact ? ' is-compact' : ''}" aria-labelledby="tp-checklist-title">
+    <section class="tp-option-card tp-checklist-card${opts.isCompact ? ' is-compact' : ''}" aria-labelledby="tp-checklist-title">
         <div class="tp-budget-card-head">
             <h3 id="tp-checklist-title">${escapeHtml(t('res.checklistTitle'))}</h3>
             <span class="tp-checklist-count tp-mono">${doneCount}/${items.length}</span>
@@ -33,22 +33,22 @@ export function renderBudgetChecklistRail(
     routes: OptimizedDayRoute[] = [],
     priceMode: PriceDisplayMode = 'group'
 ): string {
-    return `${renderBudgetBreakdownCard(plan, routes, priceMode, { compact: true, sideToggle: true })}${renderChecklistCard(plan, { compact: true })}`;
+    return `${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: true, hasSideToggle: true })}${renderChecklistCard(plan, { isCompact: true })}`;
 }
 
 export function renderBudgetBreakdownCard(
     plan: TripPlan,
     routes: OptimizedDayRoute[] = [],
     priceMode: PriceDisplayMode = 'group',
-    opts: { compact?: boolean; sideToggle?: boolean } = {}
+    opts: { isCompact?: boolean; hasSideToggle?: boolean } = {}
 ): string {
     const lang = currentLang();
     const report = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
     return `
-    <section class="tp-option-card tp-budget-detail-card${opts.compact ? ' is-compact' : ''}" aria-label="${escapeHtml(t('tl.budgetPanelTitle'))}">
+    <section class="tp-option-card tp-budget-detail-card${opts.isCompact ? ' is-compact' : ''}" aria-label="${escapeHtml(t('tl.budgetPanelTitle'))}">
         <div class="tp-budget-card-head">
-            <h3>${escapeHtml(opts.compact ? t('tl.budgetPanelTitle') : t('res.budgetTitle'))}${priceMode === 'perPerson' ? ` <small class="tp-muted">(${escapeHtml(t('price.modePerPerson'))})</small>` : ''}</h3>
-            ${opts.sideToggle ? `<button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>` : ''}
+            <h3>${escapeHtml(opts.isCompact ? t('tl.budgetPanelTitle') : t('res.budgetTitle'))}${priceMode === 'perPerson' ? ` <small class="tp-muted">(${escapeHtml(t('price.modePerPerson'))})</small>` : ''}</h3>
+            ${opts.hasSideToggle ? `<button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>` : ''}
         </div>
         <div class="tp-budget-sections">
             ${report.sections.map(sec => `
@@ -91,8 +91,8 @@ export function renderBudgetTab(
 ): string {
     return `
     <div class="tp-budget-grid">
-        ${renderBudgetBreakdownCard(plan, routes, priceMode, { compact: false, sideToggle: false })}
-        ${renderChecklistCard(plan, { compact: false })}
+        ${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: false, hasSideToggle: false })}
+        ${renderChecklistCard(plan, { isCompact: false })}
     </div>`;
 }
 

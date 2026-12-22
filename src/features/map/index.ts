@@ -1,4 +1,4 @@
-export * from './domain/map-links.helper';
+export * from '../../common/formatters/map-links.helper';
 export * from './domain/map-tile-bounds.helper';
 export * from './domain/map-smart-tiles.helper';
 export * from './ui/map-offline-ui.helper';

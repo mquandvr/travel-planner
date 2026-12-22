@@ -3,6 +3,7 @@ import { isOfflineOrDataSaverMode } from '../core';
 import {
     clearPlaceImageCache,
     readPlaceImageCache,
+    stableHash,
     writePlaceImageCache,
     type PlaceImageSource
 } from './place-image-cache.helper';
@@ -19,7 +20,7 @@ import {
 } from './place-image-providers.helper';
 
 export type { PlaceImageSource };
-export { clearPlaceImageCache, isAcceptableRealPhotoUrl };
+export { clearPlaceImageCache, isAcceptableRealPhotoUrl, stableHash };
 
 export const TARGET_GALLERY_PHOTOS = 4;
 
@@ -38,7 +39,7 @@ export interface PlaceImageResolution {
     url: string;
     urls: string[];
     source: PlaceImageSource;
-    cached: boolean;
+    isCached: boolean;
 }
 
 export interface PlaceImageResolveOptions {
@@ -146,20 +147,29 @@ export async function resolvePlaceRealImage(input: PlaceImageQuery, opts: PlaceI
     const cached = await readPlaceImageCache(cacheKey, now);
     if (cached) {
         const cachedUrls = (Array.isArray(cached.urls) && cached.urls.length > 0 ? cached.urls : [cached.url]).filter(u => isAcceptableRealPhotoUrl(u));
-        if (cachedUrls.length > 0) return { url: cachedUrls[0], urls: cachedUrls, source: cached.source, cached: true };
+        if (cachedUrls.length > 0) return { url: cachedUrls[0], urls: cachedUrls, source: cached.source, isCached: true };
     }
-    const useInFlight = !opts.fetchFn && !opts.signal;
-    if (useInFlight) {
+    const shouldUseInFlight = !opts.fetchFn && !opts.signal;
+    if (shouldUseInFlight) {
         const pending = inFlightPlaceImages.get(cacheKey);
         if (pending) return pending;
     }
-    const work = runPlaceImageResolution(input, opts, cacheKey, now, targetCount, tags);
-    if (!useInFlight) return work;
+    const work = runPlaceImageResolution({ input, opts, cacheKey, now, targetCount, tags });
+    if (!shouldUseInFlight) return work;
     inFlightPlaceImages.set(cacheKey, work);
     try { return await work; } finally { inFlightPlaceImages.delete(cacheKey); }
 }
 
-async function runPlaceImageResolution(input: PlaceImageQuery, opts: PlaceImageResolveOptions, cacheKey: string, now: number, targetCount: number, tags: Record<string, string>): Promise<PlaceImageResolution | null> {
+interface PlaceImageResolutionContext {
+    input: PlaceImageQuery;
+    opts: PlaceImageResolveOptions;
+    cacheKey: string;
+    now: number;
+    targetCount: number;
+    tags: Record<string, string>;
+}
+
+async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount, tags }: PlaceImageResolutionContext): Promise<PlaceImageResolution | null> {
 
     const collected: string[] = [];
     const seen = new Set<string>();
@@ -181,7 +191,7 @@ async function runPlaceImageResolution(input: PlaceImageQuery, opts: PlaceImageR
     if (isOfflineOrDataSaverMode()) {
         if (collected.length > 0 && primarySource) {
             writePlaceImageCache(cacheKey, { ts: now, url: collected[0], urls: collected, source: primarySource });
-            return { url: collected[0], urls: collected, source: primarySource, cached: false };
+            return { url: collected[0], urls: collected, source: primarySource, isCached: false };
         }
         return null;
     }
@@ -209,7 +219,7 @@ async function runPlaceImageResolution(input: PlaceImageQuery, opts: PlaceImageR
         if (needMore() && wikiTag) {
             const sep = wikiTag.indexOf(':');
             const wikiLang = sep > 0 && wikiTag.slice(0, sep).toLowerCase() === 'vi' ? 'vi' : 'en';
-            addUrls(await fetchWikipediaPageImage(wikiLang, sep > 0 ? wikiTag.slice(sep + 1).trim() : wikiTag, true, doFetch, opts.signal), 'osm-tag');
+            addUrls(await fetchWikipediaPageImage({ lang: wikiLang, titleOrQuery: sep > 0 ? wikiTag.slice(sep + 1).trim() : wikiTag, isExactTitle: true, doFetch, signal: opts.signal }), 'osm-tag');
         }
         const wikidataTag = String(tags.wikidata || '').trim();
         if (needMore() && wikidataTag) addUrls(await fetchWikidataP18Image(wikidataTag, doFetch, opts.signal), 'osm-tag');
@@ -228,10 +238,10 @@ async function runPlaceImageResolution(input: PlaceImageQuery, opts: PlaceImageR
             addUrls(await searchWikimediaCommons(searchQuery, doFetch, opts.signal, targetCount, relevanceTokens), 'wikimedia-commons');
         }
         if (needMore() && searchQuery && !isFood) {
-            addUrls(await fetchWikipediaPageImage('en', searchQuery, false, doFetch, opts.signal, targetCount, relevanceTokens), 'wikipedia-en');
+            addUrls(await fetchWikipediaPageImage({ lang: 'en', titleOrQuery: searchQuery, isExactTitle: false, doFetch, signal: opts.signal, maxCount: targetCount, relevanceTokens }), 'wikipedia-en');
         }
         if (needMore() && searchQuery && !isFood) {
-            addUrls(await fetchWikipediaPageImage('vi', searchQuery, false, doFetch, opts.signal, targetCount, relevanceTokens), 'wikipedia-vi');
+            addUrls(await fetchWikipediaPageImage({ lang: 'vi', titleOrQuery: searchQuery, isExactTitle: false, doFetch, signal: opts.signal, maxCount: targetCount, relevanceTokens }), 'wikipedia-vi');
         }
 
         // Tier 4: Optional Mapillary street-level photos within 50m
@@ -258,7 +268,7 @@ async function runPlaceImageResolution(input: PlaceImageQuery, opts: PlaceImageR
 
     if (collected.length > 0 && primarySource) {
         writePlaceImageCache(cacheKey, { ts: now, url: collected[0], urls: collected, source: primarySource });
-        return { url: collected[0], urls: collected, source: primarySource, cached: false };
+        return { url: collected[0], urls: collected, source: primarySource, isCached: false };
     }
     return null;
 }

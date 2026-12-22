@@ -1,3 +1,4 @@
+import { lsGetJson, lsSetJson, openIndexedDb, runIndexedDbRead, runIndexedDbWrite } from '../common';
 import type { BilingualBaseRecord, BilingualCollectionKey } from '../core';
 import { stripDiacritics } from '../core';
 import { ensureFirebaseInitialized, getCollectionName } from './firebase-env';
@@ -31,46 +32,23 @@ function lsKeyFor(storeName: string, destinationKey: string): string {
 }
 
 function openRegionsDb(): Promise<IDBDatabase | null> {
-    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    return new Promise(resolve => {
-        try {
-            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-            req.onupgradeneeded = () => {
-                const db = req.result;
-                for (const storeName of ALL_STORE_NAMES) {
-                    if (!db.objectStoreNames.contains(storeName)) {
-                        const store = db.createObjectStore(storeName, { keyPath: 'id' });
-                        store.createIndex('destinationKey', 'destinationKey', { unique: false });
-                    }
-                }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-        } catch {
-            resolve(null);
+    return openIndexedDb(IDB_NAME, IDB_VERSION, db => {
+        for (const storeName of ALL_STORE_NAMES) {
+            if (!db.objectStoreNames.contains(storeName)) {
+                const store = db.createObjectStore(storeName, { keyPath: 'id' });
+                store.createIndex('destinationKey', 'destinationKey', { unique: false });
+            }
         }
     });
 }
 
 function readLsRegion<T extends BilingualBaseRecord>(storeName: string, destinationKey: string): T[] {
-    if (typeof localStorage === 'undefined') return [];
-    try {
-        const raw = localStorage.getItem(lsKeyFor(storeName, destinationKey));
-        if (!raw) return [];
-        const parsed = JSON.parse(raw) as unknown;
-        return Array.isArray(parsed) ? (parsed as T[]) : [];
-    } catch {
-        return [];
-    }
+    const parsed = lsGetJson<unknown>(lsKeyFor(storeName, destinationKey), []);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
 }
 
 function writeLsRegion<T extends BilingualBaseRecord>(storeName: string, destinationKey: string, items: T[]): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-        localStorage.setItem(lsKeyFor(storeName, destinationKey), JSON.stringify(items));
-    } catch {
-        // Ignore storage quota errors
-    }
+    lsSetJson(lsKeyFor(storeName, destinationKey), items);
 }
 
 function mergeById<T extends BilingualBaseRecord>(existing: T[], incoming: T[], destinationKey: string): T[] {
@@ -105,29 +83,13 @@ export async function readCollectionRegion<T extends BilingualBaseRecord>(
     if (!db) {
         return readLsRegion<T>(storeName, destinationKey);
     }
-    return new Promise(resolve => {
-        let settled = false;
-        const finish = (val: T[]) => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve(val);
-        };
-        try {
-            const tx = db.transaction(storeName, 'readonly');
-            const store = tx.objectStore(storeName);
-            const idx = store.index('destinationKey');
-            const req = idx.getAll(destinationKey);
-            req.onsuccess = () => {
-                const rows = Array.isArray(req.result) ? (req.result as T[]) : [];
-                finish(rows);
-            };
-            req.onerror = () => finish(readLsRegion<T>(storeName, destinationKey));
-            tx.onabort = () => finish(readLsRegion<T>(storeName, destinationKey));
-        } catch {
-            finish(readLsRegion<T>(storeName, destinationKey));
-        }
-    });
+    const rows = await runIndexedDbRead<unknown[] | null>(
+        db,
+        storeName,
+        store => store.index('destinationKey').getAll(destinationKey),
+        null
+    );
+    return Array.isArray(rows) ? (rows as T[]) : readLsRegion<T>(storeName, destinationKey);
 }
 
 export async function upsertCollectionRegion<T extends BilingualBaseRecord>(
@@ -144,28 +106,13 @@ export async function upsertCollectionRegion<T extends BilingualBaseRecord>(
 
     const db = await openRegionsDb();
     if (!db) return merged;
-
-    return new Promise(resolve => {
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            try { db.close(); } catch { /* ignore */ }
-            resolve(merged);
-        };
-        try {
-            const tx = db.transaction(storeName, 'readwrite');
-            const store = tx.objectStore(storeName);
-            for (const rec of merged) {
-                store.put(rec);
-            }
-            tx.oncomplete = finish;
-            tx.onerror = finish;
-            tx.onabort = finish;
-        } catch {
-            finish();
+    await runIndexedDbWrite(db, storeName, tx => {
+        const store = tx.objectStore(storeName);
+        for (const rec of merged) {
+            store.put(rec);
         }
     });
+    return merged;
 }
 
 export async function clearAllBilingualRegions(): Promise<void> {

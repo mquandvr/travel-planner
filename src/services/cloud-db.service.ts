@@ -106,43 +106,6 @@ async function pushPerTripDirectFirebase(
     return metaRes.ok;
 }
 
-export async function pushSingleTripToCloud(
-    trip: TripPlan,
-    cfg: FirebaseConfig = loadCloudDbConfig()
-): Promise<boolean> {
-    if (!isCloudDbConfigured(cfg) || typeof fetch !== 'function') return false;
-    if (isOfflineOrDataSaverMode()) return false;
-    return enqueueSync(async () => {
-        const cleanTrip = sanitizeTripForCloud(trip);
-        const tripUrl = normalizeCloudTripEndpoint(cfg.databaseUrl, cleanTrip.id);
-        try {
-            await ensureFirebaseInitialized();
-            const body = JSON.stringify(cleanTrip);
-            const bytes = getUtf8ByteLength(body);
-            if (bytes > CLOUD_SINGLE_TRIP_WARN_BYTES) {
-                console.warn(
-                    `[Firebase/CloudDB] Single trip "${cleanTrip.id}" is ${formatBytesKb(bytes)} ` +
-                    `(threshold ${formatBytesKb(CLOUD_SINGLE_TRIP_WARN_BYTES)})`
-                );
-            }
-            const res = await putJsonPayload(tripUrl, body, `push trip ${cleanTrip.id}`);
-            if (res.ok) {
-                _cloudSyncStatus = 'ok';
-                saveCloudDbConfig({ lastSyncedAt: new Date().toISOString() });
-                return true;
-            }
-            _cloudSyncStatus = 'error';
-            const snippet = await res.text().then(t => t.slice(0, 200)).catch(() => '');
-            console.warn(`[Firebase/CloudDB] HTTP_${res.status} (push ${tripUrl}): ${snippet || res.statusText}`);
-            return false;
-        } catch (err) {
-            _cloudSyncStatus = 'error';
-            logNetworkError('push', tripUrl, err);
-            return false;
-        }
-    });
-}
-
 export async function pushTripsToCloud(
     tripsOrGetter: CloudPushPayloadSource,
     tombstones: Record<string, string> = {},
@@ -170,10 +133,10 @@ export async function pushTripsToCloud(
             });
 
             if (isDirectFirebaseUrl(url)) {
-                const ok = await pushPerTripDirectFirebase(url, sanitizedTrips, rawPayload.tombstones || {});
-                _cloudSyncStatus = ok ? 'ok' : 'error';
-                if (ok) saveCloudDbConfig({ lastSyncedAt: new Date().toISOString() });
-                return ok;
+                const isOk = await pushPerTripDirectFirebase(url, sanitizedTrips, rawPayload.tombstones || {});
+                _cloudSyncStatus = isOk ? 'ok' : 'error';
+                if (isOk) saveCloudDbConfig({ lastSyncedAt: new Date().toISOString() });
+                return isOk;
             }
 
             const fitted = fitTripsWithinByteBudget(sanitizedTrips, rawPayload.tombstones || {}, CLOUD_PAYLOAD_MAX_BYTES);
