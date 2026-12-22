@@ -3,6 +3,7 @@ import { registerLoadingStage } from './app-loading-stage';
 
 export type ScrapeChannelState = 'pending' | 'running' | 'done' | 'error';
 
+/* eslint-disable @typescript-eslint/naming-convention */
 export interface ScrapeStageReport {
     flights?: { ok: boolean; count: number; ms: number; error?: string };
     hotels?: { ok: boolean; count: number; imageCount: number; ms: number; error?: string };
@@ -10,22 +11,24 @@ export interface ScrapeStageReport {
     attractions?: { ok: boolean; count: number; ms: number; error?: string };
     images?: { ok: boolean; count: number; ms: number };
 }
+/* eslint-enable @typescript-eslint/naming-convention */
+
+export type ScrapeChannelKey = 'flights' | 'hotels' | 'food' | 'attractions' | 'images';
 
 export interface ScraperStageState {
     routeLabel: string;
     progress: number;
-    channels: {
-        flights: ScrapeChannelState;
-        hotels: ScrapeChannelState;
-        food: ScrapeChannelState;
-        attractions: ScrapeChannelState;
-        images: ScrapeChannelState;
-    };
+    channels: Record<ScrapeChannelKey, ScrapeChannelState>;
     report?: ScrapeStageReport | null;
+    mode?: 'full' | 'compact';
+    title?: string;
+    subtitle?: string;
+    visibleChannels?: ScrapeChannelKey[];
+    cancelEventName?: string;
 }
 
-const scraperSheet = new CSSStyleSheet();
-scraperSheet.replaceSync(`
+const SCRAPER_SHEET = new CSSStyleSheet();
+SCRAPER_SHEET.replaceSync(`
 :host {
     display: block;
 }
@@ -147,6 +150,25 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
     .item.is-running .dot { animation: none; }
 }
+.card.is-compact {
+    padding: 0.75rem 1rem;
+    gap: 0.65rem;
+    border-radius: var(--radius-md, 0.75rem);
+}
+.card.is-compact .head {
+    align-items: center;
+}
+.card.is-compact h2 {
+    font-size: 0.96rem;
+}
+.card.is-compact .grid {
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0.5rem;
+}
+.card.is-compact .item {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.78rem;
+}
 `);
 
 export class AppScraperStage extends HTMLElement {
@@ -166,7 +188,7 @@ export class AppScraperStage extends HTMLElement {
     constructor() {
         super();
         const shadow = this.attachShadow({ mode: 'open' });
-        shadow.adoptedStyleSheets = [scraperSheet];
+        shadow.adoptedStyleSheets = [SCRAPER_SHEET];
     }
 
     public setProgress(next: ScraperStageState): void {
@@ -179,30 +201,62 @@ export class AppScraperStage extends HTMLElement {
     }
 
     public connectedCallback(): void {
+        const modeAttr = this.getAttribute('mode');
+        const titleAttr = this.getAttribute('title');
+        const subAttr = this.getAttribute('subtitle');
+        const routeAttr = this.getAttribute('route-label');
+        const chAttr = this.getAttribute('channels');
+        const cancelAttr = this.getAttribute('cancel-event');
+        if (modeAttr || titleAttr || subAttr || routeAttr || chAttr || cancelAttr) {
+            const parsedChannels = chAttr !== null
+                ? chAttr.split(',').map(s => s.trim()).filter(Boolean) as ScrapeChannelKey[]
+                : undefined;
+            this._state = {
+                ...this._state,
+                mode: modeAttr === 'compact' ? 'compact' : 'full',
+                title: titleAttr || this._state.title,
+                subtitle: subAttr || this._state.subtitle,
+                routeLabel: routeAttr || this._state.routeLabel,
+                visibleChannels: parsedChannels ?? this._state.visibleChannels,
+                cancelEventName: cancelAttr || this._state.cancelEventName,
+                progress: modeAttr === 'compact' ? 42 : this._state.progress
+            };
+        }
         this.render();
     }
 
     private render(): void {
         if (!this.shadowRoot) return;
-        const { routeLabel, progress, channels, report } = this._state;
-        const rows: Array<{ key: keyof ScraperStageState['channels']; label: string; count?: number }> = [
+        const {
+            routeLabel, progress, channels, report,
+            mode = 'full', title, subtitle, visibleChannels, cancelEventName
+        } = this._state;
+        const isCompact = mode === 'compact';
+        const allRows: Array<{ key: ScrapeChannelKey; label: string; count?: number }> = [
             { key: 'flights', label: t('scrape.chFlights'), count: report?.flights?.count },
             { key: 'hotels', label: t('scrape.chHotels'), count: report?.hotels?.count },
             { key: 'food', label: t('scrape.chFood'), count: report?.food?.count },
             { key: 'attractions', label: t('scrape.chAttractions'), count: report?.attractions?.count },
             { key: 'images', label: t('scrape.chImages'), count: report?.images?.count }
         ];
+        const rows = Array.isArray(visibleChannels)
+            ? allRows.filter(r => visibleChannels.includes(r.key))
+            : allRows;
+        const headingText = title || t('scrape.heading');
+        const subText = subtitle || t('scrape.loadingSub');
 
         this.shadowRoot.innerHTML = `
-            <section class="card" aria-live="polite" aria-busy="${progress < 100 ? 'true' : 'false'}">
+            <section class="card${isCompact ? ' is-compact' : ''}" aria-live="polite" aria-busy="${progress < 100 ? 'true' : 'false'}">
                 <header class="head">
                     <div>
-                        <span class="eyebrow">${escapeHtml(t('scrape.eyebrow'))}</span>
-                        <h2>${escapeHtml(t('scrape.heading'))}</h2>
-                        <p class="route">${escapeHtml(routeLabel)}</p>
+                        ${isCompact ? '' : `<span class="eyebrow">${escapeHtml(t('scrape.eyebrow'))}</span>`}
+                        <h2>${escapeHtml(headingText)}</h2>
+                        ${routeLabel ? `<p class="route">${escapeHtml(routeLabel)}</p>` : ''}
                     </div>
+                    ${isCompact ? `<button type="button" class="btn-cancel" id="btn-scrape-cancel">${escapeHtml(t('scrape.cancel'))}</button>` : ''}
                 </header>
-                <app-loading-stage id="el-scrape-loader"></app-loading-stage>
+                <app-loading-stage id="el-scrape-loader"${isCompact ? ' compact' : ''}></app-loading-stage>
+                ${rows.length > 0 ? `
                 <div class="grid">
                     ${rows.map(r => {
                         const st = channels[r.key];
@@ -222,18 +276,19 @@ export class AppScraperStage extends HTMLElement {
                             </div>
                         </div>`;
                     }).join('')}
-                </div>
+                </div>` : ''}
+                ${isCompact ? '' : `
                 <footer class="foot">
                     <button type="button" class="btn-cancel" id="btn-scrape-cancel">${escapeHtml(t('scrape.cancel'))}</button>
-                </footer>
+                </footer>`}
             </section>
         `;
 
-        const loader = this.shadowRoot.getElementById('el-scrape-loader') as (HTMLElement & { setProgress?: (p: number, msg?: string) => void }) | null;
-        loader?.setProgress?.(progress, t('scrape.loadingSub'));
+        const loader = this.shadowRoot.getElementById('el-scrape-loader') as (HTMLElement & { setProgress?: (p: number, msg?: string, heading?: string) => void }) | null;
+        loader?.setProgress?.(progress, subText, title);
 
         this.shadowRoot.getElementById('btn-scrape-cancel')?.addEventListener('click', () => {
-            this.dispatchEvent(new CustomEvent('tp:cancel-pipeline', { bubbles: true, composed: true }));
+            this.dispatchEvent(new CustomEvent(cancelEventName || 'tp:cancel-pipeline', { bubbles: true, composed: true }));
         });
     }
 }

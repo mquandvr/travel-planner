@@ -1,7 +1,7 @@
 import { escapeHtml, t } from '../core';
 
-const loaderCss = typeof CSSStyleSheet !== 'undefined' ? new CSSStyleSheet() : null;
-loaderCss?.replaceSync(`
+const LOADER_CSS = typeof CSSStyleSheet !== 'undefined' ? new CSSStyleSheet() : null;
+LOADER_CSS?.replaceSync(`
 :host {
     display: block;
 }
@@ -78,6 +78,21 @@ loaderCss?.replaceSync(`
     font-size: 0.84rem;
     color: var(--surface-500, #8f9cad);
 }
+:host([compact]) .stage {
+    padding: 0.6rem 0.9rem;
+    gap: 0.35rem;
+    border-radius: var(--radius-md, 0.75rem);
+}
+:host([compact]) .title {
+    font-size: 0.88rem;
+}
+:host([compact]) .ring-wrap {
+    width: min(9.5rem, 100%);
+    padding: 0.1rem;
+}
+:host([compact]) .sub {
+    font-size: 0.78rem;
+}
 
 @media (prefers-reduced-motion: reduce) {
     .wheel, .smoke-1, .smoke-2, .smoke-3, .streak, .treadmill-line, .bg-far, .bg-near, .celestial, .orbit-ccw, .star-twinkle {
@@ -132,18 +147,19 @@ function skyLayer(isNight: boolean): string {
     </g>`;
 }
 
-const BaseElement = typeof HTMLElement !== 'undefined' ? HTMLElement : (Object as unknown as typeof HTMLElement);
+const BASE_ELEMENT = typeof HTMLElement !== 'undefined' ? HTMLElement : (Object as unknown as typeof HTMLElement);
 
-export class AppLoadingStage extends BaseElement {
+export class AppLoadingStage extends BASE_ELEMENT {
     private _pct = 28;
     private _customSub = '';
-    private _built = false;
+    private _customTitle = '';
+    private _isBuilt = false;
     private _internals: ElementInternals | null = null;
 
     constructor() {
         super();
         const shadow = this.attachShadow({ mode: 'open' });
-        if (loaderCss) shadow.adoptedStyleSheets = [loaderCss];
+        if (LOADER_CSS) shadow.adoptedStyleSheets = [LOADER_CSS];
         if (typeof this.attachInternals === 'function') {
             this._internals = this.attachInternals();
             this._internals.role = 'progressbar';
@@ -152,22 +168,23 @@ export class AppLoadingStage extends BaseElement {
         }
     }
 
-    public setProgress(pct: number, customSub?: string): void {
+    public setProgress(pct: number, customSub?: string, customTitle?: string): void {
         this._pct = Math.max(0, Math.min(100, Math.round(pct)));
         if (typeof customSub === 'string') this._customSub = customSub;
+        if (typeof customTitle === 'string') this._customTitle = customTitle;
         if (this._internals) this._internals.ariaValueNow = String(this._pct);
-        if (!this._built) this.buildScene();
+        if (!this._isBuilt) this.buildScene();
         this.updateScene();
     }
 
     public connectedCallback(): void {
-        if (!this._built) this.buildScene();
+        if (!this._isBuilt) this.buildScene();
         this.updateScene();
     }
 
     private buildScene(): void {
         if (!this.shadowRoot) return;
-        this._built = true;
+        this._isBuilt = true;
         const hour = new Date().getHours();
         const isNight = hour < 6 || hour >= 18;
 
@@ -231,7 +248,7 @@ export class AppLoadingStage extends BaseElement {
         const subEl = this.shadowRoot.getElementById('ld-sub');
         const ringEl = this.shadowRoot.getElementById('ld-ring');
 
-        if (titleEl) titleEl.textContent = t('ux.bootTitle');
+        if (titleEl) titleEl.textContent = this._customTitle || t('ux.bootTitle');
         if (subEl) {
             subEl.textContent = this._customSub
                 ? this._customSub

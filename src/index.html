@@ -83,6 +83,10 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4M8 18h8"/></svg>
                     <span data-i18n="nav.timeline">Lịch trình chi tiết</span>
                 </button>
+                <button type="button" class="tp-nav-btn" id="btn-nav-tools" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span data-i18n="ux.toolsBtn">Công cụ</span>
+                </button>
             </nav>
 
             <div class="tp-prefs-wrap">
@@ -102,31 +106,15 @@
                                 </select>
                             </label>
                             <button type="button" class="btn btn-sm tp-pref-btn" id="btn-layout" data-i18n="pref.layoutSide">Header dọc</button>
+                            <div class="tp-pop-net-box">
+                                <label class="tp-pop-net-toggle" for="btn-data-saver">
+                                    <span class="tp-pop-net-label" data-i18n="net.modeLabel">Chế độ ngoại tuyến</span>
+                                    <input type="checkbox" class="tp-pop-net-input" id="btn-data-saver" role="switch" aria-checked="false" aria-label="Ngoại tuyến — Đang trực tuyến" />
+                                </label>
+                                <button type="button" class="btn btn-sm tp-pop-sync-btn" id="btn-network-sync" data-i18n="net.syncNowBtn">Kiểm tra &amp; đồng bộ</button>
+                            </div>
                         </div>
                     </details>
-
-                    <div class="tp-pref-row tp-pref-row-single">
-                        <div class="tp-offline-switch">
-                            <input type="checkbox" class="sr-only tp-offline-input" id="btn-data-saver" role="switch" aria-checked="false" aria-label="Ngoại tuyến — Đang trực tuyến" />
-                            <label for="btn-data-saver" class="tp-offline-btn" title="Đang trực tuyến">
-                                <svg class="tp-offline-ico tp-offline-ico-online" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
-                                    <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
-                                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
-                                    <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>
-                                </svg>
-                                <svg class="tp-offline-ico tp-offline-ico-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <line x1="2" y1="2" x2="22" y2="22"/>
-                                    <path d="M8.5 16.5a5 5 0 0 1 7 0"/>
-                                    <path d="M2 8.82a15 15 0 0 1 4.17-2.65"/>
-                                    <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/>
-                                    <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/>
-                                    <path d="M5 13a10 10 0 0 1 5.24-2.76"/>
-                                    <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>
-                                </svg>
-                            </label>
-                        </div>
-                    </div>
 
                     <div class="tp-pref-row tp-pref-row-switch">
                         <label class="tp-theme-switch">
@@ -168,10 +156,10 @@
                 </div>
             </main>
         </div>
-        <app-bottom-nav id="el-bottom-nav"></app-bottom-nav>
-        <app-bottom-sheet id="el-bottom-sheet"></app-bottom-sheet>
     </div>
 
+    <app-bottom-nav id="el-bottom-nav"></app-bottom-nav>
+    <app-bottom-sheet id="el-bottom-sheet"></app-bottom-sheet>
     <tp-toast></tp-toast>
     <script defer src="./sw-register.js"></script>
     <script type="module" defer src="main.ts"></script>

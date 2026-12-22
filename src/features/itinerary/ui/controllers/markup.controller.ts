@@ -10,7 +10,7 @@ import {
     renderMissingPrereqNote,
     renderSourcesTab
 } from '../renderers/itinerary-days.renderer';
-import { formatLocalClockNote } from '../../domain/timezone-hours.helper';
+import { formatCompactLocalClock, formatLocalClockNote } from '../../domain/timezone-hours.helper';
 import { renderCalendarPopover } from '../../../trip-form';
 import { renderCityCombobox } from '../../../trip-form';
 import { formatDisplayDate } from '../../../trip-form';
@@ -45,20 +45,25 @@ export class MarkupMethods {
         const effectiveTab: TabKey = isTimelineView
             ? (this._activeTab === 'budget' || this._activeTab === 'sources' ? this._activeTab : 'days')
             : (this._activeTab === 'days' ? 'flights' : this._activeTab);
-        const workspaceSteps: Array<{ key: TabKey; label: string }> = [
+        const workspaceSteps: Array<{ key: TabKey; label: string; shortLabel?: string }> = [
             { key: 'flights', label: t('res.tabFlights') },
             { key: 'hotels', label: t('res.tabHotels') },
-            { key: 'map', label: t('res.tabMap') }
+            { key: 'map', label: t('res.tabMap'), shortLabel: t('res.tabMapShort') }
         ];
-        const utilityTabs: Array<{ key: TabKey; label: string }> = [
-            { key: 'budget', label: t('res.tabBudget') },
-            { key: 'sources', label: t('res.tabSources') }
+        const utilityTabs: Array<{ key: TabKey; label: string; shortLabel?: string }> = [
+            { key: 'budget', label: t('res.tabBudget'), shortLabel: t('res.tabBudgetShort') },
+            { key: 'sources', label: t('res.tabSources'), shortLabel: t('res.tabSourcesShort') }
         ];
-        const timelinePrimaryTabs: Array<{ key: TabKey; label: string; isSub?: boolean; isMobileOnly?: boolean }> = [
+        const timelinePrimaryTabs: Array<{ key: TabKey; label: string; shortLabel?: string; isSub?: boolean; isMobileOnly?: boolean }> = [
             { key: 'days', label: t('res.tabDays') },
-            { key: 'sources', label: t('res.tabSources') },
-            { key: 'budget', label: t('res.tabBudget'), isMobileOnly: true }
+            { key: 'sources', label: t('res.tabSources'), shortLabel: t('res.tabSourcesShort') },
+            { key: 'budget', label: t('res.tabBudget'), shortLabel: t('res.tabBudgetShort'), isMobileOnly: true }
         ];
+        const renderTabLabel = (tab: { label: string; shortLabel?: string }) => (
+            tab.shortLabel
+                ? `<span class="tp-tab-lbl-full">${escapeHtml(tab.label)}</span><span class="tp-tab-lbl-short">${escapeHtml(tab.shortLabel)}</span>`
+                : escapeHtml(tab.label)
+        );
 
         const stayOpts = {
             flightFilter: this._flightFilter,
@@ -100,6 +105,9 @@ export class MarkupMethods {
             || (effectiveTab === 'hotels' && this._showHotelMap)
         );
         const leftTabs = isTimelineView ? timelinePrimaryTabs : workspaceSteps;
+        const budgetPillHtml = effectiveTab !== 'budget'
+            ? `<button type="button" class="tp-budget-pill-toggle${!this._isBudgetRailCollapsed ? ' is-open' : ''}" id="btn-toggle-budget-rail" aria-expanded="${!this._isBudgetRailCollapsed ? 'true' : 'false'}" title="${escapeHtml(t(this._isBudgetRailCollapsed ? 'tl.expandBudget' : 'tl.collapseBudget'))}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg><span>${escapeHtml(t('res.tabBudget'))}: <strong class="tp-mono">${escapeHtml(formatVnd(shownBudgetVnd))}</strong></span><span class="tp-budget-pill-caret" aria-hidden="true">▾</span></button>`
+            : '';
 
         return `
         <section class="tp-result-shell${isTimelineView ? ' is-timeline-view' : ''}" aria-labelledby="tp-res-headline">
@@ -119,33 +127,15 @@ export class MarkupMethods {
                                 <span>${plan.request.days} ${escapeHtml(t('res.metaDays'))}</span>
                                 <span aria-hidden="true">·</span>
                                 <span>${totalGuests} ${escapeHtml(t('res.metaGuests'))}</span>
-                                <span aria-hidden="true">·</span>
-                                <span class="tp-trip-local-clock">${escapeHtml(formatLocalClockNote(plan.request.destination, currentLang()))}</span>
                             </p>
                         </div>
                     </div>
                     <div class="tp-trip-summary-right">
-                        <span class="tp-hero-budget-pill tp-mono">${escapeHtml(formatVnd(shownBudgetVnd))}${this._priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}</span>
                         <div class="tp-price-mode-toggle is-display-bar" role="group" aria-label="${escapeHtml(t('price.modeAria'))}">
                             <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
                             <button type="button" class="tp-price-mode-btn${this._priceMode === 'perPerson' ? ' is-active' : ''}" data-price-mode="perPerson">${escapeHtml(t('price.modePerPerson'))}</button>
                         </div>
-                        <button type="button" class="btn btn-sm tp-btn-edit-trip${this._editingTripBar ? ' is-open' : ''}" id="btn-toggle-trip-edit" aria-expanded="${this._editingTripBar ? 'true' : 'false'}">
-                            ${escapeHtml(t(this._editingTripBar ? 'res.btnCloseEdit' : 'res.btnEditTrip'))}
-                        </button>
-                        <button type="button" class="btn btn-sm btn-accent tp-bar-save-btn" id="btn-res-save">${escapeHtml(t('res.btnSave'))}</button>
-                        <details class="tp-more-menu tp-export-dropdown">
-                            <summary class="btn btn-sm">${escapeHtml(t('res.btnExportMenu'))}</summary>
-                            <div class="tp-more-menu-pop">
-                                <button type="button" class="btn btn-sm" id="btn-res-visa-pdf">${escapeHtml(t('visa.btnPdf'))}</button>
-                                <button type="button" class="btn btn-sm" id="btn-res-visa-docx">${escapeHtml(t('visa.btnDocx'))}</button>
-                                <button type="button" class="btn btn-sm" id="btn-res-offline-pkg">${escapeHtml(t('io.btnOfflinePackage'))}</button>
-                                <button type="button" class="btn btn-sm" id="btn-res-gsheet">${escapeHtml(t('io.btnExportSheet'))}</button>
-                                <button type="button" class="btn btn-sm" data-res-action="md">${escapeHtml(t('res.btnCopyMd'))}</button>
-                                <button type="button" class="btn btn-sm" data-res-action="json">${escapeHtml(t('io.btnExportJson'))}</button>
-                                <button type="button" class="btn btn-sm" data-res-action="print">${escapeHtml(t('res.btnPrint'))}</button>
-                            </div>
-                        </details>
+                        <span class="tp-trip-local-clock tp-mono" data-local-clock-dest="${escapeHtml(plan.request.destination)}" title="${escapeHtml(formatLocalClockNote(plan.request.destination, currentLang()))}">${escapeHtml(formatCompactLocalClock(plan.request.destination, currentLang()))}</span>
                     </div>
                 </div>
             </div>
@@ -202,41 +192,45 @@ export class MarkupMethods {
                 <div id="tp-inline-cal-host">${renderCalendarPopover(this._inlineCal, plan.request.departDate, plan.request.returnDate)}</div>
             </header>
 
-            <div class="tp-tabs${isTimelineView ? ' has-inline-wx' : ''}">
-                <div class="tp-tabs-group" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
-                    ${leftTabs.map(tab => {
-                        const subCls = 'isSub' in tab && tab.isSub ? ' is-sub' : '';
-                        const mobCls = 'isMobileOnly' in tab && tab.isMobileOnly ? ' tp-tab-budget-mobile-only' : '';
-                        return `
-                        <button type="button" role="tab" id="tp-tab-${tab.key}"
-                            class="tp-tab${subCls}${mobCls}${effectiveTab === tab.key ? ' is-active' : ''}"
-                            aria-selected="${effectiveTab === tab.key ? 'true' : 'false'}"
-                            aria-controls="tp-tabpanel"
-                            data-tab="${tab.key}">
-                            ${escapeHtml(tab.label)}
-                        </button>`;
-                    }).join('')}
+            <div class="tp-tabs-scroll-wrap">
+                <div class="tp-tabs${isTimelineView ? ' has-inline-wx' : ''}">
+                    <div class="tp-tabs-group" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
+                        ${leftTabs.map(tab => {
+                            const subCls = 'isSub' in tab && tab.isSub ? ' is-sub' : '';
+                            const mobCls = 'isMobileOnly' in tab && tab.isMobileOnly ? ' tp-tab-budget-mobile-only' : '';
+                            return `
+                            <button type="button" role="tab" id="tp-tab-${tab.key}"
+                                class="tp-tab${subCls}${mobCls}${effectiveTab === tab.key ? ' is-active' : ''}"
+                                aria-selected="${effectiveTab === tab.key ? 'true' : 'false'}"
+                                aria-controls="tp-tabpanel"
+                                data-tab="${tab.key}">
+                                ${renderTabLabel(tab)}
+                            </button>`;
+                        }).join('')}
+                    </div>
+                    ${isTimelineView ? `<div class="tp-tabs-right-cluster">${renderInlineWeatherBar(plan, this._weatherLoading)}${budgetPillHtml}</div>` : `
+                    <span class="tp-tabs-divider" aria-hidden="true"></span>
+                    <div class="tp-tabs-tools" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
+                        ${utilityTabs.map(tab => `
+                            <button type="button" role="tab" id="tp-tab-${tab.key}"
+                                class="tp-tab is-tool${tab.key === 'budget' ? ' tp-tab-budget-mobile-only' : ''}${effectiveTab === tab.key ? ' is-active' : ''}"
+                                aria-selected="${effectiveTab === tab.key ? 'true' : 'false'}"
+                                aria-controls="tp-tabpanel"
+                                data-tab="${tab.key}">
+                                ${renderTabLabel(tab)}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="tp-tabs-right-cluster">${budgetPillHtml}</div>`}
                 </div>
-                ${isTimelineView ? renderInlineWeatherBar(plan, this._weatherLoading) : `
-                <span class="tp-tabs-divider" aria-hidden="true"></span>
-                <div class="tp-tabs-tools" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
-                    ${utilityTabs.map(tab => `
-                        <button type="button" role="tab" id="tp-tab-${tab.key}"
-                            class="tp-tab is-tool${tab.key === 'budget' ? ' tp-tab-budget-mobile-only' : ''}${effectiveTab === tab.key ? ' is-active' : ''}"
-                            aria-selected="${effectiveTab === tab.key ? 'true' : 'false'}"
-                            aria-controls="tp-tabpanel"
-                            data-tab="${tab.key}">
-                            ${escapeHtml(tab.label)}
-                        </button>
-                    `).join('')}
-                </div>`}
+                <button type="button" class="tp-tabs-scroll-hint" id="btn-tabs-scroll-next" aria-label="${escapeHtml(t('res.scrollTabsNext'))}">›</button>
             </div>
 
-            <div class="tp-workspace-layout is-rail-${this._tlBudgetSide}${effectiveTab === 'budget' ? ' is-budget-tab' : ''}">
+            <div class="tp-workspace-layout is-rail-${this._tlBudgetSide}${this._isBudgetRailCollapsed && effectiveTab !== 'budget' ? ' is-rail-collapsed' : ''}${effectiveTab === 'budget' ? ' is-budget-tab' : ''}">
                 <div class="tp-tab-panel${this._mobileMapMode && shouldShowMobileMapFab ? ' is-mobile-map-mode' : ''}" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${effectiveTab}">
                     ${panelHtml}
                 </div>
-                ${effectiveTab !== 'budget' ? `
+                ${effectiveTab !== 'budget' && !this._isBudgetRailCollapsed ? `
                 <aside class="tp-budget-rail" aria-label="${escapeHtml(t('rail.title'))}">
                     ${renderBudgetChecklistRail(plan, this._routes, this._priceMode)}
                 </aside>` : ''}

@@ -19,7 +19,7 @@ export interface CopyButtonFeedbackOptions {
 }
 
 let registeredNotifier: CommonNotifier | null = null;
-const feedbackTimers = new WeakMap<HTMLButtonElement, number>();
+const FEEDBACK_TIMERS = new WeakMap<HTMLButtonElement, number>();
 
 export function registerCommonNotifier(fn: CommonNotifier): void {
     registeredNotifier = fn;
@@ -67,28 +67,36 @@ export function copyButtonWithFeedback(
     const value = String(opts.text || '');
     if (!value) return;
     const labelElement = opts.labelSelector ? btn.querySelector<HTMLElement>(opts.labelSelector) : null;
-    const prev = feedbackTimers.get(btn);
+    const prev = FEEDBACK_TIMERS.get(btn);
     if (prev !== undefined && typeof window !== 'undefined') {
         window.clearTimeout(prev);
+    }
+    const defaultTitle = btn.dataset.copyDefaultTip || btn.getAttribute('title') || opts.defaultLabel;
+    if (!btn.dataset.copyDefaultTip) {
+        btn.dataset.copyDefaultTip = defaultTitle;
     }
     const markDone = () => {
         btn.classList.add('is-copied');
         btn.dataset.copied = '1';
+        btn.setAttribute('title', opts.copiedLabel);
+        btn.setAttribute('aria-label', opts.copiedLabel);
         if (labelElement) labelElement.textContent = opts.copiedLabel;
         if (typeof window !== 'undefined') {
-            feedbackTimers.set(btn, window.setTimeout(() => {
+            FEEDBACK_TIMERS.set(btn, window.setTimeout(() => {
                 btn.classList.remove('is-copied');
                 delete btn.dataset.copied;
+                btn.setAttribute('title', defaultTitle);
+                btn.setAttribute('aria-label', defaultTitle);
                 if (labelElement) labelElement.textContent = opts.defaultLabel;
-                feedbackTimers.delete(btn);
-            }, opts.resetMs ?? 2000));
+                FEEDBACK_TIMERS.delete(btn);
+            }, opts.resetMs ?? 1500));
         }
     };
     void copyToClipboard(value, {
         successMsg: opts.successMsg,
         shouldFallbackToTextToast: true,
         onNotify: opts.onNotify
-    }).then(ok => {
-        if (ok) markDone();
+    }).then(isCopied => {
+        if (isCopied) markDone();
     });
 }

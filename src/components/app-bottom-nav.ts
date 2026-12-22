@@ -1,8 +1,8 @@
 import { escapeHtml, t } from '../core';
 import { hapticTap } from '../services/ux.service';
 
-const navSheet = new CSSStyleSheet();
-navSheet.replaceSync(`
+const NAV_SHEET = new CSSStyleSheet();
+NAV_SHEET.replaceSync(`
 :host {
     display: none;
 }
@@ -14,18 +14,17 @@ navSheet.replaceSync(`
         right: 0;
         bottom: 0;
         z-index: 1400;
-        transform: translateZ(0);
     }
 }
 .bar {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
-    gap: 0.2rem;
-    padding: 0.35rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.15rem;
+    padding: 0.2rem 0.35rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--surface-200, #e2ddd3);
     background: var(--card-bg, #ffffff);
-    box-shadow: 0 -2px 14px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.08);
     isolation: isolate;
 }
 :host-context(body[data-color-scheme="dark"]) .bar {
@@ -35,21 +34,21 @@ navSheet.replaceSync(`
 }
 .nav-btn {
     position: relative;
-    min-height: 3.15rem;
-    padding: 0.3rem 0.25rem;
+    min-height: 2.8rem;
+    padding: 0.2rem 0.2rem;
     border: none;
     border-radius: var(--radius-sm, 0.5rem);
     background: transparent;
     color: var(--surface-600, #4b5563);
     font-family: var(--font-sans, system-ui, sans-serif);
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     font-weight: 600;
-    line-height: 1.2;
+    line-height: 1.15;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.22rem;
+    gap: 0.14rem;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: color 120ms ease, background-color 120ms ease;
@@ -67,10 +66,10 @@ navSheet.replaceSync(`
 .nav-btn.is-active::before {
     content: '';
     position: absolute;
-    top: -0.35rem;
-    left: 22%;
-    right: 22%;
-    height: 3px;
+    top: -0.2rem;
+    left: 24%;
+    right: 24%;
+    height: 2.5px;
     border-radius: 0 0 4px 4px;
     background: var(--brand-600, #0f5f58);
 }
@@ -93,12 +92,12 @@ navSheet.replaceSync(`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.25rem;
+    height: 1.25rem;
 }
 .icon-wrap svg {
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
     display: block;
 }
 .badge {
@@ -131,7 +130,7 @@ export class AppBottomNav extends HTMLElement {
     constructor() {
         super();
         const shadow = this.attachShadow({ mode: 'open' });
-        shadow.adoptedStyleSheets = [navSheet];
+        shadow.adoptedStyleSheets = [NAV_SHEET];
         if (typeof this.attachInternals === 'function') {
             this._internals = this.attachInternals();
             this._internals.role = 'navigation';

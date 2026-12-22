@@ -2,6 +2,7 @@ import { currentLang, escapeHtml, getNetworkModeReason, isOfflineOrDataSaverMode
 import type { AppPage, PlannerStep } from '../core';
 import { loadUiPreferences, type UiPreferences } from '../core/ui/ui-preferences.store';
 import type { AppOfflineBanner } from '../components/app-offline-banner';
+import type { AppBottomSheet } from '../components/app-bottom-sheet';
 import { fetchServerHealth } from '../features/planner-pipeline';
 import { isTestEnvironment } from '../services/firebase-env';
 
@@ -62,11 +63,11 @@ export function updatePrefButtons(): void {
     }
 }
 
-export function updateNetworkStatus(forceOnline?: boolean): void {
+export function updateNetworkStatus(isForcedOnline?: boolean): void {
     const badgeElement = document.getElementById('tp-net-badge');
     const saverInput = document.getElementById('btn-data-saver') as HTMLInputElement | null;
-    const isOnline = typeof forceOnline === 'boolean'
-        ? forceOnline
+    const isOnline = typeof isForcedOnline === 'boolean'
+        ? isForcedOnline
         : (typeof navigator === 'undefined' ? true : navigator.onLine);
     const reason = !isOnline ? 'offline' : getNetworkModeReason();
     const isOfflineOrSaver = reason !== 'online';
@@ -76,10 +77,6 @@ export function updateNetworkStatus(forceOnline?: boolean): void {
         saverInput.checked = isOfflineOrSaver;
         saverInput.setAttribute('aria-checked', isOfflineOrSaver ? 'true' : 'false');
         saverInput.setAttribute('aria-label', `${visibleLabel} — ${statusLabel}`);
-        const labelEl = saverInput.closest('.tp-offline-switch')?.querySelector<HTMLLabelElement>('.tp-offline-btn');
-        if (labelEl) {
-            labelEl.title = statusLabel;
-        }
     }
     if (badgeElement) {
         const label = t(reason === 'online' ? 'net.online' : (reason === 'offline' ? 'net.offlineTip' : 'net.dataSaverTip'));
@@ -95,6 +92,7 @@ export function updateNetworkStatus(forceOnline?: boolean): void {
         badgeElement.innerHTML = `${ico}<span>${badgeText}</span>`;
     }
     (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.setOffline(!isOnline);
+    (document.getElementById('el-bottom-sheet') as AppBottomSheet | null)?.refreshIfOpen?.();
 }
 
 export async function syncServerHealth(): Promise<void> {

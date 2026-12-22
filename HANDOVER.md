@@ -3,19 +3,130 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-22 20:50 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Đã commit toàn bộ thay đổi (chờ người dùng yêu cầu git push)`
-- **Workspace:** `e:\project\travel-planner` (clean commit; **không tự `git push`**).
+- **Cập nhật lần cuối:** `2026-12-22 22:32 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Đã hoàn tất chuyển Tùy chọn chuyến đi vào mục Công cụ, thay pill số tiền bằng Giờ địa phương & sửa bố cục Mobile`
+- **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
 
 ## 1. Active Request / In Progress
 
-- _(Không có tác vụ dang dở — Đã hoàn tất dọn import thừa `DAY_COLORS`, gọn `visa-export.helper.ts`, Parameter Object cho `fetchWikipediaPageImage`/`runPlaceImageResolution`, xác minh toàn bộ & commit.)_
+- _(Không có tác vụ dang dở — Toàn bộ kiểm tra tĩnh, build & Browser QA Desktop/Mobile đều PASS với 0 lỗi.)_
 
 ---
 
 ## 2. Completed Work (Session 2026-12-21 → 2026-12-22)
+
+### Chuyển Tùy chọn chuyến đi vào Công cụ, Thay pill số tiền bằng Giờ địa phương & Sửa bố cục Mobile (DONE)
+- **Thanh thông tin chuyến đi & Giờ địa phương (`timezone-hours.helper.ts`, `markup.controller.ts`, `itinerary-view.element.ts`, `itinerary-weather-cards.css`, `itinerary-empty-state.css`, `common-ui.css`)**:
+  - Xóa bỏ hoàn toàn pill tổng tiền (`.tp-hero-budget-pill`) và nút dropdown `⋮ Tùy chọn ▾` (`.tp-trip-options-menu`) trên mọi màn hình.
+  - Gỡ dòng giờ địa phương lặp lại ở dòng phụ `.tp-trip-summary-meta`, đặt badge gọn **`🕒 Giờ địa phương: HH:mm (GMT+...)`** (`formatCompactLocalClock`) ở góc phải `.tp-trip-summary-right`, tự động cập nhật mỗi 30 giây và dọn interval khi unmount.
+- **Nhóm `Thao tác chuyến đi` trong mục `Công cụ` (`app-bottom-sheet.ts`, `app-bottom-sheet.styles.ts`, `index.html`, `boot-shell.ts`, `bind-places.ts`, `itinerary/index.ts`, `vi.ts`, `en.ts`)**:
+  - Tách style `app-bottom-sheet.styles.ts` (giữ mọi file `≤ 300` dòng), hỗ trợ bottom sheet cuộn mượt trên Mobile (`<= 920px`) và modal căn giữa trên Desktop (`>= 921px`).
+  - Đưa toàn bộ 9 hành động cũ (`Sửa thông tin`, `Lưu lịch sử`, `Xuất PDF Visa`, `Xuất Word Visa .docx`, `Tải gói ngoại tuyến`, `Xuất Google Sheets`, `Sao chép Markdown`, `Xuất JSON`, `In lịch trình`) vào thẻ `.trip-tools-card` trong `<app-bottom-sheet>`, giữ nguyên 100% logic qua `ItineraryViewElement.runTripToolAction(...)`.
+  - Thêm nút **`Công cụ`** (`#btn-nav-tools`) trên thanh điều hướng Desktop đồng bộ với nút **`Công cụ`** trên Bottom Navigation Mobile; cập nhật selector tương ứng tại `tests/e2e/iphone-touch-and-full-flow.spec.ts`.
+- **Sửa bố cục Mobile (`itinerary-minimal-timeline.css`, `itinerary-menus.css`)**:
+  - Khôi phục cụm toggle **`Cả nhóm | 1 người`** trên Mobile Timeline cùng nhãn **`🕒 Giờ địa phương: HH:mm (GMT+...)`** gọn gàng không cắt xén.
+  - Chuyển `.tp-trip-sticky-bar` trên Mobile (`<= 920px`) sang `position: relative` để luôn giữ đúng thứ tự từ trên xuống (`Top Header → Thanh thông tin chuyến đi → Thanh Tab & Chọn ngày`), không bị dính dưới tab hay đè tiêu đề ngày khi cuộn; `<app-bottom-nav>` ghim cố định ở đáy màn hình (`bottom === 812px`).
+
+### Gỡ nút Wi-Fi Header, Gom cài đặt mạng vào Công cụ, Sửa Tour Spotlight & Làm gọn nút Mở bản đồ (DONE)
+- **Header & Thẻ Mạng trong `Công cụ` (`src/index.html`, `src/components/app-bottom-sheet.ts`, `src/app/boot-shell.ts`, `src/app/app-state.ts`, `shell-header-nav.css`, `shell-controls.css`, `shell-offline-switch.css`, `shell-theme-switch.css`, `vi.ts`, `en.ts`)**:
+  - Xóa bỏ nút tròn Wi-Fi (`.tp-offline-switch` / `.tp-offline-btn`) trên Header và ẩn `.tp-prefs-wrap` rỗng trên Mobile (`<= 920px`).
+  - Đồng bộ badge trạng thái `#tp-net-badge` (`.tp-net-pill`, cao `22px`, viền mảnh dùng token thiết kế) cạnh logo **Du Hí** trên cả Light & Dark Mode.
+  - Chuyển toàn bộ bật/tắt chế độ ngoại tuyến (`setDataSaverPref`, `tp:network-mode-change`, `autoPushCloud`) và nút `Kiểm tra & đồng bộ` vào thẻ `.net-card` trong `<app-bottom-sheet>` (**Công cụ** trên Mobile) và trong popover `#tp-customize-pop` (**Tùy chỉnh** trên Desktop).
+- **Tương tác `Hướng dẫn nhanh` / Tour Spotlight (`src/features/guide/ui/user-guide.dialog.ts`, `src/features/guide/ui/guide.styles.ts`)**:
+  - Vô hiệu hóa đóng tour khi click backdrop tối bên ngoài; chỉ đóng khi bấm `Bỏ qua`, `×`, `Hoàn tất` hoặc `Escape`.
+  - Bật `pointer-events: auto; cursor: pointer` trên `#tp-guide-spotlight`, xử lý cả chuột (`click`) và cảm ứng (`touchend` có chống kích hoạt kép) + capture click phần tử mục tiêu để tự động chuyển bước qua `nextStep()` (và hoàn tất ở bước cuối).
+- **Nút `Mở bản đồ` gọn gàng (`src/common/ui/action-cluster.ts`, `src/common/ui/action-cluster.css`)**:
+  - Mobile (`<= 768px`): ẩn nhãn `.tp-map-open-label` theo chuẩn visually-hidden và ẩn mũi tên `.tp-map-open-caret`, đặt kích thước vuông `36×36px` cân đối ngang nút Copy (`36×36px`).
+  - Desktop (`> 768px`): thu gọn `.tp-btn-map-open` (`height: 32px`, `padding: 4px 10px`, `font-size: 13px`) ngang hàng nút Copy (`32×32px`); giữ đầy đủ `aria-label`, `title`, menu Google Maps/Amap và `stopPropagation()`.
+  - Cập nhật selector E2E tương ứng tại `tests/e2e/iphone-touch-and-full-flow.spec.ts`.
+
+### Rà soát toàn diện 6 màn hình, Tab vuốt ngang, Gỡ bẫy Scroll, Bottom Nav & Full-Height Mobile Map (DONE)
+- **Thanh Tab Bước gợi ý vuốt ngang (`markup.controller.ts`, `bind-core.ts`, `itinerary-mobile-responsive.css`, `vi.ts`, `en.ts`)**:
+  - Bọc `.tp-tabs` trong `.tp-tabs-scroll-wrap`, thêm gradient fade mờ mép phải (`.has-overflow-right::after`) và nút mũi tên `›` (`#btn-tabs-scroll-next`) tự ẩn/hiện theo `scrollLeft + clientWidth < scrollWidth`.
+  - Thu gọn nhãn tab trên Mobile (`3. Lịch trình ngày`, `Cẩm nang`, `Ngân sách`) giữ nguyên nhãn đầy đủ trên Desktop, tự cuộn `scrollIntoView({ inline: 'center', behavior: 'smooth' })` khi chuyển tab.
+- **Gỡ bẫy scroll, tách Danh sách | Bản đồ Bước 3 & Chip ngày 1 hàng (`itinerary-mobile-responsive.css`)**:
+  - Bổ sung `min-height: 0; min-width: 0; touch-action: pan-y` cho các container Flex/Grid; gỡ `max-height: 700px; overflow-y: auto` lồng nhau của danh sách khách sạn trên Mobile.
+  - Ẩn `.tp-atlas-canvas` khi ở chế độ Danh sách Bước 3 trên Mobile (không đẩy bản đồ xuống cuối trang); chuyển `.tp-day-chips` sang 1 hàng ngang duy nhất (`flex-wrap: nowrap; overflow-x: auto`) với chip `32px` (toàn bộ `N1..N4` nằm cùng 1 dòng `y`).
+- **Ghim cố định Bottom Nav & chống cắt/rớt chữ (`index.html`, `app-bottom-nav.ts`, `shell-dialogs.css`, `itinerary-mobile-responsive.css`)**:
+  - Đưa `<app-bottom-nav>` và `<app-bottom-sheet>` ra trực tiếp dưới `<body>` (ngoài `.tp-shell`), gỡ `transform: translateZ(0)` trên `:host`, khai báo `--bottom-nav-height: 54px` đồng bộ.
+  - Giữ `.tp-hotel-score-pill` 1 dòng (`white-space: nowrap; flex-shrink: 0`), cho phép `.tp-place-name` hiển thị 2 dòng tự nhiên và tên hãng bay/giờ bay trên Mobile không bị cắt `...`.
+- **Full Remaining Height Mobile Map (`100dvh`) & `invalidateSize()` (`itinerary-mobile-responsive.css`, `bind-core.ts`, `bind-timeline.ts`)**:
+  - Thiết lập chuỗi Flexbox cột `calc(100dvh - var(--bottom-nav-height, 54px))` với `flex: 1 1 0; min-height: 0; height: 100%` cho toàn bộ wrapper (`.tp-group`, `.tp-results-region`, `.tp-atlas-frame`, `.tp-tl-main-pair.is-mob-map`, `.tp-map-stage`, `.tp-hmap-stage`) và gọi `invalidateVisibleMaps()` ngay khi chuyển sang chế độ Bản đồ.
+
+### Global Progressive Image Loader & Đồng bộ cụm nút Mở bản đồ + Copy (DONE)
+- **Global Progressive Image Loader (`src/common/ui/image-progressive-loader.ts`, `src/common/ui/image-progressive-loader.css`, `src/common/ui/safe-image.ts`, `src/common/index.ts`, `src/main.css`, `src/app/boot.ts`)**:
+  - Tự động áp dụng cho mọi `<img>` tĩnh & động qua `MutationObserver` (`childList`, `subtree`, `attributes: ['src']`), bỏ qua map tiles (`.tp-map-tile`) và icon nhỏ (`< 32px`).
+  - Tự động gắn `decoding="async"` và `loading="lazy"` cho ảnh dưới màn hình đầu tiên; hiển thị Skeleton Shimmer (`.tp-img-skeleton` trên container media hoặc `.is-standalone.is-loading` trên thumbnail) và chuyển mượt `.is-loaded` (`opacity: 0 → 1`, `blur(6px) → 0`, `scale(1.03) → 1` trong `300ms`).
+  - Xử lý lỗi ảnh (`error`) bằng ảnh dự phòng SVG data URI gọn gàng (phân biệt `hotel` / `place`) kèm class `.is-fallback`; hỗ trợ đầy đủ Light/Dark Mode và `@media (prefers-reduced-motion: reduce)`.
+- **Đồng bộ cụm nút `Mở bản đồ ▾` + `Copy` từ Map Popup (`action-cluster.ts`, `action-cluster.css`, `trip-map.renderer.ts`, `trip-map.element.ts`, `hotel-map.element.ts`, `bind-timeline.ts`, `itinerary-days.renderer.ts`, `hotel-card.renderer.ts`, `hotel-split-map.css`)**:
+  - Trích xuất `bindMapLinkClusters()` / `bindDirectionsClusters()` dùng chung cho Map Popup, Lịch trình chi tiết và thẻ Khách sạn: chặn nổi bọt (`stopPropagation()`), đóng menu anh em khi mở menu mới, tự đóng khi chọn link / click ngoài / bấm `Escape`, phản hồi Copy `.is-copied`.
+  - Áp dụng đồng bộ `.tp-dir-group` (`.tp-btn-map-open` + `.tp-btn-copy-addr`) trên hàng riêng `.tp-vtl-actions-row` ngay dưới địa chỉ ở Lịch trình chi tiết và trong `.tp-hotel-compact-actions` ở thẻ Khách sạn (bọc gọn `flex-wrap: wrap` không tràn thẻ trên Mobile `375px`).
+
+### Thống nhất 1 Popup bản đồ, Khoanh vùng Click Focus & Compact Filter Panel (DONE)
+- **Thống nhất 1 loại Popup duy nhất trên Bản đồ (`hotel-map.base.ts`, `hotel-map.element.ts`, `hotel-subitems.css`, `trip-map.base.ts`, `trip-map.element.ts`, `trip-map-stage.css`, `bind-hotels.ts`)**:
+  - Xóa bỏ popup đen gắn trên marker khách sạn (`.tp-hmap-pin .tp-map-pin-tip`) và ẩn `.tp-map-pin.is-focused .tp-map-pin-tip` khi marker đang mở popup.
+  - Đồng bộ màn **2. Khách sạn** dùng duy nhất thẻ chi tiết `.tp-map-popup` chuẩn chung với `TripMapElement` (kèm link `Xem giá trực tiếp ↗`, `Mở bản đồ ▾`, đóng bằng `×` / `Escape` / click ngoài).
+  - Thêm `closePopup()` trên cả `HotelMapBase` & `TripMapBase` (luôn đóng popup cũ trước khi mở mới, đảm bảo tối đa 1 popup mở cùng lúc và đồng bộ xóa `_focusedHotelId` / `_focusedPlaceId` / `_tlFocusedPlaceId` về `null`).
+- **Khoanh vùng click focus Map ở thẻ địa điểm bước 3 (`bind-places.ts`, `bind-timeline.ts`, `render.controller.ts`, `itinerary-view.element.ts`, `itinerary-place-controls.css`)**:
+  - Chỉ focus/zoom bản đồ và mở popup khi click vùng thông tin phía trên (`.tp-place-row-btn[data-place-focus]`).
+  - Tách biệt hàng thao tác phía dưới (`.tp-place-row-controls`: `Ngày: N1..Nn`, Copy, Sửa, Xóa và khoảng trống), chặn `stopPropagation()`, không gán `_focusedPlaceId` khi bấm chip ngày, và bảo toàn khung nhìn bản đồ (`_tripMapView`) qua `TripMapBase.setMapData(..., preservedView)` để bản đồ đứng yên tuyệt đối (`0px` dịch chuyển).
+- **Thu gọn vùng Tìm kiếm & Bộ lọc cột trái bước 3 (`itinerary-map-tab.renderer.ts`, `itinerary-flights.css`, `itinerary-hours-chips.css`, `iphone-touch-and-full-flow.spec.ts`)**:
+  - Rút gọn tiêu đề 1 dòng cùng hàng nút `+ Thêm điểm`, bỏ nhãn phụ `Danh mục` / `Trạng thái giờ`, thu nhỏ pill lọc (`12px`, `4px 10px`) lên 1 hàng ngang cuộn mượt (`scrollbar-width: none`) và 1 hàng pill mảnh cho trạng thái giờ → giảm chiều cao `.tp-atlas-side-head` xuống **`146px`** (~43% gọn hơn).
+
+### Tái sử dụng Component Loading Vali xoay (`app-scraper-stage`) cho Mở chuyến đi & Tìm kiếm (DONE)
+- **Tham số hóa component có sẵn (`app-loading-stage.ts`, `app-scraper-stage.ts`, `action-cluster.css`)**:
+  - Xóa bỏ hoàn toàn các spinner/thanh loading tạm (`.tp-trip-loading-overlay`, `.tp-inline-loading-bar`, `.tp-inline-spinner`).
+  - Mở rộng `AppLoadingStage` hỗ trợ `compact` attribute & tiêu đề tùy chỉnh; mở rộng `AppScraperStage` hỗ trợ `mode="full" | "compact"`, `title`, `subtitle`, `route-label`, `channels` (lọc đúng nguồn liên quan) và `cancel-event`.
+- **Áp dụng & Khóa vùng kết quả (`boot-trip-events.ts`, `flights.renderer.ts`, `hotel-list.renderer.ts`, `bind-core.ts`)**:
+  - Mở chuyến đi từ `Chuyến đi của tôi` / mẫu: hiển thị ngay `<app-scraper-stage>` (`mode: 'full'`, `title: t('load.openingTrip')`, `visibleChannels: []`) và chuyển trang trong `finally`.
+  - Tìm kiếm Chuyến bay (`channels="flights"`) & Khách sạn (`channels="hotels,images"`): hiển thị `<app-scraper-stage mode="compact">` ngay dưới thanh tìm kiếm, khóa bảng/danh sách kết quả (`.tp-results-region.is-loading-locked`: `opacity: 0.45`, `pointer-events: none`, `aria-busy="true"`), và đấu nối nút `Hủy` với `AbortController` (`_flightReloadCtrl` / `_hotelReloadCtrl`).
+
+### Loading UX, Nút Ngân sách ngang, Đồng bộ Layout 3 bước & Compact Hotel/Place Cards (DONE)
+- **Nút gấp gọn `Dự trù ngân sách` dạng pill ngang phía trên (`markup.controller.ts`, `itinerary-sections.renderer.ts`, `bind-timeline.ts`, `itinerary-hours-chips.css`)**:
+  - Loại bỏ cột dọc mép phải khi thu gọn; đặt pill `#btn-toggle-budget-rail` (`Ngân sách & Checklist: 140.000 ₫ ▾`) ngay trong `.tp-tabs`.
+  - Khi gấp gọn: `.tp-budget-rail` ẩn hoàn toàn (`0` phần tử), bản đồ mở rộng tối đa **`600px` → `828px` (+38%)** không lỗi tile nhờ `invalidateVisibleMaps()`.
+- **Loading tức thì & Khóa bảng khi Fetch / Search (`boot-trip-events.ts`, `search.controller.ts`, `flights.renderer.ts`, `hotel-list.renderer.ts`, `action-cluster.css`, `vi.ts`, `en.ts`)**:
+  - Thêm `runWithTripLoadingOverlay()` (`#tp-trip-loading-overlay`, `"Đang tải dữ liệu chuyến đi..."`, `aria-busy="true"`) khi mở chuyến đi từ `Chuyến đi của tôi` / mẫu.
+  - Thêm `.tp-inline-loading-bar` (`"Đang tìm kiếm..."`) và khóa vùng kết quả (`.tp-results-region.is-loading-locked`: `opacity: 0.55; pointer-events: none; aria-busy="true"`) khi bấm `Tìm kiếm` ở Chuyến bay và Khách sạn.
+- **Đồng bộ Header 3 bước Lập kế hoạch & Click-Only Hotel Map (`bind-hotels.ts`, `hotel-map.element.ts`)**:
+  - Giữ đồng nhất chiều cao `.tp-trip-sticky-bar` (`54.9px`) và `.tp-tabs` (`33px`) trên cả 3 bước (`1. Chuyến bay`, `2. Khách sạn`, `3. Tạo lịch trình theo ngày`) — không nhảy layout.
+  - Bỏ hover-sync trên `Khách sạn` (`pointerenter`/`pointerleave`); chỉ focus & mở thẻ chi tiết `.tp-hmap-popup` (ảnh, địa chỉ, mô tả, tiện ích, `Mở bản đồ ▾`) khi **Click**.
+- **Tối giản thẻ danh sách trái ở `Khách sạn` & `Tạo lịch trình theo ngày` (`hotel-card.renderer.ts`, `hotel-split-map.css`, `itinerary-map-tab.renderer.ts`, `itinerary-place-list.css`, `hotel-catalog.test.js`)**:
+  - `Khách sạn`: thẻ `.tp-hotel-card.is-compact-list` gọn nhẹ (tên, sao + điểm, địa chỉ + Copy, giá, `Mở bản đồ ▾`, nút Chọn); đẩy mô tả, tiện ích và ảnh sang `.tp-hmap-popup`.
+  - `Tạo lịch trình theo ngày`: ẩn mô tả dài (`.tp-place-row-hl`) & `.tp-sig-row`, thu thumbnail `44×44px`, giữ tên, loại + trạng thái mở cửa, địa chỉ, giá và chip ngày `N1..Nn`.
+
+### 4 Tinh chỉnh hoàn thiện trang Lịch trình chi tiết (DONE)
+- **Thời tiết gọn trên cả Mobile & Desktop (`itinerary-days.renderer.ts`, `itinerary-hours-chips.css`)**: Hiển thị badge thời tiết từng ngày (`.tp-day-wx-inline`: icon + `24–29°C`) ngay cạnh khung giờ dưới tiêu đề ngày trên cả Mobile & Desktop; giữ nguyên dải thời tiết tổng quan ở thanh tab trên Desktop.
+- **Sửa cắt chữ `...` sớm ở tên địa điểm (`itinerary-days.renderer.ts`, `itinerary-hours-chips.css`)**: Dòng 1 dành toàn bộ chiều ngang cho tên địa điểm (tối đa 2 dòng tự nhiên); tách thời lượng + giá tiền/đánh giá xuống Dòng 2 (`.tp-vtl-meta-row`, vd. `1 giờ · 1.950.000 ₫ / đêm (4★)`).
+- **Gấp gọn / Mở rộng panel `Dự trù ngân sách chi tiết` trên Desktop (`itinerary-view.element.ts`, `markup.controller.ts`, `itinerary-sections.renderer.ts`, `bind-timeline.ts`, `itinerary-hours-chips.css`)**: Thêm nút `#btn-toggle-budget-rail` (`Thu gọn` / `Mở rộng ngân sách`, `aria-expanded`), thu gọn về thanh dọc `52px` hiển thị tổng ngân sách nhanh (`140K đ`), lưu trạng thái vào `localStorage` (`tp_tl_budget_collapsed_v1`) và tự gọi `invalidateVisibleMaps()` để bản đồ giãn rộng mượt (`600px` → `789.6px`, `+31.6%`, 0 ô gạch xám).
+- **Đổi `Chỉ đường ›` → `Mở bản đồ ▾` & Icon Copy ngay cạnh địa chỉ (`action-cluster.ts`, `itinerary-days.renderer.ts`, `bind-timeline.ts`, `vi.ts`, `en.ts`, `common-layer.test.js`)**: Đặt nút icon Copy (`22px` Desktop / `26px` Mobile, `✓` xanh `1.5s`) ngay sau địa chỉ và dùng `stopPropagation()` trên cả Copy lẫn `Mở bản đồ ▾` để không kích hoạt nhầm click chọn card.
+
+### Tái thiết kế Timeline dọc tối giản 3 cột, Sửa Scroll & Compact UI (DONE — giữ nguyên 100% nghiệp vụ)
+- **Sửa triệt để bẫy scroll (Mobile & Desktop)**:
+  - Gỡ bỏ `overflow: hidden` / `max-height: 76vh; overflow-y: auto` lồng nhau trên `.tp-tl-main-pair` và `.tp-tl-scroll-col` (`itinerary-timeline.css`); chuyển sang `window` scroll tự nhiên với bản đồ sticky (`position: sticky; top: 56px`) trên Desktop và full-flow trên Mobile.
+  - Đảm bảo `padding-bottom: calc(88px + env(safe-area-inset-bottom))` trên `.tp-content-col` (`shell-dialogs.css`) và thu gọn `app-bottom-nav` xuống `~53px` (`app-bottom-nav.ts`) để nút `Lưu kế hoạch` & item cuối luôn thoáng phía trên Bottom Nav (`34.9px` clearance).
+- **Compact Top Controls & 2-Line Day Pills (`itinerary-minimal-timeline.css`, `itinerary-days.renderer.ts`, `itinerary-menus.css`)**:
+  - Thu gọn vùng điều hướng trên cùng trên Mobile xuống **`27.5%`** chiều cao màn hình (`223.5px / 812px`, giảm từ ~60%): thanh chuyến đi 1 hàng (`← Tuyến đường` + `⋮ Tùy chọn`), tab pill gọn không khung bao, thanh chọn ngày dạng thẻ 2 dòng (`Ngày 1 / 150K đ`, ..., `Tổng / 4 ngày`) vuốt ngang mượt không tràn `body`.
+- **Header tóm tắt ngày 2 cột & Timeline dọc tối giản 3 cột (`itinerary-days.renderer.ts`, `itinerary-minimal-timeline.css`, `action-cluster.ts`, `action-cluster.css`)**:
+  - Header ngày 2 cột: trái (tiêu đề ngày `16–17px` + `N việc · HH:MM – HH:MM`), phải (tổng chi phí đậm + `dự kiến`).
+  - Danh sách 3 cột không khung dày: Cột 1 giờ (`44px`), Cột 2 chấm tròn rỗng (`11px`, đặc khi `.is-selected`) + đường kẻ dọc mảnh, Cột 3 nội dung 3 hàng (Tên + Giá rút gọn | Thời lượng | Địa chỉ pin + nút `Chỉ đường ›` mở menu Google Maps / Amap / Apple Maps / Sao chép địa chỉ ✓).
+  - Thêm nút CTA bo tròn `Lưu kế hoạch` cuối danh sách (`bind-places.ts`), giữ nguyên 100% logic nghiệp vụ và tương tác click-only trên map.
+
+### Tinh gọn giao diện & Tối ưu tương tác trang Lịch trình chi tiết (DONE)
+- **Tương tác bản đồ chỉ kích hoạt khi Click (`bind-timeline.ts`, `trip-map.base.ts`, `itinerary-hours-chips.css`)**:
+  - Gỡ bỏ toàn bộ sự kiện `mouseenter`/`mouseleave` trên `.tp-vtl-item` và `.tp-place-row` gây auto-pan/hover marker trên map.
+  - Khi Click vào card địa điểm: đánh dấu `.is-selected` + `.is-map-focused`, zoom/focus bản đồ (`Math.max(14, zoom)`) và mở `.tp-map-popup`; trên Mobile tự chuyển sang pane bản đồ (`.is-mob-map`) và cuộn mượt tới bản đồ.
+- **Tối giản Card Lịch trình (`itinerary-days.renderer.ts`, `itinerary-hours-chips.css`, `itinerary-timeline.css`)**:
+  - Giữ gọn 1–2 dòng cốt lõi: khung giờ · thời lượng · nhãn loại hình, tên địa điểm (in đậm, clamp tối đa 2 dòng), mức giá/chi phí dự kiến, ảnh thumbnail `48×48` và hàng nút gọn.
+  - Ẩn mô tả dài (`.tp-slot-desc`), địa chỉ pin (`.tp-vtl-addr`), cảnh báo giờ mở cửa và badge thời tiết giờ dư thừa khỏi card danh sách (toàn bộ chi tiết hiển thị đầy đủ trên Map popup).
+- **Thu gọn Header & Gom nhóm `Tùy chọn ▾` (`theme-tokens.css`, `shell-layout.css`, `shell-dialogs.css`, `markup.controller.ts`, `itinerary-summary-bar.css`, `itinerary-menus.css`, `common-ui.css`, `itinerary-view.element.ts`)**:
+  - Giảm `--header-height` (`58px` → `48px`), thu gọn padding/margin dọc Top Header, Trip Summary Bar, Tab Bar và `.tp-result-shell`.
+  - Gộp `Sửa`, `Lưu lịch sử` và toàn bộ menu `Xuất dữ liệu` vào 1 dropdown gọn `.tp-trip-options-menu` (`⋮ Tùy chọn ▾`), tự đóng khi click ngoài / bấm Escape hoặc chọn hành động.
+- **Gom nút bản đồ ngoài `Mở bản đồ ▾` & nút icon `Sao chép` (`action-cluster.ts`, `action-cluster.css`, `clipboard.helper.ts`, `trip-map.renderer.ts`, `vi.ts`, `en.ts`, `common-layer.test.js`)**:
+  - Gộp `Google Maps ↗`, `Amap ↗`, `Apple Maps ↗` vào dropdown `Mở bản đồ ▾` (`.tp-btn-map-open`).
+  - Thu gọn nút `Sao chép` thành nút icon vuông `30×30px` (Desktop) / `40×40px` (Mobile) với `aria-label`, tooltip, đổi icon sang dấu tích `✓` trong `1.5s` sau khi bấm; luôn nằm cùng 1 hàng với `Mở bản đồ ▾` trên cả card danh sách và Map popup.
 
 ### Kiểm toán & Tái cấu trúc Bước 2 (DONE)
 - **Xóa shim & sửa CSS warnings**:
@@ -111,15 +222,11 @@
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
 | `npx tsc --noEmit` | **PASS** | `0` errors |
-| `npx eslint .` (Flat Config) | **CONFIG OK (148 lint errors)** | `0` parse/config/HTML/filename errors; `108` boolean prefix (gồm schema lưu trữ `selected`/`done`/`freeCancellation`), `40` module-level `const` Maps/Sheets/registries |
-| `npx stylelint "**/*.css"` | **PASS** | `0` errors, `0` warnings trên `56` file CSS (`dist-web/**` ignored); `0` lỗi naming pattern |
-| `npm run check:all` | **PASS** | `0` errors, **`12` warnings** *(giảm từ 23 → 14 → 12)* (`2.25s`); Startup payload **`102.7 KB raw / 23.3 KB gz` (`≤ 550 KB`)** |
-| `npm run build:web` | **PASS** | `dist-web/` (`cache: prod-...`) |
-| AST naming audit (`src/`) | **PASS** | `bools: 0`, `doms: 0`, `handlers: 0`; `staleHits: []` |
-| `npm run build:web` | **PASS** | `dist-web/` (`cache: prod-0329891cb8`) |
-| `npm run check` | **PASS** | `0` errors, `21` warnings (`2.3s`); Startup payload **`103 KB raw / 23.4 KB gz` (`≤ 550 KB`)**; 34 unit/CFT tests PASS |
-| `npx playwright test --reporter=list` | **PASS** | Tất cả nhóm Desktop (1, 2, 3), iPhone 14 Pro (1, 2, 4) & iPhone 15 Pro (1, 2, 4) PASS (Test 1 iPhone 15 Pro pass ngay khi rerun sau race cleanup async) |
-| Browser Visual QA (`flash`) | **PASS** | `/` Desktop `1440×900` + Mobile `390×844` + `/loading-preview.html`: `0` console errors, `0` HTTP `>= 400`, `ui-preferences-boot.js` HTTP `200` |
+| `npx eslint` (các file TS mới/sửa đổi) | **PASS** | `0` errors, `0` warnings |
+| `npx stylelint "**/*.css"` | **PASS** | `0` errors, `0` warnings trên toàn bộ file CSS (gồm `itinerary-mobile-responsive.css`) |
+| `npm run check:all` | **PASS** | `0` errors, `12` warnings (`2.43s`); Startup payload **`111.5 KB raw / 25.3 KB gz` (`≤ 550 KB`)**; toàn bộ unit/CFT tests PASS |
+| `npm run build:web` | **PASS** | `dist-web/` (`cache: prod-c9f8a3d097`) |
+| Browser Visual & Interactive QA (`flash`) | **PASS** | PASS toàn bộ trên Desktop `1440×900` (Light & Dark, Workspace & Timeline) và Mobile `375×812`: `.tp-hero-budget-pill = 0`, `.tp-trip-options-menu = 0`, `.tp-trip-local-clock` hiển thị `🕒 Giờ địa phương: HH:mm (GMT+7)` ở góc phải & không lặp ở dòng phụ; mục **Công cụ** mở chuẩn cả Desktop (`#btn-nav-tools`) & Mobile (`#el-bottom-nav [data-act="tools"]`) với đủ 9 hành động hoạt động bình thường (`Sửa`, `Lưu lịch sử`, `Xuất PDF Visa`...); trên Mobile hiện đủ `Cả nhóm | 1 người` + giờ địa phương, thứ tự dọc chuẩn không đè tab/tiêu đề ngày khi cuộn, Bottom Nav ghim sát đáy (`bottom: 812px`); `0` console errors, `0` HTTP `>= 400` |
 
 ---
 

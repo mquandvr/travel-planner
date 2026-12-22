@@ -4,6 +4,7 @@ import { showToast } from '../features/notifications';
 import type { TripFormElement } from '../features/trip-form';
 import type { ItineraryViewElement } from '../features/itinerary';
 import type { AppIntentPanel } from '../components/app-intent-panel';
+import type { AppScraperStage } from '../components/app-scraper-stage';
 import { loadIntentState, saveIntentState } from '../services/ux.service';
 import type { CloudPullResult } from '../services/cloud-db.service';
 import { deleteTripPlan, findDuplicateTrip, loadDeletedTombstones, loadSavedTrips, mergeDeletedTombstones, mergeTrips, saveAllTrips, saveTripPlan } from '../features/trip-history';
@@ -14,6 +15,37 @@ import { askDuplicateTripAction } from './duplicate-trip-dialog';
 import { createServerlessPlanLazy, ensureItineraryReady } from './lazy-itinerary';
 import { runPlanningPipeline, showBodyLoadingTransition } from './planning-pipeline';
 import { setPlannerStep, setVisiblePage, syncHistoryViews } from './page-nav';
+
+async function runWithTripScraperLoading(
+    routeLabel: string,
+    targetPage: 'planner' | 'timeline',
+    task: () => Promise<TripPlan | null>
+): Promise<void> {
+    const token = ++S.runToken;
+    const scraperEl = document.getElementById('el-scraper') as AppScraperStage | null;
+    setVisiblePage('planner');
+    setPlannerStep('pipeline');
+    scraperEl?.setProgress({
+        mode: 'full',
+        title: t('load.openingTrip'),
+        routeLabel,
+        progress: 38,
+        channels: { flights: 'done', hotels: 'done', food: 'running', attractions: 'running', images: 'running' },
+        visibleChannels: [],
+        report: null
+    });
+    let readyPlan: TripPlan | null = null;
+    try {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        readyPlan = await task();
+    } finally {
+        if (token === S.runToken && readyPlan) {
+            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(readyPlan);
+            setPlannerStep('result');
+            setVisiblePage(targetPage);
+        }
+    }
+}
 
 export function installTripEvents(): void {
     document.addEventListener('tp:submit-trip', e => {
@@ -101,13 +133,15 @@ export function installTripEvents(): void {
 
     document.addEventListener('tp:open-saved-timeline', e => {
         const plan = (e as CustomEvent<TripPlan>).detail;
+        const routeLabel = `${plan.request.origin} → ${plan.request.destination}`;
         saveIntentState({
             lastTripId: plan.id,
             lastDestination: plan.request.destination,
-            lastRoute: `${plan.request.origin} → ${plan.request.destination}`
+            lastRoute: routeLabel
         });
         (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
-        void ensureItineraryReady().then(async () => {
+        void runWithTripScraperLoading(routeLabel, 'timeline', async () => {
+            await ensureItineraryReady();
             let hydrated = plan;
             try {
                 const { hydratePlanFromOfflinePackage } = await import('../services/offline-package.service');
@@ -115,9 +149,7 @@ export function installTripEvents(): void {
             } catch {
                 // Keep original plan on offline hydrate error.
             }
-            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(hydrated);
-            setPlannerStep('result');
-            setVisiblePage('timeline');
+            return hydrated;
         });
     });
 
@@ -140,11 +172,8 @@ export function installTripEvents(): void {
                 origin: defaultOrigin,
                 destination: defaultDest
             };
-        void createServerlessPlanLazy(demoReq, lang).then(plan => {
-            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(plan);
-            setPlannerStep('result');
-            setVisiblePage('planner');
-        });
+        const routeLabel = `${demoReq.origin} → ${demoReq.destination}`;
+        void runWithTripScraperLoading(routeLabel, 'planner', async () => createServerlessPlanLazy(demoReq, lang));
     });
 
     document.addEventListener('tp:go-home', () => {
@@ -163,13 +192,15 @@ export function installTripEvents(): void {
 
     document.addEventListener('tp:open-saved-trip', e => {
         const plan = (e as CustomEvent<TripPlan>).detail;
+        const routeLabel = `${plan.request.origin} → ${plan.request.destination}`;
         saveIntentState({
             lastTripId: plan.id,
             lastDestination: plan.request.destination,
-            lastRoute: `${plan.request.origin} → ${plan.request.destination}`
+            lastRoute: routeLabel
         });
         (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
-        void ensureItineraryReady().then(async () => {
+        void runWithTripScraperLoading(routeLabel, 'planner', async () => {
+            await ensureItineraryReady();
             let hydrated = plan;
             try {
                 const { hydratePlanFromOfflinePackage } = await import('../services/offline-package.service');
@@ -177,9 +208,7 @@ export function installTripEvents(): void {
             } catch {
                 // Keep original plan on offline hydrate error.
             }
-            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(hydrated);
-            setVisiblePage('planner');
-            setPlannerStep('result');
+            return hydrated;
         });
     });
 

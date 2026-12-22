@@ -32,6 +32,13 @@ export class RenderMethods {
                     };
                 }
             }
+            const curTripMap = this.querySelector<TripMapElement>('#el-trip-map');
+            if (curTripMap && this._activeTab === 'map') {
+                const vp = curTripMap.getViewportState();
+                if (vp.lat !== 0 || vp.lng !== 0) {
+                    this._tripMapView = vp;
+                }
+            }
             const openPopIds = Array.from(this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]'))
                 .map(el => el.id)
                 .filter(Boolean);
@@ -140,6 +147,9 @@ export class RenderMethods {
         if (this._activeTab === 'map') {
             const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
             if (!mapEl) return;
+            const preservedTripView = (this._tripMapView && this._tripMapView.destinationKey === destCtx.key)
+                ? this._tripMapView
+                : null;
             mapEl.setMapData({
                 tripId: this._plan?.id,
                 places: this.getPlaces(),
@@ -150,7 +160,7 @@ export class RenderMethods {
                 destinationCity: this._plan?.request.destination || '',
                 destLat: destCtx.lat,
                 destLng: destCtx.lng
-            }, !this._focusedPlaceId);
+            }, !this._focusedPlaceId && !preservedTripView, preservedTripView);
             mapEl.invalidateSize();
             return;
         }

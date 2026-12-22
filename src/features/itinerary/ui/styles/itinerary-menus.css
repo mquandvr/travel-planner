@@ -1,24 +1,21 @@
 @media (width <= 920px) {
     .tp-trip-sticky-bar {
-        position: sticky;
-        top: 0;
-        z-index: 65;
-        border-radius: 0 0 var(--radius-md) var(--radius-md);
-        margin: -10px -12px 8px;
-        padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
-        border-left: none;
-        border-right: none;
-        border-top: none;
-        box-shadow: 0 4px 14px rgb(0 0 0 / 8%);
+        position: relative;
+        top: auto;
+        z-index: 5;
+        border-radius: var(--radius-md);
+        margin: 0 0 2px;
+        padding: 6px 10px;
+        border: 1px solid var(--surface-200);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
     }
 
     .tp-trip-sticky-bar.is-scrolled {
-        padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
-        box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
-    }
-
-    .tp-trip-sticky-bar.is-scrolled .tp-trip-summary-meta {
-        display: none;
+        padding: 6px 10px;
+        background: var(--card-bg);
+        border-color: var(--surface-200);
+        border-radius: var(--radius-md);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 6%);
     }
 
     .tp-trip-summary-row {
@@ -28,33 +25,32 @@
     }
 
     .tp-trip-summary-text h2 {
-        font-size: 0.92rem;
+        font-size: 0.88rem;
+        line-height: 1.2;
     }
 
     .tp-trip-summary-meta {
         font-size: 0.72rem;
         gap: 4px;
+        line-height: 1.2;
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .tp-trip-summary-right {
         flex-wrap: wrap;
-        justify-content: flex-start;
+        justify-content: space-between;
         align-items: center;
         gap: 6px;
         width: 100%;
     }
 
-    .tp-trip-sticky-bar .tp-hero-budget-pill {
-        font-size: 0.76rem;
-        padding: 3px 8px;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
     .tp-trip-sticky-bar .tp-price-mode-toggle {
         flex: 0 0 auto;
         width: auto;
-        margin-left: auto;
+        margin-left: 0;
     }
 
     .tp-trip-sticky-bar .tp-price-mode-btn {
@@ -65,27 +61,22 @@
         white-space: nowrap;
     }
 
-    .tp-trip-sticky-bar .tp-btn-edit-trip {
-        min-height: 30px;
-        height: 30px;
-        padding: 0 10px;
-        font-size: 0.74rem;
-        flex-shrink: 0;
+    .tp-trip-sticky-bar .tp-trip-local-clock {
+        font-size: 0.72rem;
+        padding: 3px 8px;
+        white-space: nowrap;
+    }
+
+    .tp-trip-sticky-bar .tp-back-icon-btn {
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+        min-height: 32px;
     }
 
     .tp-hero-card.is-compact {
         padding: 8px 10px;
-        margin-bottom: 8px;
-    }
-
-    .tp-hero-actions.is-compact {
-        gap: 6px;
-    }
-
-    .tp-hero-actions.is-compact .btn {
-        min-height: 36px;
-        padding: 0 10px;
-        font-size: 0.78rem;
+        margin-bottom: 6px;
     }
 }
 
@@ -111,13 +102,13 @@
     position: absolute;
     right: 0;
     top: calc(100% + 4px);
-    z-index: 30;
-    min-width: 148px;
+    z-index: 160;
+    min-width: 184px;
     padding: 6px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
-    box-shadow: var(--shadow-card);
+    box-shadow: 0 12px 28px rgb(15 23 42 / 18%);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -142,9 +133,6 @@ html body[data-color-scheme="dark"] .tp-inline-field input {
     color: var(--surface-900);
 }
 
-
-
-
 .tp-price-accent {
     color: var(--brand-600);
 }
@@ -158,10 +146,10 @@ html body[data-color-scheme="dark"] .tp-price-accent {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
     flex-wrap: wrap;
     border-bottom: 1px solid var(--surface-200);
-    padding-bottom: 8px;
+    padding-bottom: 4px;
 }
 
 .tp-tabs-group,
@@ -182,7 +170,7 @@ html body[data-color-scheme="dark"] .tp-price-accent {
 .tp-tabs.has-inline-wx {
     flex-wrap: nowrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
 }
 
 .tp-tabs.has-inline-wx .tp-tabs-group {
@@ -218,14 +206,14 @@ html body[data-color-scheme="dark"] .tp-price-accent {
 }
 
 .tp-tab {
-    height: 32px;
-    padding: 0 12px;
+    height: 28px;
+    padding: 0 10px;
     border-radius: var(--radius-full);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
     color: var(--surface-700);
     font-weight: 600;
-    font-size: 0.8125rem;
+    font-size: 0.78rem;
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 140ms var(--ease-ios), color 140ms var(--ease-ios);
@@ -247,7 +235,11 @@ html body[data-color-scheme="dark"] .tp-price-accent {
 .tp-tab-stack {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 14px;
+}
+
+.tp-tl-readonly-wrap {
+    gap: 5px;
 }
 
 .tp-group h3 {
@@ -278,9 +270,6 @@ html body[data-color-scheme="dark"] .tp-price-accent {
     border-color: var(--brand-600);
     box-shadow: 0 0 0 1px var(--brand-600), var(--shadow-card);
 }
-
-
-
 
 .tp-option-card h3 {
     margin: 0;

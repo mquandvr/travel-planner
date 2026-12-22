@@ -157,6 +157,7 @@ test('common UI primitives escape dynamic HTML and render expected structure', (
         destination: 'Thượng Hải',
         copyText: 'Yu Garden - Shanghai',
         labels: {
+            openMap: 'Mở bản đồ',
             amap: 'Amap ↗',
             amapShort: 'Amap ↗',
             googleMaps: 'Google Maps ↗',
@@ -167,10 +168,36 @@ test('common UI primitives escape dynamic HTML and render expected structure', (
         }
     });
     assert.ok(clusterHtml.includes('tp-action-cluster'));
+    assert.ok(clusterHtml.includes('tp-btn-map-open'));
+    assert.ok(clusterHtml.includes('Mở bản đồ'));
     assert.ok(clusterHtml.includes('Amap ↗'));
     assert.ok(clusterHtml.includes('Google Maps ↗'));
     assert.ok(clusterHtml.includes('data-copy-addr="Yu Garden - Shanghai"'));
+    assert.ok(clusterHtml.includes('is-icon-only'));
     assert.ok(!clusterHtml.includes('Cao Đức'));
+
+    const inlineDirHtml = common.renderMapLinkCluster({
+        name: 'Yu Garden',
+        address: 'Shanghai',
+        lat: 31.227,
+        lng: 121.492,
+        destination: 'Thượng Hải',
+        copyText: 'Yu Garden - Shanghai',
+        variant: 'inline-link',
+        labels: {
+            openMap: 'Mở bản đồ',
+            amap: 'Amap ↗',
+            amapShort: 'Amap ↗',
+            googleMaps: 'Google Maps ↗',
+            appleMaps: 'Apple Maps ↗',
+            moreMaps: 'More',
+            copyBtn: 'Copy',
+            copyTip: 'Copy address'
+        }
+    });
+    assert.ok(inlineDirHtml.includes('tp-dir-link-trigger'));
+    assert.ok(inlineDirHtml.includes('Mở bản đồ'));
+    assert.ok(inlineDirHtml.includes('Google Maps ↗'));
 
     const popHtml = common.renderPopoverMenu({
         id: 'test-pop',

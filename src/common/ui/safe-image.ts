@@ -34,7 +34,9 @@ export function bindSafeImages(root: ParentNode): void {
                 img.src = fb;
                 return;
             }
-            img.hidden = true;
+            if (img.dataset.progImgBound !== '1') {
+                img.hidden = true;
+            }
         });
     });
 }

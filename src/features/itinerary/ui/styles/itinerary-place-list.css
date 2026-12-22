@@ -37,8 +37,8 @@
 }
 
 .tp-place-thumb {
-    width: 56px;
-    height: 56px;
+    width: 44px;
+    height: 44px;
     border-radius: 8px;
     object-fit: cover;
     flex-shrink: 0;

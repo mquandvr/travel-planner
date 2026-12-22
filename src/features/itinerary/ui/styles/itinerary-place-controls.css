@@ -11,6 +11,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    padding-top: 5px;
+    border-top: 1px dashed var(--surface-200);
+    cursor: default;
 }
 
 .tp-place-unassigned {

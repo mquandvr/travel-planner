@@ -6,6 +6,8 @@ import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper'
 
 export type BudgetPanelSide = 'left' | 'right';
 
+const PANEL_CLOSE_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
 export function renderChecklistCard(plan: TripPlan, opts: { isCompact?: boolean } = {}): string {
     const items = Array.isArray(plan.checklist) ? plan.checklist : [];
     const doneCount = items.filter(i => i.done).length;
@@ -33,14 +35,14 @@ export function renderBudgetChecklistRail(
     routes: OptimizedDayRoute[] = [],
     priceMode: PriceDisplayMode = 'group'
 ): string {
-    return `${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: true, hasSideToggle: true })}${renderChecklistCard(plan, { isCompact: true })}`;
+    return `${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: true, hasSideToggle: true, hasCollapseToggle: true })}${renderChecklistCard(plan, { isCompact: true })}`;
 }
 
 export function renderBudgetBreakdownCard(
     plan: TripPlan,
     routes: OptimizedDayRoute[] = [],
     priceMode: PriceDisplayMode = 'group',
-    opts: { isCompact?: boolean; hasSideToggle?: boolean } = {}
+    opts: { isCompact?: boolean; hasSideToggle?: boolean; hasCollapseToggle?: boolean } = {}
 ): string {
     const lang = currentLang();
     const report = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
@@ -48,7 +50,10 @@ export function renderBudgetBreakdownCard(
     <section class="tp-option-card tp-budget-detail-card${opts.isCompact ? ' is-compact' : ''}" aria-label="${escapeHtml(t('tl.budgetPanelTitle'))}">
         <div class="tp-budget-card-head">
             <h3>${escapeHtml(opts.isCompact ? t('tl.budgetPanelTitle') : t('res.budgetTitle'))}${priceMode === 'perPerson' ? ` <small class="tp-muted">(${escapeHtml(t('price.modePerPerson'))})</small>` : ''}</h3>
-            ${opts.hasSideToggle ? `<button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>` : ''}
+            <div class="tp-budget-head-actions">
+                ${opts.hasSideToggle ? `<button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>` : ''}
+                ${opts.hasCollapseToggle ? `<button type="button" class="btn btn-sm tp-btn-collapse-rail" id="btn-close-budget-rail" aria-label="${escapeHtml(t('tl.collapseBudget'))}" title="${escapeHtml(t('tl.collapseBudget'))}">${PANEL_CLOSE_SVG}</button>` : ''}
+            </div>
         </div>
         <div class="tp-budget-sections">
             ${report.sections.map(sec => `

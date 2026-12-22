@@ -10,8 +10,8 @@ import {
 } from './map-offline-ui.helper';
 import { renderOfflineRouteSchematic } from './offline-schematic.renderer';
 import {
-    DAY_COLORS, TILE_SIZE, categoryIconSvg,
-    closeOpenDirectionMenus, copyAddressWithFeedback, isLowBandwidthOrOffline,
+    DAY_COLORS, TILE_SIZE, bindDirectionsClusters, categoryIconSvg,
+    closeOpenDirectionMenus, isLowBandwidthOrOffline,
     latLngToWorld, renderTripMapPopup
 } from './trip-map.renderer';
 
@@ -166,16 +166,10 @@ export class TripMapElement extends TripMapBase {
             this.renderView();
         });
         this.querySelector('#btn-map-close-popup')?.addEventListener('click', () => {
-            this._data.focusedPlaceId = null;
-            this.renderView();
+            this.closePopup(true);
         });
 
-        this.querySelectorAll<HTMLButtonElement>('.tp-map-popup [data-copy-addr]').forEach(btn => {
-            btn.addEventListener('click', e => {
-                e.stopPropagation();
-                copyAddressWithFeedback(btn);
-            });
-        });
+        bindDirectionsClusters(this);
 
         this.querySelector('.tp-map-popup')?.addEventListener('click', e => {
             closeOpenDirectionMenus(this, e.target);
@@ -215,11 +209,11 @@ export class TripMapElement extends TripMapBase {
                 e.stopPropagation();
                 if (this._dragMoved) return;
                 const id = btn.dataset.pinId || null;
-                this._data.focusedPlaceId = this._data.focusedPlaceId === id ? null : id;
+                const nextId = this._data.focusedPlaceId === id ? null : id;
+                this.closePopup();
+                this._data.focusedPlaceId = nextId;
                 this.renderView();
-                if (this._data.focusedPlaceId) {
-                    this.dispatchEvent(new CustomEvent('tp:place-focus', { bubbles: true, detail: this._data.focusedPlaceId }));
-                }
+                this.dispatchEvent(new CustomEvent('tp:place-focus', { bubbles: true, detail: nextId }));
             });
         });
 
@@ -245,16 +239,14 @@ export class TripMapElement extends TripMapBase {
                     if (!this._data.focusedPlaceId) return;
                     const targetElement = e.target as HTMLElement | null;
                     if (!targetElement?.closest('.tp-map-popup, [data-pin-id], .tp-map-controls')) {
-                        this._data.focusedPlaceId = null;
-                        this.renderView();
+                        this.closePopup(true);
                     }
                 }
             });
         }
         this.querySelector<HTMLElement>('.tp-map-popup')?.addEventListener('keydown', e => {
             if (e.key === 'Escape') {
-                this._data.focusedPlaceId = null;
-                this.renderView();
+                this.closePopup(true);
             }
         });
     }

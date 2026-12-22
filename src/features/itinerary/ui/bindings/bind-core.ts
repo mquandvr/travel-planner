@@ -37,6 +37,7 @@ export class BindCoreMethods {
 
     bindTopControls(this: ItineraryViewElement): void {
         this.querySelector('#btn-toggle-trip-edit')?.addEventListener('click', () => {
+            this.querySelectorAll<HTMLDetailsElement>('.tp-more-menu[open]').forEach(d => { d.open = false; });
             this._editingTripBar = !this._editingTripBar;
             this.renderView('#btn-toggle-trip-edit');
             this.invalidateVisibleMaps();
@@ -50,6 +51,7 @@ export class BindCoreMethods {
                 requestAnimationFrame(() => {
                     this.syncHotelMapElement();
                     this.syncMapElement();
+                    this.invalidateVisibleMaps();
                 });
             }
         });
@@ -126,6 +128,20 @@ export class BindCoreMethods {
             void this.searchHotelsExplicit();
         });
 
+        this.querySelector('app-scraper-stage[cancel-event="tp:cancel-flight-search"]')?.addEventListener('tp:cancel-flight-search', () => {
+            this._flightReloadCtrl?.abort();
+            this._flightReloadCtrl = null;
+            this._flightsLoading = false;
+            this.renderView('#btn-search-flights');
+        });
+
+        this.querySelector('app-scraper-stage[cancel-event="tp:cancel-hotel-search"]')?.addEventListener('tp:cancel-hotel-search', () => {
+            this._hotelReloadCtrl?.abort();
+            this._hotelReloadCtrl = null;
+            this._hotelsLoading = false;
+            this.renderView('#btn-search-hotels');
+        });
+
         this.querySelector<HTMLSelectElement>('#tp-flight-cabin-select')?.addEventListener('change', e => {
             if (!this._plan) return;
             const cabin = (e.target as HTMLSelectElement).value;
@@ -137,6 +153,21 @@ export class BindCoreMethods {
     }
 
     bindTabsAndGallery(this: ItineraryViewElement): void {
+        const tabsWrapElement = this.querySelector<HTMLElement>('.tp-tabs-scroll-wrap');
+        const tabsScrollElement = this.querySelector<HTMLElement>('.tp-tabs');
+        const syncTabsOverflow = () => {
+            if (!tabsWrapElement || !tabsScrollElement) return;
+            const hasMoreRight = tabsScrollElement.scrollLeft + tabsScrollElement.clientWidth < tabsScrollElement.scrollWidth - 4;
+            tabsWrapElement.classList.toggle('has-overflow-right', hasMoreRight);
+        };
+        if (tabsScrollElement) {
+            tabsScrollElement.addEventListener('scroll', syncTabsOverflow, { passive: true });
+            requestAnimationFrame(syncTabsOverflow);
+        }
+        this.querySelector('#btn-tabs-scroll-next')?.addEventListener('click', () => {
+            tabsScrollElement?.scrollBy({ left: 140, behavior: 'smooth' });
+        });
+
         this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const key = btn.dataset.tab as TabKey;
@@ -145,6 +176,9 @@ export class BindCoreMethods {
                     this._activeTab = key;
                     this.renderView(`#tp-tab-${key}`);
                     this.invalidateVisibleMaps();
+                    requestAnimationFrame(() => {
+                        this.querySelector<HTMLElement>(`#tp-tab-${key}`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+                    });
                 }
             });
         });

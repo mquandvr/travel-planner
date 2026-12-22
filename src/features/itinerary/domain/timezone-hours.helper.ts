@@ -112,6 +112,13 @@ export function formatLocalClockNote(cityName: string, lang: LangCode = 'vi', re
     return `🕒 ${prefix}: ${info.formatted} (${info.gmtLabel}${diffPart})`;
 }
 
+export function formatCompactLocalClock(cityName: string, lang: LangCode = 'vi', refDate: Date = new Date()): string {
+    const tz = getDestinationTimeZone(cityName);
+    const info = getLocalClockInfo(tz, lang, refDate);
+    const prefix = lang === 'en' ? 'Local time' : 'Giờ địa phương';
+    return `🕒 ${prefix}: ${info.formatted} (${info.gmtLabel})`;
+}
+
 export function parseOpeningShifts(openingHours: string | undefined): { is24h: boolean; shifts: TimeShift[] } {
     const raw = String(openingHours || '').trim();
     if (!raw) return { is24h: false, shifts: [] };

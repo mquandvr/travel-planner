@@ -47,11 +47,25 @@ export abstract class TripMapBase extends CoreElement {
         }
     }
 
+    public getViewportState(): { lat: number; lng: number; zoom: number; destinationKey: string } {
+        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, destinationKey: this._destinationKey };
+    }
+
     public setView(lat: number, lng: number, zoom = 13): void {
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
         this._centerLat = lat;
         this._centerLng = lng;
         this._zoom = zoom;
+    }
+
+    public closePopup(shouldRender = false): void {
+        closeOpenDirectionMenus(this);
+        if (!this._data.focusedPlaceId) return;
+        this._data.focusedPlaceId = null;
+        if (shouldRender) {
+            this.renderView();
+            this.dispatchEvent(new CustomEvent('tp:place-focus', { bubbles: true, detail: null }));
+        }
     }
 
     public invalidateSize(): void {
@@ -105,7 +119,30 @@ export abstract class TripMapBase extends CoreElement {
         });
     }
 
-    public setMapData(data: TripMapData, shouldFit = true): void {
+    public setMapData(
+        data: TripMapData,
+        shouldFit = true,
+        preservedView?: { lat: number; lng: number; zoom: number } | null
+    ): void {
+        if (
+            preservedView
+            && Number.isFinite(preservedView.lat)
+            && Number.isFinite(preservedView.lng)
+            && Number.isFinite(preservedView.zoom)
+        ) {
+            const hasFocusChanged = (data.focusedPlaceId ?? null) !== (this._data.focusedPlaceId ?? null);
+            this._data = { ...data };
+            if (hasFocusChanged) this._popupPhotoIdx = 0;
+            if (data.destinationKey) this._destinationKey = data.destinationKey;
+            if (Number.isFinite(data.destLat) && Number.isFinite(data.destLng)) {
+                this._destLat = data.destLat!;
+                this._destLng = data.destLng!;
+            }
+            this.setView(preservedView.lat, preservedView.lng, preservedView.zoom);
+            this.renderView();
+            this.refreshCachedAreaStatus(false);
+            return;
+        }
         const hasDestinationChanged = Boolean(data.destinationKey && data.destinationKey !== this._destinationKey);
         const hasFocusChanged = (data.focusedPlaceId ?? null) !== (this._data.focusedPlaceId ?? null);
         this._data = { ...data };
@@ -129,11 +166,12 @@ export abstract class TripMapBase extends CoreElement {
         const target = this._data.places.find(p => p.id === placeId)
             || this._data.routes.flatMap(r => r.stops).find(s => s.id === placeId);
         if (!target) return;
+        this.closePopup();
         this._data.focusedPlaceId = placeId;
         this._popupPhotoIdx = 0;
         this._centerLat = target.lat;
         this._centerLng = target.lng;
-        this._zoom = Math.max(13, this._zoom);
+        this._zoom = Math.max(14, this._zoom);
         this.renderView();
     }
 
@@ -211,9 +249,7 @@ export abstract class TripMapBase extends CoreElement {
                 if (!this._data.focusedPlaceId) return;
                 const targetElement = e.target as HTMLElement | null;
                 if (targetElement?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], [data-tl-focus-id], [data-tl-place-id], .tp-map-controls')) return;
-                closeOpenDirectionMenus(this);
-                this._data.focusedPlaceId = null;
-                this.renderView();
+                this.closePopup(true);
             };
             document.addEventListener('pointerdown', this.handleDocumentPointerDown);
         }

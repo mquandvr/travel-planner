@@ -1,7 +1,7 @@
 import { formatVnd } from '../../../common';
 import { escapeHtml, sanitizeAddressText, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
-import { buildCopyAddressText, buildGoogleMapsUrl, renderCopyAddressButton } from '../../map';
+import { buildCopyAddressText, buildGoogleMapsUrl, renderCopyAddressButton, renderDirectionsGroup } from '../../map';
 import { buildHotelGalleryUrls } from '../domain/hotel-gallery.helper';
 import type { HotelGroup } from './hotel-filters.helper';
 
@@ -86,12 +86,12 @@ export function renderGroupedAmenities(amenities: string[]): string {
     </div>`;
 }
 
-export function renderReviews(h: HotelOption, openByDefault = false): string {
+export function renderReviews(h: HotelOption, isOpenByDefault = false): string {
     const list = Array.isArray(h.reviews) ? h.reviews.filter(r => r && String(r.comment || '').trim()) : [];
     const breakdownHtml = renderBreakdown(h);
     if (!breakdownHtml && list.length === 0) return '';
     return `
-    <details class="tp-hotel-reviews"${openByDefault ? ' open' : ''}>
+    <details class="tp-hotel-reviews"${isOpenByDefault ? ' open' : ''}>
         <summary>
             <span>${escapeHtml(t('hotel.detailsToggle'))}${list.length > 0 ? ` (${list.length})` : ''}</span>
             ${h.reviewCountLabel ? `<span class="tp-muted">${escapeHtml(h.reviewCountLabel)}</span>` : ''}
@@ -145,6 +145,10 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     const activePhoto = displayPhotos[activeIdx] || '';
     const isFocused = focusedHotelId === h.id || group.siblings.some(s => s.id === focusedHotelId);
     const ota = buildLiveHotelLinks(h, plan);
+    const fullAddr = sanitizeAddressText(h.address || h.area, plan.request.destination);
+    const dist = h.distanceNote && h.distanceNote !== h.address && h.distanceNote !== h.area ? h.distanceNote : '';
+    const totalStayVnd = h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nights * rooms : h.totalEstimatedVnd;
+
     const siblingsHtml = group.siblings.length > 0 ? `
         <details class="tp-hotel-sublist"${group.siblings.some(s => s.selected || s.id === focusedHotelId) ? ' open' : ''}>
             <summary>
@@ -162,7 +166,6 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                         <div class="tp-hotel-sub-act">
                             ${renderCopyAddressButton(buildCopyAddressText(sub.name, subAddr))}
                             <span class="tp-mono tp-price">${sub.estimatedNightlyVnd > 0 ? escapeHtml(formatVnd(scaleHotelPrice(sub.estimatedNightlyVnd))) : escapeHtml(t('hotel.checkLivePrice'))}</span>
-                            ${shouldShowHotelMap && Number.isFinite(sub.lat) ? `<button type="button" class="btn btn-sm tp-btn-map-jump" data-focus-hotel-map="${escapeHtml(sub.id)}">Map</button>` : ''}
                             <button type="button" class="btn btn-sm${sub.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(sub.id)}">
                                 ${escapeHtml(sub.selected ? t('hotel.btnSelected') : t('hotel.groupPick'))}
                             </button>
@@ -172,108 +175,79 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
             </ul>
         </details>
     ` : '';
+
+    if (shouldShowHotelMap) {
+        return `
+        <article class="tp-hotel-card is-compact-list${h.selected ? ' is-selected' : ''}${isFocused ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(h.id)}">
+            <div class="tp-hotel-compact-head">
+                <h3 class="tp-hotel-name-h">
+                    ${escapeHtml(h.name)}
+                    ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
+                </h3>
+                ${h.rating && h.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span>` : ''}
+            </div>
+            ${fullAddr || dist ? `
+            <div class="tp-hotel-compact-loc">
+                <span class="tp-hotel-loc" title="${escapeHtml(fullAddr || dist)}">📍 ${escapeHtml(fullAddr || dist)}</span>
+                ${dist && fullAddr ? `<span class="tp-hotel-dist">${escapeHtml(dist)}</span>` : ''}
+            </div>` : ''}
+            <div class="tp-hotel-compact-foot">
+                <div class="tp-hotel-compact-price">
+                    <strong class="tp-price tp-mono">${h.estimatedNightlyVnd > 0 ? `${escapeHtml(formatVnd(scaleHotelPrice(h.estimatedNightlyVnd)))}<small> ${escapeHtml(t(priceMode === 'perPerson' ? 'price.perNightPax' : 'res.perNight'))}</small>` : escapeHtml(t('hotel.checkLivePrice'))}</strong>
+                    ${totalStayVnd > 0 ? `<span class="tp-muted tp-mono">${escapeHtml(t('res.totalStay'))}: ${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</span>` : ''}
+                </div>
+                <div class="tp-hotel-compact-actions">
+                    ${renderDirectionsGroup({ name: h.name, address: fullAddr, lat: h.lat, lng: h.lng, destination: plan.request.destination, copyText: fullAddr ? buildCopyAddressText(h.name, fullAddr) : undefined, variant: 'card' })}
+                    <button type="button" class="btn btn-sm${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">
+                        ${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}
+                    </button>
+                </div>
+            </div>
+            ${siblingsHtml}
+        </article>`;
+    }
+
     return `
     <article class="tp-hotel-card${h.selected ? ' is-selected' : ''}${isFocused ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(h.id)}">
         <div class="tp-hotel-media-col">
             ${activePhoto ? `
-                <button type="button" class="tp-hotel-media"
-                    data-open-gallery-id="${escapeHtml(h.id)}"
-                    data-gallery-idx="${activeIdx}"
+                <button type="button" class="tp-hotel-media" data-open-gallery-id="${escapeHtml(h.id)}" data-gallery-idx="${activeIdx}"
                     aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(h.name)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
                     <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(h.name)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async">
                     ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
-                    ${displayPhotos.length > 1 ? `<span class="tp-hotel-photo-count tp-mono" aria-hidden="true">${activeIdx + 1}/${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))}</span>` : ''}
-                </button>
-            ` : `
+                </button>` : `
                 <div class="tp-hotel-media-empty">
-                    ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
                     <span class="tp-hotel-empty-icon" aria-hidden="true">🏨</span>
                     <span class="tp-hotel-empty-text">${escapeHtml(t('hotel.noRealPhotos'))}</span>
                     <div class="tp-hotel-empty-links">
                         <a class="tp-empty-ext-link" href="${escapeHtml(buildGoogleMapsUrl(h.name, h.address || h.area, h.lat, h.lng))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openGoogleMaps'))}</a>
                         <a class="tp-empty-ext-link" href="${escapeHtml(ota?.trip || h.tripComUrl || h.bookingUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openTripCom'))}</a>
                     </div>
-                </div>
-            `}
-            ${displayPhotos.length > 1 ? `
-                <div class="tp-hotel-thumbs" role="group" aria-label="${escapeHtml(t('hotel.viewGallery'))}">
-                    ${displayPhotos.slice(0, 5).map((src, idx) => `
-                        <button type="button"
-                            class="tp-hotel-thumb${idx === activeIdx ? ' is-active' : ''}"
-                            data-thumb-hotel="${escapeHtml(h.id)}"
-                            data-thumb-idx="${idx}"
-                            aria-label="${escapeHtml(h.name)} #${idx + 1}"
-                            aria-pressed="${idx === activeIdx ? 'true' : 'false'}">
-                            <img src="${escapeHtml(src)}" alt="" width="76" height="52" loading="lazy" decoding="async">
-                        </button>
-                    `).join('')}
-                </div>
-            ` : ''}
-            ${!shouldShowHotelMap && amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
+                </div>`}
+            ${amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
         </div>
-
         <div class="tp-hotel-body">
             <div class="tp-hotel-title-row">
                 <div>
-                    <h3 class="tp-hotel-name-h">
-                        ${escapeHtml(h.name)}
-                        ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
-                        ${h.propertyType && !/^hotel$/i.test(h.propertyType.trim()) ? `<span class="tp-hotel-type-pill">${escapeHtml(h.propertyType)}</span>` : ''}
-                    </h3>
-                    ${(() => {
-                        const fullAddr = sanitizeAddressText(h.address || h.area, plan.request.destination);
-                        const dist = h.distanceNote && h.distanceNote !== h.address && h.distanceNote !== h.area ? h.distanceNote : '';
-                        return `
-                        ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddressButton(buildCopyAddressText(h.name, fullAddr))}</div>` : ''}
-                        ${dist ? `<p class="tp-hotel-dist">${escapeHtml(dist)}</p>` : ''}`;
-                    })()}
+                    <h3 class="tp-hotel-name-h">${escapeHtml(h.name)}${h.stars ? ` <span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}</h3>
+                    ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddressButton(buildCopyAddressText(h.name, fullAddr))}</div>` : ''}
+                    ${dist ? `<p class="tp-hotel-dist">${escapeHtml(dist)}</p>` : ''}
                 </div>
-                ${h.rating && h.rating !== '—' ? `
-                <div class="tp-hotel-score-box">
-                    <span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span>
-                    ${h.ratingLabel ? `<span class="tp-hotel-score-label">${escapeHtml(h.ratingLabel)}</span>` : ''}
-                </div>` : ''}
+                ${h.rating && h.rating !== '—' ? `<div class="tp-hotel-score-box"><span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span></div>` : ''}
             </div>
-
-            ${h.roomType ? `<p class="tp-hotel-room-line"><strong>${escapeHtml(h.roomType)}</strong>${h.checkInTime && h.checkOutTime ? ` · <span class="tp-muted tp-mono">${escapeHtml(h.checkInTime)}–${escapeHtml(h.checkOutTime)}</span>` : ''}</p>` : ''}
-
             <p class="tp-option-reason" title="${escapeHtml(h.reason)}">${escapeHtml(h.reason)}</p>
-
-            ${renderReviews(h, !shouldShowHotelMap)}
+            ${renderReviews(h, true)}
         </div>
-
         <div class="tp-hotel-aside">
-            <div class="tp-hotel-policies">
-                ${h.freeCancellation ? `<span class="tp-policy-ok">✓ ${escapeHtml(t('hotel.quickCancel'))}</span>` : ''}
-                ${h.breakfastIncluded ? `<span class="tp-policy-ok">✓ ${escapeHtml(t('hotel.quickBreakfast'))}</span>` : ''}
-                ${typeof h.hasBidet === 'boolean'
-                    ? `<span class="${h.hasBidet ? 'tp-policy-ok' : 'tp-policy-warn'}" title="${escapeHtml(h.bidetNote || '')}">${h.hasBidet ? '✓' : '✕'} ${escapeHtml(t(h.hasBidet ? 'hotel.bidetYes' : 'hotel.bidetNo'))}</span>`
-                    : ''}
-                ${shouldShowHotelMap && amenities.length > 0 ? `
-                    <p class="tp-hotel-aside-list tp-hotel-aside-amenities" title="${escapeHtml(amenities.join(' · '))}">${escapeHtml(amenities.slice(0, 4).join(' · '))}${amenities.length > 4 ? ` (+${amenities.length - 4})` : ''}</p>
-                ` : ''}
-            </div>
             <div class="tp-hotel-price-box">
                 <div class="tp-price tp-mono">${h.estimatedNightlyVnd > 0 ? `${escapeHtml(formatVnd(scaleHotelPrice(h.estimatedNightlyVnd)))} <small>${escapeHtml(t(priceMode === 'perPerson' ? 'price.perNightPax' : 'res.perNight'))}</small>` : escapeHtml(t('hotel.checkLivePrice'))}</div>
-                ${(() => {
-                    const totalStayVnd = h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nights * rooms : h.totalEstimatedVnd;
-                    return totalStayVnd > 0 ? `<div class="tp-muted">${escapeHtml(t('res.totalStay'))}${priceMode === 'perPerson' ? ` ${escapeHtml(t('price.perPax'))}` : ''}: <strong class="tp-mono">${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</strong></div>` : '';
-                })()}
+                ${totalStayVnd > 0 ? `<div class="tp-muted">${escapeHtml(t('res.totalStay'))}: <strong class="tp-mono">${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</strong></div>` : ''}
             </div>
             <div class="tp-hotel-cta-stack">
-                <button type="button" class="btn${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">
-                    ${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}
-                </button>
-                ${shouldShowHotelMap && Number.isFinite(h.lat) ? `
-                    <button type="button" class="btn btn-sm tp-btn-map-jump" data-focus-hotel-map="${escapeHtml(h.id)}">
-                        ${escapeHtml(t('hotel.btnPinMap'))}
-                    </button>
-                ` : ''}
+                <button type="button" class="btn${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}</button>
                 <div class="tp-hotel-ota-links">
                     <a class="btn btn-sm tp-btn-gmaps" href="${escapeHtml(ota?.googleHotels || h.bookingUrl)}" target="_blank" rel="noopener noreferrer">Google ↗</a>
                     <a class="btn btn-sm" href="${escapeHtml(ota?.trip || h.tripComUrl || h.bookingUrl)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
-                    ${ota?.booking ? `<a class="btn btn-sm" href="${escapeHtml(ota.booking)}" target="_blank" rel="noopener noreferrer">Booking ↗</a>` : ''}
-                    ${ota?.agoda ? `<a class="btn btn-sm" href="${escapeHtml(ota.agoda)}" target="_blank" rel="noopener noreferrer">Agoda ↗</a>` : ''}
                 </div>
             </div>
         </div>

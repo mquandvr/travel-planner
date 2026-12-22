@@ -194,15 +194,6 @@
     line-height: 1.25;
 }
 
-.tp-hero-budget-pill {
-    padding: 3px 9px;
-    border-radius: var(--radius-full);
-    background: var(--brand-soft);
-    color: var(--brand-700);
-    font-size: 0.82rem;
-    font-weight: 700;
-}
-
 .tp-inline-trip-bar {
     display: flex;
     align-items: flex-end;

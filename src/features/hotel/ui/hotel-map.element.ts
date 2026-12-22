@@ -1,10 +1,11 @@
-import { bindMapPanGesture } from '../../../common';
-import { defineElement, escapeHtml, t } from '../../../core';
+import { bindMapPanGesture, bindSafeImages, formatVnd } from '../../../common';
+import { defineElement, escapeHtml, sanitizeAddressText, t } from '../../../core';
 import {
-    buildTileLayerMarkup, clearAreaPrecache, estimateTileCountForPoints,
-    hydrateMapTileImages, isBrowserOnline, isLowBandwidthOrOffline,
-    renderOfflineEmptyState, renderOfflineMapToolbar, startAreaPrecache
+    bindDirectionsClusters, buildCopyAddressText, buildTileLayerMarkup, clearAreaPrecache, closeOpenDirectionMenus,
+    estimateTileCountForPoints, hydrateMapTileImages, isBrowserOnline, isLowBandwidthOrOffline,
+    renderDirectionsGroup, renderOfflineEmptyState, renderOfflineMapToolbar, startAreaPrecache
 } from '../../map';
+import { getHotelImages } from './hotel-card.renderer';
 import { HotelMapBase, TILE_SIZE, formatShortPrice, latLngToWorld } from './hotel-map.base';
 
 export type { HotelMapViewportState, MapDestinationContext } from './hotel-map.base';
@@ -43,21 +44,51 @@ export class HotelMapElement extends HotelMapBase {
             const cls = ['tp-hmap-pin', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : ''].filter(Boolean).join(' ');
             const shownVnd = h.estimatedNightlyVnd > 0 ? Math.round(h.estimatedNightlyVnd / this._priceDivisor) : 0;
             const label = shownVnd > 0 ? formatShortPrice(shownVnd) : (t('hotel.viewLivePrice').startsWith('View') ? 'Price ↗' : 'Giá ↗');
-            const liveUrl = h.otaLinks?.googleHotels || h.bookingUrl || '#';
             return `
                 <div class="${cls}" style="left:${x}px;top:${y}px;">
                     <button type="button" class="tp-hmap-pin-btn" data-hmap-pin="${escapeHtml(h.id)}"
+                        title="${escapeHtml(h.name)}"
                         aria-label="${escapeHtml(h.name)} — ${escapeHtml(label)}">
                         <span class="tp-mono">${escapeHtml(label)}</span>
                     </button>
-                    <div class="tp-map-pin-tip">
-                        <strong>${escapeHtml(h.name)}${h.stars ? ` · ${escapeHtml(h.stars)}` : ''}</strong>
-                        ${/^https?:\/\//i.test(liveUrl) ? `<a class="tp-hmap-live-link" href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('hotel.viewLivePrice'))}</a>` : ''}
-                    </div>
                 </div>`;
         }).join('');
 
         const estTiles = this._offlineState.cachedRange ? 0 : estimateTileCountForPoints(this.getPrecachePoints());
+        const focusedHotel = this._focusedId ? (this._hotels.find(h => h.id === this._focusedId) ?? null) : null;
+        const focusedPopupHtml = focusedHotel ? (() => {
+            const imgs = getHotelImages(focusedHotel);
+            const coverUrl = imgs[0] || '';
+            const addr = sanitizeAddressText(focusedHotel.address || focusedHotel.area, '');
+            const amenities = (focusedHotel.amenities && focusedHotel.amenities.length > 0 ? focusedHotel.amenities : focusedHotel.highlights) || [];
+            const shownVnd = focusedHotel.estimatedNightlyVnd > 0 ? Math.round(focusedHotel.estimatedNightlyVnd / this._priceDivisor) : 0;
+            const liveUrl = focusedHotel.otaLinks?.googleHotels || focusedHotel.bookingUrl || '';
+            return `
+            <aside class="tp-map-popup tp-hmap-popup" role="dialog" aria-label="${escapeHtml(focusedHotel.name)}">
+                ${coverUrl ? `
+                    <div class="tp-map-popup-cover">
+                        <img class="tp-map-popup-img" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(focusedHotel.name)}" loading="lazy" decoding="async">
+                        ${imgs.length > 1 ? `<button type="button" class="tp-popup-img-count tp-mono" data-open-gallery-id="${escapeHtml(focusedHotel.id)}" data-gallery-idx="0">${imgs.length} ${escapeHtml(t('hotel.photoCount'))}</button>` : ''}
+                    </div>` : ''}
+                <div class="tp-map-popup-body">
+                    <div class="tp-map-popup-head">
+                        <span class="tp-cat-pill is-hotel">${escapeHtml(t('map.cat.hotel'))}</span>
+                        <span class="tp-hotel-stars">${escapeHtml(focusedHotel.stars || '★')}</span>
+                        ${focusedHotel.rating && focusedHotel.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(focusedHotel.rating)}</span>` : ''}
+                        <button type="button" class="tp-map-popup-close" id="btn-hmap-close-popup" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                    </div>
+                    <h4>${escapeHtml(focusedHotel.name)}</h4>
+                    ${addr ? `<div class="tp-map-popup-addr-row"><p class="tp-map-popup-addr" title="${escapeHtml(addr)}">📍 ${escapeHtml(addr)}</p></div>` : ''}
+                    ${focusedHotel.reason ? `<p class="tp-map-popup-hl">${escapeHtml(focusedHotel.reason)}</p>` : ''}
+                    ${amenities.length > 0 ? `<div class="tp-popup-tags">${amenities.slice(0, 5).map(a => `<span class="tp-popup-tag">${escapeHtml(a)}</span>`).join('')}</div>` : ''}
+                    <div class="tp-map-popup-meta">
+                        <span class="tp-mono">${shownVnd > 0 ? escapeHtml(formatVnd(shownVnd)) : escapeHtml(t('hotel.checkLivePrice'))}</span>
+                        ${/^https?:\/\//i.test(liveUrl) ? `<a class="tp-hmap-live-link" href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('hotel.viewLivePrice'))}</a>` : ''}
+                        ${renderDirectionsGroup({ name: focusedHotel.name, address: addr, lat: focusedHotel.lat, lng: focusedHotel.lng, copyText: buildCopyAddressText(focusedHotel.name, addr), variant: 'popup' })}
+                    </div>
+                </div>
+            </aside>`;
+        })() : '';
         return `
         <div class="tp-hmap-stage" role="region" aria-label="${escapeHtml(t('hotel.mapAria'))}">
             <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, isOfflineMode, TILE_SIZE)}</div>
@@ -73,6 +104,7 @@ export class HotelMapElement extends HotelMapBase {
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-fit" aria-label="${escapeHtml(t('map.fitBounds'))}">⌖</button>
             </div>
             <span class="tp-hmap-attrib">© OpenStreetMap contributors</span>
+            ${focusedPopupHtml}
         </div>`;
     }
 
@@ -132,27 +164,45 @@ export class HotelMapElement extends HotelMapBase {
             }));
         });
         this.querySelectorAll<HTMLButtonElement>('[data-hmap-pin]').forEach(btn => {
+            btn.addEventListener('pointerdown', () => {
+                this._dragMoved = false;
+            });
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (this._dragMoved) return;
                 const id = btn.dataset.hmapPin;
                 if (!id) return;
-                this._focusedId = id;
+                const nextId = this._focusedId === id ? null : id;
+                this.closePopup();
+                this._focusedId = nextId;
                 this.renderView();
-                this.dispatchEvent(new CustomEvent('tp:hotel-pin-select', { bubbles: true, detail: id }));
+                this.dispatchEvent(new CustomEvent('tp:hotel-pin-select', { bubbles: true, detail: nextId }));
             });
         });
+
+        this.querySelector('#btn-hmap-close-popup')?.addEventListener('click', e => {
+            e.stopPropagation();
+            this.closePopup(true);
+        });
+        bindDirectionsClusters(this);
+        this.querySelector('.tp-hmap-popup')?.addEventListener('click', e => {
+            closeOpenDirectionMenus(this, e.target);
+        });
+        this.querySelector<HTMLElement>('.tp-hmap-popup')?.addEventListener('keydown', e => {
+            if (e.key === 'Escape') this.closePopup(true);
+        });
+        bindSafeImages(this);
 
         const stageElement = this.querySelector<HTMLElement>('.tp-hmap-stage');
         if (!stageElement) return;
         bindMapPanGesture(stageElement, {
-            ignoreSelector: 'button, a',
+            ignoreSelector: 'button, a, .tp-hmap-popup',
             getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-pins')),
             thresholdPx: 4,
             shouldUseManhattanThreshold: true,
-            onStateChange: (dragging, moved) => {
-                this._dragging = dragging;
-                this._dragMoved = moved;
+            onStateChange: (isDragging, hasMoved) => {
+                this._dragging = isDragging;
+                this._dragMoved = hasMoved;
             },
             onPanCommit: (dragDx, dragDy) => {
                 const z = Math.round(this._zoom);
@@ -169,6 +219,13 @@ export class HotelMapElement extends HotelMapBase {
                     bubbles: true,
                     detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._areaDirty }
                 }));
+            },
+            onTapWithoutMove: e => {
+                if (!this._focusedId) return;
+                const targetElement = e.target as HTMLElement | null;
+                if (!targetElement?.closest('.tp-map-popup, [data-hmap-pin], .tp-map-controls')) {
+                    this.closePopup(true);
+                }
             }
         });
     }

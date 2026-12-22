@@ -228,51 +228,62 @@ export function renderFlightsSection(
             </div>
         </div>
 
-        <div class="tp-gf-sort-tabs" role="tablist" aria-label="${escapeHtml(t('flight.sortAria'))}">
-            <button type="button" role="tab" class="tp-gf-sort-tab${state.sort === 'best' ? ' is-active' : ''}"
-                aria-selected="${state.sort === 'best' ? 'true' : 'false'}" data-flight-sort="best">
-                <strong>${escapeHtml(t('flight.sortBest'))}</strong>
-                <small>${escapeHtml(t('flight.sortBestHint'))}</small>
-            </button>
-            <button type="button" role="tab" class="tp-gf-sort-tab${state.sort === 'cheapest' ? ' is-active' : ''}"
-                aria-selected="${state.sort === 'cheapest' ? 'true' : 'false'}" data-flight-sort="cheapest">
-                <strong>${escapeHtml(t('flight.sortCheapest'))}</strong>
-                <small class="tp-mono">${Number.isFinite(cheapestPrice) && cheapestPrice > 0 ? `${escapeHtml(t('flight.fromPrice'))} ${escapeHtml(formatVnd(cheapestPrice))}` : ''}</small>
-            </button>
-        </div>
+        ${isFlightsLoading ? `
+            <div class="tp-inline-scraper-wrap">
+                <app-scraper-stage mode="compact"
+                    title="${escapeHtml(t('load.searching'))}"
+                    route-label="${escapeHtml(legOrigLabel)} → ${escapeHtml(legDestLabel)}"
+                    channels="flights"
+                    cancel-event="tp:cancel-flight-search"></app-scraper-stage>
+            </div>` : ''}
 
-        ${visible.length === 0 ? `
-            <div class="tp-empty-card">
-                <p class="tp-muted">${escapeHtml(t('flight.emptyFilter'))}</p>
-                <button type="button" class="btn btn-sm" id="btn-flight-reset-filter">${escapeHtml(t('hotel.resetFilter'))}</button>
+        <div class="tp-results-region${isFlightsLoading ? ' is-loading-locked' : ''}" aria-busy="${isFlightsLoading ? 'true' : 'false'}">
+            <div class="tp-gf-sort-tabs" role="tablist" aria-label="${escapeHtml(t('flight.sortAria'))}">
+                <button type="button" role="tab" class="tp-gf-sort-tab${state.sort === 'best' ? ' is-active' : ''}"
+                    aria-selected="${state.sort === 'best' ? 'true' : 'false'}" data-flight-sort="best">
+                    <strong>${escapeHtml(t('flight.sortBest'))}</strong>
+                    <small>${escapeHtml(t('flight.sortBestHint'))}</small>
+                </button>
+                <button type="button" role="tab" class="tp-gf-sort-tab${state.sort === 'cheapest' ? ' is-active' : ''}"
+                    aria-selected="${state.sort === 'cheapest' ? 'true' : 'false'}" data-flight-sort="cheapest">
+                    <strong>${escapeHtml(t('flight.sortCheapest'))}</strong>
+                    <small class="tp-mono">${Number.isFinite(cheapestPrice) && cheapestPrice > 0 ? `${escapeHtml(t('flight.fromPrice'))} ${escapeHtml(formatVnd(cheapestPrice))}` : ''}</small>
+                </button>
             </div>
-        ` : `
-            <ul class="tp-gf-list">
-                ${paged.map(f => strategy.renderCard(f, effectiveLeg, {
-                    plan,
-                    priceMode,
-                    expandedId: expandedFlightId,
-                    isSelected: Boolean(f.selected),
-                    displayPriceVnd: displayFlightPrice(f.estimatedPriceVnd),
-                    legDateLabel,
-                    legOrigLabel,
-                    legDestLabel,
-                    legUnitKey,
-                    googleUrl: buildLiveGoogleFlightsUrl(plan, f),
-                    tripComUrl: buildLiveTripComUrl(plan, f)
-                })).join('')}
-            </ul>
-            ${totalPages > 1 ? `
-                <nav class="tp-flight-pager" aria-label="${escapeHtml(t('res.flightsTitle'))}">
-                    <button type="button" class="btn btn-sm" data-flight-page="${safePage - 1}"${safePage <= 1 ? ' disabled' : ''}>
-                        ‹ ${escapeHtml(t('flight.prevPage'))}
-                    </button>
-                    <span class="tp-muted tp-mono">${escapeHtml(t('flight.pageLabel'))} ${safePage} / ${totalPages}</span>
-                    <button type="button" class="btn btn-sm" data-flight-page="${safePage + 1}"${safePage >= totalPages ? ' disabled' : ''}>
-                        ${escapeHtml(t('flight.nextPage'))} ›
-                    </button>
-                </nav>
-            ` : ''}
-        `}
+
+            ${visible.length === 0 ? `
+                <div class="tp-empty-card">
+                    <p class="tp-muted">${escapeHtml(t('flight.emptyFilter'))}</p>
+                    <button type="button" class="btn btn-sm" id="btn-flight-reset-filter">${escapeHtml(t('hotel.resetFilter'))}</button>
+                </div>
+            ` : `
+                <ul class="tp-gf-list">
+                    ${paged.map(f => strategy.renderCard(f, effectiveLeg, {
+                        plan,
+                        priceMode,
+                        expandedId: expandedFlightId,
+                        isSelected: Boolean(f.selected),
+                        displayPriceVnd: displayFlightPrice(f.estimatedPriceVnd),
+                        legDateLabel,
+                        legOrigLabel,
+                        legDestLabel,
+                        legUnitKey,
+                        googleUrl: buildLiveGoogleFlightsUrl(plan, f),
+                        tripComUrl: buildLiveTripComUrl(plan, f)
+                    })).join('')}
+                </ul>
+                ${totalPages > 1 ? `
+                    <nav class="tp-flight-pager" aria-label="${escapeHtml(t('res.flightsTitle'))}">
+                        <button type="button" class="btn btn-sm" data-flight-page="${safePage - 1}"${safePage <= 1 ? ' disabled' : ''}>
+                            ‹ ${escapeHtml(t('flight.prevPage'))}
+                        </button>
+                        <span class="tp-muted tp-mono">${escapeHtml(t('flight.pageLabel'))} ${safePage} / ${totalPages}</span>
+                        <button type="button" class="btn btn-sm" data-flight-page="${safePage + 1}"${safePage >= totalPages ? ' disabled' : ''}>
+                            ${escapeHtml(t('flight.nextPage'))} ›
+                        </button>
+                    </nav>
+                ` : ''}
+            `}
+        </div>
     </section>`;
 }

@@ -124,14 +124,14 @@
     background: var(--card-bg);
     border: 1px solid var(--surface-200);
     border-radius: var(--radius-md);
-    padding: 10px 14px;
-    margin-bottom: 10px;
+    padding: 6px 12px;
+    margin-bottom: 4px;
     box-shadow: var(--shadow-card);
     transition: padding 180ms var(--ease-ios), box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease, border-radius 180ms ease;
 }
 
 .tp-trip-sticky-bar.is-scrolled {
-    padding: 8px 14px;
+    padding: 5px 12px;
     background: var(--glass-bg);
     /* stylelint-disable-next-line property-no-vendor-prefix */
     -webkit-backdrop-filter: blur(12px);
@@ -168,9 +168,9 @@ html body[data-color-scheme="dark"] .tp-trip-sticky-bar.is-scrolled {
 
 .tp-trip-summary-text h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 0.98rem;
     font-weight: 800;
-    line-height: 1.25;
+    line-height: 1.2;
     color: var(--surface-900);
     min-width: 0;
     max-width: 100%;

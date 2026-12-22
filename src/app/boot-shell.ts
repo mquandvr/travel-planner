@@ -1,10 +1,10 @@
 import { bindPopoverDismiss } from '../common';
-import { currentLang, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage } from '../core';
+import { currentLang, isOfflineOrDataSaverMode, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage } from '../core';
 import { applyUiPreferencesToDom, saveUiPreferences } from '../core/ui/ui-preferences.store';
 import { showToast } from '../features/notifications';
 import { t } from '../core';
 import type { TripFormElement } from '../features/trip-form';
-import type { ItineraryViewElement } from '../features/itinerary';
+import type { ItineraryViewElement, TripToolAction } from '../features/itinerary';
 import type { HistoryPageElement } from '../features/trip-history';
 import type { AppOfflineBanner } from '../components/app-offline-banner';
 import type { AppBottomNav } from '../components/app-bottom-nav';
@@ -22,6 +22,36 @@ import { setPlannerStep, setVisiblePage, syncHistoryViews } from './page-nav';
 import { syncServerHealth, syncTestEnvBadge, updateNetworkStatus, updatePrefButtons } from './app-state';
 import { openUserGuideLazy, refreshGuideUiLanguage } from './guide-hint';
 
+function applyOfflineModeToggle(isNextActive: boolean): void {
+    setDataSaverPref(isNextActive);
+    updateNetworkStatus();
+    window.dispatchEvent(new CustomEvent('tp:network-mode-change'));
+    if (!isNextActive && S.isCloudDirty) autoPushCloud(false);
+    showToast(t(isNextActive ? 'net.dataSaverTip' : 'net.online'), isNextActive ? 'info' : 'success');
+    const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+    itineraryEl?.refreshLanguage?.();
+}
+
+async function handleManualNetworkSync(): Promise<void> {
+    if (isOfflineOrDataSaverMode()) {
+        updateNetworkStatus();
+        showToast(t('net.syncOfflineToast'), 'warn');
+        return;
+    }
+    await syncServerHealth();
+    if (S.isCloudDirty) autoPushCloud(false);
+    showToast(t('net.syncDoneToast'), 'success');
+}
+
+function openToolsSheet(): void {
+    const sheet = document.getElementById('el-bottom-sheet') as AppBottomSheet | null;
+    const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+    const tripCtx = typeof itineraryEl?.getTripToolsContext === 'function'
+        ? itineraryEl.getTripToolsContext()
+        : { hasTrip: false, routeLabel: '', isEditingTripBar: false };
+    sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE, tripCtx);
+}
+
 export function installShellListeners(): void {
     document.addEventListener('app:nav', e => {
         const act = (e as CustomEvent<{ action?: string }>).detail?.action;
@@ -33,7 +63,7 @@ export function installShellListeners(): void {
         } else if (act === 'timeline') {
             setVisiblePage('timeline');
         } else if (act === 'tools') {
-            (document.getElementById('el-bottom-sheet') as AppBottomSheet | null)?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            openToolsSheet();
         }
     });
 
@@ -66,6 +96,16 @@ export function installShellListeners(): void {
             sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
         } else if (detail?.action === 'wakelock') {
             void toggleWakeLock().then(() => sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE));
+        } else if (detail?.action === 'network-toggle') {
+            applyOfflineModeToggle(!isOfflineOrDataSaverMode());
+            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'network-sync') {
+            void handleManualNetworkSync().then(() => sheet?.refreshIfOpen?.());
+        } else if (detail?.action?.startsWith('trip-')) {
+            const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+            if (typeof itineraryEl?.runTripToolAction === 'function') {
+                void itineraryEl.runTripToolAction(detail.action as TripToolAction);
+            }
         }
     });
 
@@ -101,14 +141,11 @@ export function installShellListeners(): void {
     });
 
     document.getElementById('btn-data-saver')?.addEventListener('change', e => {
-        const isNextActive = (e.target as HTMLInputElement).checked;
-        setDataSaverPref(isNextActive);
-        updateNetworkStatus();
-        window.dispatchEvent(new CustomEvent('tp:network-mode-change'));
-        if (!isNextActive && S.isCloudDirty) autoPushCloud(false);
-        showToast(t(isNextActive ? 'net.dataSaverTip' : 'net.online'), isNextActive ? 'info' : 'success');
-        const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-        itineraryEl?.refreshLanguage?.();
+        applyOfflineModeToggle((e.target as HTMLInputElement).checked);
+    });
+
+    document.getElementById('btn-network-sync')?.addEventListener('click', () => {
+        void handleManualNetworkSync();
     });
 
     bindPopoverDismiss(document, 'details.tp-pop-menu[open]');
@@ -124,6 +161,10 @@ export function installShellListeners(): void {
 
     document.getElementById('btn-nav-timeline')?.addEventListener('click', () => {
         setVisiblePage('timeline');
+    });
+
+    document.getElementById('btn-nav-tools')?.addEventListener('click', () => {
+        openToolsSheet();
     });
 
     document.getElementById('btn-lang')?.addEventListener('click', () => {

@@ -1,5 +1,6 @@
 import {
     TILE_SIZE,
+    bindMapLinkClusters,
     buildCopyAddressText,
     copyButtonWithFeedback,
     renderCopyAddressButton as renderCommonCopyAddressButton,
@@ -55,11 +56,13 @@ export function renderCopyAddressButton(copyText: string): string {
 }
 
 export function renderDirectionsGroup(
-    opts: MapLinksInput & { variant?: 'card' | 'popup'; copyText?: string }
+    opts: MapLinksInput & { variant?: 'card' | 'popup' | 'inline-link'; copyText?: string }
 ): string {
     return renderMapLinkCluster({
         ...opts,
         labels: {
+            openMap: t('place.openMapMenu'),
+            directionsLabel: t('tl.directions'),
             amap: t('place.openAmap'),
             amapShort: t('place.openAmapShort'),
             googleMaps: t('place.openGoogleMaps'),
@@ -76,10 +79,10 @@ export function copyAddressWithFeedback(btn: HTMLButtonElement): void {
     if (!text) return;
     copyButtonWithFeedback(btn, {
         text,
-        labelSelector: '.tp-copy-label',
         copiedLabel: t('res.copiedShort'),
         defaultLabel: t('res.copyBtn'),
-        successMsg: t('res.copiedAddr')
+        successMsg: t('res.copiedAddr'),
+        resetMs: 1500
     });
 }
 
@@ -90,12 +93,16 @@ export function closeOpenDirectionMenus(root: ParentNode, keepTarget?: EventTarg
     });
 }
 
-export function renderTripMapPopup(focused: TripPlace, destCity: string, offline: boolean, popupPhotoIdx: number): string {
+export function bindDirectionsClusters(root: ParentNode, shouldSkipMapPopup = false): void {
+    bindMapLinkClusters(root, copyAddressWithFeedback, shouldSkipMapPopup);
+}
+
+export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffline: boolean, popupPhotoIdx: number): string {
     const lang = currentLang();
     const destTz = getDestinationTimeZone(destCity);
     const meta = enrichPlaceMeta(focused, lang);
     const allImages = getPlaceImages(focused);
-    const popupImages = offline ? allImages.filter(u => u.startsWith('blob:')) : allImages;
+    const popupImages = isOffline ? allImages.filter(u => u.startsWith('blob:')) : allImages;
     const hasPhoto = popupImages.length > 0;
     const safeIdx = hasPhoto ? (((popupPhotoIdx % popupImages.length) + popupImages.length) % popupImages.length) : 0;
     const activePhotoUrl = hasPhoto ? popupImages[safeIdx] : '';

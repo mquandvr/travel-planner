@@ -9,11 +9,12 @@ const GUIDE_CSS = `
 }
 .tp-guide-root.has-spotlight .tp-guide-backdrop { background: transparent; }
 .tp-guide-spotlight {
-    position: fixed; z-index: 2201; pointer-events: none;
+    position: fixed; z-index: 2201; pointer-events: auto; cursor: pointer; touch-action: manipulation;
     border-radius: var(--radius-md);
     box-shadow: 0 0 0 3px var(--brand-500), 0 0 0 6px rgba(255, 255, 255, 0.85), 0 0 0 9999px rgba(15, 23, 42, 0.62);
     transition: top 120ms var(--ease-ios), left 120ms var(--ease-ios), width 120ms var(--ease-ios), height 120ms var(--ease-ios);
 }
+.tp-guide-spotlight:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 4px; }
 .tp-guide-card {
     position: fixed; z-index: 2202;
     width: min(560px, calc(100vw - 24px));

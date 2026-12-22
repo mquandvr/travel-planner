@@ -124,53 +124,23 @@
     z-index: 50;
 }
 
-.tp-hmap-pin .tp-map-pin-tip {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    min-width: 170px;
-    max-width: 240px;
-    padding: 8px 10px;
-    text-align: left;
-    background: #0f172a;
-    color: #f8fafc;
-    border: 1px solid rgb(255 255 255 / 14%);
-    transition: opacity 150ms ease, visibility 150ms ease;
-}
-
-.tp-hmap-pin:hover .tp-map-pin-tip,
-.tp-hmap-pin:focus-within .tp-map-pin-tip,
-.tp-hmap-pin.is-focused .tp-map-pin-tip,
-.tp-hmap-pin.is-hovered .tp-map-pin-tip {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-
-.tp-hmap-pin .tp-map-pin-tip strong {
-    font-size: 0.76rem;
-    font-weight: 700;
-    line-height: 1.3;
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-
 .tp-hmap-live-link {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 700;
-    color: #93c5fd;
+    color: var(--brand-700);
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .tp-hmap-live-link:hover {
     text-decoration: underline;
+}
+
+html body[data-color-scheme="dark"] .tp-hmap-live-link {
+    color: #93c5fd;
 }
 
 html body[data-color-scheme="dark"] .tp-hmap-stage {

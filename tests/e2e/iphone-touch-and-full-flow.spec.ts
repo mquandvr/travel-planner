@@ -122,9 +122,15 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 await assertNoHorizontalOverflow(page, `timeline-${vp.width}`);
             }
 
-            // Open Visa preview dialog and inject long WWWW... applicant fields
-            await page.locator('.tp-export-dropdown > summary').click();
-            await page.locator('#btn-res-visa-pdf').click();
+            // Open Visa preview dialog via Tools sheet and inject long WWWW... applicant fields
+            if (isMobile) {
+                await page.evaluate(() => {
+                    document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
+                });
+            } else {
+                await page.locator('#btn-nav-tools').click();
+            }
+            await page.locator('#el-bottom-sheet #btn-res-visa-pdf').click();
             await page.locator('#tp-visa-preview-dialog').waitFor({ state: 'visible' });
             await page.locator('#tp-visa-fullname').fill(LONG_W);
             await page.locator('#tp-visa-passport').fill(`P${LONG_W.slice(0, 40)}`);
@@ -195,9 +201,15 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         expect(tlText || '').toContain('Zhongshan East 1st Road');
         expect(tlText || '').not.toContain('Cao Đức');
 
-        // Visa PDF preview + DOCX download
-        await page.locator('.tp-export-dropdown > summary').click();
-        await page.locator('#btn-res-visa-pdf').click();
+        // Visa PDF preview + DOCX download via Tools sheet
+        if (isMobile) {
+            await page.evaluate(() => {
+                document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
+            });
+        } else {
+            await page.locator('#btn-nav-tools').click();
+        }
+        await page.locator('#el-bottom-sheet #btn-res-visa-pdf').click();
         await page.locator('#tp-visa-preview-dialog').waitFor({ state: 'visible' });
         const sheetText = await page.locator('.tp-visa-sheet').textContent();
         expect(sheetText || '').toContain('The Peninsula Shanghai');
@@ -286,7 +298,9 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
 
         // Map Planner CRUD + Category/Hours + Day chips + Offline IndexedDB cache
         await page.locator('#tp-tab-map').click();
-        await expect(page.locator('.tp-filter-group-lbl')).toHaveCount(2);
+        await expect(page.locator('.tp-atlas-side-head .tp-cat-filters')).toBeVisible();
+        await expect(page.locator('.tp-atlas-side-head .tp-hours-filters')).toBeVisible();
+        await expect(page.locator('.tp-filter-group-lbl')).toHaveCount(0);
         await page.locator('[data-place-hours="late_night"]').click();
         await expect(page.locator('[data-place-hours="all"].is-active, [data-place-hours="all"][aria-pressed="true"]').first()).toBeVisible();
         await page.locator('[data-place-hours="all"]').first().click();
@@ -297,8 +311,9 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await expect(page.locator('#tp-place-list')).toContainText('E2E Test Cafe');
         await page.locator('[data-place-remove]').filter({ hasText: '×' }).last().click();
 
-        // Save to history (ensure zero 413)
-        await page.locator('#btn-res-save').click();
+        // Save to history via Tools sheet (ensure zero 413)
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('#el-bottom-sheet #btn-res-save').click();
 
         // Download offline map into IndexedDB (du-hi-offline-maps) and test zoom z16-z18
         await page.locator('#btn-map-offline-dl').click();
@@ -329,7 +344,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('#tp-wx-pop > summary').click();
         await page.locator('#tp-wx-pop > summary').click();
 
-        // Enable data-saver & real offline reload
+        // Enable data-saver (inside Desktop Customize popover) & real offline reload
+        await page.locator('#btn-customize-menu').click();
         await page.locator('label[for="btn-data-saver"]').click();
         await context.setOffline(true);
         await page.reload();
@@ -339,6 +355,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await openFirstTripFromHistory(page, 'view');
         await expect(page.locator('.tp-vtl-item').first()).toBeVisible();
         await context.setOffline(false);
+        await page.locator('#btn-customize-menu').click();
         await page.locator('label[for="btn-data-saver"]').click();
 
         expect(failedLocalRequests, `Failed local requests: ${failedLocalRequests.join(', ')}`).toEqual([]);
@@ -355,7 +372,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
 
         // Header tap targets
-        for (const sel of ['#btn-guide', '.tp-offline-btn']) {
+        for (const sel of ['#btn-guide']) {
             const box = await page.locator(sel).boundingBox();
             expect(box, `${sel} must be visible`).not.toBeNull();
             expect(box!.width, `${sel} width >= 40`).toBeGreaterThanOrEqual(40);

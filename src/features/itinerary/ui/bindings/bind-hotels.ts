@@ -45,35 +45,43 @@ export class BindHotelsMethods {
             this._hotelLazyObserver.observe(sentinelElement);
         }
 
+        const focusHotelCard = (id: string) => {
+            this._focusedHotelId = id;
+            this.querySelector<HotelMapElement>('#el-hotel-map')?.focusHotel(id);
+            this.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
+                card.classList.toggle('is-map-focused', card.dataset.hotelCardId === id);
+            });
+            void this.enrichHotelAddress(id);
+        };
+
         this.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
             const id = card.dataset.hotelCardId || null;
             if (!id) return;
-            card.addEventListener('pointerenter', () => {
-                this.querySelector<HotelMapElement>('#el-hotel-map')?.setHoveredHotel(id);
-            });
-            card.addEventListener('pointerleave', () => {
-                this.querySelector<HotelMapElement>('#el-hotel-map')?.setHoveredHotel(null);
+            card.addEventListener('click', e => {
+                const targetElement = e.target as HTMLElement | null;
+                if (targetElement?.closest('a, button, summary, details, input')) return;
+                focusHotelCard(id);
             });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-focus-hotel-map]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
                 const id = btn.dataset.focusHotelMap || null;
-                if (!id) return;
-                this._focusedHotelId = id;
-                this.querySelector<HotelMapElement>('#el-hotel-map')?.focusHotel(id);
-                this.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
-                    card.classList.toggle('is-map-focused', card.dataset.hotelCardId === id);
-                });
-                void this.enrichHotelAddress(id);
+                if (id) focusHotelCard(id);
             });
         });
 
         this.querySelector<HotelMapElement>('#el-hotel-map')?.addEventListener('tp:hotel-pin-select', e => {
             if (!this._plan) return;
-            const id = (e as CustomEvent<string>).detail;
-            if (!id) return;
+            const id = (e as CustomEvent<string | null>).detail || null;
             this._focusedHotelId = id;
+            if (!id) {
+                this.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
+                    card.classList.remove('is-map-focused');
+                });
+                return;
+            }
             const visible = filterAndSortHotels(this._hotelCache.getHotelsInActiveBounds(), this._hotelFilter);
             const idx = visible.findIndex(h => h.id === id);
             if (idx >= 0) {

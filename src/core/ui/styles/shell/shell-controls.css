@@ -198,20 +198,9 @@ input[type="radio"]:checked {
     flex-wrap: nowrap;
 }
 
-.tp-net-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
-    transition: background-color 200ms ease, color 200ms ease;
-}
-
 .tp-net-ico {
+    width: 11px;
+    height: 11px;
     flex-shrink: 0;
 }
 

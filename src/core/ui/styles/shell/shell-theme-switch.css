@@ -113,9 +113,6 @@
     .tp-switch-slider::before,
     .tp-switch-sun,
     .tp-switch-moon,
-    .tp-offline-btn,
-    .tp-offline-btn::before,
-    .tp-offline-ico,
     .tp-glider-pill,
     input[type="checkbox"]:not(.tp-switch-input, .sr-only),
     input[type="radio"] {

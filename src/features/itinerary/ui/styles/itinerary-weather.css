@@ -19,14 +19,14 @@
     list-style: none;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 10px;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
     border-radius: var(--radius-full);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
     color: var(--surface-700);
-    font-size: 0.8125rem;
+    font-size: 0.76rem;
     line-height: 1.2;
     cursor: pointer;
     white-space: nowrap;
@@ -100,8 +100,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 31px;
-    height: 31px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border-radius: var(--radius-full);
     border: 1px solid var(--surface-200);
@@ -242,15 +242,21 @@
     .tp-wx-inline-trigger {
         width: 100%;
         justify-content: space-between;
-        min-height: 44px;
-        height: 44px;
+        min-height: 30px;
+        height: 30px;
+        padding: 0 9px;
+        font-size: 0.74rem;
+    }
+
+    .tp-wx-inline-range {
+        font-size: 0.72rem;
     }
 
     .tp-wx-inline-refresh {
-        min-height: 44px;
-        min-width: 44px;
-        height: 44px;
-        width: 44px;
+        min-height: 30px;
+        min-width: 30px;
+        height: 30px;
+        width: 30px;
     }
 
     .tp-wx-popover {

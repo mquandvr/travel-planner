@@ -25,6 +25,7 @@ export class SearchMethods {
         this._flightsLoading = true;
         this.renderView('#btn-search-flights');
         try {
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
             const strategy = TransportRegistry.get('flight')!;
             const res = strategy.search({
                 origin: req.origin,
@@ -122,6 +123,7 @@ export class SearchMethods {
                 refresh: '1'
             });
             const res = await fetch(`/api/flights?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined);
+            // eslint-disable-next-line @typescript-eslint/naming-convention
             const data = await res.json() as { ok?: boolean; flights?: TripPlan['flights']; returnFlights?: TripPlan['returnFlights'] };
             if (ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
             if (!res.ok || !data?.ok || !Array.isArray(data.flights) || data.flights.length === 0) {
@@ -171,6 +173,7 @@ export class SearchMethods {
                 refresh: '1'
             });
             const res = await fetch(`/api/hotels?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined);
+            // eslint-disable-next-line @typescript-eslint/naming-convention
             const data = await res.json() as { ok?: boolean; hotels?: HotelOption[] };
             if (ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
             if (!res.ok || !data?.ok || !Array.isArray(data.hotels) || data.hotels.length === 0) {

@@ -18,6 +18,7 @@
     body[data-layout="sidebar"],
     body[data-layout="topbar"] {
         --header-height: 0px;
+        --bottom-nav-height: 54px;
     }
 
     body[data-layout="sidebar"] .tp-shell,
@@ -35,9 +36,9 @@
         border-bottom: 1px solid var(--surface-200);
         background: var(--card-bg);
         box-shadow: none;
-        padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+        padding: calc(4px + env(safe-area-inset-top, 0px)) 10px 4px;
         margin-bottom: 0;
-        gap: 8px;
+        gap: 4px;
     }
 
     .tp-subtitle {
@@ -74,7 +75,7 @@
 
     body[data-layout="sidebar"] .tp-content-col,
     body[data-layout="topbar"] .tp-content-col {
-        padding: 10px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+        padding: 6px 10px calc(88px + env(safe-area-inset-bottom, 0px));
     }
 
     input:not([type="checkbox"], [type="radio"]),
@@ -84,10 +85,13 @@
     }
 
     .btn,
-    .tp-tab,
-    .tp-pill,
     .tp-cat-btn {
-        min-height: 44px;
+        min-height: 36px;
+    }
+
+    .tp-tab,
+    .tp-pill {
+        min-height: 30px;
     }
 }
 

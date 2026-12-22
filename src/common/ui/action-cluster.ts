@@ -1,7 +1,9 @@
 import { escapeHtml } from '../../core';
 import { buildMapLinks, type MapLinksInput } from '../formatters/map-links.helper';
 
-const COPY_SVG = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const COPY_SVG = `<svg class="tp-copy-icon-default" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const CHECK_SVG = `<svg class="tp-copy-icon-done" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+const MAP_PIN_SVG = `<svg class="tp-map-open-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
 export interface ActionClusterOptions {
     className?: string;
@@ -26,12 +28,14 @@ export interface CopyAddressButtonOptions {
 }
 
 export function renderCopyAddressButton(opts: CopyAddressButtonOptions): string {
-    const cls = opts.className ? `tp-btn-copy-addr ${opts.className}` : 'tp-btn-copy-addr';
+    const cls = opts.className ? `tp-btn-copy-addr is-icon-only ${opts.className}` : 'tp-btn-copy-addr is-icon-only';
     const safeTip = escapeHtml(opts.tip);
-    return `<button type="button" class="${escapeHtml(cls)}" data-copy-addr="${escapeHtml(opts.copyText)}" title="${safeTip}" aria-label="${safeTip}">${COPY_SVG}<span class="tp-copy-label">${escapeHtml(opts.label)}</span></button>`;
+    return `<button type="button" class="${escapeHtml(cls)}" data-copy-addr="${escapeHtml(opts.copyText)}" title="${safeTip}" aria-label="${safeTip}">${COPY_SVG}${CHECK_SVG}</button>`;
 }
 
 export interface MapLinkClusterLabels {
+    openMap?: string;
+    directionsLabel?: string;
     amap: string;
     amapShort: string;
     googleMaps: string;
@@ -42,7 +46,7 @@ export interface MapLinkClusterLabels {
 }
 
 export interface MapLinkClusterOptions extends MapLinksInput {
-    variant?: 'card' | 'popup';
+    variant?: 'card' | 'popup' | 'inline-link';
     copyText?: string;
     labels: MapLinkClusterLabels;
 }
@@ -56,10 +60,20 @@ export function renderMapLinkCluster(opts: MapLinkClusterOptions): string {
     const links = buildMapLinks(opts);
     const isCn = links.primary === 'amap';
     const { labels } = opts;
-    const primaryLinks = isCn
-        ? renderExternalLink('btn btn-sm tp-btn-gmaps tp-btn-map-primary is-amap', links.amapUrl, labels.amap)
-            + renderExternalLink('btn btn-sm tp-btn-map-alt', links.googleMapsUrl, labels.googleMaps)
-        : renderExternalLink('btn btn-sm tp-btn-gmaps tp-btn-map-primary', links.googleMapsUrl, labels.googleMaps);
+    const openMapLabel = labels.openMap || labels.moreMaps;
+    const mapMenuItems = isCn
+        ? renderExternalLink('tp-dir-pop-link is-amap', links.amapUrl, labels.amap, true)
+            + renderExternalLink('tp-dir-pop-link', links.googleMapsUrl, labels.googleMaps, true)
+            + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps, true)
+        : renderExternalLink('tp-dir-pop-link', links.googleMapsUrl, labels.googleMaps, true)
+            + renderExternalLink('tp-dir-pop-link is-amap', links.amapUrl, labels.amapShort, true)
+            + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps, true);
+
+    if (opts.variant === 'inline-link') {
+        const dirText = escapeHtml(openMapLabel);
+        return `<details class="tp-dir-more tp-dir-inline-menu"><summary class="tp-dir-link-trigger" aria-label="${dirText}">${dirText} <span class="tp-map-open-caret" aria-hidden="true">▾</span></summary><div class="tp-dir-popover" role="menu">${mapMenuItems}</div></details>`;
+    }
+
     const copyHtml = opts.copyText
         ? renderCopyAddressButton({
             copyText: opts.copyText,
@@ -67,9 +81,56 @@ export function renderMapLinkCluster(opts: MapLinkClusterOptions): string {
             tip: labels.copyTip
         })
         : '';
-    const popItems = (isCn ? '' : renderExternalLink('tp-dir-pop-link', links.amapUrl, labels.amapShort, true))
-        + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps, true);
-    const moreLabel = escapeHtml(labels.moreMaps);
+    const safeOpenLabel = escapeHtml(openMapLabel);
     const popupCls = opts.variant === 'popup' ? ' is-popup' : '';
-    return `<div class="tp-dir-group tp-action-cluster${popupCls}">${primaryLinks}${copyHtml}<details class="tp-dir-more"><summary class="btn btn-sm tp-btn-map-more" aria-label="${moreLabel}" title="${moreLabel}">▾</summary><div class="tp-dir-popover" role="menu">${popItems}</div></details></div>`;
+    return `<div class="tp-dir-group tp-action-cluster${popupCls}"><details class="tp-dir-more tp-map-open-menu"><summary class="btn btn-sm tp-btn-map-open" role="button" aria-label="${safeOpenLabel}" title="${safeOpenLabel}">${MAP_PIN_SVG}<span class="tp-map-open-label">${safeOpenLabel}</span><span class="tp-map-open-caret" aria-hidden="true">▾</span></summary><div class="tp-dir-popover" role="menu">${mapMenuItems}</div></details>${copyHtml}</div>`;
+}
+
+export function bindMapLinkClusters(
+    root: ParentNode,
+    onCopyAddress: (buttonElement: HTMLButtonElement) => void,
+    shouldSkipMapPopup = false
+): void {
+    root.querySelectorAll<HTMLElement>('.tp-dir-group').forEach(groupElement => {
+        if (shouldSkipMapPopup && groupElement.closest('.tp-map-popup')) return;
+        if (groupElement.dataset.dirBound === '1') return;
+        groupElement.dataset.dirBound = '1';
+        groupElement.addEventListener('click', e => {
+            e.stopPropagation();
+        });
+    });
+
+    root.querySelectorAll<HTMLElement>('.tp-dir-more > summary').forEach(summaryElement => {
+        if (shouldSkipMapPopup && summaryElement.closest('.tp-map-popup')) return;
+        if (summaryElement.dataset.dirSummaryBound === '1') return;
+        summaryElement.dataset.dirSummaryBound = '1';
+        summaryElement.addEventListener('click', e => {
+            e.stopPropagation();
+            const currentMenu = summaryElement.parentElement;
+            root.querySelectorAll<HTMLDetailsElement>('details.tp-dir-more[open]').forEach(openMenu => {
+                if (openMenu !== currentMenu) openMenu.open = false;
+            });
+        });
+    });
+
+    root.querySelectorAll<HTMLAnchorElement>('.tp-dir-popover .tp-dir-pop-link').forEach(linkElement => {
+        if (shouldSkipMapPopup && linkElement.closest('.tp-map-popup')) return;
+        if (linkElement.dataset.dirLinkBound === '1') return;
+        linkElement.dataset.dirLinkBound = '1';
+        linkElement.addEventListener('click', e => {
+            e.stopPropagation();
+            const parentMenu = linkElement.closest<HTMLDetailsElement>('details.tp-dir-more');
+            if (parentMenu) parentMenu.open = false;
+        });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-copy-addr]').forEach(copyButton => {
+        if (shouldSkipMapPopup && copyButton.closest('.tp-map-popup')) return;
+        if (copyButton.dataset.copyBound === '1') return;
+        copyButton.dataset.copyBound = '1';
+        copyButton.addEventListener('click', e => {
+            e.stopPropagation();
+            onCopyAddress(copyButton);
+        });
+    });
 }

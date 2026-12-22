@@ -1,4 +1,4 @@
-import { registerCommonNotifier } from '../common';
+import { initProgressiveImageLoader, registerCommonNotifier } from '../common';
 import { applyLanguage, currentLang } from '../core';
 import { showToast } from '../features/notifications';
 import { applyUiPreferencesToDom, loadUiPreferences } from '../core/ui/ui-preferences.store';
@@ -20,6 +20,7 @@ import { attachBilingualAssertIfTest } from './lazy-itinerary';
 
 export function boot(): void {
     registerCommonNotifier(showToast);
+    initProgressiveImageLoader();
     void initFirebaseApp();
     attachBilingualAssertIfTest();
     S.uiPrefs = loadUiPreferences();

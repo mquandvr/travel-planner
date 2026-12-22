@@ -10,4 +10,5 @@ export * from './ui/day-selector-pills';
 export * from './ui/action-cluster';
 export * from './ui/popover-menu';
 export * from './ui/safe-image';
+export * from './ui/image-progressive-loader';
 export * from './ui/map-viewport.helper';

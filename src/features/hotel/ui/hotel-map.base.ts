@@ -9,7 +9,7 @@ import type { HotelOption } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
 import type { MapBounds } from '../../itinerary/infrastructure/osm-places.api';
 import {
-    MAX_OFFLINE_OVERZOOM, attachMapOfflineListeners, computeFitViewport,
+    MAX_OFFLINE_OVERZOOM, attachMapOfflineListeners, closeOpenDirectionMenus, computeFitViewport,
     createInitialOfflineUiState, inspectAreaCacheState, isLowBandwidthOrOffline
 } from '../../map';
 import type { LatLngPoint, OfflineMapUiState } from '../../map';
@@ -57,6 +57,7 @@ export abstract class HotelMapBase extends CoreElement {
     protected _renderSeq = 0;
     protected _precacheAbort: AbortController | null = null;
     protected _detachEnvListeners: (() => void) | null = null;
+    protected handleDocumentPointerDown: ((e: PointerEvent) => void) | null = null;
 
     public override connectedCallback(): void {
         super.connectedCallback();
@@ -73,6 +74,10 @@ export abstract class HotelMapBase extends CoreElement {
         if (this._resizeObs) {
             this._resizeObs.disconnect();
             this._resizeObs = null;
+        }
+        if (this.handleDocumentPointerDown) {
+            document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
+            this.handleDocumentPointerDown = null;
         }
         this._detachEnvListeners?.();
         this._detachEnvListeners = null;
@@ -202,9 +207,20 @@ export abstract class HotelMapBase extends CoreElement {
         this.refreshCachedAreaStatus(false);
     }
 
+    public closePopup(shouldRender = false): void {
+        closeOpenDirectionMenus(this);
+        if (!this._focusedId) return;
+        this._focusedId = null;
+        if (shouldRender) {
+            this.renderView();
+            this.dispatchEvent(new CustomEvent('tp:hotel-pin-select', { bubbles: true, detail: null }));
+        }
+    }
+
     public focusHotel(hotelId: string): void {
         const hit = this._hotels.find(h => h.id === hotelId);
         if (!hit || !Number.isFinite(hit.lat) || !Number.isFinite(hit.lng)) return;
+        this.closePopup();
         this._focusedId = hotelId;
         this._centerLat = hit.lat!;
         this._centerLng = hit.lng!;
@@ -240,6 +256,15 @@ export abstract class HotelMapBase extends CoreElement {
         this.computeFitBounds();
         this.renderView();
         this.refreshCachedAreaStatus(false);
+        if (!this.handleDocumentPointerDown) {
+            this.handleDocumentPointerDown = (e: PointerEvent) => {
+                if (!this._focusedId) return;
+                const targetElement = e.target as HTMLElement | null;
+                if (targetElement?.closest('.tp-map-popup, [data-hmap-pin], [data-hotel-card-id], [data-focus-hotel-map], .tp-map-controls')) return;
+                this.closePopup(true);
+            };
+            document.addEventListener('pointerdown', this.handleDocumentPointerDown);
+        }
     }
 
     protected computeFitBounds(): void {

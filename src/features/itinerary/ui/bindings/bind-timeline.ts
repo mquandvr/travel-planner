@@ -1,6 +1,6 @@
 import { bindSafeImages, lsSet } from '../../../../common';
 import { t } from '../../../../core';
-import { copyAddressWithFeedback } from '../../../map';
+import { bindDirectionsClusters } from '../../../map';
 import { type TimelineMobilePane } from '../renderers/itinerary-days.renderer';
 import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
@@ -25,8 +25,17 @@ export class BindTimelineMethods {
             this._tlBudgetSide = this._tlBudgetSide === 'right' ? 'left' : 'right';
             lsSet('tp_tl_budget_side_v1', this._tlBudgetSide);
             this.renderView('#btn-swap-budget-side');
-            this.invalidateVisibleMaps();
+            requestAnimationFrame(() => this.invalidateVisibleMaps());
         });
+
+        const handleToggleBudgetRail = () => {
+            this._isBudgetRailCollapsed = !this._isBudgetRailCollapsed;
+            lsSet('tp_tl_budget_collapsed_v1', this._isBudgetRailCollapsed ? '1' : '0');
+            this.renderView('#btn-toggle-budget-rail');
+            requestAnimationFrame(() => this.invalidateVisibleMaps());
+        };
+        this.querySelector('#btn-toggle-budget-rail')?.addEventListener('click', handleToggleBudgetRail);
+        this.querySelector('#btn-close-budget-rail')?.addEventListener('click', handleToggleBudgetRail);
 
         this.querySelectorAll<HTMLButtonElement>('[data-tl-pane]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -34,20 +43,25 @@ export class BindTimelineMethods {
                 if (pane && pane !== this._tlMobilePane) {
                     this._tlMobilePane = pane;
                     this.renderView(`[data-tl-pane="${pane}"]`);
+                    if (pane === 'map') {
+                        requestAnimationFrame(() => this.invalidateVisibleMaps());
+                    }
                 }
             });
         });
 
-        const focusTimelinePlace = (placeId: string, panMap: boolean) => {
+        const focusTimelinePlace = (placeId: string, shouldPanMap: boolean) => {
             this._tlFocusedPlaceId = placeId;
             this.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
-                li.classList.toggle('is-map-focused', li.dataset.tlPlaceId === placeId);
+                const isSelectedPlace = li.dataset.tlPlaceId === placeId;
+                li.classList.toggle('is-selected', isSelectedPlace);
+                li.classList.toggle('is-map-focused', isSelectedPlace);
             });
-            if (panMap) {
+            if (shouldPanMap) {
                 const switcherElement = this.querySelector<HTMLElement>('.tp-tl-mobile-switcher');
+                const pairElement = this.querySelector<HTMLElement>('.tp-tl-main-pair');
                 if (switcherElement && switcherElement.offsetParent !== null && this._tlMobilePane !== 'map') {
                     this._tlMobilePane = 'map';
-                    const pairElement = this.querySelector<HTMLElement>('.tp-tl-main-pair');
                     pairElement?.classList.remove('is-mob-schedule');
                     pairElement?.classList.add('is-mob-map');
                     this.querySelectorAll<HTMLButtonElement>('[data-tl-pane]').forEach(tab => {
@@ -55,6 +69,8 @@ export class BindTimelineMethods {
                         tab.classList.toggle('is-active', isMap);
                         tab.setAttribute('aria-selected', isMap ? 'true' : 'false');
                     });
+                    const isReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                    pairElement?.scrollIntoView({ behavior: isReducedMotion ? 'auto' : 'smooth', block: 'start' });
                 }
                 const tlMap = this.querySelector<TripMapElement>('#el-timeline-map');
                 tlMap?.invalidateSize();
@@ -73,8 +89,15 @@ export class BindTimelineMethods {
         });
 
         this.querySelector<TripMapElement>('#el-timeline-map')?.addEventListener('tp:place-focus', e => {
-            const placeId = (e as CustomEvent<string>).detail;
-            if (placeId) focusTimelinePlace(placeId, false);
+            const placeId = (e as CustomEvent<string | null>).detail || null;
+            if (placeId) {
+                focusTimelinePlace(placeId, false);
+            } else {
+                this._tlFocusedPlaceId = null;
+                this.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
+                    li.classList.remove('is-selected', 'is-map-focused');
+                });
+            }
         });
 
         this.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
@@ -85,44 +108,16 @@ export class BindTimelineMethods {
                 if (targetElement?.closest('a, button, summary, details, input')) return;
                 focusTimelinePlace(placeId, true);
             });
-            li.addEventListener('mouseenter', () => {
-                li.classList.add('is-hovered');
-                this.querySelector<TripMapElement>('#el-timeline-map')?.setHoveredPlace(placeId, {
-                    time: li.dataset.tlTime || '',
-                    name: li.dataset.tlName || ''
-                });
-            });
-            li.addEventListener('mouseleave', () => {
-                li.classList.remove('is-hovered');
-                this.querySelector<TripMapElement>('#el-timeline-map')?.setHoveredPlace(null);
-            });
-        });
-
-        this.querySelectorAll<HTMLElement>('[data-place-row-id]').forEach(row => {
-            const placeId = row.dataset.placeRowId || null;
-            if (!placeId) return;
-            row.addEventListener('mouseenter', () => {
-                this.querySelector<TripMapElement>('#el-trip-map')?.setHoveredPlace(placeId);
-            });
-            row.addEventListener('mouseleave', () => {
-                this.querySelector<TripMapElement>('#el-trip-map')?.setHoveredPlace(null);
-            });
         });
 
         bindSafeImages(this);
-
-        this.querySelectorAll<HTMLButtonElement>('[data-copy-addr]').forEach(btn => {
-            if (btn.closest('.tp-map-popup')) return;
-            btn.addEventListener('click', e => {
-                e.stopPropagation();
-                copyAddressWithFeedback(btn);
-            });
-        });
+        bindDirectionsClusters(this, true);
 
         this.querySelectorAll<HTMLButtonElement>('[data-map-day]').forEach(btn => {
             btn.addEventListener('click', () => {
                 this._mapDay = Number(btn.dataset.mapDay || 0);
                 this._focusedPlaceId = null;
+                this._tripMapView = null;
                 this.renderView(`[data-map-day="${this._mapDay}"]`);
             });
         });
@@ -139,7 +134,8 @@ export class BindTimelineMethods {
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-edit]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
                 const id = btn.dataset.placeEdit || null;
                 if (!id) return;
                 this._editingPlaceId = id;
@@ -173,7 +169,8 @@ export class BindTimelineMethods {
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-remove]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
                 if (!this._plan) return;
                 const id = btn.dataset.placeRemove;
                 if (!id) return;

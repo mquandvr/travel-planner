@@ -83,7 +83,7 @@ test('filterAndSortHotels filters by star rating, perks, and sorts by price or r
     assert.equal(searched.length, 1);
 
     const html = hotelsUi.renderHotelsSection({ hotels, request: { adults: 2, children: 0 }, itinerary: [], budget: {}, flights: [], places: [] }, { star: 'all', quick: 'all', sort: 'recommended' });
-    assert.ok(html.includes('tp-hotel-aside-amenities'));
+    assert.ok(html.includes('is-compact-list'));
     assert.ok(!html.includes('tp-hotel-amenities-block'));
 
     const perPersonHtml = hotelsUi.renderHotelsSection(

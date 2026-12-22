@@ -150,7 +150,7 @@ export function renderMapPlannerTab(
             <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">
                 <div class="tp-atlas-side-head">
                     <div class="tp-atlas-side-title-row">
-                        <h3 id="tp-picker-heading">${escapeHtml(t('map.pickerTitle'))}</h3>
+                        <h3 id="tp-picker-heading" title="${escapeHtml(t('map.pickerTitle'))}">${escapeHtml(t('map.pickerTitle'))}</h3>
                         <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place">${escapeHtml(t('map.btnAddPlace'))}</button>
                     </div>
                     <input type="search" id="tp-place-search" class="tp-place-search"
@@ -159,7 +159,7 @@ export function renderMapPlannerTab(
                         aria-label="${escapeHtml(t('map.searchPh'))}">
                     ${renderFilterChipGroup({
                         items: categories, dataAttr: 'data-place-cat', activeValue: activeCategory,
-                        ariaLabel: t('map.catFilterAria'), groupLabel: t('map.filterGroupCategory'),
+                        ariaLabel: t('map.catFilterAria'),
                         listClass: 'tp-cat-filters', chipClass: 'tp-cat-btn'
                     })}
                     ${renderFilterChipGroup({
@@ -167,7 +167,7 @@ export function renderMapPlannerTab(
                             { key: 'open_now', label: t('place.filterOpenNow'), count: openNowCount, value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
                             { key: 'late_night', label: t('place.filterLateNight'), count: lateNightCount, value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
                         ],
-                        dataAttr: 'data-place-hours', ariaLabel: t('map.filterGroupHours'), groupLabel: t('map.filterGroupHours'),
+                        dataAttr: 'data-place-hours', ariaLabel: t('map.filterGroupHours'),
                         listClass: 'tp-hours-filters', chipClass: 'tp-hours-chip', isPressable: true
                     })}
                 </div>
@@ -203,30 +203,19 @@ export function renderMapPlannerTab(
                                 <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
                                     <span class="tp-place-row-main">
                                         ${renderSafeImage({
-                                            src: meta.coverUrl, alt: place.name, className: 'tp-place-thumb', width: 56, height: 56,
+                                            src: meta.coverUrl, alt: place.name, className: 'tp-place-thumb', width: 44, height: 44,
                                             emptyHtml: `<span class="tp-place-thumb tp-place-thumb-empty" aria-hidden="true">${getPlaceCategoryIcon(place.category)}</span>`
                                         })}
                                         <span class="tp-place-row-info">
                                             <span class="tp-place-row-top">
                                                 <strong class="tp-place-name">${escapeHtml(place.name)}</strong>
+                                            </span>
+                                            <span class="tp-place-row-sub">
                                                 <span class="tp-cat-pill is-${place.category}">${escapeHtml(t(`map.cat.${place.category}`))}</span>
-                                            </span>
-                                            ${(meta.hasRating || (openSt && openSt.code !== 'unknown')) ? `
-                                            <span class="tp-place-row-sub">
-                                                ${meta.hasRating ? `<span class="tp-place-rating-inline tp-mono">${escapeHtml(meta.ratingText)} ★${meta.reviewCountText ? ` (${escapeHtml(meta.reviewCountText)})` : ''}</span>` : ''}
                                                 ${openSt && openSt.code !== 'unknown' ? `<span class="tp-open-badge ${statusCls}">${escapeHtml(openSt.label)}</span>` : ''}
-                                            </span>` : ''}
-                                            <span class="tp-place-row-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</span>
-                                            <span class="tp-place-row-sub">
-                                                ${place.openHours ? `<span class="tp-mono">${escapeHtml(place.openHours)}</span><span class="tp-dot-sep" aria-hidden="true">·</span>` : ''}
-                                                <span class="tp-mono tp-place-price">${escapeHtml(place.priceNote)}</span>
+                                                ${place.priceNote ? `<span class="tp-mono tp-place-price">${escapeHtml(place.priceNote)}</span>` : ''}
                                             </span>
-                                            ${Array.isArray(place.signatureItems) && place.signatureItems.length > 0 ? `
-                                                <span class="tp-sig-row">
-                                                    <span class="tp-sig-label">${escapeHtml(t('place.signatureLabel'))}:</span>
-                                                    ${place.signatureItems.slice(0, 2).map(sig => `<span class="tp-sig-chip">${escapeHtml(sig)}</span>`).join('')}
-                                                </span>
-                                            ` : `<span class="tp-place-row-hl">${escapeHtml(place.highlight)}</span>`}
+                                            <span class="tp-place-row-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</span>
                                         </span>
                                     </span>
                                 </button>

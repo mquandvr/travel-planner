@@ -1,0 +1,256 @@
+/* Mobile Tabs Scroll Affordance, Scroll-Trap Fixes, Single-Row Day Chips & Full-Height Mobile Map */
+
+.tp-tabs-scroll-wrap {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.tp-tabs-scroll-hint {
+    display: none;
+}
+
+.tp-tab-lbl-short {
+    display: none;
+}
+
+.tp-tabs-scroll-wrap.has-overflow-right::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 2px;
+    width: 44px;
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--bg-canvas) 74%);
+    z-index: 3;
+}
+
+.tp-tabs-scroll-wrap.has-overflow-right .tp-tabs-scroll-hint {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-54%);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--surface-300);
+    border-radius: var(--radius-full);
+    background: var(--card-bg);
+    color: var(--surface-700);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 14%);
+}
+
+.tp-tabs-scroll-hint:focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+}
+
+/* Global Badge & Text Anti-Truncation Guards */
+.tp-hotel-score-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.tp-place-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    line-height: 1.3;
+}
+
+/* Single-Row Day Selector Chips */
+.tp-day-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding-bottom: 1px;
+}
+
+.tp-day-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.tp-day-chip {
+    flex-shrink: 0;
+}
+
+/* Flex/Grid Scroll-Trap Prevention */
+.tp-tab-stack,
+.tp-hotels-split,
+.tp-hotels-list-col,
+.tp-atlas-workspace,
+.tp-atlas-frame,
+.tp-atlas-sidebar,
+.tp-place-list,
+.tp-gf-list {
+    min-height: 0;
+    min-width: 0;
+}
+
+@media (width <= 900px) {
+    .tp-tab-lbl-full {
+        display: none;
+    }
+
+    .tp-tab-lbl-short {
+        display: inline;
+    }
+
+    .tp-tabs-scroll-wrap.has-overflow-right .tp-tabs {
+        padding-right: 30px;
+    }
+
+    /* Native Window Scroll on Mobile Lists (No Nested Scroll Traps) */
+    .tp-hotels-split.has-map {
+        overflow: visible;
+    }
+
+    .tp-hotels-split.has-map .tp-hotels-list-col {
+        max-height: none;
+        overflow-y: visible;
+        border-right: none;
+        touch-action: pan-y;
+    }
+
+    .tp-place-list {
+        overflow-y: visible;
+        touch-action: pan-y;
+    }
+
+    .tp-gf-list {
+        overflow: visible;
+        touch-action: pan-y;
+    }
+
+    /* Readable Flight Cards on Narrow Mobile */
+    .tp-gf-col-time span,
+    .tp-gf-col-dur span {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+    }
+
+    /* Single-Row Compact Day Chips on Mobile */
+    .tp-day-chip {
+        min-width: 32px;
+        min-height: 32px;
+        height: 32px;
+        padding: 0 7px;
+        font-size: 0.78rem;
+    }
+
+    .tp-place-edit-btn,
+    .tp-place-del-btn {
+        min-width: 32px;
+        min-height: 32px;
+        height: 32px;
+        width: 32px;
+    }
+
+    /* Day Builder (Step 3) Mobile List | Map Switcher */
+    .tp-tab-panel:not(.is-mobile-map-mode) .tp-atlas-canvas {
+        display: none;
+    }
+
+    .tp-tab-panel.is-mobile-map-mode .tp-atlas-sidebar,
+    .tp-tab-panel.is-mobile-map-mode .tp-route-strip,
+    .tp-tab-panel.is-mobile-map-mode .tp-day-route-opts,
+    .tp-tab-panel.is-mobile-map-mode .tp-step-note-banner,
+    .tp-tab-panel.is-mobile-map-mode .tp-step-footer-cta,
+    .tp-tab-panel.is-mobile-map-mode .tp-step-search-bar,
+    .tp-tab-panel.is-mobile-map-mode .tp-hotel-filters,
+    .tp-tab-panel.is-mobile-map-mode .tp-hotels-toolbar,
+    .tp-tab-panel.is-mobile-map-mode .tp-hotel-pinned-oob {
+        display: none;
+    }
+
+    .tp-mobile-map-fab {
+        bottom: calc(var(--bottom-nav-height, 54px) + 12px);
+    }
+
+    /* Full Remaining Height Mobile Map (100dvh - Bottom Nav) */
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) {
+        overflow: hidden;
+        height: 100vh;
+        height: 100dvh;
+    }
+
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-shell {
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - var(--bottom-nav-height, 54px));
+        height: calc(100dvh - var(--bottom-nav-height, 54px));
+        overflow: hidden;
+    }
+
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-header {
+        flex-shrink: 0;
+    }
+
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-content-col {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 4px 8px 6px;
+        overflow: hidden;
+    }
+
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) #tp-main-content,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) #tp-page-planner,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) #tp-step-result,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) tp-itinerary-view,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-result-shell,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-workspace-layout,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tab-panel,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tab-stack,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-group,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-results-region,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-workspace,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-frame,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-canvas,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hotels-split.has-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hotels-map-col,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hmap-shell,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) tp-hotel-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-map-flush,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) tp-trip-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-map-card {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-trip-sticky-bar,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tabs-scroll-wrap,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-day-pills,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-mobile-switcher,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-bar {
+        flex-shrink: 0;
+    }
+
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush .tp-map-stage,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-map-stage,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hmap-stage {
+        flex: 1 1 0;
+        min-height: 0;
+        height: 100%;
+    }
+}

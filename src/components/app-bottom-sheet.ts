@@ -1,113 +1,31 @@
-import { currentLang, escapeHtml, t } from '../core';
+import { currentLang, escapeHtml, getNetworkModeReason, t } from '../core';
 import type { UiPreferences } from '../core/ui/ui-preferences.store';
 import { hapticTap, isWakeLockActive, isWakeLockSupported, listRegisteredThemes } from '../services/ux.service';
+import { BOTTOM_SHEET_CSS } from './app-bottom-sheet.styles';
 
-const sheetCss = new CSSStyleSheet();
-sheetCss.replaceSync(`
-dialog {
-    margin: auto auto 0;
-    width: min(34rem, 100vw);
-    max-width: 100vw;
-    padding: 0;
-    border: 1px solid var(--surface-300, #d6d0c4);
-    border-radius: var(--radius-lg, 1rem) var(--radius-lg, 1rem) 0 0;
-    background: var(--card-bg, #fcfbf8);
-    color: var(--surface-900, #181816);
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
-    font-family: var(--font-sans, system-ui, sans-serif);
-    overscroll-behavior: contain;
-    touch-action: pan-y;
+export interface SheetTripContext {
+    hasTrip: boolean;
+    routeLabel: string;
+    isEditingTripBar: boolean;
 }
-dialog::backdrop {
-    background: rgba(12, 16, 15, 0.56);
-    backdrop-filter: blur(4px);
-}
-.handle-wrap {
-    display: flex;
-    justify-content: center;
-    padding: 0.6rem 0 0.2rem;
-    cursor: grab;
-    touch-action: none;
-}
-.handle {
-    width: 2.75rem;
-    height: 0.28rem;
-    border-radius: 9999px;
-    background: var(--surface-300, #d6d0c4);
-}
-.head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.5rem 1.125rem 0.75rem;
-    border-bottom: 1px solid var(--surface-200, #e5e1d8);
-}
-.head h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-family: var(--font-serif, serif);
-}
-.body {
-    padding: 0.9rem 1.125rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-}
-.row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-}
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--surface-700, #45433e);
-}
-select, .btn {
-    min-height: 2.5rem;
-    padding: 0 0.75rem;
-    border-radius: var(--radius-sm, 0.5rem);
-    border: 1px solid var(--surface-300, #d6d0c4);
-    background: var(--white, #ffffff);
-    color: var(--surface-900, #181816);
-    font-family: inherit;
-    font-size: 0.86rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-.btn-accent {
-    background: var(--brand-600, #0f5f58);
-    border-color: var(--brand-600, #0f5f58);
-    color: var(--on-brand, #ffffff);
-}
-.btn-close {
-    min-height: 2.5rem;
-    min-width: 2.5rem;
-    padding: 0 0.55rem;
-}
-select:focus-visible, .btn:focus-visible {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-    box-shadow: var(--focus-ring);
-}
-`);
+
+const DEFAULT_TRIP_CTX: SheetTripContext = { hasTrip: false, routeLabel: '', isEditingTripBar: false };
 
 export class AppBottomSheet extends HTMLElement {
     private _prefs: UiPreferences = { theme: 'default-theme', layout: 'topbar', colorScheme: 'light' };
+    private _tripCtx: SheetTripContext = DEFAULT_TRIP_CTX;
     private _startY = 0;
     private _deltaY = 0;
 
     constructor() {
         super();
         const shadow = this.attachShadow({ mode: 'open' });
-        shadow.adoptedStyleSheets = [sheetCss];
+        shadow.adoptedStyleSheets = [BOTTOM_SHEET_CSS];
     }
 
-    public openSheet(prefs: UiPreferences, _isStatic?: boolean): void {
+    public openSheet(prefs: UiPreferences, _isStatic?: boolean, tripCtx?: SheetTripContext): void {
         this._prefs = prefs;
+        if (tripCtx) this._tripCtx = tripCtx;
         const existingDialogElement = this.shadowRoot?.querySelector('dialog');
         if (existingDialogElement?.open) {
             this.render(existingDialogElement);
@@ -120,9 +38,76 @@ export class AppBottomSheet extends HTMLElement {
         }
     }
 
+    public refreshIfOpen(tripCtx?: SheetTripContext): void {
+        if (tripCtx) this._tripCtx = tripCtx;
+        const dialogElement = this.shadowRoot?.querySelector('dialog');
+        if (dialogElement?.open) {
+            this.render(dialogElement);
+        }
+    }
+
     public closeSheet(): void {
         const dialogElement = this.shadowRoot?.querySelector('dialog');
         if (dialogElement?.open) dialogElement.close();
+    }
+
+    private renderTripToolsCardHtml(): string {
+        if (!this._tripCtx.hasTrip) return '';
+        const editLabel = t(this._tripCtx.isEditingTripBar ? 'res.btnCloseEdit' : 'res.btnEditTrip');
+        return `
+            <section class="trip-tools-card" aria-label="${escapeHtml(t('tools.tripActionsTitle'))}">
+                <div class="trip-tools-head">
+                    <span class="trip-tools-title">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span>${escapeHtml(t('tools.tripActionsTitle'))}</span>
+                    </span>
+                    ${this._tripCtx.routeLabel ? `<span class="trip-route-pill">${escapeHtml(this._tripCtx.routeLabel)}</span>` : ''}
+                </div>
+                <div class="trip-actions-grid">
+                    <button type="button" class="btn" id="btn-toggle-trip-edit" data-sheet-act="trip-edit">${escapeHtml(editLabel)}</button>
+                    <button type="button" class="btn btn-accent" id="btn-res-save" data-sheet-act="trip-save">${escapeHtml(t('res.btnSave'))}</button>
+                </div>
+                <span class="trip-section-label">${escapeHtml(t('res.exportSection'))}</span>
+                <div class="trip-actions-grid">
+                    <button type="button" class="btn" id="btn-res-visa-pdf" data-sheet-act="trip-visa-pdf">${escapeHtml(t('visa.btnPdf'))}</button>
+                    <button type="button" class="btn" id="btn-res-visa-docx" data-sheet-act="trip-visa-docx">${escapeHtml(t('visa.btnDocx'))}</button>
+                    <button type="button" class="btn" id="btn-res-offline-pkg" data-sheet-act="trip-offline-pkg">${escapeHtml(t('io.btnOfflinePackage'))}</button>
+                    <button type="button" class="btn" id="btn-res-gsheet" data-sheet-act="trip-gsheet">${escapeHtml(t('io.btnExportSheet'))}</button>
+                    <button type="button" class="btn" data-res-action="md" data-sheet-act="trip-copy-md">${escapeHtml(t('res.btnCopyMd'))}</button>
+                    <button type="button" class="btn" data-res-action="json" data-sheet-act="trip-export-json">${escapeHtml(t('io.btnExportJson'))}</button>
+                    <button type="button" class="btn" data-res-action="print" data-sheet-act="trip-print">${escapeHtml(t('res.btnPrint'))}</button>
+                </div>
+            </section>
+        `;
+    }
+
+    private renderNetworkCardHtml(): string {
+        const reason = getNetworkModeReason();
+        const isOnline = reason === 'online';
+        const badgeText = isOnline
+            ? 'Live'
+            : escapeHtml(t(reason === 'offline' ? 'net.offlineBadge' : 'net.dataSaverBadge'));
+        const descKey = reason === 'online'
+            ? 'net.onlineDesc'
+            : (reason === 'offline' ? 'net.offlineDesc' : 'net.dataSaverDesc');
+        const wifiSvg = isOnline
+            ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg>'
+            : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg>';
+        const toggleLabel = `${t('net.modeLabel')}: ${t(isOnline ? 'ux.wakeLockOff' : 'net.offline')}`;
+
+        return `
+            <section class="net-card" aria-label="${escapeHtml(t('net.cardTitle'))}">
+                <div class="net-head">
+                    <span class="net-title-wrap">${wifiSvg}<span>${escapeHtml(t('net.cardTitle'))}</span></span>
+                    <span class="net-pill ${isOnline ? 'is-online' : 'is-offline'}">${badgeText}</span>
+                </div>
+                <p class="net-desc">${escapeHtml(t(descKey))}</p>
+                <div class="net-actions">
+                    <button type="button" class="btn${isOnline ? '' : ' btn-accent'}" id="sheet-net-toggle" role="switch" aria-checked="${isOnline ? 'false' : 'true'}" data-sheet-act="network-toggle">${escapeHtml(toggleLabel)}</button>
+                    <button type="button" class="btn" id="sheet-net-sync" data-sheet-act="network-sync">${escapeHtml(t('net.syncNowBtn'))}</button>
+                </div>
+            </section>
+        `;
     }
 
     private render(targetDlg?: HTMLDialogElement): void {
@@ -143,6 +128,8 @@ export class AppBottomSheet extends HTMLElement {
                     <button type="button" class="btn btn-close" id="btn-close" aria-label="${escapeHtml(t('btn.close'))}">×</button>
                 </header>
                 <div class="body">
+                    ${this.renderTripToolsCardHtml()}
+                    ${this.renderNetworkCardHtml()}
                     <label class="field">
                         <span>${escapeHtml(t('pref.theme'))}</span>
                         <select id="sheet-theme">
@@ -163,7 +150,6 @@ export class AppBottomSheet extends HTMLElement {
         `;
 
         const handleElement = this.shadowRoot.getElementById('sheet-handle');
-
         this.shadowRoot.getElementById('btn-close')?.addEventListener('click', () => this.closeSheet());
         if (!targetDlg) {
             dialogElement?.addEventListener('click', e => {
@@ -201,7 +187,7 @@ export class AppBottomSheet extends HTMLElement {
             btn.addEventListener('click', () => {
                 hapticTap(10);
                 const action = btn.dataset.sheetAct;
-                if (action === 'apikey') this.closeSheet();
+                if (action === 'apikey' || action?.startsWith('trip-')) this.closeSheet();
                 this.dispatchEvent(new CustomEvent('app:sheet-action', { bubbles: true, composed: true, detail: { action } }));
             });
         });

@@ -227,3 +227,72 @@
     flex-direction: column;
     gap: 5px;
 }
+
+/* Compact List Hotel Card (Split-Map Mode) */
+.tp-hotel-card.is-compact-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-ios), background-color 140ms var(--ease-ios);
+}
+
+.tp-hotel-card.is-compact-list:hover {
+    border-color: var(--brand-500);
+}
+
+.tp-hotel-compact-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tp-hotel-compact-head .tp-hotel-name-h {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.3;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tp-hotel-compact-loc {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tp-hotel-compact-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px dashed var(--surface-200);
+}
+
+.tp-hotel-compact-price {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.78rem;
+    min-width: 0;
+}
+
+.tp-hotel-compact-price .tp-price {
+    font-size: 0.88rem;
+    color: var(--brand-700);
+}
+
+.tp-hotel-compact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+}

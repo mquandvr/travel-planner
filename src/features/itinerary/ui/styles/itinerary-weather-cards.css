@@ -134,7 +134,7 @@
         padding-inline: 2px;
         scroll-padding-inline: 8px;
         margin-inline: 0;
-        padding-bottom: 6px;
+        padding-bottom: 2px;
     }
 
     .tp-tabs.has-inline-wx {
@@ -167,11 +167,27 @@
         display: none;
     }
 
-    .tp-tab,
-    .tp-pill {
+    .tp-tab {
         flex-shrink: 0;
         white-space: nowrap;
-        min-height: 44px;
+        min-height: 30px;
+        height: 30px;
+        padding: 0 12px;
+        font-size: 0.8125rem;
+    }
+
+    .tp-pill:not(.tp-day-card-pill) {
+        flex-shrink: 0;
+        white-space: nowrap;
+        min-height: 30px;
+        height: 30px;
+        padding: 0 10px;
+        font-size: 0.76rem;
+    }
+
+    .tp-day-card-pill {
+        flex-shrink: 0;
+        white-space: nowrap;
     }
 
     .tp-day-chip,
@@ -207,10 +223,23 @@
 
 /* === Phase 5: Timezone Clock, Opening Hours Chips, Detailed Budget & 3-Col Read-only Timeline === */
 .tp-trip-local-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-100);
     color: var(--brand-700);
+    font-size: 0.78rem;
     font-weight: 700;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    line-height: 1.25;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+html body[data-color-scheme="dark"] .tp-trip-local-clock {
+    border-color: rgb(255 255 255 / 12%);
+    background: rgb(255 255 255 / 6%);
+    color: #7dd3fc;
 }

@@ -127,7 +127,16 @@ export function renderHotelsSection(
 
         ${renderHotelFilterChips(plan, state, allHotels)}
 
-        <div class="tp-hotels-split${shouldShowHotelMap ? ' has-map' : ''}">
+        ${isHotelsLoading ? `
+            <div class="tp-inline-scraper-wrap">
+                <app-scraper-stage mode="compact"
+                    title="${escapeHtml(t('load.searching'))}"
+                    route-label="${escapeHtml(plan.request.destination)}"
+                    channels="hotels,images"
+                    cancel-event="tp:cancel-hotel-search"></app-scraper-stage>
+            </div>` : ''}
+
+        <div class="tp-hotels-split tp-results-region${shouldShowHotelMap ? ' has-map' : ''}${isHotelsLoading ? ' is-loading-locked' : ''}" aria-busy="${isHotelsLoading ? 'true' : 'false'}">
             <div class="tp-hotels-list-col">
                 ${pinnedOobHtml}
                 ${visibleHotels.length === 0 ? `

@@ -156,10 +156,9 @@ html body[data-color-scheme="dark"] .tp-map-stage.is-minimal .tp-map-tiles {
     transition: opacity 120ms var(--ease-ios);
 }
 
-.tp-map-pin:hover .tp-map-pin-tip,
-.tp-map-pin:focus-visible .tp-map-pin-tip,
-.tp-map-pin.is-focused .tp-map-pin-tip,
-.tp-map-pin.marker-hovered .tp-map-pin-tip {
+.tp-map-pin:not(.is-focused):hover .tp-map-pin-tip,
+.tp-map-pin:not(.is-focused):focus-visible .tp-map-pin-tip,
+.tp-map-pin:not(.is-focused).marker-hovered .tp-map-pin-tip {
     opacity: 1;
     z-index: 30;
 }

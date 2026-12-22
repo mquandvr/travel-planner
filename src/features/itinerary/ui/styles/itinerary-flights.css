@@ -118,7 +118,10 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play {
 }
 
 .tp-atlas-side-head {
-    padding: 12px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--surface-200);
     background: var(--white);
 }
@@ -127,33 +130,39 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 6px;
 }
 
 .tp-atlas-side-head h3 {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: 0.94rem;
+    font-size: 0.85rem;
+    line-height: 1.25;
     color: var(--surface-900);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .tp-btn-add-place {
     flex-shrink: 0;
     white-space: nowrap;
+    min-height: 26px;
+    padding: 2px 9px;
+    font-size: 0.75rem;
 }
 
 .tp-place-search {
     width: 100%;
-    height: 32px;
-    padding: 0 10px;
-    margin-bottom: 8px;
+    height: 30px;
+    padding: 0 9px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-300);
     background: var(--card-bg);
     color: var(--surface-900);
     font-family: var(--font-sans);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
 }
 
 .tp-place-search:focus-visible {
@@ -167,6 +176,18 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
+}
+
+.tp-atlas-side-head .tp-cat-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+    padding-bottom: 1px;
+}
+
+.tp-atlas-side-head .tp-cat-filters::-webkit-scrollbar {
+    display: none;
 }
 
 .tp-cat-btn {
@@ -183,6 +204,19 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play {
     align-items: center;
     gap: 5px;
     white-space: nowrap;
+}
+
+.tp-atlas-side-head .tp-cat-btn {
+    height: auto;
+    min-height: 26px;
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.2;
+    flex-shrink: 0;
+}
+
+.tp-atlas-side-head .tp-cat-count {
+    font-size: 11px;
 }
 
 .tp-cat-btn:hover {

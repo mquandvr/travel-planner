@@ -10,7 +10,7 @@ import { type PlaceFilter, type PlaceHoursFilter } from '../renderers/itinerary-
 import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
 import { enrichMissingPlanImages, enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
-import type { ItineraryViewElement } from '../itinerary-view.element';
+import type { ItineraryViewElement, TripToolAction } from '../itinerary-view.element';
 
 export class BindPlacesMethods {
     bindPlacesMap(this: ItineraryViewElement): void {
@@ -56,15 +56,22 @@ export class BindPlacesMethods {
                     : p));
                 const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected);
                 if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-                this._focusedPlaceId = isNextSelected ? target.id : null;
+                if (!isNextSelected && this._focusedPlaceId === target.id) this._focusedPlaceId = null;
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-toggle="${id}"]`);
                 if (isNextSelected && id) void this.enrichPlaceAddress(id);
             });
         });
 
+        this.querySelectorAll<HTMLElement>('.tp-place-row-controls').forEach(rowControls => {
+            rowControls.addEventListener('click', e => {
+                e.stopPropagation();
+            });
+        });
+
         this.querySelectorAll<HTMLButtonElement>('[data-place-day-chip]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
                 if (!this._plan) return;
                 const id = btn.dataset.placeDayChip;
                 const dayNum = Math.max(1, Number(btn.dataset.dayNum || 1));
@@ -82,7 +89,6 @@ export class BindPlacesMethods {
                     : p));
                 const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected);
                 if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-                this._focusedPlaceId = isNextSelected ? target.id : null;
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
                 if (isNextSelected && id) void this.enrichPlaceAddress(id);
@@ -106,7 +112,12 @@ export class BindPlacesMethods {
         });
 
         this.querySelector<TripMapElement>('#el-trip-map')?.addEventListener('tp:place-focus', e => {
-            const placeId = (e as CustomEvent<string>).detail;
+            const placeId = (e as CustomEvent<string | null>).detail || null;
+            this._focusedPlaceId = placeId;
+            this.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
+                const rowBtn = row.querySelector<HTMLElement>('[data-place-focus]');
+                row.classList.toggle('is-focused', Boolean(placeId) && rowBtn?.dataset.placeFocus === placeId);
+            });
             if (placeId) {
                 void this.enrichPlaceAddress(placeId);
                 void enrichSinglePlaceImage(this, placeId);
@@ -116,6 +127,7 @@ export class BindPlacesMethods {
         this.querySelector('#btn-map-optimize')?.addEventListener('click', () => {
             if (!this._plan) return;
             this._focusedPlaceId = null;
+            this._tripMapView = null;
             this.syncPlacesAndItinerary(this.getPlaces());
             this.renderView('#btn-map-optimize');
             showToast(t('toast.routeOptimized'), 'success');
@@ -149,45 +161,57 @@ export class BindPlacesMethods {
             });
         });
 
-        this.querySelector('#btn-res-save')?.addEventListener('click', () => {
-            if (!this._plan) return;
-            const prev = this._plan;
-            const planToSave = this.mergeInlineInputsIntoPlan(prev);
-            this._plan = planToSave;
-            const hasDisplayChanged = planToSave.budget.totalVnd !== prev.budget.totalVnd
-                || planToSave.request.days !== prev.request.days
-                || planToSave.request.adults !== prev.request.adults
-                || planToSave.request.children !== prev.request.children
-                || planToSave.request.departDate !== prev.request.departDate
-                || planToSave.request.returnDate !== prev.request.returnDate
-                || planToSave.request.origin !== prev.request.origin
-                || planToSave.request.destination !== prev.request.destination;
-            if (hasDisplayChanged) {
-                this.renderView('#btn-res-save');
-            }
-            this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
+        this.querySelector('#btn-res-save')?.addEventListener('click', () => this.saveCurrentPlan());
+        this.querySelectorAll<HTMLButtonElement>('[data-tl-save-plan]').forEach(btn => {
+            btn.addEventListener('click', () => this.saveCurrentPlan());
         });
     }
 
-    bindExport(this: ItineraryViewElement): void {
-        const closeExportMenu = () => {
-            this.querySelectorAll<HTMLDetailsElement>('.tp-export-dropdown').forEach(d => { d.open = false; });
-        };
+    saveCurrentPlan(this: ItineraryViewElement): void {
+        if (!this._plan) return;
+        this.querySelectorAll<HTMLDetailsElement>('.tp-more-menu[open]').forEach(d => { d.open = false; });
+        const prev = this._plan;
+        const planToSave = this.mergeInlineInputsIntoPlan(prev);
+        this._plan = planToSave;
+        const hasDisplayChanged = planToSave.budget.totalVnd !== prev.budget.totalVnd
+            || planToSave.request.days !== prev.request.days
+            || planToSave.request.adults !== prev.request.adults
+            || planToSave.request.children !== prev.request.children
+            || planToSave.request.departDate !== prev.request.departDate
+            || planToSave.request.returnDate !== prev.request.returnDate
+            || planToSave.request.origin !== prev.request.origin
+            || planToSave.request.destination !== prev.request.destination;
+        if (hasDisplayChanged) {
+            this.renderView();
+        }
+        this.dispatchEvent(new CustomEvent('tp:save-plan', { bubbles: true, detail: planToSave }));
+    }
 
-        this.querySelectorAll<HTMLButtonElement>('[data-res-action="md"]').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                if (!this._plan) return;
-                closeExportMenu();
-                await copyToClipboard(exportPlanToMarkdown(this._plan), {
-                    successMsg: t('toast.copiedMd'),
-                    errorMsg: t('toast.copyFailed')
+    public async runTripToolAction(this: ItineraryViewElement, action: TripToolAction): Promise<void> {
+        if (!this._plan) return;
+        if (action === 'trip-edit') {
+            this._editingTripBar = !this._editingTripBar;
+            this.renderView();
+            this.invalidateVisibleMaps();
+            if (this._editingTripBar) {
+                requestAnimationFrame(() => {
+                    this.querySelector<HTMLElement>('.tp-hero-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 });
+            }
+            return;
+        }
+        if (action === 'trip-save') {
+            this.saveCurrentPlan();
+            return;
+        }
+        if (action === 'trip-copy-md') {
+            await copyToClipboard(exportPlanToMarkdown(this._plan), {
+                successMsg: t('toast.copiedMd'),
+                errorMsg: t('toast.copyFailed')
             });
-        });
-
-        this.querySelector('#btn-res-visa-pdf')?.addEventListener('click', async () => {
-            if (!this._plan) return;
-            closeExportMenu();
+            return;
+        }
+        if (action === 'trip-visa-pdf') {
             try {
                 const picked = this._plan.hotels.filter(h => h.selected);
                 for (const h of picked.slice(0, 2)) await this.enrichHotelAddress(h.id);
@@ -197,11 +221,9 @@ export class BindPlacesMethods {
             } catch {
                 showToast(t('visa.toastExportFailed'), 'error');
             }
-        });
-
-        this.querySelector('#btn-res-visa-docx')?.addEventListener('click', async () => {
-            if (!this._plan) return;
-            closeExportMenu();
+            return;
+        }
+        if (action === 'trip-visa-docx') {
             try {
                 const picked = this._plan.hotels.filter(h => h.selected);
                 for (const h of picked.slice(0, 2)) await this.enrichHotelAddress(h.id);
@@ -211,11 +233,9 @@ export class BindPlacesMethods {
             } catch {
                 showToast(t('visa.toastExportFailed'), 'error');
             }
-        });
-
-        this.querySelector('#btn-res-offline-pkg')?.addEventListener('click', async () => {
-            if (!this._plan) return;
-            closeExportMenu();
+            return;
+        }
+        if (action === 'trip-offline-pkg') {
             showToast(t('io.offlinePackSaving'), 'info');
             try {
                 const { downloadTripOfflinePackage } = await import('../../../../services/offline-package.service');
@@ -227,11 +247,9 @@ export class BindPlacesMethods {
             } catch {
                 showToast(t('io.offlinePackFailed'), 'error');
             }
-        });
-
-        this.querySelector('#btn-res-gsheet')?.addEventListener('click', () => {
-            if (!this._plan) return;
-            closeExportMenu();
+            return;
+        }
+        if (action === 'trip-gsheet') {
             const bytes = buildGoogleSheetXlsx(this._plan, currentLang());
             const blob = new Blob([bytes.buffer as ArrayBuffer], {
                 type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -246,29 +264,38 @@ export class BindPlacesMethods {
             void copyToClipboard(tsv);
             window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
             showToast(t('toast.openedGSheets'), 'success');
-        });
+            return;
+        }
+        if (action === 'trip-export-json') {
+            const json = serializeSingleTripExport(this._plan);
+            const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const downloadAnchorElement = document.createElement('a');
+            downloadAnchorElement.href = url;
+            downloadAnchorElement.download = `trip-${this._plan.request.departDate || 'plan'}.json`;
+            downloadAnchorElement.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(t('toast.exportedJson'), 'success');
+            return;
+        }
+        if (action === 'trip-print') {
+            window.print();
+        }
+    }
 
+    bindExport(this: ItineraryViewElement): void {
+        this.querySelectorAll<HTMLButtonElement>('[data-res-action="md"]').forEach(btn => {
+            btn.addEventListener('click', () => { void this.runTripToolAction('trip-copy-md'); });
+        });
+        this.querySelector('#btn-res-visa-pdf')?.addEventListener('click', () => { void this.runTripToolAction('trip-visa-pdf'); });
+        this.querySelector('#btn-res-visa-docx')?.addEventListener('click', () => { void this.runTripToolAction('trip-visa-docx'); });
+        this.querySelector('#btn-res-offline-pkg')?.addEventListener('click', () => { void this.runTripToolAction('trip-offline-pkg'); });
+        this.querySelector('#btn-res-gsheet')?.addEventListener('click', () => { void this.runTripToolAction('trip-gsheet'); });
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="json"]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (!this._plan) return;
-                closeExportMenu();
-                const json = serializeSingleTripExport(this._plan);
-                const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const downloadAnchorElement = document.createElement('a');
-                downloadAnchorElement.href = url;
-                downloadAnchorElement.download = `trip-${this._plan.request.departDate || 'plan'}.json`;
-                downloadAnchorElement.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                showToast(t('toast.exportedJson'), 'success');
-            });
+            btn.addEventListener('click', () => { void this.runTripToolAction('trip-export-json'); });
         });
-
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="print"]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                closeExportMenu();
-                window.print();
-            });
+            btn.addEventListener('click', () => { void this.runTripToolAction('trip-print'); });
         });
     }
 }

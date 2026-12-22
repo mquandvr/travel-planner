@@ -18,7 +18,7 @@
     --radius-md: 0.75rem;
     --radius-lg: 1rem;
     --radius-full: 9999px;
-    --header-height: 58px;
+    --header-height: 48px;
     --text-base: clamp(0.9375rem, 0.9rem + 0.18vw, 1rem);
     --text-heading: clamp(1.2rem, 1.05rem + 0.6vw, 1.65rem);
     --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
