@@ -1,6 +1,6 @@
 import type { BilingualMap } from './bilingual.models';
 
-export type PlaceCategory = 'airport' | 'hotel' | 'food' | 'play';
+export type PlaceCategory = 'airport' | 'station' | 'hotel' | 'food' | 'play';
 export type FoodSubCategory = 'specialty' | 'restaurant' | 'cafe';
 export type PlaySubCategory = 'sightseeing' | 'entertainment' | 'culture';
 export type PlaceSubCategory = FoodSubCategory | PlaySubCategory;

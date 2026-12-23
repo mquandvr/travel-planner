@@ -14,6 +14,7 @@ import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
 import { buildCopyAddressText, DAY_COLORS, renderCopyAddressButton } from '../../../map';
+import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
 
 export function dayColorFor(day: number): string {
     return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
@@ -62,6 +63,7 @@ export function renderMapPlannerTab(
         { key: 'hotel' as const, label: t('map.cat.hotel'), count: countByCat('hotel') },
         { key: 'food' as const, label: t('map.cat.food'), count: countByCat('food') },
         { key: 'play' as const, label: t('map.cat.play'), count: countByCat('play') },
+        { key: 'station' as const, label: t('map.cat.station'), count: countByCat('station') },
         { key: 'airport' as const, label: t('map.cat.airport'), count: countByCat('airport') }
     ]).filter(cat => cat.key === 'all' || cat.key === 'selected' || cat.count > 0);
 
@@ -107,7 +109,7 @@ export function renderMapPlannerTab(
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
     const selectedPlaces = places.filter(p => p.selected);
 
-    const chosenFlight = (plan.flights || []).find(f => f.selected) || null;
+    const chosenFlight = getSelectedLegTransport(plan, 'outbound');
     const chosenHotel = (plan.hotels || []).find(h => h.selected) || null;
     const pickedFoodCount = places.filter(p => p.category === 'food' && p.selected).length;
     const pickedPlayCount = places.filter(p => p.category === 'play' && p.selected).length;
@@ -117,7 +119,7 @@ export function renderMapPlannerTab(
     <div class="tp-atlas-workspace">
         <div class="tp-step5-summary" aria-label="${escapeHtml(t('res.tabMap'))}">
             <div class="tp-step5-chips">
-                <button type="button" class="tp-step5-chip${chosenFlight ? ' is-ready' : ''}" data-next-tab="flights">✈ ${escapeHtml(chosenFlight ? `${chosenFlight.airline} ${chosenFlight.departureTime}` : t('step5.flightMissing'))}</button>
+                <button type="button" class="tp-step5-chip${chosenFlight ? ' is-ready' : ''}" data-next-tab="flights">${escapeHtml(chosenFlight ? formatTransportShortLabel(chosenFlight) : `✈ ${t('step5.flightMissing')}`)}</button>
                 <button type="button" class="tp-step5-chip${chosenHotel ? ' is-ready' : ''}" data-next-tab="hotels">🏨 ${escapeHtml(chosenHotel ? chosenHotel.name : t('step5.hotelMissing'))}</button>
                 <button type="button" class="tp-step5-chip${pickedFoodCount > 0 ? ' is-ready' : ''}" data-next-tab="food">🍜 ${pickedFoodCount} ${escapeHtml(t('step5.foodsUnit'))}</button>
                 <button type="button" class="tp-step5-chip${pickedPlayCount > 0 ? ' is-ready' : ''}" data-next-tab="play">📍 ${pickedPlayCount} ${escapeHtml(t('step5.activitiesUnit'))}</button>

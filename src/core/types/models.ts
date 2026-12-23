@@ -112,6 +112,8 @@ export interface TripPlan {
     summary: string;
     flights: FlightOption[];
     returnFlights?: FlightOption[];
+    trains?: FlightOption[];
+    returnTrains?: FlightOption[];
     hotels: HotelOption[];
     places?: TripPlace[];
     dayRoutePrefs?: Record<number, DayRoutePref>;

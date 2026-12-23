@@ -13,7 +13,7 @@ import { prefersReducedMotion } from '../../../../services/ux.service';
 import { runNotebookBackgroundImport } from './bind-notebook-import.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
-const EMPTY_NB_COUNTS = { flights: 0, returnFlights: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
+const EMPTY_NB_COUNTS = { flights: 0, returnFlights: 0, trains: 0, returnTrains: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
 
 export class BindNotebookMethods {
     getNotebookPromptContext(this: ItineraryViewElement) {

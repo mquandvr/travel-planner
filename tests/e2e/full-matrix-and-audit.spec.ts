@@ -122,10 +122,10 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
 
         const combos: Array<{ lang: 'vi' | 'en'; scheme: 'light' | 'dark'; expectedTab1: string; expectedTab3: string; expectedTab4: string }> = [
-            { lang: 'vi', scheme: 'light', expectedTab1: '1. Chuyến bay', expectedTab3: '3. Món ăn', expectedTab4: '4. Vui chơi' },
-            { lang: 'vi', scheme: 'dark', expectedTab1: '1. Chuyến bay', expectedTab3: '3. Món ăn', expectedTab4: '4. Vui chơi' },
-            { lang: 'en', scheme: 'light', expectedTab1: '1. Flights', expectedTab3: '3. Dining', expectedTab4: '4. Activities' },
-            { lang: 'en', scheme: 'dark', expectedTab1: '1. Flights', expectedTab3: '3. Dining', expectedTab4: '4. Activities' }
+            { lang: 'vi', scheme: 'light', expectedTab1: '1. Phương tiện', expectedTab3: '3. Món ăn', expectedTab4: '4. Vui chơi' },
+            { lang: 'vi', scheme: 'dark', expectedTab1: '1. Phương tiện', expectedTab3: '3. Món ăn', expectedTab4: '4. Vui chơi' },
+            { lang: 'en', scheme: 'light', expectedTab1: '1. Transport', expectedTab3: '3. Dining', expectedTab4: '4. Activities' },
+            { lang: 'en', scheme: 'dark', expectedTab1: '1. Transport', expectedTab3: '3. Dining', expectedTab4: '4. Activities' }
         ];
 
         for (const combo of combos) {
@@ -148,7 +148,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             const tab1Text = (await page.locator('#tp-tab-flights').textContent() || '').trim();
             const tab3Text = (await page.locator('#tp-tab-food').textContent() || '').trim();
             const tab4Text = (await page.locator('#tp-tab-play').textContent() || '').trim();
-            expect(tab1Text).toContain(combo.lang === 'vi' && isMobile ? '1. Bay' : combo.expectedTab1);
+            expect(tab1Text).toContain(combo.expectedTab1);
             expect(tab3Text).toContain(combo.expectedTab3);
             expect(tab4Text).toContain(isMobile && combo.lang === 'en' ? '4. Play' : combo.expectedTab4);
 
@@ -517,5 +517,116 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-expanded/);
         await page.locator('#btn-imp-cancel').click();
         await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-cancelled/);
+    });
+
+    test('7. Inter-provincial Train (Regular & High-Speed), filters, mixed budget, timeline, map click & non-rail Phu Quoc fallback across Desktop/Mobile x VI/EN x Light/Dark', async ({ page }) => {
+        test.setTimeout(60_000);
+        const consoleErrors: string[] = [];
+        page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+        page.on('pageerror', err => consoleErrors.push(err.message));
+
+        const baseDnTrip = {
+            ...createShanghaiTrip({ stress: false }),
+            id: 'trip-vn-rail-e2e',
+            headline: 'Hành trình 4 ngày Đà Nẵng',
+            summary: 'TP. Hồ Chí Minh → Đà Nẵng (06/02/2027 — 09/02/2027)',
+            request: {
+                ...createShanghaiTrip({ stress: false }).request,
+                origin: 'TP. Hồ Chí Minh',
+                destination: 'Đà Nẵng',
+                days: 4,
+                adults: 2,
+                children: 0
+            },
+            flights: createShanghaiTrip({ stress: false }).flights.map(f => ({ ...f, selected: false })),
+            returnFlights: (createShanghaiTrip({ stress: false }).returnFlights || []).map(f => ({ ...f, selected: false })),
+            trains: [],
+            returnTrains: []
+        };
+        const pqcTrip = {
+            ...baseDnTrip,
+            id: 'trip-pqc-norail-e2e',
+            headline: 'Hành trình 4 ngày Phú Quốc',
+            summary: 'TP. Hồ Chí Minh → Phú Quốc (06/02/2027 — 09/02/2027)',
+            request: { ...baseDnTrip.request, origin: 'TP. Hồ Chí Minh', destination: 'Phú Quốc' }
+        };
+
+        const combos: Array<{ name: string; width: number; height: number; lang: 'vi' | 'en'; scheme: 'light' | 'dark' }> = [
+            { name: 'Desktop VI Light', width: 1440, height: 900, lang: 'vi', scheme: 'light' },
+            { name: 'Desktop EN Dark', width: 1440, height: 900, lang: 'en', scheme: 'dark' },
+            { name: 'Mobile VI Dark', width: 375, height: 812, lang: 'vi', scheme: 'dark' },
+            { name: 'Mobile EN Light', width: 375, height: 812, lang: 'en', scheme: 'light' }
+        ];
+
+        for (const c of combos) {
+            await page.setViewportSize({ width: c.width, height: c.height });
+            await page.goto('/');
+            await seedTrips(page, [baseDnTrip, pqcTrip]);
+            await applyPreferences(page, c.lang, c.scheme);
+            await openFirstTripFromHistory(page, 'edit');
+
+            // 1. Train tab unlocked (no coming-soon badge), Bus stays disabled
+            const trainTab = page.locator('[data-transport-mode="train"]');
+            const busTab = page.locator('[data-transport-mode="bus"]');
+            await expect(trainTab).toBeVisible();
+            await expect(trainTab).not.toHaveClass(/is-disabled/);
+            await expect(busTab).toHaveClass(/is-disabled/);
+
+            // Switch to Train tab
+            await trainTab.click();
+            await expect(trainTab).toHaveClass(/is-active/);
+            await expect(page.locator('.tp-gf-row.is-train').first()).toBeVisible();
+
+            // 2. Filter High-Speed vs Regular & seat class
+            await page.locator('[data-train-type="high-speed"]').click();
+            const hsrRows = page.locator('.tp-gf-row.is-train');
+            expect(await hsrRows.count()).toBeGreaterThanOrEqual(2);
+            await expect(hsrRows.first()).toHaveClass(/is-hsr/);
+
+            await page.locator('[data-train-type="regular"]').click();
+            await expect(page.locator('.tp-gf-row.is-train').first()).toHaveClass(/is-regular/);
+
+            await page.locator('#tp-train-seat-select').selectOption('berth_4_vip');
+            expect(await page.locator('.tp-gf-row.is-train').count()).toBeGreaterThanOrEqual(1);
+
+            await page.locator('[data-train-type="all"]').click();
+            await page.locator('#tp-train-seat-select').selectOption('all');
+
+            // 3. Click train card -> opens rail station map preview (click-only)
+            await expect(page.locator('#tp-train-map-preview')).toHaveCount(0);
+            await page.locator('.tp-train-row-main').first().click();
+            await expect(page.locator('#tp-train-map-preview')).toBeVisible();
+            await expect(page.locator('#el-train-route-map')).toBeVisible();
+
+            // 4. Select outbound train & return train -> verify budget & timeline update
+            await page.locator('[data-select-train-id]').first().click();
+            await expect(page.locator('[data-flight-leg="return"]')).toHaveClass(/is-active/);
+            await page.locator('[data-select-train-id]').first().click();
+
+            // Verify budget pill / panel updated (> 0)
+            const budgetBtnText = await page.locator('#btn-toggle-budget-rail').textContent();
+            expect(budgetBtnText || '').not.toMatch(/:\s*0\s*₫/);
+
+            // Verify no horizontal overflow on Mobile
+            if (c.width <= 400) {
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+                expect(overflow, `Overflow on ${c.name}`).toBeLessThanOrEqual(2);
+            }
+        }
+
+        // 5. Non-rail route (TP.HCM -> Phu Quoc) shows multimodal recommendation card
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/');
+        await seedTrips(page, [pqcTrip]);
+        await applyPreferences(page, 'vi', 'light');
+        await openFirstTripFromHistory(page, 'edit');
+        await page.locator('[data-transport-mode="train"]').click();
+        await expect(page.locator('.tp-train-empty-corridor')).toBeVisible();
+        await expect(page.locator('.tp-train-multimodal-box')).toContainText(/phà cao tốc|Ga Sài Gòn/i);
+        // Switch back to Flight from multimodal CTA
+        await page.locator('.tp-train-empty-actions [data-transport-mode="flight"]').click();
+        await expect(page.locator('[data-transport-mode="flight"]')).toHaveClass(/is-active/);
+
+        expect(consoleErrors, `Console errors: ${consoleErrors.join('; ')}`).toEqual([]);
     });
 });

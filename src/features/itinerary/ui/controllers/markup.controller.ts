@@ -71,6 +71,9 @@ export class MarkupMethods {
 
         const stayOpts = {
             flightFilter: this._flightFilter,
+            trainFilter: this._trainFilter,
+            activeTransportMode: this._activeTransportMode,
+            focusedTrainId: this._focusedTrainId,
             expandedFlightId: this._expandedFlightId,
             flightPage: this._flightPage,
             isFlightsLoading: this._isFlightsLoading,

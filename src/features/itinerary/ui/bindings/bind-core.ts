@@ -1,5 +1,5 @@
-import { t, clearFieldError, bindAutoClearErrors } from '../../../../core';
-import { type FlightLegTab, type PriceDisplayMode } from '../../../transport';
+import { currentLang, t, clearFieldError, bindAutoClearErrors } from '../../../../core';
+import { ensurePlanTrains, type FlightLegTab, type PriceDisplayMode, type TransportModeId } from '../../../transport';
 import { bindCityComboboxes } from '../../../trip-form';
 import { findCityEntry } from '../../../trip-form';
 import { showToast } from '../../../notifications';
@@ -107,15 +107,31 @@ export class BindCoreMethods {
 
         this.querySelectorAll<HTMLButtonElement>('[data-transport-mode]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const mode = btn.dataset.transportMode;
-                if (mode && mode !== 'flight') {
+                const mode = btn.dataset.transportMode as TransportModeId | undefined;
+                if (!mode) return;
+                if (mode === 'bus') {
                     showToast(t('transport.comingSoonToast'), 'info');
+                    return;
                 }
+                if (mode === this._activeTransportMode) return;
+                hapticTap(6);
+                this._activeTransportMode = mode;
+                this._expandedFlightId = null;
+                this._focusedTrainId = null;
+                if (mode === 'train' && this._plan) {
+                    const withTrains = ensurePlanTrains(this._plan, currentLang());
+                    if (withTrains !== this._plan) this._plan = withTrains;
+                }
+                this.renderView(`[data-transport-mode="${mode}"]`);
             });
         });
 
         this.querySelector('#btn-search-flights')?.addEventListener('click', () => {
             void this.searchFlightsExplicit();
+        });
+
+        this.querySelector('#btn-search-trains')?.addEventListener('click', () => {
+            void this.searchTrainsExplicit();
         });
 
         this.querySelector('#btn-search-hotels')?.addEventListener('click', () => {

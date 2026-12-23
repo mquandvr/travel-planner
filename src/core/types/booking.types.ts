@@ -15,8 +15,13 @@ export interface HotelBilingualFields {
     amenities?: BilingualMap<string[]>;
 }
 
+export type TransportOptionMode = 'flight' | 'train';
+export type TrainServiceType = 'regular' | 'high-speed';
+export type TrainSeatClass = 'soft_seat' | 'berth_6' | 'berth_4_vip' | 'business_hsr';
+
 export interface FlightOption {
     id: string;
+    mode?: TransportOptionMode;
     leg?: 'outbound' | 'return';
     airline: string;
     airlineCode?: string;
@@ -24,6 +29,17 @@ export interface FlightOption {
     aircraft?: string;
     originAirport?: string;
     destinationAirport?: string;
+    trainType?: TrainServiceType;
+    trainCode?: string;
+    departureStation?: string;
+    arrivalStation?: string;
+    departureStationLat?: number;
+    departureStationLng?: number;
+    stationLat?: number;
+    stationLng?: number;
+    seatClass?: TrainSeatClass | string;
+    maxSpeedKmh?: number;
+    amenities?: string[];
     route: string;
     departureTime: string;
     arrivalTime: string;

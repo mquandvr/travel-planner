@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-24 00:34 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất sửa lỗi CSP img-src cross-origin http://127.0.0.1:3730, xóa src/assets/hotels/, nâng cấp LQIP 2 lớp & Lighthouse 100/100`
+- **Cập nhật lần cuối:** `2026-12-24 06:40 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất mở khóa & triển khai đầy đủ tính năng Tàu hỏa (Tàu thường & Tàu cao tốc) xuyên tỉnh trong Bước 1. Phương tiện`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
@@ -12,12 +12,29 @@
 ## 1. Active Request / In Progress
 
 - Không có tác vụ đang chạy (`IDLE`).
-- Yêu cầu gần nhất (ĐÃ HOÀN TẤT): Chặn triệt để lỗi CSP `img-src` (`http://127.0.0.1:3730/assets/logo.svg` khi mở ở `:3741`/production) tại `sanitizeCspSafeImageUrl()` / `isSameOriginHttpUrl()`, `renderSafeImage()`, `place-media.helper.ts`, `hotel-gallery.helper.ts` và `cloud-payload.helper.ts` (`sanitizeCloudUrl`).
-- Kiểm chứng: `npm run check` (`0` err/warn), `151/151` unit tests PASS, `npm run check:all` PASS (`startup: 126.6 KB raw / 28.1 KB gz ≤ 550 KB`), `build:web` (`prod-c474e71f3f`), Playwright E2E **26 / 26 active PASS** (sau khi tăng độ trễ mock Nominatim trong Test 6 từ `1200ms` → `5000ms` tránh race với nút `Hủy`).
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT): Mở khóa tab `Tàu hỏa` trong Bước `1. Phương tiện`, triển khai đầy đủ **Tàu thường (`regular`)** & **Tàu cao tốc (`high-speed`)** xuyên tỉnh, gợi ý đa phương thức cho tuyến không có đường sắt (vd. TP.HCM → Phú Quốc), đồng bộ chi phí kết hợp Máy bay + Tàu hỏa sang Dự trù ngân sách / Lịch trình chi tiết / Bản đồ (marker Ga đi/Ga đến click-only), mở rộng Schema & Prompt `NotebookLM Data Bridge` cho `trains`.
+- Kiểm chứng: `npm run check` (`0` err/warn), `155/155` unit tests PASS, `npm run check:all` PASS (`startup: 126.6 KB raw / 28.1 KB gz <= 550 KB`, +0 KB Home startup), `npm run build:web` (`prod-3c4bb9cecb`), Playwright E2E **29 / 29 active PASS, 0 fail, 4 skips** (Desktop 1440×900, iPhone 14 Pro, iPhone 15 Pro × VI/EN × Light/Dark, 0 console errors), Production Lighthouse **100/100** (Accessibility, Best Practices, SEO, Agentic Browsing — 51/51 passed, 0 failed trên cả Desktop & Mobile).
 
 ---
 
 ## 2. Completed Work (Session 2026-12-21 → 2026-12-24)
+
+### Mở khóa & Triển khai đầy đủ tính năng Tàu hỏa (Tàu thường & Tàu cao tốc) xuyên tỉnh (DONE)
+- **Core Types & Transport Strategy (`src/core/types/booking.types.ts`, `itinerary.types.ts`, `models.ts`, `src/features/transport/domain/rail-network.data.ts`, `train-transport.strategy.ts`, `train-transport.renderer.ts`, `flight-transport.strategy.ts`, `src/features/transport/index.ts`)**:
+  - Mở rộng `FlightOption` với `mode: 'flight' | 'train'`, `trainType: 'regular' | 'high-speed'`, `trainCode`, `departureStation`, `arrivalStation`, `departureStationLat/Lng`, `stationLat/Lng`, `seatClass`, `maxSpeedKmh`, `amenities`; thêm `TripPlan.trains` / `returnTrains` và `PlaceCategory: 'station'`.
+  - Mở khóa `trainTransportStrategy` (`available: true`, giữ `busTransportStrategy` ở trạng thái `Sắp có`).
+  - Nhận diện tuyến đường sắt thông minh (`checkRailRouteConnectivity`): tuyến Bắc–Nam Thống Nhất VNR (`SE1`–`SE7`, `SE19`, `SJourney`, `HSR-01`/`HSR-05`), tuyến quốc tế (`G/D-series`, `Shinkansen`, `KTX`, `TGV`), và gợi ý kết hợp đa phương thức rõ ràng cho tuyến đảo/vượt biển không có đường sắt trực tiếp (vd. TP.HCM → Phú Quốc: Ga Sài Gòn / Rạch Giá + phà cao tốc hoặc chuyển nhanh sang Máy bay).
+- **UI Chuyển tab mượt chuẩn Apple, Bộ lọc Tàu hỏa & Bản đồ Ga tàu Click-Only (`src/features/transport/ui/trains.helper.ts`, `train-section.renderer.ts`, `flights.renderer.ts`, `train-transport.css`, `src/features/itinerary/ui/bindings/bind-trains.helper.ts`, `bind-flights.ts`, `bind-core.ts`, `itinerary-view.element.ts`, `markup.controller.ts`, `render.controller.ts`, `plan-state.controller.ts`, `search.controller.ts`)**:
+  - Chuyển cảnh GPU `transform + opacity` (`240ms cubic-bezier(0.22, 1, 0.36, 1)`) giữ nguyên thanh tuyến đường & tab chiều đi/chiều về phía trên.
+  - Bộ lọc chuyên biệt: Loại tàu (`Tất cả tàu` | `⚡ Tàu cao tốc` | `🚆 Tàu thường`), Hạng chỗ/Khoang (`Ghế ngồi mềm điều hòa`, `Giường nằm khoang 6`, `Giường nằm khoang 4 (VIP)`, `Khoang 2 / Hạng thương gia (Cao tốc)`), Khung giờ (`Sáng 06:00–11:59`, `Chiều 12:00–17:59`, `Tối / Tàu đêm 18:00–05:59`), Sắp xếp (`Tốt nhất` | `Nhanh nhất` | `Rẻ nhất`).
+  - Click vào thẻ chuyến tàu (chỉ `click`, không `hover`) mở bản đồ tuyến Ga đi → Ga đến (`#tp-train-map-preview` + `#el-train-route-map`) với marker icon tàu hỏa riêng biệt.
+- **Đồng bộ Ngân sách, Lịch trình chi tiết & Bản đồ (`budget-detail.helper.ts`, `trip-merge.controller.ts`, `route-optimizer.ts`, `route.helper.ts`, `plan.factory.ts`, `trip-map.renderer.ts`, `place-media.helper.ts`, `itinerary-days.renderer.ts`, `itinerary-map-tab.renderer.ts`, `vi.ts`, `en.ts`)**:
+  - Hỗ trợ đầy đủ khứ hồi cùng loại hoặc kết hợp **1 chiều Máy bay + 1 chiều Tàu hỏa** (`getSelectedLegTransport`), tự động cộng vào `Chặng bay / Phương tiện chính` trong `Dự trù ngân sách chi tiết` và thanh tổng ngân sách.
+  - Tự động chèn điểm dừng `station` (`Ga đi / Ga đến` kèm tọa độ & mốc giờ) vào Ngày 1 / Ngày cuối của `5. Lập lịch trình` và `Lịch trình chi tiết`, hiển thị icon tàu hỏa riêng biệt trên bản đồ.
+- **NotebookLM Data Bridge (`notebook-schema.types.ts`, `notebook-transport.sanitizer.ts`, `notebook-json.validator.ts`, `notebook-prompt.helper.ts`, `notebook-hydration.service.ts`, `notebook-bridge-dialog.renderer.ts`, `bind-notebook.ts`)**:
+  - Mở rộng JSON Schema (`trains`, `returnTrains`, `transports` và `flights` có `mode: "train"`) + cập nhật Prompt 1 & Prompt 2 (cả scope bước 1 lẫn trọn gói) thu thập & xuất JSON song ngữ `vi`/`en` cho tàu thường & tàu cao tốc, giữ nguyên giới hạn an toàn `<= 2MB` và `<tp-import-progress>`.
+- **Tests (`tests/ut/train-transport.test.js`, `tests/ut/transport-registry.test.js`, `tests/e2e/full-matrix-and-audit.spec.ts`)**:
+  - Thêm 4 unit tests mới (`155/155 PASS`) và Playwright E2E Test 7 (Desktop 1440×900 & Mobile 375×812 × VI/EN × Light/Dark + tuyến không có đường sắt Phú Quốc).
 
 ### Xóa toàn bộ `src/assets/hotels/` & Nâng cấp LQIP 2 lớp / LCP Optimization (DONE)
 - **Xóa sạch ảnh stock cục bộ (`src/assets/hotels/`, `src/index.html`, `scripts/build.js`, `history-page.element.ts`, `history-page.markup.helper.ts`, `history-page.css`, `hotel-wikimedia-image.helper.ts`, `bilingual-dynamic.data.ts`, `bilingual-dynamic.generator.ts`, `place-reconcile.merge.helper.ts`, `server/**/*.js`)**:

@@ -1,6 +1,7 @@
 import { currentLang, formatDateDdMmYyyy, t } from '../../../../core';
 import type { TripPlace, TripPlan } from '../../../../core';
 import { buildItineraryFromRoutes, getPlaceDays, optimizeTripRoutes } from '../../domain/route-optimizer';
+import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
 import { resolveValidCity } from '../../../trip-form';
 import { calcDaysBetween, parseDisplayDate } from '../../../trip-form';
 import type { ItineraryViewElement } from '../itinerary-view.element';
@@ -12,8 +13,8 @@ export class TripMergeMethods {
         const totalDays = Math.max(1, plan.request.days || 1);
         const nights = Math.max(1, (plan.request.days || 2) - 1);
         const rooms = Math.max(1, plan.request.hotelRooms || 1);
-        const outFl = plan.flights.find(f => f.selected) || null;
-        const retFl = (plan.returnFlights || []).find(f => f.selected) || null;
+        const outFl = getSelectedLegTransport(plan, 'outbound');
+        const retFl = getSelectedLegTransport(plan, 'return');
         const chosenHotels = plan.hotels.filter(h => h.selected);
         const nightUnit = isEn ? (nights === 1 ? 'night' : 'nights') : 'đêm';
         const roomUnit = isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng';
@@ -38,8 +39,8 @@ export class TripMergeMethods {
                 label: t('budget.itemFlights'),
                 amountVnd: flightSum,
                 subItems: [
-                    ...(outFl ? [{ label: `${t('flight.departingLeg')}: ${outFl.airline} (${outFl.departureTime})`, amountVnd: Number(outFl.estimatedPriceVnd || 0) }] : []),
-                    ...(retFl ? [{ label: `${t('flight.returnLeg')}: ${retFl.airline} (${retFl.departureTime})`, amountVnd: Number(retFl.estimatedPriceVnd || 0) }] : [])
+                    ...(outFl ? [{ label: `${t('flight.departingLeg')}: ${formatTransportShortLabel(outFl)}`, amountVnd: Number(outFl.estimatedPriceVnd || 0) }] : []),
+                    ...(retFl ? [{ label: `${t('flight.returnLeg')}: ${formatTransportShortLabel(retFl)}`, amountVnd: Number(retFl.estimatedPriceVnd || 0) }] : [])
                 ]
             },
             {
@@ -133,6 +134,12 @@ export class TripMergeMethods {
             const nextReturnFlights = hasGuestsChanged
                 ? (base.returnFlights || []).map(f => ({ ...f, estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio) }))
                 : (base.returnFlights || []);
+            const nextTrains = hasGuestsChanged
+                ? (base.trains || []).map(tr => ({ ...tr, estimatedPriceVnd: Math.round(tr.estimatedPriceVnd * guestRatio) }))
+                : (base.trains || []);
+            const nextReturnTrains = hasGuestsChanged
+                ? (base.returnTrains || []).map(tr => ({ ...tr, estimatedPriceVnd: Math.round(tr.estimatedPriceVnd * guestRatio) }))
+                : (base.returnTrains || []);
             const nextHotels = base.hotels.map(h => ({
                 ...h,
                 totalEstimatedVnd: h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nextNights * rooms : h.totalEstimatedVnd
@@ -176,6 +183,8 @@ export class TripMergeMethods {
                 ...nextPlan,
                 flights: nextFlights,
                 returnFlights: nextReturnFlights,
+                trains: nextTrains,
+                returnTrains: nextReturnTrains,
                 hotels: nextHotels,
                 places: nextPlaces,
                 itinerary: nextItinerary,

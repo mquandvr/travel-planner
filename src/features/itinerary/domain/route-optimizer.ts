@@ -86,7 +86,7 @@ export function optimizeTripRoutes(
 ): { routes: OptimizedDayRoute[]; updatedPlaces: TripPlace[] } {
     const safeDays = Math.max(1, Math.min(14, Math.round(totalDays || 1)));
     const selected = places.filter(p => getPlaceDays(p, safeDays).length > 0);
-    const selectedAirports = selected.filter(p => p.category === 'airport');
+    const selectedAirports = selected.filter(p => p.category === 'airport' || p.category === 'station');
     const selectedHotels = selected
         .filter(p => p.category === 'hotel')
         .sort((a, b) => (getPlaceDays(a, safeDays)[0] || 1) - (getPlaceDays(b, safeDays)[0] || 1));

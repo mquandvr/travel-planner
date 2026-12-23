@@ -1,4 +1,5 @@
 import { filterAndSortHotels } from '../../../hotel';
+import { buildTrainStationMapData } from '../../../transport';
 import { TripMapElement } from '../../../map';
 import { HotelMapElement } from '../../../hotel';
 import { runViewTransition } from '../../../../services/ux.service';
@@ -167,6 +168,27 @@ export class RenderMethods {
 
     syncMapElement(this: ItineraryViewElement): void {
         const destCtx = this.resolveDestinationCoords();
+        if (this._activeTab === 'flights' && this._activeTransportMode === 'train' && this._focusedTrainId && this._plan) {
+            const trainMap = this.querySelector<TripMapElement>('#el-train-route-map');
+            if (!trainMap) return;
+            const list = this._activeFlightLeg === 'return' ? (this._plan.returnTrains || []) : (this._plan.trains || []);
+            const tr = list.find(item => item.id === this._focusedTrainId);
+            const mapData = tr ? buildTrainStationMapData(tr, this._plan) : null;
+            if (!tr || !mapData) return;
+            trainMap.setMapData({
+                tripId: this._plan.id,
+                places: mapData.places,
+                routes: mapData.routes,
+                activeDay: 1,
+                focusedPlaceId: mapData.focusedPlaceId,
+                destinationKey: `train-${tr.id}`,
+                destinationCity: this._plan.request.destination,
+                destLat: mapData.destLat,
+                destLng: mapData.destLng
+            }, true);
+            trainMap.invalidateSize();
+            return;
+        }
         if (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play') {
             const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
             if (!mapEl) return;

@@ -27,10 +27,22 @@ export interface NotebookPromptContext {
 
 export interface NotebookFlightRecord {
     id: string;
+    mode?: 'flight' | 'train';
     leg: 'outbound' | 'return';
     airline: string;
     flightNumber?: string;
     aircraft?: string;
+    trainType?: 'regular' | 'high-speed';
+    trainCode?: string;
+    departureStation?: string;
+    arrivalStation?: string;
+    departureStationLat?: number;
+    departureStationLng?: number;
+    stationLat?: number;
+    stationLng?: number;
+    seatClass?: string;
+    maxSpeedKmh?: number;
+    amenities?: BilingualMap<string[]>;
     route: string;
     departureTime: string;
     arrivalTime: string;
@@ -99,6 +111,8 @@ export interface NotebookPlaceRecord {
 export interface NotebookParsedBundle {
     flights: NotebookFlightRecord[];
     returnFlights: NotebookFlightRecord[];
+    trains: NotebookFlightRecord[];
+    returnTrains: NotebookFlightRecord[];
     hotels: NotebookHotelRecord[];
     foods: NotebookPlaceRecord[];
     activities: NotebookPlaceRecord[];
@@ -108,6 +122,8 @@ export interface NotebookParsedBundle {
 export interface NotebookValidationCounts {
     flights: number;
     returnFlights: number;
+    trains: number;
+    returnTrains: number;
     hotels: number;
     foods: number;
     activities: number;
@@ -128,6 +144,8 @@ export interface NotebookHydrationSummary {
     mode: NotebookImportMode;
     addedFlights: number;
     addedReturnFlights: number;
+    addedTrains: number;
+    addedReturnTrains: number;
     addedHotels: number;
     addedFoods: number;
     addedActivities: number;

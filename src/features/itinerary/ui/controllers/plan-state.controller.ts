@@ -2,7 +2,7 @@ import { currentLang } from '../../../../core';
 import type { DayRoutePref, HotelOption, TripPlace, TripPlan } from '../../../../core';
 import { ensureVariedTripWeather } from '../../domain/weather-simulation.helper';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from '../../domain/route-optimizer';
-import { type FlightTimeFilter } from '../../../transport';
+import { DEFAULT_TRAIN_FILTER, ensurePlanTrains, type FlightTimeFilter } from '../../../transport';
 import { findCityEntry } from '../../../trip-form';
 import {
     type HotelBedFilter,
@@ -48,7 +48,9 @@ export class PlanStateMethods {
         this._placeHoursFilter = 'all'; this._placeSearch = '';
         this._isNotebookOpen = false; this._isNotebookHydrating = false; this._notebookJsonText = '';
         this._notebookValidation = null; this._notebookProgress = null; this._isNotebookSampleVisible = false;
-        this._activeFlightLeg = 'outbound'; this._expandedFlightId = null;
+        this._activeFlightLeg = 'outbound'; this._activeTransportMode = 'flight';
+        this._expandedFlightId = null; this._focusedTrainId = null;
+        this._trainFilter = { ...DEFAULT_TRAIN_FILTER };
         this._flightPage = 1; this._isFlightsLoading = false;
         this._hotelPage = 1; this._isHotelsLoading = false; this._isWeatherLoading = false;
         this._focusedPlaceId = null; this._tlFocusedPlaceId = null; this._focusedHotelId = null;
@@ -127,7 +129,7 @@ export class PlanStateMethods {
             lang: currentLang()
         });
         const prepared = wxCheck.hasChanged ? { ...plan, weather: wxCheck.weather } : plan;
-        this._plan = this.sanitizePlanCoordsForCity(this.ensureReturnAirportPlace(prepared));
+        this._plan = ensurePlanTrains(this.sanitizePlanCoordsForCity(this.ensureReturnAirportPlace(prepared)), currentLang());
         const destKey = toDestinationKey(this._plan.request.destination || 'da-nang');
         this._hotelDestKey = destKey;
         this._hotelCache.resetForDestination(destKey, this._plan.hotels || []);

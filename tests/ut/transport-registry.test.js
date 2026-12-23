@@ -19,7 +19,7 @@ function loadTs(relPath) {
     return mod.exports;
 }
 
-test('TransportRegistry registers flight (active) and train/bus (coming soon)', () => {
+test('TransportRegistry registers flight and train (active) and bus (coming soon)', () => {
     const flightMod = loadTs('src/features/transport/domain/flight-transport.strategy.ts');
     const regMod = loadTs('src/features/transport/domain/transport-registry.ts');
     regMod.TransportRegistry.register(flightMod.flightTransportStrategy);
@@ -29,7 +29,7 @@ test('TransportRegistry registers flight (active) and train/bus (coming soon)', 
     const list = regMod.TransportRegistry.list();
     assert.equal(list.length, 3);
     assert.equal(regMod.TransportRegistry.get('flight').available, true);
-    assert.equal(regMod.TransportRegistry.get('train').available, false);
+    assert.equal(regMod.TransportRegistry.get('train').available, true);
     assert.equal(regMod.TransportRegistry.get('bus').available, false);
 });
 

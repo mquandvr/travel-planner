@@ -1,7 +1,6 @@
 import { currentLang, t } from '../../../../core';
 import type { HotelOption, TripPlan } from '../../../../core';
-import { ensureDefaultTransportsRegistered } from '../../../transport';
-import { TransportRegistry } from '../../../transport';
+import { ensureDefaultTransportsRegistered, searchTrains, TransportRegistry } from '../../../transport';
 import { showToast } from '../../../notifications';
 import {
     getReviewsForTarget,
@@ -54,6 +53,39 @@ export class SearchMethods {
         } finally {
             this._isFlightsLoading = false;
             this.renderView('#btn-search-flights');
+        }
+    }
+
+    async searchTrainsExplicit(this: ItineraryViewElement): Promise<void> {
+        if (!this._plan || this._isFlightsLoading) return;
+        const req = this._plan.request;
+        this._isFlightsLoading = true;
+        this.renderView('#btn-search-trains');
+        try {
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+            const res = searchTrains({
+                origin: req.origin,
+                destination: req.destination,
+                departDate: req.departDate,
+                returnDate: req.returnDate,
+                adults: req.adults,
+                children: req.children,
+                lang: currentLang()
+            });
+            const prevOutId = (this._plan.trains || []).find(tr => tr.selected)?.id;
+            const prevRetId = (this._plan.returnTrains || []).find(tr => tr.selected)?.id;
+            const nextOut = res.outbound.map(tr => ({ ...tr, selected: Boolean(prevOutId && tr.id === prevOutId) }));
+            const nextRet = res.returnLeg.map(tr => ({ ...tr, selected: Boolean(prevRetId && tr.id === prevRetId) }));
+            this.persistPlan(this.recalcFlightHotelBudget({
+                ...this._plan,
+                updatedAt: new Date().toISOString(),
+                trains: nextOut,
+                returnTrains: nextRet
+            }));
+            showToast(`${t('train.reloadedToast')} (${nextOut.length})`, 'success');
+        } finally {
+            this._isFlightsLoading = false;
+            this.renderView('#btn-search-trains');
         }
     }
 

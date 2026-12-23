@@ -3,7 +3,17 @@ import { currentLang, escapeHtml, t } from '../../../../core';
 import type { HotelOption, OptimizedDayRoute, TripPlan } from '../../../../core';
 import { renderHotelsSection, type HotelFilterState } from '../../../hotel';
 import { buildCopyAddressText, renderDirectionsGroup } from '../../../map';
-import { renderFlightsSection, type FlightFilterState, type FlightLegTab, type PriceDisplayMode } from '../../../transport';
+import {
+    DEFAULT_TRAIN_FILTER,
+    formatTransportShortLabel,
+    getSelectedLegTransport,
+    renderFlightsSection,
+    type FlightFilterState,
+    type FlightLegTab,
+    type PriceDisplayMode,
+    type TrainFilterState,
+    type TransportModeId
+} from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
 import { findDayWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
@@ -36,6 +46,9 @@ export type StaySubTab = 'flights' | 'hotels';
 export interface StayTabViewOptions {
     subTab: StaySubTab;
     flightFilter: FlightFilterState;
+    trainFilter?: TrainFilterState;
+    activeTransportMode?: TransportModeId;
+    focusedTrainId?: string | null;
     expandedFlightId: string | null;
     flightPage: number;
     isFlightsLoading: boolean;
@@ -55,9 +68,10 @@ const DEFAULT_HOTEL_FILTER: HotelFilterState = { star: 'all', propType: 'all', q
 const DEFAULT_FLIGHT_FILTER: FlightFilterState = { sort: 'best', stops: 'all', airline: 'all', timeWindow: 'all' };
 
 export function renderMissingPrereqNote(plan: TripPlan, tab: 'hotels' | 'map' | 'days'): string {
-    const hasOut = (plan.flights || []).some(f => f.selected);
-    const hasRetList = Array.isArray(plan.returnFlights) && plan.returnFlights.length > 0;
-    const hasRet = !hasRetList || (plan.returnFlights || []).some(f => f.selected);
+    const hasOut = Boolean(getSelectedLegTransport(plan, 'outbound'));
+    const hasRetList = (Array.isArray(plan.returnFlights) && plan.returnFlights.length > 0)
+        || (Array.isArray(plan.returnTrains) && plan.returnTrains.length > 0);
+    const hasRet = !hasRetList || Boolean(getSelectedLegTransport(plan, 'return'));
     const isMissingFlight = !hasOut || !hasRet;
     const isMissingHotel = !(plan.hotels || []).some(h => h.selected);
 
@@ -82,11 +96,11 @@ export function renderMissingPrereqNote(plan: TripPlan, tab: 'hotels' | 'map' | 
 }
 
 export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOptions> = {}): string {
-    const chosenOut = plan.flights.find(f => f.selected) || null;
-    const chosenRet = (plan.returnFlights || []).find(f => f.selected) || null;
+    const chosenOut = getSelectedLegTransport(plan, 'outbound');
+    const chosenRet = getSelectedLegTransport(plan, 'return');
     const pickedParts: string[] = [];
-    if (chosenOut) pickedParts.push(`${t('flight.departingLeg')}: ${chosenOut.airline} (${chosenOut.departureTime})`);
-    if (chosenRet) pickedParts.push(`${t('flight.returnLeg')}: ${chosenRet.airline} (${chosenRet.departureTime})`);
+    if (chosenOut) pickedParts.push(`${t('flight.departingLeg')}: ${formatTransportShortLabel(chosenOut)}`);
+    if (chosenRet) pickedParts.push(`${t('flight.returnLeg')}: ${formatTransportShortLabel(chosenRet)}`);
     return `
     <div class="tp-tab-stack">
         ${renderFlightsSection(
@@ -97,7 +111,10 @@ export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOptio
                 flightPage: opts.flightPage || 1,
                 isFlightsLoading: Boolean(opts.isFlightsLoading),
                 priceMode: opts.priceMode || 'group',
-                activeLeg: opts.activeFlightLeg || 'outbound'
+                activeLeg: opts.activeFlightLeg || 'outbound',
+                activeTransportMode: opts.activeTransportMode || 'flight',
+                trainFilter: opts.trainFilter || DEFAULT_TRAIN_FILTER,
+                focusedTrainId: opts.focusedTrainId ?? null
             }
         )}
         <div class="tp-step-footer-cta">

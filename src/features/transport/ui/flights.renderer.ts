@@ -3,11 +3,18 @@ import { escapeHtml, t } from '../../../core';
 import type { TripPlan } from '../../../core';
 import { renderNotebookTriggerButton } from '../../notebook-bridge';
 import { ensureDefaultTransportsRegistered } from '../domain/flight-transport.strategy';
-import { TransportRegistry } from '../domain/transport-registry';
+import { TransportRegistry, type TransportModeId } from '../domain/transport-registry';
 import {
     buildLiveGoogleFlightsUrl, buildLiveTripComUrl, classifyStops, classifyTimeWindow, filterAndSortFlights, formatLegDate, resolveCodes,
     type FlightFilterState
 } from './flights.helper';
+import { renderTrainsPanel, renderTransportModeBar } from './train-section.renderer';
+import {
+    DEFAULT_TRAIN_FILTER,
+    formatTransportShortLabel,
+    getSelectedLegTransport,
+    type TrainFilterState
+} from './trains.helper';
 
 export { filterAndSortFlights } from './flights.helper';
 export type {
@@ -19,30 +26,15 @@ export type FlightLegTab = 'outbound' | 'return';
 
 const FLIGHTS_PER_PAGE = 8;
 
-function renderTransportModeBar(): string {
-    ensureDefaultTransportsRegistered();
-    const modes = TransportRegistry.list();
-    return `
-    <div class="tp-transport-modes" role="tablist" aria-label="${escapeHtml(t('transport.modeAria'))}">
-        ${modes.map(m => `
-            <button type="button" role="tab"
-                class="tp-transport-mode-btn${m.available ? ' is-active' : ' is-disabled'}"
-                aria-selected="${m.available ? 'true' : 'false'}"
-                data-transport-mode="${escapeHtml(m.id)}">
-                <span aria-hidden="true">${escapeHtml(m.icon)}</span>
-                <span>${escapeHtml(t(m.labelKey))}</span>
-                ${!m.available && m.badgeKey ? `<small class="tp-coming-badge">${escapeHtml(t('transport.comingSoonShort'))}</small>` : ''}
-            </button>
-        `).join('')}
-    </div>`;
-}
-
 export interface FlightsSectionOptions {
     expandedFlightId?: string | null;
     flightPage?: number;
     isFlightsLoading?: boolean;
     priceMode?: PriceDisplayMode;
     activeLeg?: FlightLegTab;
+    activeTransportMode?: TransportModeId;
+    trainFilter?: TrainFilterState;
+    focusedTrainId?: string | null;
 }
 
 export function renderFlightsSection(
@@ -55,15 +47,18 @@ export function renderFlightsSection(
     const isFlightsLoading = opts.isFlightsLoading ?? false;
     const priceMode = opts.priceMode ?? 'group';
     const activeLeg = opts.activeLeg ?? 'outbound';
+    const activeMode: TransportModeId = opts.activeTransportMode === 'train' ? 'train' : 'flight';
     ensureDefaultTransportsRegistered();
     const strategy = TransportRegistry.get('flight')!;
     const outboundAll = plan.flights || [];
     const returnAll = Array.isArray(plan.returnFlights) && plan.returnFlights.length > 0 ? plan.returnFlights : [];
-    const hasReturnLeg = returnAll.length > 0;
+    const outboundTrains = plan.trains || [];
+    const returnTrains = plan.returnTrains || [];
+    const hasReturnLeg = returnAll.length > 0 || returnTrains.length > 0 || Boolean(plan.request.returnDate);
     const effectiveLeg: FlightLegTab = activeLeg === 'return' && hasReturnLeg ? 'return' : 'outbound';
     const all = effectiveLeg === 'return' ? returnAll : outboundAll;
-    const chosenOutbound = outboundAll.find(f => f.selected) || null;
-    const chosenReturn = returnAll.find(f => f.selected) || null;
+    const chosenOutbound = getSelectedLegTransport(plan, 'outbound');
+    const chosenReturn = getSelectedLegTransport(plan, 'return');
 
     const guests = Math.max(1, (plan.request.adults || 1) + (plan.request.children || 0));
     const displayFlightPrice = (vnd: number) => (priceMode === 'perPerson' ? Math.round(vnd / guests) : vnd);
@@ -104,34 +99,37 @@ export function renderFlightsSection(
         : (priceMode === 'perPerson' ? 'price.roundTripPax' : 'flight.roundTrip');
     const cabinValue = state.cabin ?? '';
     const isBothSelected = Boolean(chosenOutbound) && (!hasReturnLeg || Boolean(chosenReturn));
+    const activeTrains = effectiveLeg === 'return' ? returnTrains : outboundTrains;
+    const routeHeaderOrig = activeMode === 'train' ? plan.request.origin : origIata;
+    const routeHeaderDest = activeMode === 'train' ? plan.request.destination : destIata;
 
     return `
     <section class="tp-group tp-gflights" aria-label="${escapeHtml(t('res.flightsTitle'))}">
-        ${renderTransportModeBar()}
+        ${renderTransportModeBar(activeMode)}
 
         ${hasReturnLeg ? `
             <div class="tp-gf-leg-tabs" role="tablist" aria-label="${escapeHtml(t('res.flightsTitle'))}">
                 <button type="button" role="tab" class="tp-gf-leg-tab${effectiveLeg === 'outbound' ? ' is-active' : ''}"
                     aria-selected="${effectiveLeg === 'outbound' ? 'true' : 'false'}" data-flight-leg="outbound">
                     <div class="tp-gf-leg-tab-top">
-                        <strong>${escapeHtml(t('flight.legOutbound'))} · ${escapeHtml(origIata)} → ${escapeHtml(destIata)}</strong>
+                        <strong>${escapeHtml(t('flight.legOutbound'))} · ${escapeHtml(routeHeaderOrig)} → ${escapeHtml(routeHeaderDest)}</strong>
                         <span class="tp-mono">${escapeHtml(formatLegDate(plan.request.departDate))}</span>
                     </div>
                     <small class="${chosenOutbound ? 'tp-gf-picked-ok' : 'tp-muted'}">
                         ${chosenOutbound
-                            ? `${escapeHtml(chosenOutbound.airline)} (${escapeHtml(chosenOutbound.departureTime)}) · <strong class="tp-mono">${escapeHtml(formatVnd(displayFlightPrice(chosenOutbound.estimatedPriceVnd)))}</strong>`
+                            ? `${escapeHtml(formatTransportShortLabel(chosenOutbound))} · <strong class="tp-mono">${escapeHtml(formatVnd(displayFlightPrice(chosenOutbound.estimatedPriceVnd)))}</strong>`
                             : escapeHtml(t('flight.unselected'))}
                     </small>
                 </button>
                 <button type="button" role="tab" class="tp-gf-leg-tab${effectiveLeg === 'return' ? ' is-active' : ''}"
                     aria-selected="${effectiveLeg === 'return' ? 'true' : 'false'}" data-flight-leg="return">
                     <div class="tp-gf-leg-tab-top">
-                        <strong>${escapeHtml(t('flight.legReturn'))} · ${escapeHtml(destIata)} → ${escapeHtml(origIata)}</strong>
+                        <strong>${escapeHtml(t('flight.legReturn'))} · ${escapeHtml(routeHeaderDest)} → ${escapeHtml(routeHeaderOrig)}</strong>
                         <span class="tp-mono">${escapeHtml(formatLegDate(plan.request.returnDate))}</span>
                     </div>
                     <small class="${chosenReturn ? 'tp-gf-picked-ok' : 'tp-muted'}">
                         ${chosenReturn
-                            ? `${escapeHtml(chosenReturn.airline)} (${escapeHtml(chosenReturn.departureTime)}) · <strong class="tp-mono">${escapeHtml(formatVnd(displayFlightPrice(chosenReturn.estimatedPriceVnd)))}</strong>`
+                            ? `${escapeHtml(formatTransportShortLabel(chosenReturn))} · <strong class="tp-mono">${escapeHtml(formatVnd(displayFlightPrice(chosenReturn.estimatedPriceVnd)))}</strong>`
                             : escapeHtml(t('flight.unselected'))}
                     </small>
                 </button>
@@ -144,6 +142,19 @@ export function renderFlightsSection(
                 <button type="button" class="btn btn-sm btn-accent" data-next-tab="hotels">${escapeHtml(t('stay.btnNextHotels'))}</button>
             </div>
         ` : ''}
+
+        <div class="tp-transport-panel-body is-mode-${activeMode}">
+        ${activeMode === 'train' ? renderTrainsPanel({
+            plan,
+            trains: activeTrains,
+            state: opts.trainFilter || DEFAULT_TRAIN_FILTER,
+            activeLeg: effectiveLeg,
+            hasReturnLeg,
+            expandedId: expandedFlightId,
+            focusedTrainId: opts.focusedTrainId ?? null,
+            isLoading: isFlightsLoading,
+            priceMode
+        }) : `
 
         <div class="tp-step-search-bar tp-flight-search-bar">
             <div class="tp-filter-labeled is-chips">
@@ -281,6 +292,8 @@ export function renderFlightsSection(
                     </nav>
                 ` : ''}
             `}
+        </div>
+        `}
         </div>
     </section>`;
 }

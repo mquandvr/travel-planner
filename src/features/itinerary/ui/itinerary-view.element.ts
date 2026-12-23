@@ -2,7 +2,14 @@ import { bindPopoverDismiss, lsGet } from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlan } from '../../../core';
 import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
-import { type FlightFilterState, type FlightLegTab, type PriceDisplayMode } from '../../transport';
+import {
+    DEFAULT_TRAIN_FILTER,
+    type FlightFilterState,
+    type FlightLegTab,
+    type PriceDisplayMode,
+    type TrainFilterState,
+    type TransportModeId
+} from '../../transport';
 import { type CalendarViewState } from '../../trip-form';
 import { type BudgetPanelSide, type TimelineMobilePane } from './renderers/itinerary-days.renderer';
 import { type PlaceFilter, type PlaceHoursFilter } from './renderers/itinerary-map-tab.renderer';
@@ -91,7 +98,10 @@ class ItineraryViewBase extends CoreElement {
     _focusedPlaceId: string | null = null;
     _routes: OptimizedDayRoute[] = [];
     _activeFlightLeg: FlightLegTab = 'outbound';
+    _activeTransportMode: TransportModeId = 'flight';
     _flightFilter: FlightFilterState = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', hasCheckedBag: false, flightNotes: '' };
+    _trainFilter: TrainFilterState = { ...DEFAULT_TRAIN_FILTER };
+    _focusedTrainId: string | null = null;
     _expandedFlightId: string | null = null;
     _hotelFilter: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', quickToggles: [], extraPerks: [], budgetPreset: 'all', minRating: 'all', bedType: 'any', rooms: 1, sort: 'recommended' };
     _flightPage = 1;

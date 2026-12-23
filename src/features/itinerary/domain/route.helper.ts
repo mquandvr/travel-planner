@@ -7,6 +7,7 @@ import type {
     TripPlace,
     TripPlan
 } from '../../../core';
+import { getSelectedLegTransport } from '../../transport';
 
 const ROAD_FACTOR = 1.25;
 
@@ -104,20 +105,21 @@ function resolveDayTimeWindow(
     let isFlightDriven = false;
 
     if (dayIdx === 0) {
-        const outFl = (plan.flights || []).find(f => f.selected);
+        const outFl = getSelectedLegTransport(plan, 'outbound');
         const arrMin = parseHhMm(outFl?.arrivalTime);
-        if (arrMin >= 10 * 60) {
-            const buffer = firstStopCategory === 'airport' ? 0 : (isIntl ? 90 : 60);
+        if (arrMin >= 0 && (outFl?.mode === 'train' || arrMin >= 10 * 60)) {
+            const isTransitFirst = firstStopCategory === 'airport' || firstStopCategory === 'station';
+            const buffer = isTransitFirst ? 0 : (outFl?.mode === 'train' ? 30 : (isIntl ? 90 : 60));
             startMin = Math.min(22 * 60, Math.round((arrMin + buffer) / 5) * 5);
             endMin = Math.max(startMin + 60, 22 * 60 + 30);
             isFlightDriven = true;
         }
     } else if (dayIdx === totalDays - 1 && totalDays > 1) {
-        const retFl = (plan.returnFlights || []).find(f => f.selected);
+        const retFl = getSelectedLegTransport(plan, 'return');
         const depMin = parseHhMm(retFl?.departureTime);
         if (depMin >= 11 * 60) {
-            const airportLead = isIntl ? 150 : 120;
-            endMin = Math.max(startMin + 60, Math.min(21 * 60, Math.round((depMin - airportLead) / 5) * 5));
+            const lead = retFl?.mode === 'train' ? 45 : (isIntl ? 150 : 120);
+            endMin = Math.max(startMin + 60, Math.min(21 * 60, Math.round((depMin - lead) / 5) * 5));
             isFlightDriven = true;
         }
     }

@@ -1,27 +1,27 @@
 import type { NotebookDetailLevel, NotebookPromptContext, NotebookScope } from './notebook-schema.types';
 
 const SCOPE_LABELS_VI: Record<NotebookScope, string> = {
-    all: 'Cả 4 phần: Chuyến bay, Khách sạn, Quán ăn/Đặc sản/Cà phê, Điểm vui chơi/Tham quan',
+    all: 'Cả 4 phần: Phương tiện (Máy bay & Tàu hỏa thường/cao tốc), Khách sạn, Quán ăn/Đặc sản/Cà phê, Điểm vui chơi/Tham quan',
     food_play: 'Chỉ bổ sung Món ăn (Quán ăn/Đặc sản/Cà phê) & Điểm vui chơi/Tham quan',
-    flights: 'Chỉ phần Chuyến bay (chiều đi & chiều về)',
+    flights: 'Chỉ phần Phương tiện xuyên tỉnh (Máy bay & Tàu hỏa thường/cao tốc chiều đi & chiều về)',
     hotels: 'Chỉ phần Khách sạn / Lưu trú',
     foods: 'Chỉ phần Món ăn / Quán ăn / Đặc sản / Cà phê địa phương',
     activities: 'Chỉ phần Điểm vui chơi / Tham quan / Bảo tàng / Văn hóa'
 };
 
 const SCOPE_LABELS_EN: Record<NotebookScope, string> = {
-    all: 'All 4 sections: Flights, Hotels, Dining/Specialty/Cafes, Attractions/Activities',
+    all: 'All 4 sections: Main Transport (Flights & Regular/High-Speed Trains), Hotels, Dining/Specialty/Cafes, Attractions/Activities',
     food_play: 'Food & Play only: Dining/Specialties/Cafes & Attractions/Activities',
-    flights: 'Flights only (outbound & return)',
+    flights: 'Inter-provincial Transport only (Flights & Regular/High-Speed Trains outbound & return)',
     hotels: 'Hotels / Accommodations only',
     foods: 'Food / Restaurants / Local Specialties / Cafes only',
     activities: 'Attractions / Museums / Parks / Cultural Experiences only'
 };
 
 const SCOPE_TARGETS_VI: Record<NotebookScope, string> = {
-    all: '8–12 chuyến bay (đi & về), 8–12 khách sạn, 10–15 quán ăn/đặc sản/cà phê, 10–15 điểm vui chơi/tham quan',
+    all: '6–10 chuyến bay + 4–8 chuyến tàu hỏa thường/cao tốc (đi & về), 8–12 khách sạn, 10–15 quán ăn/đặc sản/cà phê, 10–15 điểm vui chơi/tham quan',
     food_play: '10–15 quán ăn đặc sản/bình dân/cà phê và 10–15 điểm tham quan/vui chơi/văn hóa nổi bật',
-    flights: '6–10 chuyến bay chiều đi và 6–10 chuyến bay chiều về đa dạng hãng & khung giờ',
+    flights: '6–10 chuyến bay & 4–8 chuyến tàu hỏa xuyên tỉnh (tàu thường SE1–SE8/SE19 và tàu cao tốc G/Shinkansen/KTX/TGV nếu có tuyến) cả chiều đi và chiều về',
     hotels: '8–12 khách sạn/resort/căn hộ đa dạng hạng sao (3★–5★) và khu vực',
     foods: '10–15 quán ăn đặc sản, quán ăn bình dân, nhà hàng và cà phê/tráng miệng nổi bật',
     activities: '10–15 điểm tham quan, khu vui chơi, bảo tàng, công viên và trải nghiệm văn hóa/check-in'
@@ -61,6 +61,7 @@ export function buildResearchPrompt(ctx: NotebookPromptContext): string {
         `2. Đối chiếu chéo ít nhất 2 nguồn độc lập để loại bỏ địa điểm đã đóng cửa vĩnh viễn, đổi tên hoặc không tồn tại; ưu tiên còn hoạt động năm hiện tại.`,
         `3. Ghi rõ nguồn xác thực (\`verifiedSource\`) gồm tên nguồn + đường dẫn tham khảo cho từng mục.`,
         `4. Cung cấp thông tin thực tế: tên gốc bản địa, địa chỉ số nhà/tên đường đầy đủ, quận/khu vực, giờ mở cửa thật, món đặc trưng (\`signature\`), giá tham khảo quy đổi VND, ghi chú di chuyển.`,
+        `5. Với tuyến đường sắt xuyên tỉnh (nếu có): thu thập cả Tàu thường (VNR SE1–SE8/SE19, SNT2...) lẫn Tàu cao tốc (300–350 km/h như G/D-series, Shinkansen, KTX, TGV/Eurostar), ghi rõ mác tàu (\`trainCode\`), nhà khai thác, Ga đi – Ga đến kèm tọa độ \`stationLat\`/\`stationLng\`, hạng chỗ (\`soft_seat\` | \`berth_6\` | \`berth_4_vip\` | \`business_hsr\`) và vận tốc tối đa \`maxSpeedKmh\`.`,
         ``,
         `DANH SÁCH API CÔNG KHAI & QUY TẮC ẢNH ĐỊNH DẠNG WEB TỐI ƯU:`,
         `- OpenStreetMap Overpass API: https://overpass-api.de/api/interpreter hoặc https://overpass.private.coffee/api/interpreter`,
@@ -95,6 +96,7 @@ export function buildBilingualJsonPrompt(ctx: NotebookPromptContext): string {
         `5. \`subCategory\` dùng đúng enum:`,
         `   - Với \`foods\`: "specialty" | "restaurant" | "cafe"`,
         `   - Với \`activities\`: "sightseeing" | "entertainment" | "culture"`,
+        `   - Với \`trains\`: \`mode: "train"\`, \`trainType: "regular" | "high-speed"\`, \`seatClass: "soft_seat" | "berth_6" | "berth_4_vip" | "business_hsr"\`, kèm \`trainCode\`, \`departureStation\`, \`arrivalStation\`, \`stationLat\`, \`stationLng\`, \`maxSpeedKmh\`.`,
         `6. Mọi mục đều có \`verifiedSource\` ghi rõ nguồn đối chiếu đã xác thực.`,
         `7. CHỈ XUẤT RA DUY NHẤT MỘT KHỐI JSON HỢP LỆ (không kèm lời chào, không kèm giải thích ngoài khối \`\`\`json ... \`\`\`).`,
         ``,
@@ -108,6 +110,7 @@ export function buildBilingualJsonPrompt(ctx: NotebookPromptContext): string {
 export function buildSampleJsonSchema(scope: NotebookScope): string {
     const flightSample = {
         id: 'nb-fl-out-1',
+        mode: 'flight',
         leg: 'outbound',
         airline: 'Vietnam Airlines',
         flightNumber: 'VN 118',
@@ -121,6 +124,31 @@ export function buildSampleJsonSchema(scope: NotebookScope): string {
         badge: { vi: 'Giờ đẹp', en: 'Best timing' },
         reason: { vi: 'Bay thẳng sáng sớm, tiết kiệm thời gian.', en: 'Direct morning flight maximizing day 1.' },
         verifiedSource: 'Vietnam Airlines & Google Flights'
+    };
+    const trainSample = {
+        id: 'nb-tr-out-1',
+        mode: 'train',
+        leg: 'outbound',
+        trainType: 'regular',
+        trainCode: 'SE3',
+        airline: 'Đường sắt Việt Nam (VNR)',
+        departureStation: 'Ga Sài Gòn',
+        arrivalStation: 'Ga Đà Nẵng',
+        departureStationLat: 10.7826,
+        departureStationLng: 106.6774,
+        stationLat: 16.0715,
+        stationLng: 108.2121,
+        seatClass: 'berth_4_vip',
+        maxSpeedKmh: 90,
+        departureTime: '19:25',
+        arrivalTime: '11:55',
+        duration: '16g 30p',
+        stops: { vi: 'Chạy thẳng', en: 'Direct rail' },
+        cabin: { vi: 'Giường nằm khoang 4 (VIP)', en: '4-Berth VIP Sleeper' },
+        estimatedPriceVnd: 1120000,
+        badge: { vi: 'Tàu Thống Nhất', en: 'Reunification Express' },
+        reason: { vi: 'Tàu đêm giường nằm khoang 4 êm ái, đến trung tâm Đà Nẵng buổi trưa.', en: 'Smooth overnight 4-berth sleeper arriving downtown Da Nang.' },
+        verifiedSource: 'dsvn.vn & OpenStreetMap'
     };
     const hotelSample = {
         id: 'nb-ht-1',
@@ -186,13 +214,14 @@ export function buildSampleJsonSchema(scope: NotebookScope): string {
         verifiedSource: 'Wikipedia & OpenStreetMap Overpass'
     };
 
-    if (scope === 'flights') return JSON.stringify({ flights: [flightSample] }, null, 2);
+    if (scope === 'flights') return JSON.stringify({ flights: [flightSample], trains: [trainSample] }, null, 2);
     if (scope === 'hotels') return JSON.stringify({ hotels: [hotelSample] }, null, 2);
     if (scope === 'foods') return JSON.stringify({ foods: [foodSample] }, null, 2);
     if (scope === 'activities') return JSON.stringify({ activities: [activitySample] }, null, 2);
     if (scope === 'food_play') return JSON.stringify({ foods: [foodSample], activities: [activitySample] }, null, 2);
     return JSON.stringify({
         flights: [flightSample],
+        trains: [trainSample],
         hotels: [hotelSample],
         foods: [foodSample],
         activities: [activitySample],

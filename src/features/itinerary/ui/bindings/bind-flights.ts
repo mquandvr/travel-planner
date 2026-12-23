@@ -11,6 +11,7 @@ import {
 import { showToast } from '../../../notifications';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 import type { TabKey } from '../itinerary-view.element';
+import { bindTrainInteractions, syncTrainStationPlace } from './bind-trains.helper';
 
 export class BindFlightsMethods {
     bindFlightFilters(this: ItineraryViewElement): void {
@@ -114,6 +115,8 @@ export class BindFlightsMethods {
                 this.renderView('#tp-flights-title');
             });
         });
+
+        bindTrainInteractions(this);
     }
 
     bindSelection(this: ItineraryViewElement): void {
@@ -142,12 +145,24 @@ export class BindFlightsMethods {
                 const nextReturn = isRet
                     ? (this._plan.returnFlights || []).map(f => ({ ...f, selected: f.id === flightId ? !isCurrentlySelected : false }))
                     : this._plan.returnFlights;
-                const withFlights: TripPlan = {
+                const nextTrains = !isRet && !isCurrentlySelected
+                    ? (this._plan.trains || []).map(tr => ({ ...tr, selected: false }))
+                    : this._plan.trains;
+                const nextReturnTrains = isRet && !isCurrentlySelected
+                    ? (this._plan.returnTrains || []).map(tr => ({ ...tr, selected: false }))
+                    : this._plan.returnTrains;
+                const draftWithFlights: TripPlan = {
                     ...this._plan,
                     updatedAt: new Date().toISOString(),
                     flights: nextFlights,
-                    returnFlights: nextReturn
+                    returnFlights: nextReturn,
+                    trains: nextTrains,
+                    returnTrains: nextReturnTrains
                 };
+                const syncedPlaces = syncTrainStationPlace(draftWithFlights, this.getPlaces());
+                const { routes, updatedPlaces } = optimizeTripRoutes(syncedPlaces, draftWithFlights.request.days, draftWithFlights.dayRoutePrefs || {});
+                this._routes = routes;
+                const withFlights: TripPlan = { ...draftWithFlights, places: updatedPlaces };
                 const nextItinerary = this._routes.length > 0
                     ? buildItineraryFromRoutes(withFlights, this._routes, currentLang())
                     : withFlights.itinerary;
@@ -156,7 +171,8 @@ export class BindFlightsMethods {
                     itinerary: nextItinerary
                 });
                 this.persistPlan(updated);
-                const shouldAutoSwitchRet = !isRet && !isCurrentlySelected && hasRet && !(nextReturn || []).some(f => f.selected);
+                const hasRetSelected = (nextReturn || []).some(f => f.selected) || (nextReturnTrains || []).some(tr => tr.selected);
+                const shouldAutoSwitchRet = !isRet && !isCurrentlySelected && hasRet && !hasRetSelected;
                 if (shouldAutoSwitchRet) {
                     this._activeFlightLeg = 'return';
                     this._flightPage = 1;

@@ -1,5 +1,6 @@
 import { formatCompactVnd } from '../../../common';
 import type { LangCode, OptimizedDayRoute, TripPlan } from '../../../core/types/models';
+import { formatTransportShortLabel, getSelectedLegTransport } from '../../transport';
 import { getPlaceDays } from './route-optimizer';
 
 export { formatCompactVnd };
@@ -51,9 +52,9 @@ export function buildDetailedBudgetBreakdown(
         return priceMode === 'perPerson' ? Math.round(safe / guests) : safe;
     };
 
-    // 1. Flights / main transport
-    const outFl = plan.flights.find(f => f.selected) || null;
-    const retFl = (plan.returnFlights || []).find(f => f.selected) || null;
+    // 1. Flights / Trains (main transport — supports mixed Flight + Train legs)
+    const outFl = getSelectedLegTransport(plan, 'outbound');
+    const retFl = getSelectedLegTransport(plan, 'return');
     const flightLines: DetailedBudgetLine[] = [];
     let rawFlightTotal = 0;
 
@@ -62,7 +63,7 @@ export function buildDetailedBudgetBreakdown(
         rawFlightTotal += amt;
         const unit = Math.round(amt / guests);
         flightLines.push({
-            label: `${isEn ? 'Outbound' : 'Chiều đi'}: ${outFl.airline} (${outFl.departureTime})`,
+            label: `${isEn ? 'Outbound' : 'Chiều đi'}: ${formatTransportShortLabel(outFl)}`,
             detail: `${unit.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${guests} ${isEn ? (guests === 1 ? 'guest' : 'guests') : 'khách'}`,
             amountVnd: scale(amt)
         });
@@ -74,13 +75,13 @@ export function buildDetailedBudgetBreakdown(
         });
     }
 
-    if ((plan.returnFlights || []).length > 0 || retFl) {
+    if ((plan.returnFlights || []).length > 0 || (plan.returnTrains || []).length > 0 || retFl) {
         if (retFl) {
             const amt = Number(retFl.estimatedPriceVnd || 0);
             rawFlightTotal += amt;
             const unit = Math.round(amt / guests);
             flightLines.push({
-                label: `${isEn ? 'Return' : 'Chiều về'}: ${retFl.airline} (${retFl.departureTime})`,
+                label: `${isEn ? 'Return' : 'Chiều về'}: ${formatTransportShortLabel(retFl)}`,
                 detail: `${unit.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${guests} ${isEn ? (guests === 1 ? 'guest' : 'guests') : 'khách'}`,
                 amountVnd: scale(amt)
             });

@@ -2,6 +2,7 @@ import { t } from '../../../core';
 import type { FlightOption, LangCode } from '../../../core';
 import { findCityEntry } from '../../trip-form/domain/city-catalog';
 import { RETURN_TIMES, INTL_SPECS, DOMESTIC_SPECS, renderFlightCard } from './flight-transport.renderer';
+import { trainTransportStrategy } from './train-transport.strategy';
 import {
     TransportRegistry,
     type TransportFilterConfig,
@@ -13,6 +14,7 @@ import {
 } from './transport-registry';
 
 export { airlineMonogram } from './flight-transport.renderer';
+export { trainTransportStrategy } from './train-transport.strategy';
 
 function resolveCitySeed(cityName: string, fallbackIata: string): { iata: string; isIntl: boolean } {
     const hit = findCityEntry(cityName);
@@ -192,7 +194,6 @@ function createComingSoonStrategy(id: 'train' | 'bus', icon: string, labelKey: s
     };
 }
 
-export const trainTransportStrategy = createComingSoonStrategy('train', '🚄', 'transport.train');
 export const busTransportStrategy = createComingSoonStrategy('bus', '🚌', 'transport.bus');
 
 let _isBootstrapped = false;

@@ -48,15 +48,41 @@ function deterministicJitter(center: { lat: number; lng: number }, seed: string)
 }
 
 function toFlightOption(rec: NotebookFlightRecord, lang: LangCode): FlightOption {
-    const stops = tField(rec.stops, lang) || (lang === 'en' ? 'Nonstop' : 'Bay thẳng');
-    const cabin = tField(rec.cabin, lang) || 'Economy';
+    const isTrain = rec.mode === 'train';
+    const stops = tField(rec.stops, lang) || (isTrain ? (lang === 'en' ? 'Direct rail' : 'Chạy thẳng') : (lang === 'en' ? 'Nonstop' : 'Bay thẳng'));
+    const cabin = tField(rec.cabin, lang) || (isTrain ? (rec.seatClass || 'soft_seat') : 'Economy');
     return {
-        id: rec.id, leg: rec.leg, airline: rec.airline, flightNumber: rec.flightNumber, aircraft: rec.aircraft,
-        route: rec.route, departureTime: rec.departureTime, arrivalTime: rec.arrivalTime, duration: rec.duration,
-        stops, cabin, estimatedPriceVnd: rec.estimatedPriceVnd,
-        badge: rec.badge ? tField(rec.badge, lang) : '', reason: rec.reason ? tField(rec.reason, lang) : '',
-        bookingUrl: rec.bookingUrl || `https://www.google.com/travel/flights?q=${encodeURIComponent(`${rec.airline} ${rec.route}`)}`,
-        selected: false, verifiedSource: rec.verifiedSource,
+        id: rec.id,
+        mode: isTrain ? 'train' : 'flight',
+        leg: rec.leg,
+        airline: rec.airline,
+        flightNumber: rec.flightNumber || rec.trainCode,
+        aircraft: rec.aircraft,
+        trainType: rec.trainType,
+        trainCode: rec.trainCode,
+        departureStation: rec.departureStation,
+        arrivalStation: rec.arrivalStation,
+        departureStationLat: rec.departureStationLat,
+        departureStationLng: rec.departureStationLng,
+        stationLat: rec.stationLat,
+        stationLng: rec.stationLng,
+        seatClass: rec.seatClass,
+        maxSpeedKmh: rec.maxSpeedKmh,
+        amenities: rec.amenities ? tFieldList(rec.amenities, lang) : undefined,
+        route: rec.route,
+        departureTime: rec.departureTime,
+        arrivalTime: rec.arrivalTime,
+        duration: rec.duration,
+        stops,
+        cabin,
+        estimatedPriceVnd: rec.estimatedPriceVnd,
+        badge: rec.badge ? tField(rec.badge, lang) : '',
+        reason: rec.reason ? tField(rec.reason, lang) : '',
+        bookingUrl: rec.bookingUrl || (isTrain ? 'https://dsvn.vn/' : `https://www.google.com/travel/flights?q=${encodeURIComponent(`${rec.airline} ${rec.route}`)}`),
+        lat: rec.stationLat,
+        lng: rec.stationLng,
+        selected: false,
+        verifiedSource: rec.verifiedSource,
         bilingual: { badge: rec.badge, reason: rec.reason, stops: rec.stops, cabin: rec.cabin }
     };
 }
@@ -103,7 +129,7 @@ export async function hydrateNotebookImport(
     const nowIso = new Date().toISOString();
 
     const groups = {
-        flights: { done: 0, total: bundle.flights.length + bundle.returnFlights.length },
+        flights: { done: 0, total: bundle.flights.length + bundle.returnFlights.length + (bundle.trains?.length || 0) + (bundle.returnTrains?.length || 0) },
         hotels: { done: 0, total: bundle.hotels.length },
         foods: { done: 0, total: bundle.foods.length },
         activities: { done: 0, total: bundle.activities.length }
@@ -181,13 +207,15 @@ export async function hydrateNotebookImport(
         emitProgress('cancelled', 'Import cancelled', Math.min(99, Math.round((processedCount / Math.max(1, totalCount)) * 100)));
         return {
             plan,
-            summary: { mode: opts.mode, addedFlights: 0, addedReturnFlights: 0, addedHotels: 0, addedFoods: 0, addedActivities: 0, mergedCount: 0, skippedApiCount, hydratedCoordsCount, hydratedImageCount, storeFailures: [] }
+            summary: { mode: opts.mode, addedFlights: 0, addedReturnFlights: 0, addedTrains: 0, addedReturnTrains: 0, addedHotels: 0, addedFoods: 0, addedActivities: 0, mergedCount: 0, skippedApiCount, hydratedCoordsCount, hydratedImageCount, storeFailures: [] }
         };
     }
 
     emitProgress('saving', 'Saving bilingual records in parallel...', 92);
     const incomingFlights = bundle.flights.map(f => toFlightOption(f, opts.lang));
     const incomingReturn = bundle.returnFlights.map(f => toFlightOption(f, opts.lang));
+    const incomingTrains = (bundle.trains || []).map(tr => toFlightOption({ ...tr, mode: 'train' }, opts.lang));
+    const incomingReturnTrains = (bundle.returnTrains || []).map(tr => toFlightOption({ ...tr, mode: 'train' }, opts.lang));
     const incomingHotels = hotels.map(h => toHotelOption(h, opts.lang, nights, rooms));
     const incomingFoods = places.filter(p => p.category === 'food').map(p => toTripPlace(p, opts.lang));
     const incomingActs = places.filter(p => p.category === 'play').map(p => toTripPlace(p, opts.lang));
@@ -198,11 +226,13 @@ export async function hydrateNotebookImport(
 
     const outFlightMerge = mergeFlightsByMode(plan.flights || [], incomingFlights, opts.mode);
     const retFlightMerge = mergeFlightsByMode(plan.returnFlights || [], incomingReturn, opts.mode);
+    const outTrainMerge = mergeFlightsByMode(plan.trains || [], incomingTrains, opts.mode);
+    const retTrainMerge = mergeFlightsByMode(plan.returnTrains || [], incomingReturnTrains, opts.mode);
     const hotelMerge = mergeHotelsByMode(plan.hotels || [], incomingHotels, opts.mode);
     const existingPlaces = plan.places || [];
     const foodMerge = mergePlacesByMode(existingPlaces.filter(p => p.category === 'food'), incomingFoods, opts.mode);
     const actMerge = mergePlacesByMode(existingPlaces.filter(p => p.category === 'play'), incomingActs, opts.mode);
-    const nextPlaces = [...existingPlaces.filter(p => p.category === 'airport' || p.category === 'hotel'), ...foodMerge.list, ...actMerge.list];
+    const nextPlaces = [...existingPlaces.filter(p => p.category === 'airport' || p.category === 'station' || p.category === 'hotel'), ...foodMerge.list, ...actMerge.list];
 
     const persistResults = await Promise.allSettled([
         Promise.resolve(outFlightMerge),
@@ -215,16 +245,32 @@ export async function hydrateNotebookImport(
     const citationMap = new Map<string, TripCitation>((plan.sources || []).map(s => [s.title.toLowerCase(), s]));
     const pushCite = (title?: string, url = '#') => { const clean = String(title || '').trim(); if (clean && !citationMap.has(clean.toLowerCase())) citationMap.set(clean.toLowerCase(), { title: clean, url, source: 'NotebookLM' }); };
     bundle.sources.forEach(s => pushCite(s.title, s.url));
-    [...bundle.flights, ...bundle.returnFlights, ...hotels, ...places].forEach(i => pushCite(i.verifiedSource));
+    [...bundle.flights, ...bundle.returnFlights, ...(bundle.trains || []), ...(bundle.returnTrains || []), ...hotels, ...places].forEach(i => pushCite(i.verifiedSource));
 
     processedCount = totalCount;
     emitProgress('done', 'Import complete', 100);
     return {
-        plan: { ...plan, updatedAt: nowIso, flights: outFlightMerge.list, returnFlights: retFlightMerge.list, hotels: hotelMerge.list, places: nextPlaces, sources: [...citationMap.values()] },
+        plan: {
+            ...plan,
+            updatedAt: nowIso,
+            flights: outFlightMerge.list,
+            returnFlights: retFlightMerge.list,
+            trains: outTrainMerge.list,
+            returnTrains: retTrainMerge.list,
+            hotels: hotelMerge.list,
+            places: nextPlaces,
+            sources: [...citationMap.values()]
+        },
         summary: {
-            mode: opts.mode, addedFlights: outFlightMerge.added, addedReturnFlights: retFlightMerge.added,
-            addedHotels: hotelMerge.added, addedFoods: foodMerge.added, addedActivities: actMerge.added,
-            mergedCount: outFlightMerge.merged + retFlightMerge.merged + hotelMerge.merged + foodMerge.merged + actMerge.merged,
+            mode: opts.mode,
+            addedFlights: outFlightMerge.added,
+            addedReturnFlights: retFlightMerge.added,
+            addedTrains: outTrainMerge.added,
+            addedReturnTrains: retTrainMerge.added,
+            addedHotels: hotelMerge.added,
+            addedFoods: foodMerge.added,
+            addedActivities: actMerge.added,
+            mergedCount: outFlightMerge.merged + retFlightMerge.merged + outTrainMerge.merged + retTrainMerge.merged + hotelMerge.merged + foodMerge.merged + actMerge.merged,
             skippedApiCount, hydratedCoordsCount, hydratedImageCount, storeFailures
         }
     };

@@ -76,6 +76,7 @@ export function getPlaceCategoryIcon(category: PlaceCategory): string {
     if (category === 'food') return '🍽';
     if (category === 'hotel') return '🏨';
     if (category === 'airport') return '✈️';
+    if (category === 'station') return '🚆';
     return '📍';
 }
 

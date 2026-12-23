@@ -2,6 +2,7 @@ import type { BilingualMap, FoodSubCategory, PlaySubCategory, TripCitation } fro
 import {
     MAX_IMPORT_FLIGHTS, MAX_IMPORT_HOTELS, MAX_IMPORT_JSON_CHARS, MAX_IMPORT_PLACES, hasBinaryContent
 } from './notebook-import-guards.helper';
+import { sanitizeTransportRecord } from './notebook-transport.sanitizer';
 import type {
     NotebookFlightRecord, NotebookHotelRecord, NotebookParsedBundle,
     NotebookPlaceRecord, NotebookScope, NotebookValidationReport
@@ -106,28 +107,6 @@ function makeFallbackId(prefix: string, seed: string, idx: number): string {
     return `${prefix}-${slug}-${idx + 1}`;
 }
 
-function sanitizeFlight(rawVal: unknown, idx: number, defaultLeg: 'outbound' | 'return'): NotebookFlightRecord | null {
-    const raw = asObj(rawVal);
-    if (!raw) return null;
-    const airline = cleanText(raw.airline);
-    const departureTime = cleanText(raw.departureTime);
-    const flightNumber = cleanText(raw.flightNumber);
-    if (!airline || (!departureTime && !flightNumber)) return null;
-    const leg = raw.leg === 'return' ? 'return' : (raw.leg === 'outbound' ? 'outbound' : defaultLeg);
-    const bookingRaw = cleanText(raw.bookingUrl);
-    return {
-        id: cleanText(raw.id) || makeFallbackId(`nb-fl-${leg === 'return' ? 'ret' : 'out'}`, `${airline}-${flightNumber || departureTime}`, idx),
-        leg, airline, flightNumber: flightNumber || undefined, aircraft: cleanText(raw.aircraft) || undefined,
-        route: cleanText(raw.route) || '', departureTime: departureTime || '08:00',
-        arrivalTime: cleanText(raw.arrivalTime) || '', duration: cleanText(raw.duration) || '',
-        stops: toBilingualText(raw.stops, 'Bay thẳng'), cabin: toBilingualText(raw.cabin, 'Economy'),
-        estimatedPriceVnd: toPositiveNumber(raw.estimatedPriceVnd ?? raw.priceVnd, 0),
-        badge: raw.badge ? toBilingualText(raw.badge) : undefined, reason: raw.reason ? toBilingualText(raw.reason) : undefined,
-        bookingUrl: bookingRaw && SAFE_URL_RE.test(bookingRaw) ? bookingRaw : undefined,
-        verifiedSource: cleanText(raw.verifiedSource) || undefined
-    };
-}
-
 function sanitizeHotel(rawVal: unknown, idx: number): NotebookHotelRecord | null {
     const raw = asObj(rawVal);
     if (!raw) return null;
@@ -205,7 +184,7 @@ function collectSources(rawSources: unknown): TripCitation[] {
 }
 
 export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: NotebookScope = 'all'): NotebookValidationReport {
-    const emptyCounts = { flights: 0, returnFlights: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
+    const emptyCounts = { flights: 0, returnFlights: 0, trains: 0, returnTrains: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
     const sourceText = String(rawInput || '');
     if (sourceText.length > MAX_IMPORT_JSON_CHARS) {
         return { isValid: false, hasStrippedFence: false, errors: ['JSON input exceeds the 2,000,000-character safety limit.'], warnings: [], counts: emptyCounts, bundle: null };
@@ -223,16 +202,21 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
         return { isValid: false, hasStrippedFence, errors: [`Invalid JSON syntax: ${err instanceof Error ? err.message : String(err)}`], warnings: [], counts: emptyCounts, bundle: null };
     }
 
-    const bundle: NotebookParsedBundle = { flights: [], returnFlights: [], hotels: [], foods: [], activities: [], sources: [] };
+    const bundle: NotebookParsedBundle = { flights: [], returnFlights: [], trains: [], returnTrains: [], hotels: [], foods: [], activities: [], sources: [] };
     let skippedCount = 0;
     let cappedFlights = 0;
     let cappedHotels = 0;
     let cappedPlaces = 0;
     const warnings: string[] = [];
-    const pushFlight = (rec: NotebookFlightRecord | null, target: NotebookFlightRecord[], idx: number, label: string) => {
+    const pushTransport = (rec: NotebookFlightRecord | null, idx: number, label: string) => {
         if (!rec) { skippedCount++; warnings.push(`Skipped invalid ${label} #${idx + 1}.`); return; }
-        if (bundle.flights.length + bundle.returnFlights.length >= MAX_IMPORT_FLIGHTS) { skippedCount++; cappedFlights++; return; }
-        target.push(rec);
+        const totalTransport = bundle.flights.length + bundle.returnFlights.length + bundle.trains.length + bundle.returnTrains.length;
+        if (totalTransport >= MAX_IMPORT_FLIGHTS) { skippedCount++; cappedFlights++; return; }
+        if (rec.mode === 'train') {
+            (rec.leg === 'return' ? bundle.returnTrains : bundle.trains).push(rec);
+        } else {
+            (rec.leg === 'return' ? bundle.returnFlights : bundle.flights).push(rec);
+        }
     };
     const pushHotel = (rec: NotebookHotelRecord | null, idx: number) => {
         if (!rec) { skippedCount++; warnings.push(`Skipped invalid hotel #${idx + 1}.`); return; }
@@ -246,7 +230,7 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
     };
 
     if (Array.isArray(parsed)) {
-        if (activeScope === 'flights') parsed.forEach((v, i) => pushFlight(sanitizeFlight(v, i, 'outbound'), bundle.flights, i, 'flight'));
+        if (activeScope === 'flights') parsed.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'outbound', 'flight'), i, 'transport'));
         else if (activeScope === 'hotels') parsed.forEach((v, i) => pushHotel(sanitizeHotel(v, i), i));
         else if (activeScope === 'foods') parsed.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'food'), bundle.foods, i, 'food'));
         else if (activeScope === 'activities') parsed.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'play'), bundle.activities, i, 'activity'));
@@ -261,8 +245,11 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
     } else {
         const root = asObj(parsed);
         if (!root) return { isValid: false, hasStrippedFence, errors: ['JSON root must be an object or array.'], warnings: [], counts: emptyCounts, bundle: null };
-        if (Array.isArray(root.flights)) root.flights.forEach((v, i) => pushFlight(sanitizeFlight(v, i, 'outbound'), bundle.flights, i, 'flight'));
-        if (Array.isArray(root.returnFlights)) root.returnFlights.forEach((v, i) => pushFlight(sanitizeFlight(v, i, 'return'), bundle.returnFlights, i, 'return flight'));
+        if (Array.isArray(root.flights)) root.flights.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'outbound', 'flight'), i, 'flight'));
+        if (Array.isArray(root.returnFlights)) root.returnFlights.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'return', 'flight'), i, 'return flight'));
+        if (Array.isArray(root.trains)) root.trains.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'outbound', 'train'), i, 'train'));
+        if (Array.isArray(root.returnTrains)) root.returnTrains.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'return', 'train'), i, 'return train'));
+        if (Array.isArray(root.transports)) root.transports.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'outbound', 'flight'), i, 'transport'));
         if (Array.isArray(root.hotels)) root.hotels.forEach((v, i) => pushHotel(sanitizeHotel(v, i), i));
         const rawFoods = root.foods ?? root.dining;
         if (Array.isArray(rawFoods)) rawFoods.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'food'), bundle.foods, i, 'food'));
@@ -275,12 +262,22 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
         bundle.sources = collectSources(root.sources);
     }
 
-    if (cappedFlights > 0) warnings.push(`Flight limit reached (max ${MAX_IMPORT_FLIGHTS}): skipped ${cappedFlights} extra record(s).`);
+    if (cappedFlights > 0) warnings.push(`Transport limit reached (max ${MAX_IMPORT_FLIGHTS}): skipped ${cappedFlights} extra record(s).`);
     if (cappedHotels > 0) warnings.push(`Hotel limit reached (max ${MAX_IMPORT_HOTELS}): skipped ${cappedHotels} extra record(s).`);
     if (cappedPlaces > 0) warnings.push(`Place limit reached (max ${MAX_IMPORT_PLACES}): skipped ${cappedPlaces} extra record(s).`);
-    const totalValid = bundle.flights.length + bundle.returnFlights.length + bundle.hotels.length + bundle.foods.length + bundle.activities.length;
+    const totalValid = bundle.flights.length + bundle.returnFlights.length + bundle.trains.length + bundle.returnTrains.length + bundle.hotels.length + bundle.foods.length + bundle.activities.length;
     const missingCoords = [...bundle.hotels, ...bundle.foods, ...bundle.activities].filter(item => !item.hasValidCoords).length;
     if (missingCoords > 0) warnings.push(`${missingCoords} item(s) missing valid coordinates (will auto-locate on import).`);
-    const counts = { flights: bundle.flights.length, returnFlights: bundle.returnFlights.length, hotels: bundle.hotels.length, foods: bundle.foods.length, activities: bundle.activities.length, totalValid, skippedCount };
-    return { isValid: totalValid > 0, hasStrippedFence, errors: totalValid > 0 ? [] : ['No valid flights, hotels, foods, or activities found in JSON.'], warnings, counts, bundle: totalValid > 0 ? bundle : null };
+    const counts = {
+        flights: bundle.flights.length,
+        returnFlights: bundle.returnFlights.length,
+        trains: bundle.trains.length,
+        returnTrains: bundle.returnTrains.length,
+        hotels: bundle.hotels.length,
+        foods: bundle.foods.length,
+        activities: bundle.activities.length,
+        totalValid,
+        skippedCount
+    };
+    return { isValid: totalValid > 0, hasStrippedFence, errors: totalValid > 0 ? [] : ['No valid flights, trains, hotels, foods, or activities found in JSON.'], warnings, counts, bundle: totalValid > 0 ? bundle : null };
 }

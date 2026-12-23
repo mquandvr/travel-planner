@@ -1,0 +1,220 @@
+@keyframes tp-transport-panel-enter {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.tp-transport-panel-body {
+    animation: tp-transport-panel-enter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tp-transport-panel-body {
+        animation: none;
+    }
+}
+
+.tp-train-row-main {
+    cursor: pointer;
+}
+
+.tp-gf-row.is-train.is-map-focused {
+    border-color: var(--brand-500);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-500) 22%, transparent);
+}
+
+.tp-train-code-badge {
+    min-width: 44px;
+    padding: 0 6px;
+    font-size: 0.72rem;
+    letter-spacing: -0.02em;
+}
+
+.tp-train-code-badge.is-hsr {
+    background: linear-gradient(135deg, #0f766e, #0284c7);
+    color: #fff;
+    border-color: transparent;
+}
+
+.tp-train-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.tp-train-type-badge.is-hsr {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+}
+
+html body[data-color-scheme="dark"] .tp-train-type-badge.is-hsr {
+    background: rgb(245 158 11 / 18%);
+    color: #fde68a;
+    border-color: rgb(251 191 36 / 55%);
+}
+
+.tp-train-type-badge.is-regular {
+    background: var(--surface-100);
+    color: var(--surface-700);
+    border: 1px solid var(--surface-300);
+}
+
+html body[data-color-scheme="dark"] .tp-train-type-badge.is-regular {
+    background: var(--surface-200);
+    color: var(--surface-800);
+}
+
+.tp-train-seat-pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    color: var(--surface-600);
+    line-height: 1.35;
+}
+
+.tp-train-station-line {
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.tp-train-amenities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.tp-train-sort-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tp-train-empty-corridor {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+}
+
+.tp-train-empty-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.tp-train-empty-ico {
+    font-size: 1.6rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.tp-train-empty-head h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    color: var(--surface-900);
+}
+
+.tp-train-empty-head p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+}
+
+.tp-train-multimodal-box {
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--brand-500) 40%, var(--surface-200));
+    background: var(--brand-soft);
+    color: var(--surface-900);
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.tp-train-multimodal-box strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--brand-700);
+}
+
+.tp-train-multimodal-box p {
+    margin: 0;
+}
+
+.tp-train-empty-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tp-train-map-preview {
+    margin-bottom: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+    overflow: hidden;
+}
+
+.tp-train-map-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--surface-200);
+    font-size: 0.84rem;
+    color: var(--surface-900);
+}
+
+.tp-train-map-preview tp-trip-map {
+    display: block;
+    height: 260px;
+}
+
+.tp-cat-pill.is-station {
+    background: #ccfbf1;
+    color: #0f766e;
+}
+
+html body[data-color-scheme="dark"] .tp-cat-pill.is-station {
+    background: #134e4a;
+    color: #99f6e4;
+}
+
+@media (width <= 640px) {
+    .tp-train-sort-tabs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .tp-train-sort-tabs .tp-gf-sort-tab {
+        padding: 8px 6px;
+    }
+
+    .tp-train-sort-tabs .tp-gf-sort-tab strong {
+        font-size: 0.78rem;
+    }
+
+    .tp-train-sort-tabs .tp-gf-sort-tab small {
+        font-size: 0.68rem;
+    }
+
+    .tp-train-map-preview tp-trip-map {
+        height: 220px;
+    }
+}
