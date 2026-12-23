@@ -37,13 +37,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '2 min walk to beach · 5.8 km from airport' : 'Đi bộ 2 phút ra biển · Cách sân bay 5.8 km',
             rating: '9.3 / 10',
             ratingLabel: isEn ? 'Superb' : 'Xuất sắc',
-            imageUrl: 'assets/hotels/hotel-beach-infinity.webp',
-            images: [
-                'assets/hotels/hotel-ocean-balcony.webp',
-                'assets/hotels/hotel-breakfast-buffet.webp',
-                'assets/hotels/hotel-luxury-bath.webp',
-                'assets/hotels/hotel-river-tower.webp'
-            ],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Deluxe Ocean View King · 34 m²' : 'Phòng Deluxe View Biển · 34 m²',
             nightly: 1950000,
             freeCancellation: true,
@@ -80,13 +75,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? 'Center · 4.2 km from airport' : 'Ngay trung tâm · Cách sân bay 4.2 km',
             rating: '9.2 / 10',
             ratingLabel: isEn ? 'Superb' : 'Xuất sắc',
-            imageUrl: 'assets/hotels/hotel-rooftop-bar.webp',
-            images: [
-                'assets/hotels/hotel-lobby-lounge.webp',
-                'assets/hotels/hotel-family-suite.webp',
-                'assets/hotels/hotel-city-design.webp',
-                'assets/hotels/hotel-boutique-oldtown.webp'
-            ],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Superior River View · 38 m²' : 'Phòng Superior View Sông · 38 m²',
             nightly: 2650000,
             freeCancellation: true,
@@ -123,13 +113,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? 'Across from beach · Next to An Thuong cafes' : 'Đối diện bãi biển · Sát phố café An Thượng',
             rating: '9.1 / 10',
             ratingLabel: isEn ? 'Wonderful' : 'Tuyệt vời',
-            imageUrl: 'assets/hotels/hotel-resort-villa.webp',
-            images: [
-                'assets/hotels/hotel-spa-wellness.webp',
-                'assets/hotels/hotel-beach-infinity.webp',
-                'assets/hotels/hotel-ocean-balcony.webp',
-                'assets/hotels/hotel-breakfast-buffet.webp'
-            ],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Premier Suite Oceanfront · 45 m²' : 'Suite Premier Gia Đình · 45 m²',
             nightly: 2300000,
             freeCancellation: true,
@@ -166,13 +151,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '3.5 km from airport · Walkable to markets' : 'Cách sân bay 3.5 km · Đi bộ tới chợ & quán ăn',
             rating: '8.9 / 10',
             ratingLabel: isEn ? 'Very Good' : 'Rất tốt',
-            imageUrl: 'assets/hotels/hotel-luxury-bath.webp',
-            images: [
-                'assets/hotels/hotel-river-tower.webp',
-                'assets/hotels/hotel-rooftop-bar.webp',
-                'assets/hotels/hotel-lobby-lounge.webp',
-                'assets/hotels/hotel-family-suite.webp'
-            ],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Deluxe City Window · 28 m²' : 'Phòng Deluxe Cửa Sổ Thành Phố · 28 m²',
             nightly: 1120000,
             freeCancellation: true,
@@ -209,13 +189,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? 'Private beach · 15 min from center' : 'Bãi biển riêng · 15 phút về trung tâm',
             rating: '9.4 / 10',
             ratingLabel: isEn ? 'Exceptional' : 'Tuyệt hảo',
-            imageUrl: 'assets/hotels/hotel-city-design.webp',
-            images: [
-                'assets/hotels/hotel-boutique-oldtown.webp',
-                'assets/hotels/hotel-resort-villa.webp',
-                'assets/hotels/hotel-spa-wellness.webp',
-                'assets/hotels/hotel-beach-infinity.webp'
-            ],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Garden Lagoon Deluxe · 40 m²' : 'Phòng Deluxe Hướng Vườn Nhiệt Đới · 40 m²',
             nightly: 4250000,
             freeCancellation: true,
@@ -252,13 +227,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '1 min across road to beach · 6 km from airport' : 'Qua đường 1 phút tới biển · Cách sân bay 6 km',
             rating: '9.2 / 10',
             ratingLabel: isEn ? 'Superb' : 'Xuất sắc',
-            imageUrl: 'assets/hotels/hotel-ocean-balcony.webp',
-            images: [
-                'assets/hotels/hotel-breakfast-buffet.webp',
-                'assets/hotels/hotel-luxury-bath.webp',
-                'assets/hotels/hotel-river-tower.webp',
-                'assets/hotels/hotel-rooftop-bar.webp'
-            ],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Deluxe Partial Ocean View · 32 m²' : 'Phòng Deluxe Hướng Biển · 32 m²',
             nightly: 1680000,
             freeCancellation: true,
@@ -296,8 +266,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '1 min walk to beach · Near Dragon Bridge road' : '1 phút ra biển · Ngay trục Võ Văn Kiệt thẳng cầu Rồng',
             rating: '9.1 / 10',
             ratingLabel: isEn ? 'Wonderful' : 'Tuyệt vời',
-            imageUrl: 'assets/hotels/hotel-lobby-lounge.webp',
-            images: ['assets/hotels/hotel-family-suite.webp', 'assets/hotels/hotel-city-design.webp', 'assets/hotels/hotel-boutique-oldtown.webp', 'assets/hotels/hotel-resort-villa.webp'],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Senior Deluxe Ocean View · 35 m²' : 'Phòng Senior Deluxe View Biển · 35 m²',
             nightly: 1580000,
             freeCancellation: true,
@@ -329,8 +299,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '3 min walk to Han Market · 24h stay policy' : 'Đi bộ 3 phút ra Chợ Hàn · Nhận/trả phòng linh hoạt 24h',
             rating: '9.0 / 10',
             ratingLabel: isEn ? 'Wonderful' : 'Tuyệt vời',
-            imageUrl: 'assets/hotels/hotel-spa-wellness.webp',
-            images: ['assets/hotels/hotel-beach-infinity.webp', 'assets/hotels/hotel-ocean-balcony.webp', 'assets/hotels/hotel-breakfast-buffet.webp', 'assets/hotels/hotel-luxury-bath.webp'],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Wink Standard Queen · 22 m²' : 'Phòng Wink Standard Queen · 22 m²',
             nightly: 1290000,
             freeCancellation: true,
@@ -362,8 +332,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? 'Direct private sandy beach · 12 min to center' : 'Bãi biển riêng cát mịn · 12 phút vào trung tâm',
             rating: '9.4 / 10',
             ratingLabel: isEn ? 'Exceptional' : 'Tuyệt hảo',
-            imageUrl: 'assets/hotels/hotel-river-tower.webp',
-            images: ['assets/hotels/hotel-rooftop-bar.webp', 'assets/hotels/hotel-lobby-lounge.webp', 'assets/hotels/hotel-family-suite.webp', 'assets/hotels/hotel-city-design.webp'],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Superior Garden Balcony · 42 m²' : 'Phòng Superior Ban Công Vườn · 42 m²',
             nightly: 3850000,
             freeCancellation: true,
@@ -395,8 +365,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '1 min to beach · Quiet modern rooms' : '1 phút qua đường ra biển · Phòng mới sạch đẹp',
             rating: '9.0 / 10',
             ratingLabel: isEn ? 'Wonderful' : 'Tuyệt vời',
-            imageUrl: 'assets/hotels/hotel-boutique-oldtown.webp',
-            images: ['assets/hotels/hotel-resort-villa.webp', 'assets/hotels/hotel-spa-wellness.webp', 'assets/hotels/hotel-beach-infinity.webp', 'assets/hotels/hotel-ocean-balcony.webp'],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Deluxe Twin / King · 32 m²' : 'Phòng Deluxe 2 Giường / King · 32 m²',
             nightly: 1450000,
             freeCancellation: true,
@@ -428,8 +398,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? '4 min walk to beach · Surrounded by cafes' : 'Đi bộ 4 phút ra biển · Xung quanh toàn quán café ngon',
             rating: '8.8 / 10',
             ratingLabel: isEn ? 'Very Good' : 'Rất tốt',
-            imageUrl: 'assets/hotels/hotel-breakfast-buffet.webp',
-            images: ['assets/hotels/hotel-luxury-bath.webp', 'assets/hotels/hotel-river-tower.webp', 'assets/hotels/hotel-rooftop-bar.webp', 'assets/hotels/hotel-lobby-lounge.webp'],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Superior Double · 25 m²' : 'Phòng Superior 1 Giường Đôi · 25 m²',
             nightly: 890000,
             freeCancellation: true,
@@ -461,8 +431,8 @@ function buildDemoHotels(input, nights, rooms) {
             distanceNote: isEn ? 'Next to Han River Bridge · 10 min to airport' : 'Sát cầu Sông Hàn · 10 phút ra sân bay',
             rating: '9.3 / 10',
             ratingLabel: isEn ? 'Superb' : 'Xuất sắc',
-            imageUrl: 'assets/hotels/hotel-family-suite.webp',
-            images: ['assets/hotels/hotel-city-design.webp', 'assets/hotels/hotel-boutique-oldtown.webp', 'assets/hotels/hotel-resort-villa.webp', 'assets/hotels/hotel-spa-wellness.webp'],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Guest Room River View · 37 m²' : 'Phòng Guest Room View Sông · 37 m²',
             nightly: 3150000,
             freeCancellation: true,
@@ -520,12 +490,12 @@ function buildDemoHotels(input, nights, rooms) {
         const list = [];
         const add = (u) => { if (u && !list.includes(u)) list.push(u); };
         add(h.imageUrl);
-        add(h.nearBeach ? 'assets/hotels/hotel-ocean-balcony.webp' : 'assets/hotels/hotel-family-suite.webp');
-        add('assets/hotels/hotel-luxury-bath.webp');
-        add('assets/hotels/hotel-breakfast-buffet.webp');
-        add(h.hasPool ? 'assets/hotels/hotel-beach-infinity.webp' : 'assets/hotels/hotel-lobby-lounge.webp');
+        add(h.nearBeach ? '' : '');
+        add('');
+        add('');
+        add(h.hasPool ? '' : '');
         if (list.length < 5) {
-            for (const extra of ['assets/hotels/hotel-family-suite.webp', 'assets/hotels/hotel-rooftop-bar.webp', 'assets/hotels/hotel-spa-wellness.webp', 'assets/hotels/hotel-city-design.webp']) {
+            for (const extra of ['', '', '', '']) {
                 if (list.length >= 5) break;
                 add(extra);
             }

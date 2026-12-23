@@ -181,40 +181,29 @@ async function buildAll() {
         plugins: [createPluginDiscoveryPlugin(SRC), createTemplateWhitespacePlugin(SRC)]
     });
 
-    await esbuild.build({
-        entryPoints: [path.join(SRC, 'main.css')],
-        outfile: path.join(OUT, 'index.min.css'),
-        bundle: true,
-        minify: true
-    });
+    await esbuild.build({ entryPoints: [path.join(SRC, 'main.css')], outfile: path.join(OUT, 'index.min.css'), bundle: true, minify: true });
+    await esbuild.build({ stdin: { contents: ['@import "./features/notifications/toast.css";', '@import "./common/ui/action-cluster.css";', '@import "./common/ui/image-progressive-loader.css";', '@import "./common/ui/motion-scroll.css";', '@import "./features/trip-form/ui/trip-form.css";'].join('\n'), resolveDir: SRC, loader: 'css' }, outfile: path.join(OUT, 'trip-form.min.css'), bundle: true, minify: true });
+    const homeMainCssSrc = fs.readFileSync(path.join(SRC, 'main.css'), 'utf8')
+        .replace(/^\s*@import\s+url\(["']\.\/(?:features\/trip-form\/ui\/trip-form|features\/notifications\/toast|common\/ui\/action-cluster|common\/ui\/image-progressive-loader|common\/ui\/motion-scroll)\.css["']\);\s*\r?\n?/gm, '');
+    const homeMainCssRes = await esbuild.build({ stdin: { contents: homeMainCssSrc, resolveDir: SRC, loader: 'css' }, bundle: true, minify: true, write: false });
+    const homeMainCss = homeMainCssRes.outputFiles[0].text;
 
     const itineraryCssIn = path.join(SRC, 'features/itinerary/ui/itinerary.bundle.css');
     if (fs.existsSync(itineraryCssIn)) {
-        await esbuild.build({
-            entryPoints: [itineraryCssIn],
-            outfile: path.join(OUT, 'itinerary.min.css'),
-            bundle: true,
-            minify: true
-        });
+        await esbuild.build({ entryPoints: [itineraryCssIn], outfile: path.join(OUT, 'itinerary.min.css'), bundle: true, minify: true });
     }
 
     const tokensIn = path.join(SRC, 'core', 'ui', 'styles', 'theme-tokens.css');
     if (fs.existsSync(tokensIn)) {
         const tokensOut = path.join(OUT, 'core', 'ui', 'styles');
         fs.mkdirSync(tokensOut, { recursive: true });
-        await esbuild.build({
-            entryPoints: [tokensIn],
-            outfile: path.join(tokensOut, 'theme-tokens.css'),
-            bundle: true,
-            minify: true
-        });
+        await esbuild.build({ entryPoints: [tokensIn], outfile: path.join(tokensOut, 'theme-tokens.css'), bundle: true, minify: true });
     }
 
-    let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
-    html = html
+    const baseHtml = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8')
         .replace(/href="\.?\/?main\.css"/, 'href="./index.min.css"')
         .replace(/src="\.?\/?main\.ts"/, 'src="./bundle.min.js"');
-    fs.writeFileSync(path.join(OUT, 'index.html'), html, 'utf8');
+    fs.writeFileSync(path.join(OUT, 'index.html'), baseHtml, 'utf8');
 
     const themesDir = path.join(SRC, 'themes');
     if (fs.existsSync(themesDir)) {
@@ -230,26 +219,43 @@ async function buildAll() {
     }
 
     const assetsIn = path.join(SRC, 'assets');
-    if (fs.existsSync(assetsIn)) {
-        fs.cpSync(assetsIn, path.join(OUT, 'assets'), { recursive: true });
-    }
+    if (fs.existsSync(assetsIn)) fs.cpSync(assetsIn, path.join(OUT, 'assets'), { recursive: true });
     for (const extraFile of ['manifest.webmanifest', 'sw-register.js', 'ui-preferences-boot.js']) {
         const srcFile = path.join(SRC, extraFile);
-        if (fs.existsSync(srcFile)) {
-            fs.copyFileSync(srcFile, path.join(OUT, extraFile));
-        }
+        if (fs.existsSync(srcFile)) fs.copyFileSync(srcFile, path.join(OUT, extraFile));
     }
 
     const version = computeProdVersion(OUT);
     const outHtmlPath = path.join(OUT, 'index.html');
-    const preloadScriptTag = `<link rel="modulepreload" href="./bundle.min.js?v=${version}">`;
+    const tokensCss = fs.existsSync(path.join(OUT, 'core/ui/styles/theme-tokens.css')) ? fs.readFileSync(path.join(OUT, 'core/ui/styles/theme-tokens.css'), 'utf8') : '';
+    const defaultThemeCss = fs.existsSync(path.join(OUT, 'themes/default-theme/theme.css')) ? fs.readFileSync(path.join(OUT, 'themes/default-theme/theme.css'), 'utf8') : '';
+    const inlineCssBlock = `<style id="tp-tokens-inline">${tokensCss}</style><style id="tp-default-theme-inline">${defaultThemeCss}</style><style id="tp-main-inline">${homeMainCss}</style><link id="tp-theme-stylesheet" rel="stylesheet" data-default-inlined="1">`;
+    const bundleJsContent = fs.existsSync(path.join(OUT, 'bundle.min.js')) ? fs.readFileSync(path.join(OUT, 'bundle.min.js'), 'utf8') : '';
+    const staticChunkPaths = [...new Set(Array.from(bundleJsContent.matchAll(/from\s*["'](\.\/chunks\/[^"']+\.js)["']/g), m => m[1]))];
+    const preloadScriptTag = [`<link rel="modulepreload" fetchpriority="low" href="./bundle.min.js?v=${version}">`, ...staticChunkPaths.map(p => `<link rel="modulepreload" fetchpriority="low" href="${p}">`)].join('\n    ');
+    const initialShellHtml = '<section class="tp-hist-shell" aria-labelledby="tp-hist-heading">'
+        + '<header class="tp-hist-head"><div><span class="tp-eyebrow">Lưu trữ ngoại tuyến &amp; Đồng bộ</span>'
+        + '<h2 id="tp-hist-heading">Chuyến đi của tôi</h2>'
+        + '<p class="tp-lead">Quản lý các kế hoạch đã lưu, mở lại xem nhanh lịch trình hoặc sao lưu/đồng bộ dữ liệu.</p>'
+        + '</div><button type="button" class="btn btn-accent" id="btn-hist-new">+ Lập chuyến mới</button></header>'
+        + '<div class="tp-empty-card"><h3>Chưa có chuyến đi nào được lưu</h3>'
+        + '<p class="tp-muted">Lập chuyến đi đầu tiên hoặc mở nhanh một hành trình mẫu để trải nghiệm ngay.</p>'
+        + '<div class="tp-demo-section"><p class="tp-demo-heading">Hành trình mẫu dùng thử nhanh</p>'
+        + '<div class="tp-demo-grid"><article class="tp-demo-card">'
+        + '<div class="tp-hist-cover is-cover-shanghai" aria-hidden="true"></div>'
+        + '<div class="tp-demo-card-body"><strong>TP. Hồ Chí Minh → Thượng Hải</strong>'
+        + '<span class="tp-muted tp-mono">5 ngày · 2 khách</span>'
+        + '<button type="button" class="btn btn-sm" data-demo-dest="shanghai">Mở xem thử</button>'
+        + '</div></article></div></div></div></section>';
     const bustedHtml = fs.readFileSync(outHtmlPath, 'utf8')
-        .replace('<link rel="stylesheet" href="./index.min.css">', `<link rel="preload" as="style" href="./index.min.css?v=${version}">\n    <link rel="stylesheet" href="./index.min.css?v=${version}">`)
+        .replace(/^\s*<link rel="preload" as="style" href="\.\/core\/ui\/styles\/theme-tokens\.css">\r?\n/m, '')
+        .replace(/^\s*<link rel="preload" as="style" href="\.\/themes\/default-theme\/theme\.css">\r?\n/m, '')
+        .replace(/^\s*<link rel="stylesheet" href="\.\/core\/ui\/styles\/theme-tokens\.css">\r?\n/m, '')
+        .replace(/^\s*<link id="tp-theme-stylesheet" rel="stylesheet" href="\.\/themes\/default-theme\/theme\.css">\r?\n/m, '')
+        .replace('<link rel="stylesheet" href="./index.min.css">', inlineCssBlock)
+        .replace('<tp-history-page id="el-history"></tp-history-page>', `<tp-history-page id="el-history" data-ssr-hydrate="1">${initialShellHtml}</tp-history-page>`)
         .replace('</head>', `    ${preloadScriptTag}\n</head>`)
-        .replaceAll('href="./index.min.css"', `href="./index.min.css?v=${version}"`)
-        .replaceAll('src="./bundle.min.js"', `src="./bundle.min.js?v=${version}"`)
-        .replaceAll('href="./core/ui/styles/theme-tokens.css"', `href="./core/ui/styles/theme-tokens.css?v=${version}"`)
-        .replaceAll('href="./themes/default-theme/theme.css"', `href="./themes/default-theme/theme.css?v=${version}"`);
+        .replaceAll('src="./bundle.min.js"', `src="./bundle.min.js?v=${version}"`);
     fs.writeFileSync(outHtmlPath, bustedHtml, 'utf8');
 
     const swIn = path.join(SRC, 'sw.js');

@@ -1,0 +1,181 @@
+/* Non-Blocking Background Import Progress Card & Floating Pill */
+
+.tp-imp-prog {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1090;
+    background: var(--card-bg);
+    color: var(--surface-900);
+    border: 1px solid var(--surface-300);
+    box-shadow: 0 14px 36px rgb(15 23 42 / 22%);
+    animation: tp-imp-spring-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.tp-imp-prog.is-closing {
+    pointer-events: none;
+    animation: tp-imp-spring-out 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tp-imp-prog.is-expanded {
+    width: min(360px, calc(100vw - 24px));
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tp-imp-prog.is-minimized {
+    border-radius: var(--radius-full);
+    padding: 0;
+}
+
+.tp-imp-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--surface-900);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tp-imp-pill-btn:active {
+    transform: scale(0.97);
+}
+
+.tp-imp-pill-action {
+    color: var(--brand-700);
+    font-size: 0.76rem;
+    padding-left: 6px;
+    border-left: 1px solid var(--surface-300);
+}
+
+.tp-imp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tp-imp-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.tp-imp-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--brand-600);
+    flex-shrink: 0;
+}
+
+.tp-imp-prog.is-active .tp-imp-dot {
+    animation: tp-imp-pulse 1.1s ease-in-out infinite;
+}
+
+.tp-imp-prog.is-done .tp-imp-dot { background: #16a34a; }
+.tp-imp-prog.is-warn .tp-imp-dot { background: #d97706; }
+.tp-imp-prog.is-cancelled .tp-imp-dot { background: #dc2626; }
+
+.tp-imp-title { font-size: 0.86rem; white-space: nowrap; }
+.tp-imp-dest { font-size: 0.76rem; color: var(--surface-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-imp-pct { font-size: 0.82rem; font-weight: 700; color: var(--brand-700); flex-shrink: 0; }
+
+.tp-imp-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-200);
+    overflow: hidden;
+}
+
+.tp-imp-bar {
+    width: 100%;
+    height: 100%;
+    background: var(--brand-600);
+    transform-origin: left center;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tp-imp-prog.is-done .tp-imp-bar { background: #16a34a; }
+.tp-imp-prog.is-warn .tp-imp-bar { background: #d97706; }
+.tp-imp-prog.is-cancelled .tp-imp-bar { background: #dc2626; }
+
+.tp-imp-groups { display: flex; flex-wrap: wrap; gap: 5px; }
+.tp-imp-gchip { padding: 2px 7px; border-radius: var(--radius-full); background: var(--surface-100); color: var(--surface-700); font-size: 0.72rem; }
+.tp-imp-summary { margin: 0; font-size: 0.78rem; color: var(--surface-700); line-height: 1.35; }
+.tp-imp-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.tp-imp-cancel-btn { color: #b91c1c; border-color: #fca5a5; }
+
+.tp-imp-pill-btn:focus-visible,
+.tp-imp-actions .btn:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+html body[data-color-scheme="dark"] .tp-imp-prog {
+    border-color: var(--surface-300);
+    box-shadow: 0 18px 42px rgb(0 0 0 / 50%);
+}
+
+html body[data-color-scheme="dark"] .tp-imp-cancel-btn {
+    color: #fecaca;
+    border-color: #f87171;
+}
+
+@keyframes tp-imp-spring-in {
+    from { opacity: 0; transform: scale(0.97) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes tp-imp-spring-out {
+    from { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 0; transform: scale(0.97) translateY(8px); }
+}
+
+@keyframes tp-imp-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+@media (width <= 768px) {
+    .tp-imp-prog {
+        right: 12px;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .tp-imp-prog.is-expanded {
+        left: 12px;
+        right: 12px;
+        width: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tp-imp-prog,
+    .tp-imp-prog.is-closing,
+    .tp-imp-prog.is-active .tp-imp-dot {
+        animation: none !important;
+    }
+
+    .tp-imp-prog,
+    .tp-imp-bar,
+    .tp-imp-pill-btn {
+        transition: none !important;
+    }
+}

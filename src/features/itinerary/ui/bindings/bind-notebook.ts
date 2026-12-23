@@ -1,13 +1,19 @@
 import { copyToClipboard } from '../../../../common';
 import { currentLang, t } from '../../../../core';
 import {
-    buildBilingualJsonPrompt, buildResearchPrompt, hydrateNotebookImport,
-    renderNotebookValidationMarkup, validateAndSanitizeNotebookJson,
-    type NotebookImportMode, type NotebookModalTab, type NotebookScope
+    MAX_IMPORT_JSON_CHARS, buildBilingualJsonPrompt, buildResearchPrompt,
+    hasBinaryContent, renderNotebookValidationMarkup,
+    validateAndSanitizeNotebookJson, validateImportFileMeta,
+    type NotebookDetailLevel, type NotebookImportMode, type NotebookModalTab,
+    type NotebookProgressDefaultMode, type NotebookScope
 } from '../../../notebook-bridge';
-import { geocodeDestinationWithNominatim } from '../../infrastructure/osm-destination.service';
+import { loadUiPreferences } from '../../../../core/ui/ui-preferences.store';
 import { showToast } from '../../../notifications';
+import { prefersReducedMotion } from '../../../../services/ux.service';
+import { runNotebookBackgroundImport } from './bind-notebook-import.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
+
+const EMPTY_NB_COUNTS = { flights: 0, returnFlights: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
 
 export class BindNotebookMethods {
     getNotebookPromptContext(this: ItineraryViewElement) {
@@ -21,6 +27,7 @@ export class BindNotebookMethods {
             adults: Math.max(1, req?.adults || 1),
             children: Math.max(0, req?.children || 0),
             scope: this._notebookScope,
+            detailLevel: this._notebookDetailLevel,
             lang: currentLang()
         };
     }
@@ -28,6 +35,7 @@ export class BindNotebookMethods {
     openNotebookModal(this: ItineraryViewElement, scope: NotebookScope = 'all'): void {
         if (!this._plan) return;
         this._notebookScope = scope;
+        this._notebookProgressDefault = loadUiPreferences().importProgressDefault;
         this._isNotebookOpen = true;
         this._notebookValidation = this._notebookJsonText.trim()
             ? validateAndSanitizeNotebookJson(this._notebookJsonText, scope)
@@ -36,108 +44,47 @@ export class BindNotebookMethods {
     }
 
     closeNotebookModal(this: ItineraryViewElement): void {
-        this._notebookHydrateCtrl?.abort();
-        this._notebookHydrateCtrl = null;
-        this._isNotebookHydrating = false;
+        // Closing the dialog keeps any running background hydration active; use the progress Cancel button to abort.
         this._isNotebookOpen = false;
+        const finishClose = () => {
+            const dlg = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
+            if (dlg?.open) dlg.close();
+            if (!this._isNotebookOpen) this.renderView();
+        };
         const dialogElement = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
-        if (dialogElement?.open) dialogElement.close();
-        this.renderView();
+        if (dialogElement?.open && !prefersReducedMotion()) {
+            dialogElement.classList.add('is-closing');
+            window.setTimeout(finishClose, 180);
+            return;
+        }
+        finishClose();
+    }
+
+    syncNotebookValidationDom(this: ItineraryViewElement, errorMessage?: string): void {
+        if (errorMessage) {
+            this._notebookValidation = { isValid: false, hasStrippedFence: false, errors: [errorMessage], warnings: [], counts: EMPTY_NB_COUNTS, bundle: null };
+            showToast(errorMessage, 'error');
+        }
+        const validationBoxElement = this.querySelector<HTMLElement>('#tp-nb-validation-box');
+        if (validationBoxElement) validationBoxElement.innerHTML = renderNotebookValidationMarkup(this._notebookValidation, this._notebookJsonText);
+        const applyButtonElement = this.querySelector<HTMLButtonElement>('#btn-nb-import-apply');
+        if (applyButtonElement) applyButtonElement.disabled = !this._notebookValidation?.isValid || this._isNotebookHydrating;
     }
 
     updateNotebookJsonInput(this: ItineraryViewElement, rawText: string, shouldSyncTextarea = false): void {
+        if (rawText.length > MAX_IMPORT_JSON_CHARS) { this._notebookJsonText = ''; this.syncNotebookValidationDom(t('nb.errTooManyChars')); return; }
+        if (hasBinaryContent(rawText)) { this._notebookJsonText = ''; this.syncNotebookValidationDom(t('nb.errBinaryFile')); return; }
         this._notebookJsonText = rawText;
-        this._notebookValidation = rawText.trim()
-            ? validateAndSanitizeNotebookJson(rawText, this._notebookScope)
-            : null;
+        this._notebookValidation = rawText.trim() ? validateAndSanitizeNotebookJson(rawText, this._notebookScope) : null;
         if (shouldSyncTextarea) {
             const textareaElement = this.querySelector<HTMLTextAreaElement>('#tp-nb-json-input');
             if (textareaElement) textareaElement.value = rawText;
         }
-        const validationBoxElement = this.querySelector<HTMLElement>('#tp-nb-validation-box');
-        if (validationBoxElement) {
-            validationBoxElement.innerHTML = renderNotebookValidationMarkup(this._notebookValidation, this._notebookJsonText);
-        }
-        const applyButtonElement = this.querySelector<HTMLButtonElement>('#btn-nb-import-apply');
-        if (applyButtonElement) {
-            applyButtonElement.disabled = !this._notebookValidation?.isValid || this._isNotebookHydrating;
-        }
+        this.syncNotebookValidationDom();
     }
 
     async applyNotebookImport(this: ItineraryViewElement): Promise<void> {
-        if (!this._plan || this._isNotebookHydrating) return;
-        const report = validateAndSanitizeNotebookJson(this._notebookJsonText, this._notebookScope);
-        this._notebookValidation = report;
-        if (!report.isValid || !report.bundle) {
-            this.renderView('#tp-nb-json-input');
-            return;
-        }
-        const startPlanId = this._plan.id;
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        this._notebookHydrateCtrl = ctrl;
-        this._isNotebookHydrating = true;
-        this._notebookProgress = { stage: 'hydrating', percent: 20, message: t('nb.hydratingTitle') };
-        this.renderView();
-
-        try {
-            const fallbackCenter = this.resolveDestinationCoords();
-            const result = await hydrateNotebookImport(
-                this._plan,
-                report.bundle,
-                {
-                    mode: this._notebookImportMode,
-                    lang: currentLang(),
-                    signal: ctrl?.signal,
-                    onProgress: prog => {
-                        this._notebookProgress = prog;
-                    }
-                },
-                {
-                    fallbackCenter: { lat: fallbackCenter.lat, lng: fallbackCenter.lng },
-                    geocodeFn: async (query, signal) => {
-                        const hit = await geocodeDestinationWithNominatim(query, { lang: currentLang(), signal });
-                        return hit ? { lat: hit.lat, lng: hit.lng } : null;
-                    },
-                    resolveHotelImageFn: async (input, signal) => {
-                        const { resolveHotelImageFromWikimedia } = await import('../../../hotel/infrastructure/hotel-wikimedia-image.helper');
-                        const res = await resolveHotelImageFromWikimedia(input, { signal });
-                        return res?.urls || [];
-                    }
-                }
-            );
-            if (!this._plan || this._plan.id !== startPlanId || ctrl?.signal.aborted) return;
-            this._hotelCache.resetForDestination(this._hotelDestKey || fallbackCenter.key, result.plan.hotels || []);
-            this._plan = result.plan;
-            this.recomputeRoutes();
-            this._plan = this.recalcFlightHotelBudget(this._plan);
-            this.persistPlan(this._plan);
-            this._isNotebookHydrating = false;
-            this._isNotebookOpen = false;
-            this._notebookJsonText = '';
-            this._notebookValidation = null;
-            this._notebookProgress = null;
-            this._notebookHydrateCtrl = null;
-            const summary = result.summary;
-            const countLabel = `${summary.addedFlights + summary.addedReturnFlights} ${t('nb.unitFlights')}, ${summary.addedHotels} ${t('nb.unitHotels')}, ${summary.addedFoods} ${t('nb.unitFoods')}, ${summary.addedActivities} ${t('nb.unitActivities')}`;
-            showToast(
-                summary.storeFailures.length > 0 ? t('nb.toastImportPartial') : `${t('nb.toastImported')}: ${countLabel}`,
-                summary.storeFailures.length > 0 ? 'warn' : 'success'
-            );
-            this.renderView();
-            this.invalidateVisibleMaps();
-        } catch {
-            if (!ctrl?.signal.aborted) {
-                showToast(t('nb.valErrorTitle'), 'error');
-            }
-        } finally {
-            if (this._notebookHydrateCtrl === ctrl) {
-                this._notebookHydrateCtrl = null;
-                this._isNotebookHydrating = false;
-                if (this._plan && this._plan.id === startPlanId && this._isNotebookOpen) {
-                    this.renderView();
-                }
-            }
-        }
+        await runNotebookBackgroundImport(this);
     }
 
     bindNotebookBridge(this: ItineraryViewElement): void {
@@ -202,6 +149,14 @@ export class BindNotebookMethods {
             });
         });
 
+        this.querySelectorAll<HTMLButtonElement>('[data-nb-detail]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const nextDetail = (btn.dataset.nbDetail || 'full') as NotebookDetailLevel;
+                this._notebookDetailLevel = nextDetail;
+                this.renderView(`[data-nb-detail="${nextDetail}"]`);
+            });
+        });
+
         this.querySelectorAll<HTMLButtonElement>('[data-nb-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const nextTab = (btn.dataset.nbTab || 'research') as NotebookModalTab;
@@ -210,79 +165,57 @@ export class BindNotebookMethods {
             });
         });
 
-        this.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => {
-            void copyToClipboard(buildResearchPrompt(this.getNotebookPromptContext()), {
-                successMsg: t('nb.copiedPrompt1'),
-                errorMsg: t('toast.copyFailed')
-            });
-        });
-
-        this.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => {
-            void copyToClipboard(buildBilingualJsonPrompt(this.getNotebookPromptContext()), {
-                successMsg: t('nb.copiedPrompt2'),
-                errorMsg: t('toast.copyFailed')
-            });
-        });
-
+        const handleCopyPrompt = (builder: typeof buildResearchPrompt, key: string) => {
+            void copyToClipboard(builder(this.getNotebookPromptContext()), { successMsg: t(key), errorMsg: t('toast.copyFailed') });
+        };
+        this.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => handleCopyPrompt(buildResearchPrompt, 'nb.copiedPrompt1'));
+        this.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => handleCopyPrompt(buildBilingualJsonPrompt, 'nb.copiedPrompt2'));
         this.querySelector('#btn-nb-toggle-sample')?.addEventListener('click', () => {
             this._isNotebookSampleVisible = !this._isNotebookSampleVisible;
             this.renderView('#btn-nb-toggle-sample');
         });
-
-        this.querySelector<HTMLTextAreaElement>('#tp-nb-json-input')?.addEventListener('input', e => {
-            this.updateNotebookJsonInput((e.target as HTMLTextAreaElement).value);
-        });
-
-        this.querySelector('#btn-nb-clear-json')?.addEventListener('click', () => {
-            this.updateNotebookJsonInput('', true);
-        });
-
+        this.querySelector<HTMLTextAreaElement>('#tp-nb-json-input')?.addEventListener('input', e => this.updateNotebookJsonInput((e.target as HTMLTextAreaElement).value));
+        this.querySelector('#btn-nb-clear-json')?.addEventListener('click', () => this.updateNotebookJsonInput('', true));
         this.querySelector('#btn-nb-paste-clipboard')?.addEventListener('click', async () => {
             try {
                 const text = await navigator.clipboard.readText();
-                if (!text || !text.trim()) {
-                    showToast(t('nb.toastClipboardEmpty'), 'warn');
-                    return;
-                }
+                if (!text?.trim()) { showToast(t('nb.toastClipboardEmpty'), 'warn'); return; }
                 this.updateNotebookJsonInput(text, true);
-            } catch {
-                showToast(t('nb.toastClipboardEmpty'), 'warn');
-            }
+            } catch { showToast(t('nb.toastClipboardEmpty'), 'warn'); }
         });
 
+        const fileInputElement = this.querySelector<HTMLInputElement>('#tp-nb-file-input');
         const loadJsonFile = async (file: File | undefined) => {
             if (!file) return;
-            try {
-                const text = await file.text();
-                this.updateNotebookJsonInput(text, true);
-            } catch {
-                showToast(t('nb.toastFileReadError'), 'error');
+            const metaCheck = validateImportFileMeta(file);
+            if (!metaCheck.isValid) {
+                this.syncNotebookValidationDom(t(metaCheck.errorKey || 'nb.toastFileReadError'));
+                if (fileInputElement) fileInputElement.value = '';
+                return;
             }
+            try { this.updateNotebookJsonInput(await file.text(), true); }
+            catch { showToast(t('nb.toastFileReadError'), 'error'); }
+            finally { if (fileInputElement) fileInputElement.value = ''; }
         };
-
-        this.querySelector<HTMLInputElement>('#tp-nb-file-input')?.addEventListener('change', e => {
-            const file = (e.target as HTMLInputElement).files?.[0];
-            void loadJsonFile(file);
-        });
-
+        fileInputElement?.addEventListener('change', e => void loadJsonFile((e.target as HTMLInputElement).files?.[0]));
         const dropzoneElement = this.querySelector<HTMLElement>('#tp-nb-dropzone');
-        dropzoneElement?.addEventListener('dragover', e => {
-            e.preventDefault();
-            dropzoneElement.classList.add('is-dragover');
-        });
-        dropzoneElement?.addEventListener('dragleave', () => {
-            dropzoneElement.classList.remove('is-dragover');
-        });
-        dropzoneElement?.addEventListener('drop', e => {
-            e.preventDefault();
-            dropzoneElement.classList.remove('is-dragover');
-            const file = e.dataTransfer?.files?.[0];
-            void loadJsonFile(file);
-        });
+        dropzoneElement?.addEventListener('dragover', e => { e.preventDefault(); dropzoneElement.classList.add('is-dragover'); });
+        dropzoneElement?.addEventListener('dragleave', () => dropzoneElement.classList.remove('is-dragover'));
+        dropzoneElement?.addEventListener('drop', e => { e.preventDefault(); dropzoneElement.classList.remove('is-dragover'); void loadJsonFile(e.dataTransfer?.files?.[0]); });
 
         this.querySelectorAll<HTMLInputElement>('input[name="nb-import-mode"]').forEach(radio => {
             radio.addEventListener('change', () => {
-                if (radio.checked) this._notebookImportMode = radio.value === 'replace' ? 'replace' : 'merge';
+                if (!radio.checked) return;
+                const val = radio.value;
+                this._notebookImportMode = (val === 'replace' || val === 'fill_missing' ? val : 'merge') as NotebookImportMode;
+            });
+        });
+
+        this.querySelectorAll<HTMLInputElement>('input[name="nb-prog-mode"]').forEach(radio => {
+            radio.addEventListener('change', () => {
+                if (radio.checked) {
+                    this._notebookProgressDefault = (radio.value === 'auto_minimize' ? 'auto_minimize' : 'expanded') as NotebookProgressDefaultMode;
+                }
             });
         });
 

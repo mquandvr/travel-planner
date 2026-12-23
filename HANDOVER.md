@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-23 06:42 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất kiểm toán mã nguồn, Timeout Fallback ảnh, Unit Test, Playwright E2E Matrix & Lighthouse Audit`
+- **Cập nhật lần cuối:** `2026-12-24 00:34 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất sửa lỗi CSP img-src cross-origin http://127.0.0.1:3730, xóa src/assets/hotels/, nâng cấp LQIP 2 lớp & Lighthouse 100/100`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
@@ -12,11 +12,79 @@
 ## 1. Active Request / In Progress
 
 - Không có tác vụ đang chạy (`IDLE`).
-- Yêu cầu gần nhất (ĐÃ HOÀN TẤT): Kiểm toán toàn diện mã nguồn (`npm run check` 0 lỗi/0 warning, rà soát tính thống nhất & DOM selector chết), bổ sung timeout fallback (`6000ms` + lưu trạng thái qua re-render) cho `image-progressive-loader`, mở rộng hỗ trợ `imageUrls: string[]` cho NotebookLM JSON Import, viết & chạy Unit Test (`137/137`), Playwright E2E Matrix (`14/14` active pass), nâng touch target Mobile `>= 40×40px`, preload ảnh LCP và chạy Lighthouse Audit (Mobile & Desktop).
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT): Chặn triệt để lỗi CSP `img-src` (`http://127.0.0.1:3730/assets/logo.svg` khi mở ở `:3741`/production) tại `sanitizeCspSafeImageUrl()` / `isSameOriginHttpUrl()`, `renderSafeImage()`, `place-media.helper.ts`, `hotel-gallery.helper.ts` và `cloud-payload.helper.ts` (`sanitizeCloudUrl`).
+- Kiểm chứng: `npm run check` (`0` err/warn), `151/151` unit tests PASS, `npm run check:all` PASS (`startup: 126.6 KB raw / 28.1 KB gz ≤ 550 KB`), `build:web` (`prod-c474e71f3f`), Playwright E2E **26 / 26 active PASS** (sau khi tăng độ trễ mock Nominatim trong Test 6 từ `1200ms` → `5000ms` tránh race với nút `Hủy`).
 
 ---
 
-## 2. Completed Work (Session 2026-12-21 → 2026-12-23)
+## 2. Completed Work (Session 2026-12-21 → 2026-12-24)
+
+### Xóa toàn bộ `src/assets/hotels/` & Nâng cấp LQIP 2 lớp / LCP Optimization (DONE)
+- **Xóa sạch ảnh stock cục bộ (`src/assets/hotels/`, `src/index.html`, `scripts/build.js`, `history-page.element.ts`, `history-page.markup.helper.ts`, `history-page.css`, `hotel-wikimedia-image.helper.ts`, `bilingual-dynamic.data.ts`, `bilingual-dynamic.generator.ts`, `place-reconcile.merge.helper.ts`, `server/**/*.js`)**:
+  - Xóa 13/13 ảnh khách sạn mẫu (~613.5 KB). `src/assets/` & `dist-web/assets/` chỉ còn duy nhất `logo.svg`.
+  - Bỏ `<link rel="preload" as="image">` cũ; cover chuyến đi mẫu dùng CSS gradient thuần (`.is-cover-shanghai` / `.is-cover-danang`), ảnh thật vẫn tải trực tiếp từ API + cache.
+- **LQIP 2 lớp, Cache-hit bypass, Blacklist & LCP Protection (`src/common/ui/image-url-optimizer.helper.ts`, `image-fallback.helper.ts`, `image-progressive-loader.ts`, `image-progressive-loader.css`, `history-page.css`, `itinerary-place-list.css`, `trip-map-legend.css`)**:
+  - `resolveImageTargetWidth('balanced', 'list') = 320` (`detail = 640`).
+  - `buildLqipImageUrl(rawUrl, 56)`: tạo preview `WebP` siêu nhẹ `48–64px` cho Wikimedia / Unsplash / Imgix / `wsrv.nl` / Cloudinary / Cloudflare (trả `null` cho ảnh tĩnh không hỗ trợ resize tránh double-fetch).
+  - Lớp nền mờ 2 tầng `--tp-lqip-url` + `.has-lqip::before` (`blur(8px) scale(1.06)`), thẻ `<img>` chỉ animate `opacity` GPU (`240ms cubic-bezier(0.22, 1, 0.36, 1)`), hỗ trợ `@media (prefers-reduced-motion: reduce)`.
+  - Kiểm tra `img.complete && img.naturalWidth > 0` trước khi animate → gắn `.is-loaded.is-instant` bỏ qua hoàn toàn hiệu ứng nháy mờ khi đổi tab.
+  - Bảo vệ LCP above-the-fold: `.is-lcp-priority`, `decoding="sync"`, bỏ `loading="lazy"`, không bao giờ ẩn `opacity: 0`.
+  - `FAILED_IMAGE_URLS` blacklist + timeout (`3s`/`5s`/`8s`, mặc định `5s`) + 5 SVG fallback theo loại (`hotel`, `food`, `play`, `flight`, `place`).
+  - Loại trừ `.leaflet-tile`, `.tp-map-tile`, `.maplibregl-canvas` và container bản đồ khỏi `MutationObserver`.
+  - Cố định `aspect-ratio` cho `.tp-hist-cover` (`5/2`), `.tp-place-thumb` (`1/1`), `.tp-popup-thumb` (`7/5`), `.tp-image-frame` (`16/10`).
+- **Kiểm chứng**:
+  - `npm run check` (`tsc --noEmit && eslint . && stylelint "**/*.css"`): **0 errors, 0 warnings**.
+  - `npm run test:unit`: **149 / 149 PASS** (gồm cache-hit, LCP priority, LQIP 2 lớp, timeout fallback, 404 blacklist theo từng loại SVG, loại trừ map tile).
+  - `npm run check:all`: **PASS** (startup **`125.8 KB raw / 27.9 KB gz ≤ 550 KB`**).
+  - `npm run build:web`: **PASS** (`cache: prod-7ad89af82e`, `dist-web/index.html` **`12.8 KB gz`**, `dist-web/assets/`: `['logo.svg']`).
+  - `npx playwright test`: **26 / 26 active PASS, 0 fail, 4 intentional skips** *(trước khi đổi 2 div gradient cover thuần CSS)*.
+  - **Production Lighthouse (`http://127.0.0.1:3741/`)**:
+    | Thiết bị | Performance | Accessibility | Best Practices | SEO | Agentic Browsing | FCP | LCP | TBT | CLS |
+    | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+    | **Mobile** | **100** | **100** | **100** | **100** | **100** | `1.4 s` | `1.4 s` | `0 ms` | `0` |
+    | **Desktop** | **100** | **100** | **100** | **100** | **100** | `0.3 s` | `0.3 s` | `0 ms` | `0.002` |
+
+### Đa Tùy Chọn: WebP/AVIF Optimizer, NotebookLM Options, Progress Pill & Lighthouse 100/100 (DONE)
+- **Tối ưu ảnh & Tùy chọn hiển thị (`src/core/ui/ui-preferences.store.ts`, `src/common/ui/image-url-optimizer.helper.ts`, `src/common/ui/image-fallback.helper.ts`, `src/common/ui/image-progressive-loader.ts`, `src/common/index.ts`, `src/services/place-image-providers.helper.ts`, `src/features/hotel/infrastructure/hotel-wikimedia-image.helper.ts`)**:
+  - Mở rộng `UiPreferences`: `imageQuality` (`balanced` | `saver` | `hd` | `text_only`), `imageTimeoutMs` (`3000` | `5000` | `8000`), `importProgressDefault` (`expanded` | `auto_minimize`).
+  - `optimizeWebImageUrl()` chuyển width thumbnail Wikimedia (`320px`/`400px`/`640px`/`1024px`) an toàn không gắn đuôi `.webp` sai; nâng cấp CDN/proxy (Unsplash, Cloudinary, `wsrv.nl`, Imgix, Cloudflare Image Resizing) sang `webp`/`avif`; giữ nguyên local `.webp`/`data:`/`blob:`; chế độ `text_only` bỏ tải ảnh ngoài và hiển thị ngay SVG mặc định.
+  - Phơi bày nhanh trong `<app-bottom-sheet>` (`Công cụ` Mobile/Desktop) và `#tp-customize-pop` (`Tùy chỉnh` Desktop) tại `app-bottom-sheet.ts`, `app-bottom-sheet.styles.ts`, `index.html`, `boot.ts`, `app-state.ts`, `boot-shell.ts`, `vi.ts`, `en.ts`.
+- **NotebookLM Multi-Options & `fill_missing` Hydration (`notebook-schema.types.ts`, `notebook-prompt.helper.ts`, `notebook-json.validator.ts`, `notebook-merge.helper.ts`, `notebook-hydration.service.ts`, `notebook-bridge-dialog.renderer.ts`, `notebook-bridge.css`)**:
+  - Prompt 1 & Prompt 2 bắt buộc ưu tiên ảnh web nhẹ (`.webp`, `.avif`, thumbnail Wikimedia `640px-...` / `iiurlwidth=640`).
+  - Thêm phạm vi `food_play` (`Món ăn & Vui chơi`), 3 mức độ `lite` / `full` / `budget`, 3 chế độ import (`merge` / `fill_missing` / `replace`), và chọn chế độ thanh tiến trình ngay trong modal.
+- **Thanh tiến trình nạp nền không khóa UI (`src/features/notebook-bridge/ui/import-progress.element.ts`, `import-progress.css`, `src/features/itinerary/ui/bindings/bind-notebook-import.helper.ts`, `bind-notebook.ts`, `itinerary-view.element.ts`, `markup.controller.ts`, `itinerary.bundle.css`)**:
+  - Component `<tp-import-progress>` tách khỏi `tp-itinerary-view` (thêm **0 bytes** vào CSS/HTML Home). Đóng modal ngay khi bắt đầu import, hiển thị `Đã nạp X/Y`, progress bar GPU `scaleX`, đếm theo từng nhóm, nút `Hủy` (`AbortController`), chuyển mượt Mở rộng ↔ Floating Pill, và tự thu nhỏ sau `1.5s` nếu chọn `auto_minimize`.
+- **Kiểm chứng phiên `2026-12-24`**:
+  - `npm run check` (`tsc --noEmit && eslint . && stylelint "**/*.css"`): **0 errors, 0 warnings**.
+  - `npm run test:unit`: **146 / 146 PASS** (bổ sung `tests/ut/image-url-optimizer.test.js`, mở rộng `image-progressive-loader.test.js` & `notebook-bridge.test.js`).
+  - `npm run check:all`: **PASS** (startup payload **`122.6 KB raw / 27.4 KB gz ≤ 550 KB`**).
+  - `npm run build:web`: **PASS** (`cache: prod-6b10190c06`, `dist-web/index.html` `12.8 KB gz < 14 KB`).
+  - `npx playwright test`: **26 / 26 active PASS, 0 fail, 4 intentional skips** (Desktop, iPhone 14 Pro, iPhone 15 Pro — thêm Test 6 cho image presets, NotebookLM options & `<tp-import-progress>`).
+  - **Production Lighthouse (`http://127.0.0.1:3741/`)**:
+    | Thiết bị | Performance | Accessibility | Best Practices | SEO | Agentic Browsing | FCP | LCP | TBT | CLS |
+    | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+    | **Mobile** | **100** | **100** | **100** | **100** | **100** | `1.4 s` | `1.5 s` | `0 ms` | `0` |
+    | **Desktop** | **100** | **100** | **100** | **100** | **100** | `0.3 s` | `0.3 s` | `0 ms` | `0.002` |
+    - Chrome DevTools MCP `lighthouse_audit`: **51 / 51 passed, 0 failed** trên cả Mobile và Desktop.
+
+### Điều hướng trực tiếp, Import JSON chống crash, Timeout ảnh 5s, Mobile Filters, Animation Apple & Lighthouse 100/100 (DONE)
+- **Điều hướng trực tiếp `Xem lịch trình` (`src/app/boot-trip-events.ts`, `src/features/itinerary/ui/controllers/plan-state.controller.ts`)**:
+  - Thêm `openSavedTimelineDirectly()` & tham số `initialViewMode` cho `setPlan(hydrated, 'timeline')` (kể cả chuyến đi `mode: 'manual'`), bỏ hoàn toàn bước nhảy trung gian qua `#planner` / `#tp-step-pipeline`.
+- **Import JSON & Upload File an toàn chống crash (`notebook-import-guards.helper.ts`, `notebook-json.validator.ts`, `notebook-bridge-dialog.renderer.ts`, `bind-notebook.ts`, `data-transfer.ts`, `history-page.element.ts`, `vi.ts`, `en.ts`)**:
+  - Chặn tệp `> 2 MB`, chuỗi `> 2.000.000` ký tự, tệp sai đuôi `.json` / MIME / nhị phân (`\u0000` hoặc `> 5%` control char).
+  - Giới hạn `200` địa điểm / `50` chuyến bay / `50` khách sạn; tự bóc tách ```` ```json ... ``` ````, kiểm tra `lat`/`lng`, chuẩn hóa `imageUrls: string[]` (tương thích ngược `imageUrl`), báo rõ số bản ghi hợp lệ & bị bỏ qua (`skippedCount`).
+- **Timeout Fallback ảnh `5000ms` (`src/common/ui/image-progressive-loader.ts`)**:
+  - Hạ `DEFAULT_IMAGE_LOAD_TIMEOUT_MS` từ `6000ms` → `5000ms`, giữ blur/shimmer khi fetch, fade-in khi tải xong và tự động hủy chờ treo chuyển sang ảnh SVG mặc định (kể cả khi re-render).
+- **Sửa thanh lọc ngang Mobile & Animation chuẩn Apple (`motion-scroll.css`, `itinerary-flights.css`, `itinerary-hours-chips.css`, `bind-core.ts`, `render.controller.ts`, `theme-tokens.css`, `shell-theme-switch.css`, `shell-header-nav.css`, `app-bottom-sheet.styles.ts`, `app-bottom-sheet.ts`, `app-bottom-nav.ts`)**:
+  - Thanh lọc ngang Bước `3. Món ăn`, `4. Vui chơi`, `5. Lập lịch trình`: `flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-right: 24px`, pill `flex-shrink: 0; white-space: nowrap`, fade mask động `.has-scroll-left` / `.has-scroll-right` và giữ nguyên `scrollLeft` sau re-render.
+  - GPU-only animation (`transform`, `opacity`, `0` `transition: all`): chuyển tab/màn hình `260ms cubic-bezier(0.22, 1, 0.36, 1)`, spring curve `260ms / 180ms cubic-bezier(0.16, 1, 0.3, 1)` cho modal / bottom sheet / map popup / dropdown `Mở bản đồ`, `:active scale(0.97)` `120ms`, đầy đủ `@media (prefers-reduced-motion: reduce)`.
+  - Nâng nút đóng Bottom Sheet `.btn-close` lên `44×44px` (`2.75rem`) để luôn đạt `>= 40px` kể cả trong khung đầu spring scale.
+- **Tối ưu Lighthouse 100/100 Mobile & Desktop (`history-page.element.ts`, `history-page.markup.helper.ts`, `history-page.css`, `trip-form-base.css`, `trip-form-calendar.css`, `shell-header-nav.css`, `custom-element.ts`, `ui-preferences.store.ts`, `boot.ts`, `page-nav.ts`, `index.html`, `scripts/build.js`, `src/assets/hotels/hotel-family-suite-cover.webp`)**:
+  - Dùng cover WebP cục bộ trên grid `Chuyến đi của tôi` (giữ URL gốc trong dữ liệu/khách sạn/bản đồ) → xóa sạch cookie bên thứ 3 (`WMF-Uniq`/`NetworkProbeLimit`) & `inspector-issues` → `Best Practices: 77 → 100`.
+  - Inline critical CSS home (`dist-web/index.html` **`12.4 KB gz < 14 KB`**), tách `trip-form.min.css` lazy-load (`scheduleIdle` + trước khi vào `planner`), giữ `.tp-eyebrow`/`.tp-lead`/`.tp-muted` trong `history-page.css` (`CLS = 0` Mobile / `0.002` Desktop), `modulepreload` cho 5 entry chunks, hydrate SSR `data-ssr-hydrate="1"` cho `<tp-history-page>`, dời `pullTripsFromCloud()` & `attachBilingualAssertIfTest()` khỏi đường găng, cố định `min-width: 32px` cho `#tp-history-count`, và tạo cover `hotel-family-suite-cover.webp` (`480×192`, **`7.1 KB`**).
+- **Tests (`tests/ut/image-progressive-loader.test.js`, `tests/ut/notebook-bridge.test.js`, `tests/ut/navigation-and-import.test.js`, `tests/e2e/full-matrix-and-audit.spec.ts`)**:
+  - Bổ sung unit test cho guards `> 2 MB`, `> 2M` chars, binary, caps `200/50/50`, điều hướng trực tiếp `Xem lịch trình`, timeout ảnh `5000ms`.
+  - Bổ sung E2E Test 5 (điều hướng trực tiếp không qua `#planner`/pipeline, upload `.txt` / `> 2 MB` / `.json` hợp lệ, vuốt ngang thanh lọc Mobile `375×812` ở Bước 3, 4, 5) và đổi Test 3 sang URL cross-origin tránh SW chặn.
 
 ### Kiểm toán toàn diện mã nguồn, Timeout Fallback ảnh, Unit Test, E2E Matrix & Lighthouse Audit (DONE)
 - **Dọn selector chết & kiểm tra tính thống nhất**:
@@ -274,12 +342,13 @@
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
 | `npm run check` (`tsc --noEmit && eslint . && stylelint "**/*.css"`) | **PASS** | `0` errors, `0` warnings trên toàn bộ repository |
-| `npm run test:unit` (`node --test tests/ut/*.test.js tests/cft/*.test.js`) | **PASS** | **`137 / 137` tests pass**, `0` fail (gồm `notebook-bridge`, `timezone-and-budget`, `image-progressive-loader` timeout + re-render) |
-| `npm run check:all` (`scripts/check-all.js`) | **PASS** | `0` errors, `15` warnings (`2.40s`); Startup payload **`115.1 KB raw / 26.2 KB gz <= 550 KB`** |
-| `npm run build` (`dist-web/`) | **PASS** | `dist-web/` (`cache: prod-a59f42404e`) |
-| Playwright E2E (`Desktop` & `iPhone 15 Pro`) | **PASS** | **`14 / 14` active pass, `0` fail, `2` intentional viewport skips**: `full-matrix-and-audit.spec.ts` **8/8 PASS** (`4×2 VI/EN × Light/Dark` qua 8 màn hình, NotebookLM `imageUrls`/`imageUrl`, ảnh treo `> 6s` fallback SVG ~7.7s, Tour Spotlight); `iphone-touch-and-full-flow.spec.ts` **3/3 Desktop + 3/3 iPhone 15 Pro PASS** |
-| Lighthouse Audit — **Mobile** (`dist-web/`, gzip + cache) | **PASS** | **Performance `98`** (từ `90`), **Accessibility `100`**, **SEO `100`**, **Best Practices `73`** (2 cookie bên thứ 3 `NetworkProbeLimit`/`WMF-Uniq` từ `thumb.wikimedia.org` + 1 cảnh báo CSP cross-port `3730` vs `3739` do dữ liệu `test_trips` trên localhost) · **LCP `2.3s`** (từ `3.7s`), **CLS `0`**, **TBT `40ms`**, **FCP `0.8s`**, **SI `1.7s`** |
-| Lighthouse Audit — **Desktop** (`dist-web/`, gzip + cache) | **PASS** | **Performance `94`**, **Accessibility `100`**, **SEO `100`**, **Best Practices `73`** (cùng nguyên nhân Wikimedia/cross-port `test_trips`) · **LCP `1.6s`**, **CLS `0.002`**, **TBT `0ms`**, **FCP `0.2s`**, **SI `0.7s`** |
+| `npm run test:unit` (`node --test tests/ut/*.test.js tests/cft/*.test.js`) | **PASS** | **`140 / 140` tests pass**, `0` fail (gồm `notebook-bridge` guards/caps, `navigation-and-import`, `image-progressive-loader` `5000ms` timeout) |
+| `npm run check:all` (`scripts/check-all.js`) | **PASS** | `0` errors (`3.05s`); Startup payload **`122.6 KB raw / 27.4 KB gz <= 550 KB`** |
+| `npm run build` (`dist-web/`) | **PASS** | `dist-web/` (`cache: prod-f88cf02df6`, `index.html` **`12.4 KB gz`**) |
+| Playwright E2E (`Desktop`, `iPhone 14 Pro`, `iPhone 15 Pro`) | **PASS** | **`23 / 23` active pass, `0` fail, `4` intentional viewport skips**: `full-matrix-and-audit.spec.ts` (ma trận `VI/EN × Light/Dark`, NotebookLM import + upload file `.json`/`.txt`/`>2MB`, direct `Xem lịch trình`, thanh lọc ngang Mobile `375×812`, timeout ảnh `>5s` fallback SVG, Tour Spotlight) & `iphone-touch-and-full-flow.spec.ts` |
+| Lighthouse CLI — **Mobile** (`dist-web/`, gzip + cache) | **PASS** | **Performance `100`**, **Accessibility `100`**, **Best Practices `100`**, **SEO `100`** · **FCP `1.4s`**, **LCP `1.5s`**, **TBT `0ms`**, **CLS `0`**, **SI `1.4s`** |
+| Lighthouse CLI — **Desktop** (`dist-web/`, gzip + cache) | **PASS** | **Performance `100`**, **Accessibility `100`**, **Best Practices `100`**, **SEO `100`** · **FCP `0.3s`**, **LCP `0.3s`**, **TBT `0ms`**, **CLS `0.002`**, **SI `0.5s`** |
+| Chrome DevTools MCP `lighthouse_audit` (Mobile & Desktop) | **PASS** | **Accessibility `100` · Best Practices `100` · SEO `100` · Agentic Browsing `100`** (`51/51 passed, 0 failed`) |
 
 ---
 

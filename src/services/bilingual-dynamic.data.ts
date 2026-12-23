@@ -1,17 +1,4 @@
-export const HOTEL_IMAGES = [
-    './assets/hotels/hotel-beach-infinity.webp',
-    './assets/hotels/hotel-resort-villa.webp',
-    './assets/hotels/hotel-river-tower.webp',
-    './assets/hotels/hotel-boutique-oldtown.webp',
-    './assets/hotels/hotel-family-suite.webp',
-    './assets/hotels/hotel-city-design.webp',
-    './assets/hotels/hotel-spa-wellness.webp',
-    './assets/hotels/hotel-ocean-balcony.webp',
-    './assets/hotels/hotel-rooftop-bar.webp',
-    './assets/hotels/hotel-lobby-lounge.webp',
-    './assets/hotels/hotel-luxury-bath.webp',
-    './assets/hotels/hotel-breakfast-buffet.webp'
-];
+export const HOTEL_IMAGES: string[] = [];
 
 export const HOTEL_ADJS: Array<[string, string, string]> = [
     ['Ánh Dương', 'Sunrise', 'hotel'],

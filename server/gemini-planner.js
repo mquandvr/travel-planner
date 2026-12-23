@@ -6,12 +6,12 @@ const { parseNotebookDossier } = require('./notebook-parser');
 const { enrichPlacesWithFreeWeb } = require('./web-enricher');
 
 const HOTEL_IMAGES = [
-    'assets/hotels/hotel-city-design.webp',
-    'assets/hotels/hotel-boutique-oldtown.webp',
-    'assets/hotels/hotel-river-tower.webp',
-    'assets/hotels/hotel-lobby-lounge.webp',
-    'assets/hotels/hotel-luxury-bath.webp',
-    'assets/hotels/hotel-family-suite.webp'
+    '',
+    '',
+    '',
+    '',
+    '',
+    ''
 ];
 
 function hydrateNotebookHotels(parsedHotels, input, nights, rooms) {
@@ -84,7 +84,7 @@ function hydrateNotebookPlaces(parsed, basePlaces, input) {
             priceNote: it.priceNote || (Number(it.priceVnd) > 0 ? `~${Number(it.priceVnd).toLocaleString('vi-VN')} ₫` : (isEn ? 'See details' : 'Xem chi tiết')),
             openHours: it.openHours || (category === 'food' ? '08:00 – 21:30' : '08:30 – 18:00'),
             signatureItems: Array.isArray(it.signatureItems) && it.signatureItems.length > 0 ? it.signatureItems : [it.highlight || it.name].slice(0, 1),
-            imageUrl: it.imageUrl || (category === 'food' ? 'assets/hotels/.webp' : 'assets/hotels/.webp'),
+            imageUrl: it.imageUrl || '',
             highlight: it.highlight || it.name,
             transportHint: it.transportHint || (isEn ? 'Metro / Taxi' : 'Metro / Taxi địa phương'),
             durationMin: Number(it.durationMin) || (category === 'food' ? 60 : 90),

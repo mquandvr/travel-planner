@@ -1,6 +1,6 @@
-import { bindPopoverDismiss } from '../common';
+import { bindPopoverDismiss, reapplyImagePreferences, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
 import { currentLang, isOfflineOrDataSaverMode, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage } from '../core';
-import { applyUiPreferencesToDom, saveUiPreferences } from '../core/ui/ui-preferences.store';
+import { applyUiPreferencesToDom, saveUiPreferences, type ImageQualityPreset, type ImageTimeoutMs, type ImportProgressDefaultMode } from '../core/ui/ui-preferences.store';
 import { showToast } from '../features/notifications';
 import { t } from '../core';
 import type { TripFormElement } from '../features/trip-form';
@@ -41,6 +41,27 @@ async function handleManualNetworkSync(): Promise<void> {
     if (S.isCloudDirty) autoPushCloud(false);
     showToast(t('net.syncDoneToast'), 'success');
 }
+
+function updateMediaPreference<K extends 'imageQuality' | 'imageTimeoutMs' | 'importProgressDefault'>(
+    key: K,
+    value: UiPrefValue<K>,
+    toastKey: string
+): void {
+    S.uiPrefs = { ...S.uiPrefs, [key]: value };
+    applyUiPreferencesToDom(S.uiPrefs);
+    saveUiPreferences(S.uiPrefs);
+    if (key === 'imageQuality') {
+        setImageQualityMode(value as ImageQualityPreset);
+        reapplyImagePreferences(document);
+    } else if (key === 'imageTimeoutMs') {
+        setImageLoadTimeoutMs(value as ImageTimeoutMs);
+    }
+    broadcastSync('prefs-updated');
+    updatePrefButtons();
+    showToast(t(toastKey), 'info');
+}
+
+type UiPrefValue<K> = K extends 'imageQuality' ? ImageQualityPreset : K extends 'imageTimeoutMs' ? ImageTimeoutMs : ImportProgressDefaultMode;
 
 function openToolsSheet(): void {
     const sheet = document.getElementById('el-bottom-sheet') as AppBottomSheet | null;
@@ -100,6 +121,19 @@ export function installShellListeners(): void {
             sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
         } else if (detail?.action === 'network-sync') {
             void handleManualNetworkSync().then(() => sheet?.refreshIfOpen?.());
+        } else if (detail?.action === 'image-quality' && detail.value) {
+            const val = detail.value as ImageQualityPreset;
+            updateMediaPreference('imageQuality', val, 'pref.imgQualitySaved');
+            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'image-timeout' && detail.value) {
+            const parsed = Number(detail.value);
+            const val: ImageTimeoutMs = parsed === 3000 || parsed === 8000 ? parsed : 5000;
+            updateMediaPreference('imageTimeoutMs', val, 'pref.imgTimeoutSaved');
+            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+        } else if (detail?.action === 'import-progress-default' && detail.value) {
+            const val: ImportProgressDefaultMode = detail.value === 'auto_minimize' ? 'auto_minimize' : 'expanded';
+            updateMediaPreference('importProgressDefault', val, 'pref.importProgSaved');
+            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
         } else if (detail?.action?.startsWith('trip-')) {
             const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
             if (typeof itineraryEl?.runTripToolAction === 'function') {
@@ -174,6 +208,17 @@ export function installShellListeners(): void {
         applyUiPreferencesToDom(S.uiPrefs);
         saveUiPreferences(S.uiPrefs);
         broadcastSync('prefs-updated');
+    });
+    document.getElementById('tp-img-quality-select')?.addEventListener('change', e => {
+        updateMediaPreference('imageQuality', (e.target as HTMLSelectElement).value as ImageQualityPreset, 'pref.imgQualitySaved');
+    });
+    document.getElementById('tp-img-timeout-select')?.addEventListener('change', e => {
+        const parsed = Number((e.target as HTMLSelectElement).value);
+        updateMediaPreference('imageTimeoutMs', parsed === 3000 || parsed === 8000 ? parsed : 5000, 'pref.imgTimeoutSaved');
+    });
+    document.getElementById('tp-import-prog-select')?.addEventListener('change', e => {
+        const val = (e.target as HTMLSelectElement).value === 'auto_minimize' ? 'auto_minimize' : 'expanded';
+        updateMediaPreference('importProgressDefault', val, 'pref.importProgSaved');
     });
 
     document.getElementById('btn-layout')?.addEventListener('click', () => {

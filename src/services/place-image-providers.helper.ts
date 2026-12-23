@@ -1,4 +1,10 @@
+import { resolvePreferredWikiThumbWidth } from '../common';
 import { FAIL_FAST_TIMEOUT_MS, fetchWithFailFastTimeout } from '../core';
+import { loadUiPreferences } from '../core/ui/ui-preferences.store';
+
+function getPreferredThumbWidth(): number {
+    return resolvePreferredWikiThumbWidth(loadUiPreferences().imageQuality);
+}
 
 const WIKIMEDIA_API = 'https://commons.wikimedia.org/w/api.php';
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
@@ -76,31 +82,14 @@ function collectImageInfoUrls(
     return ranked.slice(0, maxCount).map(r => r.url);
 }
 
-export async function fetchWikimediaCommonsByTitle(
-    title: string,
-    doFetch: FetchLike,
-    signal?: AbortSignal
-): Promise<string[]> {
+export async function fetchWikimediaCommonsByTitle(title: string, doFetch: FetchLike, signal?: AbortSignal): Promise<string[]> {
+    const thumbWidth = getPreferredThumbWidth();
+    if (thumbWidth <= 0) return [];
     const normalized = title.trim().startsWith('File:') ? title.trim() : `File:${title.trim()}`;
-    const params = new URLSearchParams({
-        action: 'query',
-        format: 'json',
-        origin: '*',
-        titles: normalized,
-        prop: 'imageinfo',
-        iiprop: 'url',
-        iiurlwidth: '640'
-    });
-    const res = await fetchWithFailFastTimeout(
-        `${WIKIMEDIA_API}?${params.toString()}`,
-        { signal },
-        FAIL_FAST_TIMEOUT_MS,
-        doFetch
-    );
+    const params = new URLSearchParams({ action: 'query', format: 'json', origin: '*', titles: normalized, prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(thumbWidth) });
+    const res = await fetchWithFailFastTimeout(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
-    const data = (await res.json()) as {
-        query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> };
-    };
+    const data = (await res.json()) as { query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> } };
     return collectImageInfoUrls(data.query?.pages, normalized, 2);
 }
 
@@ -144,68 +133,26 @@ export async function fetchWikidataP18Image(
 }
 
 export async function geosearchWikimediaCommons(
-    lat: number,
-    lng: number,
-    doFetch: FetchLike,
-    signal?: AbortSignal,
-    maxCount = 5,
-    relevanceTokens?: string[]
+    lat: number, lng: number, doFetch: FetchLike, signal?: AbortSignal, maxCount = 5, relevanceTokens?: string[]
 ): Promise<string[]> {
-    const params = new URLSearchParams({
-        action: 'query',
-        generator: 'geosearch',
-        ggscoord: `${lat.toFixed(5)}|${lng.toFixed(5)}`,
-        ggsradius: '250',
-        ggsnamespace: '6',
-        ggslimit: '10',
-        prop: 'imageinfo',
-        iiprop: 'url',
-        iiurlwidth: '640',
-        format: 'json',
-        origin: '*'
-    });
-    const res = await fetchWithFailFastTimeout(
-        `${WIKIMEDIA_API}?${params.toString()}`,
-        { signal },
-        FAIL_FAST_TIMEOUT_MS,
-        doFetch
-    );
+    const thumbWidth = getPreferredThumbWidth();
+    if (thumbWidth <= 0) return [];
+    const params = new URLSearchParams({ action: 'query', generator: 'geosearch', ggscoord: `${lat.toFixed(5)}|${lng.toFixed(5)}`, ggsradius: '250', ggsnamespace: '6', ggslimit: '10', prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(thumbWidth), format: 'json', origin: '*' });
+    const res = await fetchWithFailFastTimeout(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
-    const data = (await res.json()) as {
-        query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> };
-    };
+    const data = (await res.json()) as { query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> } };
     return collectImageInfoUrls(data.query?.pages, '', maxCount, relevanceTokens);
 }
 
 export async function searchWikimediaCommons(
-    searchTerm: string,
-    doFetch: FetchLike,
-    signal?: AbortSignal,
-    maxCount = 6,
-    relevanceTokens?: string[]
+    searchTerm: string, doFetch: FetchLike, signal?: AbortSignal, maxCount = 6, relevanceTokens?: string[]
 ): Promise<string[]> {
-    const params = new URLSearchParams({
-        action: 'query',
-        format: 'json',
-        origin: '*',
-        generator: 'search',
-        gsrnamespace: '6',
-        gsrlimit: '12',
-        gsrsearch: searchTerm,
-        prop: 'imageinfo',
-        iiprop: 'url',
-        iiurlwidth: '640'
-    });
-    const res = await fetchWithFailFastTimeout(
-        `${WIKIMEDIA_API}?${params.toString()}`,
-        { signal },
-        FAIL_FAST_TIMEOUT_MS,
-        doFetch
-    );
+    const thumbWidth = getPreferredThumbWidth();
+    if (thumbWidth <= 0) return [];
+    const params = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '12', gsrsearch: searchTerm, prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(thumbWidth) });
+    const res = await fetchWithFailFastTimeout(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
-    const data = (await res.json()) as {
-        query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> };
-    };
+    const data = (await res.json()) as { query?: { pages?: Record<string, { title?: string; imageinfo?: Array<{ thumburl?: string; url?: string }> }> } };
     return collectImageInfoUrls(data.query?.pages, '', maxCount, relevanceTokens);
 }
 
@@ -222,14 +169,9 @@ export interface WikipediaPageImageParams {
 export async function fetchWikipediaPageImage({
     lang, titleOrQuery, isExactTitle, doFetch, signal, maxCount = 4, relevanceTokens
 }: WikipediaPageImageParams): Promise<string[]> {
-    const params = new URLSearchParams({
-        action: 'query',
-        format: 'json',
-        origin: '*',
-        prop: 'pageimages',
-        piprop: 'thumbnail',
-        pithumbsize: '640'
-    });
+    const thumbWidth = getPreferredThumbWidth();
+    if (thumbWidth <= 0) return [];
+    const params = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: String(thumbWidth) });
     if (isExactTitle) {
         params.set('titles', titleOrQuery);
     } else {

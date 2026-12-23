@@ -232,7 +232,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                     description: { vi: 'Nhìn thẳng sông Hoàng Phố.', en: 'Facing Huangpu River.' },
                     stars: '5★', rating: 9.2, estimatedNightlyVnd: 2600000,
                     lat: 31.2397, lng: 121.4905,
-                    imageUrls: ['http://127.0.0.1:3730/assets/hotels/hotel-city-design.webp'],
+                    imageUrls: ['http://127.0.0.1:3730/assets/logo.svg'],
                     verifiedSource: 'Booking & OSM'
                 }],
                 foods: [{
@@ -243,7 +243,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                     description: { vi: 'Đặc sản bánh bao hấp.', en: 'Steamed soup dumplings.' },
                     priceVnd: 120000, openingHours: '08:00-22:00',
                     lat: 31.2355, lng: 121.4745,
-                    imageUrl: 'http://127.0.0.1:3730/assets/hotels/hotel-breakfast-buffet.webp',
+                    imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
                     verifiedSource: 'Michelin & OSM'
                 }],
                 activities: [{
@@ -254,7 +254,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                     description: { vi: 'Hiện vật cổ đại Trung Hoa.', en: 'Ancient Chinese art.' },
                     priceVnd: 0, openingHours: '09:00-17:00',
                     lat: 31.2286, lng: 121.4755,
-                    imageUrls: ['http://127.0.0.1:3730/assets/hotels/hotel-lobby-lounge.webp'],
+                    imageUrls: ['http://127.0.0.1:3730/assets/logo.svg'],
                     verifiedSource: 'Wikipedia'
                 }]
             }),
@@ -286,11 +286,11 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await expect(page.locator('#tp-place-list')).toContainText('E2E Xiaolongbao');
     });
 
-    test('3. Slow/hanging image (>6s) shows blur loading state then auto-falls back to default SVG', async ({ page }) => {
+    test('3. Slow/hanging image (>5s) shows blur loading state then auto-falls back to default SVG', async ({ page }) => {
         test.setTimeout(30_000);
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.route('**/hang-timeout-test.jpg', () => {
-            // Intentionally leave request hanging forever to trigger timeout fallback.
+        await page.route('https://slow-timeout-qa.invalid/hang-timeout-test.jpg', () => {
+            // Intentionally leave cross-origin request hanging forever (bypasses SW) to trigger 5s timeout fallback.
         });
         await page.goto('/');
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
@@ -310,7 +310,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 description: { vi: 'Kiểm thử timeout ảnh.', en: 'Image timeout test.' },
                 priceVnd: 45000, openingHours: '08:00-22:00',
                 lat: 31.236, lng: 121.476,
-                imageUrls: ['http://127.0.0.1:3730/hang-timeout-test.jpg'],
+                imageUrls: ['https://slow-timeout-qa.invalid/hang-timeout-test.jpg'],
                 verifiedSource: 'Timeout QA'
             }]
         }));
@@ -321,12 +321,100 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await targetImg.waitFor({ state: 'visible' });
         await expect(targetImg).toHaveClass(/is-loading/);
 
-        // Wait past 6s timeout -> auto-fallback to SVG data URI
-        await expect(targetImg).toHaveClass(/is-fallback/, { timeout: 10_000 });
+        // Wait past 5s timeout -> auto-fallback to SVG data URI
+        await expect(targetImg).toHaveClass(/is-fallback/, { timeout: 9_000 });
         await expect(targetImg).toHaveClass(/is-loaded/);
         await expect(targetImg).not.toHaveClass(/is-loading/);
         const resolvedSrc = await targetImg.getAttribute('src');
         expect(resolvedSrc || '').toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+    });
+
+    test('5. Direct Xem lich trinh navigation skips planner/pipeline, JSON file upload guards, and Mobile horizontal filter scroll', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/');
+        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+        await applyPreferences(page, 'vi', 'light');
+
+        // Track every hash visited and whether pipeline/planner became visible
+        await page.evaluate(() => {
+            const tracker = { hashes: [] as string[], sawPipeline: false, sawPlannerNav: false };
+            (window as unknown as Record<string, unknown>).__navTracker = tracker;
+            window.addEventListener('hashchange', () => tracker.hashes.push(location.hash));
+            const obs = new MutationObserver(() => {
+                const pipe = document.getElementById('tp-step-pipeline');
+                if (pipe && !pipe.hidden) tracker.sawPipeline = true;
+                if (document.getElementById('btn-nav-planner')?.classList.contains('is-active')) tracker.sawPlannerNav = true;
+            });
+            obs.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+        });
+
+        await page.locator('[data-timeline-id]').first().click();
+        await page.locator('.tp-vtl-item').first().waitFor({ state: 'visible' });
+        const navLog = await page.evaluate(() => (window as unknown as Record<string, unknown>).__navTracker as { hashes: string[]; sawPipeline: boolean; sawPlannerNav: boolean });
+        expect(navLog.hashes.includes('#planner'), `Unexpected #planner jump: ${navLog.hashes.join(' -> ')}`).toBe(false);
+        expect(navLog.sawPipeline, 'Pipeline loading step must not flash when clicking Xem lich trinh').toBe(false);
+        expect(navLog.sawPlannerNav, 'Planner nav must not activate when clicking Xem lich trinh').toBe(false);
+        await expect(page.locator('#btn-nav-timeline')).toHaveClass(/is-active/);
+
+        // NotebookLM file upload guards (non-.json, >2MB, valid .json)
+        await page.locator('#btn-nav-planner').click();
+        await page.locator('#tp-tab-flights').waitFor({ state: 'visible' });
+        await page.locator('[data-open-notebook="flights"]').first().click();
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
+        await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
+
+        const fileInput = page.locator('#tp-nb-file-input');
+        await fileInput.setInputFiles({ name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from('{"hello":1}') });
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('.json');
+        await expect(page.locator('#btn-nb-import-apply')).toBeDisabled();
+
+        const oversize = Buffer.alloc(2 * 1024 * 1024 + 64, 0x20);
+        await fileInput.setInputFiles({ name: 'huge.json', mimeType: 'application/json', buffer: oversize });
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('2 MB');
+        await expect(page.locator('#btn-nb-import-apply')).toBeDisabled();
+
+        const validJson = Buffer.from(JSON.stringify({
+            flights: [{ airline: 'Vietnam Airlines', flightNumber: 'VN123', departureTime: '09:00', route: 'SGN → PVG', estimatedPriceVnd: 3500000 }]
+        }));
+        await fileInput.setInputFiles({ name: 'valid.json', mimeType: 'application/json', buffer: validJson });
+        await expect(page.locator('#tp-nb-validation-box')).toContainText('1 chuyến bay');
+        await expect(page.locator('#btn-nb-import-apply')).toBeEnabled();
+        await page.locator('#btn-nb-close').click();
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+
+        // Mobile 375x812 horizontal filter bar scroll verification on Steps 3, 4, 5
+        await page.setViewportSize({ width: 375, height: 812 });
+        for (const tabSel of ['#tp-tab-food', '#tp-tab-play', '#tp-tab-map']) {
+            await page.locator(tabSel).click();
+            const strip = page.locator('.tp-atlas-side-head .tp-cat-filters').first();
+            await strip.waitFor({ state: 'visible' });
+            const metrics = await strip.evaluate(el => {
+                const cs = getComputedStyle(el);
+                const buttons = Array.from(el.querySelectorAll<HTMLElement>('.tp-cat-btn')).map(b => ({
+                    text: (b.textContent || '').trim(),
+                    whiteSpace: getComputedStyle(b).whiteSpace,
+                    flexShrink: getComputedStyle(b).flexShrink,
+                    isTruncatedSelf: b.scrollWidth > b.clientWidth + 2
+                }));
+                el.scrollLeft = el.scrollWidth;
+                return {
+                    flexWrap: cs.flexWrap,
+                    overflowX: cs.overflowX,
+                    scrollW: el.scrollWidth,
+                    clientW: el.clientWidth,
+                    scrolledRight: el.scrollLeft,
+                    buttons
+                };
+            });
+            expect(metrics.flexWrap, `${tabSel}: filter strip must not wrap`).toBe('nowrap');
+            expect(metrics.overflowX, `${tabSel}: filter strip must scroll horizontally`).toBe('auto');
+            for (const btn of metrics.buttons) {
+                expect(btn.whiteSpace, `${tabSel}/${btn.text}: white-space`).toBe('nowrap');
+                expect(btn.flexShrink, `${tabSel}/${btn.text}: flex-shrink`).toBe('0');
+                expect(btn.isTruncatedSelf, `${tabSel}/${btn.text}: truncated inside pill`).toBe(false);
+            }
+            await checkHorizontalOverflow(page, `mob-filter-${tabSel}`);
+        }
     });
 
     test('4. Quick Guide tour spotlight advances step on click and ignores backdrop clicks', async ({ page }) => {
@@ -354,5 +442,80 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             await page.locator('.tp-guide-close[data-guide-act="close"]').click();
             await expect(page.locator('#tp-guide-root')).toBeHidden();
         }
+    });
+
+    test('6. Configurable image quality/timeout presets, NotebookLM multi-options & expandable/minimizable background import progress', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/');
+        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+        await applyPreferences(page, 'vi', 'light');
+
+        // Configure image quality = text_only & timeout = 3000 via Tools sheet
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('#el-bottom-sheet').waitFor({ state: 'attached' });
+        await page.evaluate(() => {
+            const root = document.querySelector('#el-bottom-sheet')?.shadowRoot;
+            root?.querySelector<HTMLButtonElement>('[data-sheet-act="image-quality"][data-sheet-val="text_only"]')?.click();
+            root?.querySelector<HTMLButtonElement>('[data-sheet-act="image-timeout"][data-sheet-val="3000"]')?.click();
+            root?.querySelector<HTMLButtonElement>('[data-sheet-act="import-progress-default"][data-sheet-val="expanded"]')?.click();
+        });
+        await expect(page.locator('body')).toHaveAttribute('data-image-quality', 'text_only');
+        const storedPrefs = await page.evaluate(() => JSON.parse(localStorage.getItem('tp_ui_prefs_v1') || '{}'));
+        expect(storedPrefs.imageQuality).toBe('text_only');
+        expect(storedPrefs.imageTimeoutMs).toBe(3000);
+        expect(storedPrefs.importProgressDefault).toBe('expanded');
+        await page.keyboard.press('Escape');
+
+        // Reset back to balanced for import check
+        await page.evaluate(() => {
+            const prefs = JSON.parse(localStorage.getItem('tp_ui_prefs_v1') || '{}');
+            prefs.imageQuality = 'balanced';
+            localStorage.setItem('tp_ui_prefs_v1', JSON.stringify(prefs));
+        });
+        await page.reload();
+        await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
+        await openFirstTripFromHistory(page, 'edit');
+
+        // Open NotebookLM modal and test Food & Play scope + Lite/Full/Budget presets
+        await page.locator('[data-open-notebook="flights"]').first().click();
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
+        await page.locator('[data-nb-scope="food_play"]').click();
+        await page.locator('[data-nb-detail="budget"]').click();
+        await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('.webp');
+        await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('640px');
+        await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('TIẾT KIỆM');
+
+        await page.locator('.tp-nb-tab[data-nb-tab="schema"]').click();
+        await page.locator('[data-nb-detail="lite"]').click();
+        await expect(page.locator('#tp-nb-prompt2-preview')).toContainText('GỌN NHẸ');
+        await expect(page.locator('#tp-nb-prompt2-preview')).toContainText('.webp');
+
+        await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
+        await expect(page.locator('input[name="nb-import-mode"][value="fill_missing"]')).toBeVisible();
+        await expect(page.locator('input[name="nb-prog-mode"][value="auto_minimize"]')).toBeVisible();
+
+        // Trigger background import with slow fake geocode so we can verify expand <-> floating pill without blocking UI
+        await page.route('https://nominatim.openstreetmap.org/**', async route => {
+            await new Promise(resolve => setTimeout(resolve, 5000));
+            await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+        });
+        await page.locator('#tp-nb-json-input').fill(JSON.stringify({
+            foods: [{
+                id: 'nb-bg-food-1', name: { vi: 'Phở Nền Test', en: 'Bg Pho Test' },
+                priceVnd: 60000, imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pho.jpg/640px-Pho.jpg'
+            }]
+        }));
+        await page.locator('#btn-nb-import-apply').click();
+
+        // Modal closes immediately and floating progress card appears non-blocking
+        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+        const progCard = page.locator('#el-import-progress .tp-imp-prog');
+        await progCard.waitFor({ state: 'visible' });
+        await page.locator('#btn-imp-minimize').click();
+        await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-minimized/);
+        await page.locator('#btn-imp-expand').click();
+        await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-expanded/);
+        await page.locator('#btn-imp-cancel').click();
+        await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-cancelled/);
     });
 });

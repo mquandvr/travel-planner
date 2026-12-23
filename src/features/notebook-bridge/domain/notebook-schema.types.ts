@@ -6,9 +6,11 @@ import type {
     TripCitation
 } from '../../../core';
 
-export type NotebookScope = 'all' | 'flights' | 'hotels' | 'foods' | 'activities';
-export type NotebookImportMode = 'merge' | 'replace';
+export type NotebookScope = 'all' | 'food_play' | 'flights' | 'hotels' | 'foods' | 'activities';
+export type NotebookDetailLevel = 'lite' | 'full' | 'budget';
+export type NotebookImportMode = 'merge' | 'fill_missing' | 'replace';
 export type NotebookModalTab = 'research' | 'schema' | 'import';
+export type NotebookProgressDefaultMode = 'expanded' | 'auto_minimize';
 
 export interface NotebookPromptContext {
     origin: string;
@@ -19,6 +21,7 @@ export interface NotebookPromptContext {
     adults: number;
     children: number;
     scope: NotebookScope;
+    detailLevel?: NotebookDetailLevel;
     lang: LangCode;
 }
 
@@ -135,17 +138,32 @@ export interface NotebookHydrationSummary {
     storeFailures: string[];
 }
 
+export interface NotebookGroupProgress {
+    done: number;
+    total: number;
+}
+
 export interface NotebookHydrationProgress {
-    stage: 'validating' | 'hydrating' | 'saving' | 'done';
+    stage: 'validating' | 'hydrating' | 'saving' | 'done' | 'cancelled';
     percent: number;
+    processedCount: number;
+    totalCount: number;
     message: string;
+    groups: {
+        flights: NotebookGroupProgress;
+        hotels: NotebookGroupProgress;
+        foods: NotebookGroupProgress;
+        activities: NotebookGroupProgress;
+    };
 }
 
 export interface NotebookModalViewState {
     isOpen: boolean;
     scope: NotebookScope;
+    detailLevel: NotebookDetailLevel;
     activeTab: NotebookModalTab;
     importMode: NotebookImportMode;
+    progressDefault: NotebookProgressDefaultMode;
     isSampleVisible: boolean;
     isHydrating: boolean;
     rawJsonText: string;

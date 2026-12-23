@@ -162,6 +162,15 @@ export class BindCoreMethods {
             tabsScrollElement?.scrollBy({ left: 140, behavior: 'smooth' });
         });
 
+        this.querySelectorAll<HTMLElement>('.tp-atlas-side-head .tp-cat-filters, .tp-atlas-side-head .tp-hours-filters').forEach(stripElement => {
+            const syncFadeMask = () => {
+                stripElement.classList.toggle('has-scroll-left', stripElement.scrollLeft > 4);
+                stripElement.classList.toggle('has-scroll-right', stripElement.scrollLeft + stripElement.clientWidth < stripElement.scrollWidth - 4);
+            };
+            stripElement.addEventListener('scroll', syncFadeMask, { passive: true });
+            requestAnimationFrame(syncFadeMask);
+        });
+
         this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const key = btn.dataset.tab as TabKey;

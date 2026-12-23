@@ -112,7 +112,8 @@ export class PlanStateMethods {
         };
     }
 
-    setPlan(this: ItineraryViewElement, plan: TripPlan): void {
+    setPlan(this: ItineraryViewElement, plan: TripPlan, initialViewMode?: 'workspace' | 'timeline'): void {
+        if (initialViewMode) { this._viewMode = initialViewMode; if (initialViewMode === 'timeline') { this._isEditingTripBar = false; this._isMobileMapMode = false; } }
         this.abortPendingSearches();
         const origCity = findCityEntry(plan.request.origin || '');
         const destCity = findCityEntry(plan.request.destination || '');
@@ -132,7 +133,7 @@ export class PlanStateMethods {
         this._hotelCache.resetForDestination(destKey, this._plan.hotels || []);
         this._hotelMapView = null;
         this.resetTransientUiState();
-        this._activeTab = plan.mode === 'manual' ? 'map' : (this._viewMode === 'timeline' ? 'days' : 'flights');
+        this._activeTab = this._viewMode === 'timeline' ? 'days' : (plan.mode === 'manual' ? 'map' : 'flights');
         this._flightFilter = {
             sort: 'best',
             stops: plan.request.directOnly ? 'direct' : 'all',

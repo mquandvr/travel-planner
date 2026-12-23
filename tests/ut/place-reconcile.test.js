@@ -61,7 +61,7 @@ test('reconcileAndUpsertPlaces preserves rich DB record on match and creates bil
             stars: '5★',
             rating: 9.5,
             estimatedNightlyVnd: 3200000,
-            imageUrl: 'assets/hotels/hotel-river-tower.webp',
+            imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Bund.jpg/640px-Bund.jpg',
             lat: 31.2397,
             lng: 121.4906,
             freeCancellation: true,
@@ -96,14 +96,14 @@ test('reconcileAndUpsertPlaces preserves rich DB record on match and creates bil
         const matched = res.records[0];
         assert.equal(matched.id, 'rich-ht-1');
         assert.equal(matched.rating, 9.5);
-        assert.equal(matched.imageUrl, 'assets/hotels/hotel-river-tower.webp');
+        assert.equal(matched.imageUrl, 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Bund.jpg/640px-Bund.jpg');
         assert.equal(matched.address.vi, '88 Zhongshan Rd, Shanghai');
         assert.equal(matched.description.en, 'Heritage riverside hotel.');
 
         const created = res.records[1];
         assert.equal(created.name.vi, 'Pudong Sky Tower');
         assert.equal(created.name.en, 'Pudong Sky Tower');
-        assert.ok(created.imageUrl.startsWith('assets/hotels/'));
+        assert.equal(created.imageUrl, '');
     } finally {
         mock.restore();
     }

@@ -47,6 +47,8 @@ export function sanitizeCloudUrl(raw: unknown): string | undefined {
     const trimmed = raw.trim();
     if (!trimmed) return undefined;
     if (DATA_OR_BLOB_URL_RE.test(trimmed)) return undefined;
+    if (/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(trimmed)) return undefined;
+    if (/(?:^|\/)assets\/hotels\//i.test(trimmed)) return undefined;
     if (trimmed.length > MAX_HTTP_URL_LEN) return undefined;
     if (/^(https?:\/\/|\.\/|\/)/i.test(trimmed)) return trimmed;
     return undefined;

@@ -10,12 +10,12 @@ const META_CACHE = new TtlCache(30 * 60 * 1000, 180);
 const LIVE_HOTELS_CACHE = new TtlCache(15 * 60 * 1000, 40);
 
 const FALLBACK_IMAGES = [
-    'assets/hotels/hotel-city-design.webp',
-    'assets/hotels/hotel-boutique-oldtown.webp',
-    'assets/hotels/hotel-river-tower.webp',
-    'assets/hotels/hotel-lobby-lounge.webp',
-    'assets/hotels/hotel-luxury-bath.webp',
-    'assets/hotels/hotel-family-suite.webp'
+    '',
+    '',
+    '',
+    '',
+    '',
+    ''
 ];
 
 function buildOtaLinks(hotelName, dest, input) {
@@ -164,13 +164,7 @@ function normalizeNotebookHotels(parsedHotels, input, nights, rooms, center) {
             rating,
             ratingLabel: score >= 9.3 ? (isEn ? 'Superb' : 'Xuất sắc') : (isEn ? 'Very Good' : 'Tuyệt vời'),
             imageUrl: img,
-            images: [
-                img,
-                'assets/hotels/hotel-family-suite.webp',
-                'assets/hotels/hotel-luxury-bath.webp',
-                'assets/hotels/hotel-breakfast-buffet.webp',
-                'assets/hotels/hotel-lobby-lounge.webp'
-            ].filter((v, i, arr) => arr.indexOf(v) === i),
+            images: img ? [img] : [],
             roomType: h.roomType || (isEn ? 'Standard King / Twin Room' : 'Phòng tiêu chuẩn King / Twin'),
             estimatedNightlyVnd: nightly,
             nightlyPriceVnd: nightly,

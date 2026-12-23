@@ -4,7 +4,9 @@ export abstract class CoreElement extends HTMLElement {
     connectedCallback(): void {
         if (this._isMounted) return;
         this._isMounted = true;
-        this.innerHTML = this.template();
+        if (this.dataset.ssrHydrate !== '1') {
+            this.innerHTML = this.template();
+        }
         this.onMount();
     }
 

@@ -297,3 +297,10 @@ test('pushTripsToCloud syncs per-trip individually on direct Firebase RTDB endpo
         global.fetch = origFetch;
     }
 });
+
+test('sanitizeCloudUrl strips localhost test ports and removed assets/hotels paths', () => {
+    assert.equal(payloadHelper.sanitizeCloudUrl('http://127.0.0.1:3730/assets/logo.svg'), undefined);
+    assert.equal(payloadHelper.sanitizeCloudUrl('http://localhost:3741/assets/logo.svg'), undefined);
+    assert.equal(payloadHelper.sanitizeCloudUrl('./assets/hotels/old.webp'), undefined);
+    assert.equal(payloadHelper.sanitizeCloudUrl('https://upload.wikimedia.org/photo.jpg'), 'https://upload.wikimedia.org/photo.jpg');
+});

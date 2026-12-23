@@ -129,7 +129,7 @@ function mergeNotebookPlaces(parsed, basePlaces, input, center) {
                 priceNote: it.priceNote || (Number(it.priceVnd) > 0 ? `~${Number(it.priceVnd).toLocaleString('vi-VN')} ₫` : (isEn ? 'See details' : 'Xem chi tiết')),
                 openHours: it.openHours || (category === 'food' ? '08:00 – 21:30' : '08:30 – 18:00'),
                 signatureItems: Array.isArray(it.signatureItems) && it.signatureItems.length > 0 ? it.signatureItems : [it.highlight || it.name].slice(0, 1),
-                imageUrl: it.imageUrl || (category === 'food' ? 'assets/hotels/hotel-breakfast-buffet.webp' : 'assets/hotels/hotel-river-tower.webp'),
+                imageUrl: it.imageUrl || (category === 'food' ? '' : ''),
                 highlight: it.highlight || it.name,
                 transportHint: it.transportHint || (isEn ? 'Metro / Taxi' : 'Metro / Taxi địa phương'),
                 durationMin: Number(it.durationMin) || (category === 'food' ? 60 : 90),

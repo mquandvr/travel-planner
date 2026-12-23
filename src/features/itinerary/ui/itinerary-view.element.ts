@@ -8,9 +8,11 @@ import { type BudgetPanelSide, type TimelineMobilePane } from './renderers/itine
 import { type PlaceFilter, type PlaceHoursFilter } from './renderers/itinerary-map-tab.renderer';
 import { type FoodSubFilter, type PlaySubFilter } from './renderers/place-category-picker.renderer';
 import type {
+    NotebookDetailLevel,
     NotebookHydrationProgress,
     NotebookImportMode,
     NotebookModalTab,
+    NotebookProgressDefaultMode,
     NotebookScope,
     NotebookValidationReport
 } from '../../notebook-bridge';
@@ -72,8 +74,10 @@ class ItineraryViewBase extends CoreElement {
     _placeHoursFilter: PlaceHoursFilter = 'all';
     _isNotebookOpen = false;
     _notebookScope: NotebookScope = 'all';
+    _notebookDetailLevel: NotebookDetailLevel = 'full';
     _notebookTab: NotebookModalTab = 'research';
     _notebookImportMode: NotebookImportMode = 'merge';
+    _notebookProgressDefault: NotebookProgressDefaultMode = 'expanded';
     _isNotebookSampleVisible = false;
     _isNotebookHydrating = false;
     _notebookJsonText = '';

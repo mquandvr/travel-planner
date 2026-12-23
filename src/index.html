@@ -14,16 +14,14 @@
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
     <link rel="apple-touch-icon" href="./assets/logo.svg">
     <link rel="manifest" href="./manifest.webmanifest">
-    <link rel="preconnect" href="https://du-hi-cloud-proxy.mquandvr.workers.dev" crossorigin>
     <link rel="preload" as="style" href="./core/ui/styles/theme-tokens.css">
     <link rel="preload" as="style" href="./themes/default-theme/theme.css">
-    <link rel="preload" as="image" href="./assets/hotels/hotel-river-tower.webp" fetchpriority="high">
     <link rel="stylesheet" href="./core/ui/styles/theme-tokens.css">
     <link id="tp-theme-stylesheet" rel="stylesheet" href="./themes/default-theme/theme.css">
     <link rel="stylesheet" href="./main.css">
 </head>
 <body data-theme="default-theme" data-color-scheme="light" data-layout="topbar">
-    <script src="./ui-preferences-boot.js"></script>
+    <script defer src="./ui-preferences-boot.js"></script>
     <a class="tp-skip-link" href="#tp-main-content" data-i18n="header.skipToMain">Chuyển tới nội dung chính</a>
     <div class="tp-shell">
         <header class="tp-header" data-i18n-aria="header.navAria" aria-label="Thanh điều hướng ứng dụng">
@@ -104,6 +102,30 @@
                                 <span class="tp-pref-label" data-i18n="pref.theme">Chủ đề</span>
                                 <select id="tp-theme-select" class="tp-pref-select" data-i18n-aria="pref.theme" aria-label="Chủ đề">
                                     <option value="default-theme">Default</option>
+                                </select>
+                            </label>
+                            <label class="tp-pref-field">
+                                <span class="tp-pref-label" data-i18n="pref.imgQuality">Chất lượng ảnh</span>
+                                <select id="tp-img-quality-select" class="tp-pref-select" data-i18n-aria="pref.imgQuality" aria-label="Chất lượng ảnh">
+                                    <option value="balanced" data-i18n="pref.imgBalanced">Cân bằng (WebP 640px)</option>
+                                    <option value="saver" data-i18n="pref.imgSaver">Tiết kiệm 3G (AVIF/WebP 320px)</option>
+                                    <option value="hd" data-i18n="pref.imgHd">Sắc nét HD (WebP 1024px)</option>
+                                    <option value="text_only" data-i18n="pref.imgTextOnly">Chỉ hiện chữ (Tắt ảnh ngoài)</option>
+                                </select>
+                            </label>
+                            <label class="tp-pref-field">
+                                <span class="tp-pref-label" data-i18n="pref.imgTimeout">Chờ tải ảnh tối đa</span>
+                                <select id="tp-img-timeout-select" class="tp-pref-select" data-i18n-aria="pref.imgTimeout" aria-label="Chờ tải ảnh tối đa">
+                                    <option value="3000">3s</option>
+                                    <option value="5000" selected>5s</option>
+                                    <option value="8000">8s</option>
+                                </select>
+                            </label>
+                            <label class="tp-pref-field">
+                                <span class="tp-pref-label" data-i18n="pref.importProgDefault">Tiến trình nạp JSON</span>
+                                <select id="tp-import-prog-select" class="tp-pref-select" data-i18n-aria="pref.importProgDefault" aria-label="Tiến trình nạp JSON">
+                                    <option value="expanded" data-i18n="nb.progModeExpanded">Mở rộng</option>
+                                    <option value="auto_minimize" data-i18n="nb.progModeAutoMin">Tự thu nhỏ sau 1.5s</option>
                                 </select>
                             </label>
                             <button type="button" class="btn btn-sm tp-pref-btn" id="btn-layout" data-i18n="pref.layoutSide">Header dọc</button>

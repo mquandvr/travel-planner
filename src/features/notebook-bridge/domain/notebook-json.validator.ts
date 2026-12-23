@@ -1,4 +1,7 @@
 import type { BilingualMap, FoodSubCategory, PlaySubCategory, TripCitation } from '../../../core';
+import {
+    MAX_IMPORT_FLIGHTS, MAX_IMPORT_HOTELS, MAX_IMPORT_JSON_CHARS, MAX_IMPORT_PLACES, hasBinaryContent
+} from './notebook-import-guards.helper';
 import type {
     NotebookFlightRecord, NotebookHotelRecord, NotebookParsedBundle,
     NotebookPlaceRecord, NotebookScope, NotebookValidationReport
@@ -203,7 +206,14 @@ function collectSources(rawSources: unknown): TripCitation[] {
 
 export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: NotebookScope = 'all'): NotebookValidationReport {
     const emptyCounts = { flights: 0, returnFlights: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
-    const { jsonText, hasStrippedFence } = extractJsonText(rawInput);
+    const sourceText = String(rawInput || '');
+    if (sourceText.length > MAX_IMPORT_JSON_CHARS) {
+        return { isValid: false, hasStrippedFence: false, errors: ['JSON input exceeds the 2,000,000-character safety limit.'], warnings: [], counts: emptyCounts, bundle: null };
+    }
+    if (hasBinaryContent(sourceText)) {
+        return { isValid: false, hasStrippedFence: false, errors: ['Binary or non-UTF8 file content is not allowed.'], warnings: [], counts: emptyCounts, bundle: null };
+    }
+    const { jsonText, hasStrippedFence } = extractJsonText(sourceText);
     if (!jsonText) return { isValid: false, hasStrippedFence: false, errors: ['Empty JSON input.'], warnings: [], counts: emptyCounts, bundle: null };
 
     let parsed: unknown;
@@ -215,44 +225,59 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
 
     const bundle: NotebookParsedBundle = { flights: [], returnFlights: [], hotels: [], foods: [], activities: [], sources: [] };
     let skippedCount = 0;
+    let cappedFlights = 0;
+    let cappedHotels = 0;
+    let cappedPlaces = 0;
     const warnings: string[] = [];
-    const pushList = <T>(arr: unknown, mapper: (v: unknown, i: number) => T | null, target: T[], label: string) => {
-        if (!Array.isArray(arr)) return;
-        arr.forEach((entry, idx) => {
-            const clean = mapper(entry, idx);
-            if (clean) target.push(clean);
-            else { skippedCount++; warnings.push(`Skipped invalid ${label} #${idx + 1}.`); }
-        });
+    const pushFlight = (rec: NotebookFlightRecord | null, target: NotebookFlightRecord[], idx: number, label: string) => {
+        if (!rec) { skippedCount++; warnings.push(`Skipped invalid ${label} #${idx + 1}.`); return; }
+        if (bundle.flights.length + bundle.returnFlights.length >= MAX_IMPORT_FLIGHTS) { skippedCount++; cappedFlights++; return; }
+        target.push(rec);
+    };
+    const pushHotel = (rec: NotebookHotelRecord | null, idx: number) => {
+        if (!rec) { skippedCount++; warnings.push(`Skipped invalid hotel #${idx + 1}.`); return; }
+        if (bundle.hotels.length >= MAX_IMPORT_HOTELS) { skippedCount++; cappedHotels++; return; }
+        bundle.hotels.push(rec);
+    };
+    const pushPlace = (rec: NotebookPlaceRecord | null, target: NotebookPlaceRecord[], idx: number, label: string) => {
+        if (!rec) { skippedCount++; warnings.push(`Skipped invalid ${label} #${idx + 1}.`); return; }
+        if (bundle.foods.length + bundle.activities.length >= MAX_IMPORT_PLACES) { skippedCount++; cappedPlaces++; return; }
+        target.push(rec);
     };
 
     if (Array.isArray(parsed)) {
-        if (activeScope === 'flights') pushList(parsed, (v, i) => sanitizeFlight(v, i, 'outbound'), bundle.flights, 'flight');
-        else if (activeScope === 'hotels') pushList(parsed, sanitizeHotel, bundle.hotels, 'hotel');
-        else if (activeScope === 'foods') pushList(parsed, (v, i) => sanitizePlace(v, i, 'food'), bundle.foods, 'food');
-        else if (activeScope === 'activities') pushList(parsed, (v, i) => sanitizePlace(v, i, 'play'), bundle.activities, 'activity');
-        else parsed.forEach((entry, idx) => {
-            const p = sanitizePlace(entry, idx, 'play');
-            if (!p) { skippedCount++; warnings.push(`Skipped invalid place #${idx + 1}.`); return; }
-            (p.category === 'food' ? bundle.foods : bundle.activities).push(p);
+        if (activeScope === 'flights') parsed.forEach((v, i) => pushFlight(sanitizeFlight(v, i, 'outbound'), bundle.flights, i, 'flight'));
+        else if (activeScope === 'hotels') parsed.forEach((v, i) => pushHotel(sanitizeHotel(v, i), i));
+        else if (activeScope === 'foods') parsed.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'food'), bundle.foods, i, 'food'));
+        else if (activeScope === 'activities') parsed.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'play'), bundle.activities, i, 'activity'));
+        else if (activeScope === 'food_play') parsed.forEach((v, i) => {
+            const p = sanitizePlace(v, i, 'play');
+            pushPlace(p, p?.category === 'food' ? bundle.foods : bundle.activities, i, 'place');
+        });
+        else parsed.forEach((v, i) => {
+            const p = sanitizePlace(v, i, 'play');
+            pushPlace(p, p?.category === 'food' ? bundle.foods : bundle.activities, i, 'place');
         });
     } else {
         const root = asObj(parsed);
         if (!root) return { isValid: false, hasStrippedFence, errors: ['JSON root must be an object or array.'], warnings: [], counts: emptyCounts, bundle: null };
-        pushList(root.flights, (v, i) => sanitizeFlight(v, i, 'outbound'), bundle.flights, 'flight');
-        pushList(root.returnFlights, (v, i) => sanitizeFlight(v, i, 'return'), bundle.returnFlights, 'return flight');
-        pushList(root.hotels, sanitizeHotel, bundle.hotels, 'hotel');
-        pushList(root.foods ?? root.dining, (v, i) => sanitizePlace(v, i, 'food'), bundle.foods, 'food');
-        pushList(root.activities ?? root.attractions, (v, i) => sanitizePlace(v, i, 'play'), bundle.activities, 'activity');
-        if (Array.isArray(root.places)) {
-            root.places.forEach((entry, idx) => {
-                const p = sanitizePlace(entry, idx, 'play');
-                if (!p) { skippedCount++; warnings.push(`Skipped invalid place #${idx + 1}.`); return; }
-                (p.category === 'food' ? bundle.foods : bundle.activities).push(p);
-            });
-        }
+        if (Array.isArray(root.flights)) root.flights.forEach((v, i) => pushFlight(sanitizeFlight(v, i, 'outbound'), bundle.flights, i, 'flight'));
+        if (Array.isArray(root.returnFlights)) root.returnFlights.forEach((v, i) => pushFlight(sanitizeFlight(v, i, 'return'), bundle.returnFlights, i, 'return flight'));
+        if (Array.isArray(root.hotels)) root.hotels.forEach((v, i) => pushHotel(sanitizeHotel(v, i), i));
+        const rawFoods = root.foods ?? root.dining;
+        if (Array.isArray(rawFoods)) rawFoods.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'food'), bundle.foods, i, 'food'));
+        const rawActs = root.activities ?? root.attractions;
+        if (Array.isArray(rawActs)) rawActs.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'play'), bundle.activities, i, 'activity'));
+        if (Array.isArray(root.places)) root.places.forEach((v, i) => {
+            const p = sanitizePlace(v, i, 'play');
+            pushPlace(p, p?.category === 'food' ? bundle.foods : bundle.activities, i, 'place');
+        });
         bundle.sources = collectSources(root.sources);
     }
 
+    if (cappedFlights > 0) warnings.push(`Flight limit reached (max ${MAX_IMPORT_FLIGHTS}): skipped ${cappedFlights} extra record(s).`);
+    if (cappedHotels > 0) warnings.push(`Hotel limit reached (max ${MAX_IMPORT_HOTELS}): skipped ${cappedHotels} extra record(s).`);
+    if (cappedPlaces > 0) warnings.push(`Place limit reached (max ${MAX_IMPORT_PLACES}): skipped ${cappedPlaces} extra record(s).`);
     const totalValid = bundle.flights.length + bundle.returnFlights.length + bundle.hotels.length + bundle.foods.length + bundle.activities.length;
     const missingCoords = [...bundle.hotels, ...bundle.foods, ...bundle.activities].filter(item => !item.hasValidCoords).length;
     if (missingCoords > 0) warnings.push(`${missingCoords} item(s) missing valid coordinates (will auto-locate on import).`);

@@ -51,7 +51,7 @@ NAV_SHEET.replaceSync(`
     gap: 0.14rem;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: color 120ms ease, background-color 120ms ease;
+    transition: color 120ms ease, background-color 120ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 :host-context(body[data-color-scheme="dark"]) .nav-btn {
     color: #9aa7b8;
@@ -78,6 +78,11 @@ NAV_SHEET.replaceSync(`
 }
 .nav-btn:active {
     background: var(--surface-100, #f3f1ec);
+    transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+    .nav-btn { transition: none !important; }
+    .nav-btn:active { transform: none !important; }
 }
 :host-context(body[data-color-scheme="dark"]) .nav-btn:active {
     background: #1c2430;

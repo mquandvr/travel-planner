@@ -17,18 +17,6 @@ tp-trip-form {
     margin-bottom: 22px;
 }
 
-.tp-eyebrow {
-    display: inline-block;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--brand-600);
-    margin-bottom: 4px;
-}
-
-html body[data-color-scheme="dark"] .tp-eyebrow {
-    color: var(--brand-700);
-}
-
 .tp-section-head h2 {
     margin: 0;
     font-family: var(--font-serif);
@@ -36,13 +24,6 @@ html body[data-color-scheme="dark"] .tp-eyebrow {
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--surface-900);
-}
-
-.tp-lead {
-    margin: 6px 0 0;
-    font-size: 0.94rem;
-    color: var(--surface-500);
-    max-width: 68ch;
 }
 
 .tp-form {

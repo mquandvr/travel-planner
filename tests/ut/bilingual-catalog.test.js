@@ -102,10 +102,10 @@ test('syncDynamicBilingualCatalog creates 4 separate DB regions >= 20 items each
         assert.ok(mock.store.has('tp_col_test_attractions_da-nang'));
         assert.ok(mock.store.has('tp_col_test_reviews_da-nang'));
 
-        // Verify all hotel image paths exist on disk
+        // Verify hotel imageUrl is safe string with no removed local assets/hotels stock paths
         for (const h of first.hotels) {
-            const diskPath = path.join(ROOT, 'src', h.imageUrl.replace(/^\.\//, ''));
-            assert.ok(fs.existsSync(diskPath), `missing asset on disk: ${diskPath}`);
+            assert.equal(typeof h.imageUrl, 'string');
+            assert.ok(!h.imageUrl.includes('assets/hotels/'), `unexpected local stock asset: ${h.imageUrl}`);
         }
 
         // Second sync simulates creating another trip to the same destination -> upsert refreshes updatedAt with NO duplicates

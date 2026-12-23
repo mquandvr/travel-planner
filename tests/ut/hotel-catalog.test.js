@@ -24,7 +24,7 @@ function loadTs(relPath) {
 
 const hotelsUi = loadTs('src/features/hotel/ui/hotel-list.renderer.ts');
 
-test('buildDemoHotels returns 6 Trip.com-style options with real local images, amenities, breakdown, and reviews', () => {
+test('buildDemoHotels returns 12 Trip.com-style options with no fake local hotel assets, amenities, breakdown, and reviews', () => {
     const hotels = buildDemoHotels({
         destination: 'Đà Nẵng',
         departDate: '2026-12-22',
@@ -34,12 +34,9 @@ test('buildDemoHotels returns 6 Trip.com-style options with real local images, a
 
     assert.equal(hotels.length, 12);
     for (const h of hotels) {
-        assert.ok(h.imageUrl && h.imageUrl.startsWith('assets/hotels/'));
-        assert.ok(Array.isArray(h.images) && h.images.length >= 4, `Expected >=4 photos for ${h.name}`);
-        for (const imgRel of h.images) {
-            const imgPath = path.join(__dirname, '..', '..', 'src', imgRel);
-            assert.ok(fs.existsSync(imgPath), `Missing image asset: ${imgPath}`);
-        }
+        assert.equal(h.imageUrl, '', `Expected empty placeholder imageUrl for ${h.name}`);
+        assert.ok(Array.isArray(h.images), `Expected images array for ${h.name}`);
+        assert.ok(h.images.every(u => !String(u || '').includes('assets/hotels/')), `Unexpected deleted local asset in ${h.name}`);
         assert.ok(Array.isArray(h.amenities) && h.amenities.length >= 6);
         assert.ok(h.ratingsBreakdown && h.ratingsBreakdown.location > 8);
         assert.ok(Array.isArray(h.reviews) && h.reviews.length >= 2);

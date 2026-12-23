@@ -2,8 +2,15 @@
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
     scrollbar-width: none;
-    gap: 4px;
+    gap: 6px;
+    padding: 2px 24px 3px 0;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .tp-hours-filters::-webkit-scrollbar {

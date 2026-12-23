@@ -178,12 +178,6 @@ html body[data-color-scheme="dark"] .tp-cal-summary {
     accent-color: var(--brand-600);
 }
 
-.tp-muted {
-    margin: 0;
-    font-size: 0.86rem;
-    color: var(--surface-500);
-}
-
 .tp-inline-actions {
     display: flex;
     flex-wrap: wrap;

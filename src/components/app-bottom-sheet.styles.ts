@@ -20,6 +20,33 @@ dialog {
 dialog[open] {
     display: flex;
     flex-direction: column;
+    animation: sheet-spring-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+dialog[open]::backdrop {
+    animation: sheet-backdrop-in 220ms ease-out both;
+}
+dialog.is-closing {
+    pointer-events: none;
+    animation: sheet-spring-out 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+dialog.is-closing::backdrop {
+    animation: sheet-backdrop-out 180ms ease-in forwards;
+}
+@keyframes sheet-spring-in {
+    from { opacity: 0; transform: scale(0.97) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes sheet-spring-out {
+    from { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 0; transform: scale(0.97) translateY(8px); }
+}
+@keyframes sheet-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes sheet-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
 }
 @media (min-width: 921px) {
     dialog {
@@ -197,14 +224,39 @@ select, .btn {
     border-color: var(--brand-600, #0f5f58);
     color: var(--on-brand, #ffffff);
 }
-.btn-close {
-    min-height: 2.5rem;
-    min-width: 2.5rem;
-    padding: 0 0.55rem;
-}
+    .btn-close { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.55rem; }
+    .prefs-card { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.75rem 0.85rem; border-radius: var(--radius-md, 0.75rem); border: 1px solid var(--surface-200, #e5e1d8); background: var(--surface-100, #f5f3ee); }
+    .chip-row { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.35rem; padding-bottom: 2px; }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip-btn { flex-shrink: 0; white-space: nowrap; min-height: 2.15rem; padding: 0 0.65rem; border-radius: 9999px; border: 1px solid var(--surface-300, #d6d0c4); background: var(--white, #ffffff); color: var(--surface-900, #181816); font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-color 120ms ease; }
+    .chip-btn:active { transform: scale(0.97); }
+    .chip-btn.is-active { background: var(--brand-600, #0f5f58); border-color: var(--brand-600, #0f5f58); color: var(--on-brand, #ffffff); }
+    :host-context(body[data-color-scheme="dark"]) .chip-btn { background: var(--surface-200, #1e2926); border-color: var(--surface-300, #2e3d38); color: var(--surface-900, #f1f5f3); }
+    :host-context(body[data-color-scheme="dark"]) .chip-btn.is-active { background: var(--brand-600, #14b8a6); border-color: var(--brand-600, #14b8a6); color: var(--on-brand, #042f2e); }
+    .chip-btn:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
 select:focus-visible, .btn:focus-visible {
     outline: 2px solid transparent;
     outline-offset: 2px;
     box-shadow: var(--focus-ring);
+}
+.btn {
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+.btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+    dialog[open],
+    dialog[open]::backdrop,
+    dialog.is-closing,
+    dialog.is-closing::backdrop {
+        animation: none !important;
+    }
+    .btn {
+        transition: none !important;
+    }
+    .btn:active:not(:disabled) {
+        transform: none !important;
+    }
 }
 `);

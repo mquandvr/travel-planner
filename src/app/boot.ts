@@ -1,4 +1,4 @@
-import { initProgressiveImageLoader, registerCommonNotifier } from '../common';
+import { initProgressiveImageLoader, reapplyImagePreferences, registerCommonNotifier, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
 import { applyLanguage, currentLang } from '../core';
 import { showToast } from '../features/notifications';
 import { applyUiPreferencesToDom, loadUiPreferences } from '../core/ui/ui-preferences.store';
@@ -20,10 +20,11 @@ import { attachBilingualAssertIfTest } from './lazy-itinerary';
 
 export function boot(): void {
     registerCommonNotifier(showToast);
+    S.uiPrefs = loadUiPreferences();
+    setImageQualityMode(S.uiPrefs.imageQuality);
+    setImageLoadTimeoutMs(S.uiPrefs.imageTimeoutMs);
     initProgressiveImageLoader();
     void initFirebaseApp();
-    attachBilingualAssertIfTest();
-    S.uiPrefs = loadUiPreferences();
     applyUiPreferencesToDom(S.uiPrefs);
     applyLanguage(currentLang());
     syncTestEnvBadge();
@@ -51,6 +52,14 @@ export function boot(): void {
         : (cb: () => void) => window.setTimeout(cb, 0);
 
     scheduleIdle(() => {
+        if (typeof __TP_PROD_BUILD__ !== 'undefined' && __TP_PROD_BUILD__ && document.getElementById('tp-main-inline') && !document.getElementById('tp-trip-form-stylesheet')) {
+            const formLinkElement = document.createElement('link');
+            formLinkElement.id = 'tp-trip-form-stylesheet';
+            formLinkElement.rel = 'stylesheet';
+            formLinkElement.href = './trip-form.min.css';
+            document.head.appendChild(formLinkElement);
+        }
+        attachBilingualAssertIfTest();
         maybeShowFirstVisitGuideHint();
         void syncServerHealth();
         void requestPersistentStorage();
@@ -65,16 +74,23 @@ export function boot(): void {
                 }
             }
             if (isCloudDbConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-                void pullTripsFromCloud().then(cloudRes => {
-                    if (!cloudRes) {
+                const startCloudPull = () => {
+                    void pullTripsFromCloud().then(cloudRes => {
+                        if (!cloudRes) {
+                            syncHistoryViews();
+                            return;
+                        }
+                        const tombstones = mergeDeletedTombstones(loadDeletedTombstones(), cloudRes.tombstones);
+                        const merged = mergeTrips(loadSavedTrips(), cloudRes.trips, tombstones);
+                        saveAllTrips(merged);
                         syncHistoryViews();
-                        return;
-                    }
-                    const tombstones = mergeDeletedTombstones(loadDeletedTombstones(), cloudRes.tombstones);
-                    const merged = mergeTrips(loadSavedTrips(), cloudRes.trips, tombstones);
-                    saveAllTrips(merged);
-                    syncHistoryViews();
-                });
+                    });
+                };
+                if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+                    window.setTimeout(startCloudPull, hasLocalTripsBefore ? 1200 : 2600);
+                } else {
+                    startCloudPull();
+                }
             }
         });
     });
@@ -83,7 +99,10 @@ export function boot(): void {
         if (type === 'trips-updated') syncHistoryViews();
         if (type === 'prefs-updated') {
             S.uiPrefs = loadUiPreferences();
+            setImageQualityMode(S.uiPrefs.imageQuality);
+            setImageLoadTimeoutMs(S.uiPrefs.imageTimeoutMs);
             applyUiPreferencesToDom(S.uiPrefs);
+            reapplyImagePreferences(document);
             updatePrefButtons();
         }
     });

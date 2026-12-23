@@ -291,3 +291,124 @@ test('hydrateNotebookImport skips API when valid, merges & replaces cleanly, pre
     assert.equal(mod.classifyPlaySubCategory({ name: 'Bảo tàng Mỹ thuật', highlight: '', signatureItems: [] }), 'culture');
     assert.equal(mod.classifyPlaySubCategory({ name: 'Công viên giải trí', highlight: 'Show', signatureItems: [] }), 'entertainment');
 });
+
+test('import guards block oversized (>2MB), non-.json, binary payloads & cap record counts', async () => {
+    const mod = await loadTsBundle(`
+        export {
+            MAX_IMPORT_FILE_BYTES,
+            MAX_IMPORT_JSON_CHARS,
+            MAX_IMPORT_PLACES,
+            MAX_IMPORT_FLIGHTS,
+            MAX_IMPORT_HOTELS,
+            validateImportFileMeta,
+            hasBinaryContent
+        } from './src/features/notebook-bridge/domain/notebook-import-guards.helper';
+        export { validateAndSanitizeNotebookJson } from './src/features/notebook-bridge/domain/notebook-json.validator';
+    `);
+
+    assert.equal(mod.MAX_IMPORT_FILE_BYTES, 2 * 1024 * 1024);
+    assert.equal(mod.MAX_IMPORT_JSON_CHARS, 2_000_000);
+
+    assert.equal(mod.validateImportFileMeta({ name: 'trip.json', size: 1024, type: 'application/json' }).isValid, true);
+    assert.equal(mod.validateImportFileMeta({ name: 'trip.json', size: mod.MAX_IMPORT_FILE_BYTES + 1, type: 'application/json' }).errorKey, 'nb.errFileTooLarge');
+    assert.equal(mod.validateImportFileMeta({ name: 'notes.txt', size: 100, type: 'text/plain' }).errorKey, 'nb.errInvalidFileType');
+    assert.equal(mod.validateImportFileMeta({ name: 'photo.json', size: 100, type: 'image/png' }).errorKey, 'nb.errInvalidFileType');
+    assert.equal(mod.validateImportFileMeta({ name: 'bin.json', size: 100, type: 'application/octet-stream' }).errorKey, 'nb.errInvalidFileType');
+    assert.equal(mod.hasBinaryContent('{"ok":true}'), false);
+    assert.equal(mod.hasBinaryContent('{"bad":"\u0000"}'), true);
+
+    const tooBigStr = 'a'.repeat(mod.MAX_IMPORT_JSON_CHARS + 10);
+    const tooBigRes = mod.validateAndSanitizeNotebookJson(tooBigStr, 'all');
+    assert.equal(tooBigRes.isValid, false);
+    assert.match(tooBigRes.errors[0], /2,000,000/);
+
+    const binRes = mod.validateAndSanitizeNotebookJson('{"a":"\u0000"}', 'all');
+    assert.equal(binRes.isValid, false);
+    assert.match(binRes.errors[0], /Binary/i);
+
+    const hugePayload = {
+        flights: Array.from({ length: 65 }, (_, i) => ({ airline: 'VN', flightNumber: `VN${i}`, departureTime: '08:00' })),
+        hotels: Array.from({ length: 60 }, (_, i) => ({ name: { vi: `Hotel ${i}`, en: `Hotel ${i}` }, lat: 16.06, lng: 108.24 })),
+        foods: Array.from({ length: 120 }, (_, i) => ({ name: { vi: `Food ${i}`, en: `Food ${i}` }, lat: 16.06, lng: 108.22 })),
+        activities: Array.from({ length: 110 }, (_, i) => ({ name: { vi: `Act ${i}`, en: `Act ${i}` }, lat: 16.07, lng: 108.23 }))
+    };
+    const capped = mod.validateAndSanitizeNotebookJson(JSON.stringify(hugePayload), 'all');
+    assert.equal(capped.isValid, true);
+    assert.equal(capped.counts.flights, mod.MAX_IMPORT_FLIGHTS);
+    assert.equal(capped.counts.hotels, mod.MAX_IMPORT_HOTELS);
+    assert.equal(capped.counts.foods + capped.counts.activities, mod.MAX_IMPORT_PLACES);
+    assert.equal(capped.counts.skippedCount, (65 - 50) + (60 - 50) + (230 - 200));
+});
+
+test('NotebookLM supports food_play scope, detail levels, WebP rules, fill_missing mode & granular progress/abort', async () => {
+    const mod = await loadTsBundle(`
+        export { buildResearchPrompt, buildBilingualJsonPrompt, buildSampleJsonSchema } from './src/features/notebook-bridge/domain/notebook-prompt.helper';
+        export { validateAndSanitizeNotebookJson } from './src/features/notebook-bridge/domain/notebook-json.validator';
+        export { hydrateNotebookImport } from './src/features/notebook-bridge/infrastructure/notebook-hydration.service';
+    `);
+
+    const p1 = mod.buildResearchPrompt({
+        origin: 'HCMC', destination: 'Da Nang', departDate: '2027-02-06', returnDate: '2027-02-10',
+        days: 5, adults: 2, children: 0, scope: 'food_play', detailLevel: 'budget', lang: 'vi'
+    });
+    assert.match(p1, /\.webp/);
+    assert.match(p1, /\.avif/);
+    assert.match(p1, /640px/);
+    assert.match(p1, /Budget|TIẾT KIỆM/i);
+
+    const p2 = mod.buildBilingualJsonPrompt({
+        origin: 'HCMC', destination: 'Da Nang', departDate: '2027-02-06', returnDate: '2027-02-10',
+        days: 5, adults: 2, children: 0, scope: 'food_play', detailLevel: 'lite', lang: 'en'
+    });
+    assert.match(p2, /LITE mode/i);
+    assert.match(p2, /iiurlwidth=640/);
+
+    const sampleFoodPlay = JSON.parse(mod.buildSampleJsonSchema('food_play'));
+    assert.ok(Array.isArray(sampleFoodPlay.foods) && Array.isArray(sampleFoodPlay.activities));
+    assert.equal(sampleFoodPlay.flights, undefined);
+
+    const basePlan = {
+        id: 'trip-fill', mode: 'demo', createdAt: '2026-12-01T00:00:00Z',
+        request: { origin: 'HCMC', destination: 'Da Nang', departDate: '2027-02-06', returnDate: '2027-02-08', days: 3, adults: 2, children: 0, flightCabin: 'Economy', flightTime: 'any', directOnly: false, flightNotes: '', hotelStars: '4', hotelArea: '', hotelAmenities: '', hotelBudget: '', tripStyle: '', extraNotes: '', lang: 'vi' },
+        headline: 'Fill Test', summary: 'Fill Test', flights: [], hotels: [],
+        places: [
+            { id: 'pl-1', name: 'Mì Quảng Bà Mua', category: 'food', address: 'Keep Addr', area: 'Hai Chau', lat: 0, lng: 0, priceVnd: 55000, priceNote: '55k', highlight: 'Keep Highlight', transportHint: '', durationMin: 60, recommendedPeriod: 'lunch', selected: true, day: 1, days: [1] }
+        ],
+        itinerary: [], budget: { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] }, checklist: [], sources: [], notebookSummary: ''
+    };
+    const bundle = mod.validateAndSanitizeNotebookJson(JSON.stringify({
+        foods: [
+            { name: { vi: 'Mì Quảng Bà Mua', en: 'Mi Quang Ba Mua' }, lat: 16.0694, lng: 108.2212, imageUrl: 'https://upload.wikimedia.org/mi-quang.webp', priceVnd: 99000 },
+            { name: { vi: 'Quán Mới Không Thêm', en: 'Ignored New Spot' }, lat: 16.07, lng: 108.22, imageUrl: 'https://upload.wikimedia.org/new.webp', priceVnd: 40000 }
+        ]
+    }), 'food_play').bundle;
+
+    const progressEvents = [];
+    const filled = await mod.hydrateNotebookImport(basePlan, bundle, {
+        mode: 'fill_missing',
+        lang: 'vi',
+        onProgress: ev => progressEvents.push(ev)
+    }, { fallbackCenter: { lat: 16.0544, lng: 108.2222 } });
+
+    assert.equal(filled.plan.places.length, 1, 'fill_missing must not add new records');
+    assert.equal(filled.plan.places[0].priceVnd, 55000, 'fill_missing must preserve existing price');
+    assert.equal(filled.plan.places[0].address, 'Keep Addr', 'fill_missing must preserve existing address');
+    assert.equal(filled.plan.places[0].imageUrl, 'https://upload.wikimedia.org/mi-quang.webp');
+    assert.equal(filled.plan.places[0].lat, 16.0694);
+    assert.equal(filled.summary.mergedCount, 1);
+    assert.ok(progressEvents.length >= 2);
+    assert.equal(progressEvents[progressEvents.length - 1].percent, 100);
+    assert.equal(progressEvents[progressEvents.length - 1].totalCount, 2);
+    assert.equal(progressEvents[progressEvents.length - 1].groups.foods.total, 2);
+
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const abortedRes = await mod.hydrateNotebookImport(basePlan, bundle, {
+        mode: 'merge',
+        lang: 'vi',
+        signal: ctrl.signal,
+        onProgress: ev => progressEvents.push(ev)
+    }, { fallbackCenter: { lat: 16.0544, lng: 108.2222 } });
+    assert.equal(abortedRes.summary.addedFoods, 0);
+    assert.equal(progressEvents[progressEvents.length - 1].stage, 'cancelled');
+});

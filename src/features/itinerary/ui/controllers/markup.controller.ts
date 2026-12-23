@@ -269,8 +269,10 @@ export class MarkupMethods {
             ${renderNotebookBridgeDialog({
                 isOpen: this._isNotebookOpen,
                 scope: this._notebookScope,
+                detailLevel: this._notebookDetailLevel,
                 activeTab: this._notebookTab,
                 importMode: this._notebookImportMode,
+                progressDefault: this._notebookProgressDefault,
                 isSampleVisible: this._isNotebookSampleVisible,
                 isHydrating: this._isNotebookHydrating,
                 rawJsonText: this._notebookJsonText,

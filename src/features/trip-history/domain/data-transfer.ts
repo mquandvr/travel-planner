@@ -1,5 +1,12 @@
 import type { TripPlan } from '../../../core';
 
+export const MAX_HISTORY_IMPORT_BYTES = 2 * 1024 * 1024;
+export const MAX_HISTORY_IMPORT_CHARS = 2_000_000;
+const MAX_IMPORT_TRIPS = 50;
+const MAX_IMPORT_FLIGHTS = 50;
+const MAX_IMPORT_HOTELS = 50;
+const MAX_IMPORT_PLACES = 200;
+
 export interface TravelPlannerExportBundle {
     app: 'travel-planner';
     version: 1;
@@ -11,6 +18,7 @@ export interface ImportParseResult {
     isOk: boolean;
     trips: TripPlan[];
     errorKey?: string;
+    skippedCount?: number;
 }
 
 export function serializeTripsExport(trips: TripPlan[]): string {
@@ -38,10 +46,50 @@ function isValidTripPlan(raw: unknown): raw is TripPlan {
         && Array.isArray(obj.itinerary);
 }
 
+function normalizeImageList(rawImageUrl: unknown, rawImages: unknown, rawImageUrls: unknown): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    const pushSafe = (candidate: unknown) => {
+        if (typeof candidate !== 'string') return;
+        const clean = candidate.trim();
+        if (!clean || !/^(https?:\/\/|\.?\/?assets\/)/i.test(clean) || seen.has(clean)) return;
+        seen.add(clean);
+        out.push(clean);
+    };
+    if (Array.isArray(rawImageUrls)) rawImageUrls.forEach(pushSafe);
+    if (Array.isArray(rawImages)) rawImages.forEach(pushSafe);
+    pushSafe(rawImageUrl);
+    return out;
+}
+
+function hasBinaryBytes(text: string): boolean {
+    const limit = Math.min(text.length, 8192);
+    let ctrl = 0;
+    for (let i = 0; i < limit; i++) {
+        const code = text.charCodeAt(i);
+        if (code === 0) return true;
+        if (code < 32 && code !== 9 && code !== 10 && code !== 13) ctrl++;
+    }
+    return limit > 0 && ctrl / limit > 0.05;
+}
+
+function stripJsonFence(raw: string): string {
+    const trimmed = raw.trim();
+    const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
+    return fence?.[1] ? fence[1].trim() : trimmed;
+}
+
 export function parseImportedTrips(rawJson: string): ImportParseResult {
+    const source = String(rawJson || '');
+    if (source.length > MAX_HISTORY_IMPORT_CHARS) {
+        return { isOk: false, trips: [], errorKey: 'io.errFileTooLarge' };
+    }
+    if (hasBinaryBytes(source)) {
+        return { isOk: false, trips: [], errorKey: 'io.errInvalidFileType' };
+    }
     let parsed: unknown;
     try {
-        parsed = JSON.parse(String(rawJson || ''));
+        parsed = JSON.parse(stripJsonFence(source));
     } catch {
         return { isOk: false, trips: [], errorKey: 'io.errInvalidJson' };
     }
@@ -60,20 +108,34 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
         }
     }
 
-    const validTrips = candidates.filter(isValidTripPlan).map(t => ({
-        ...t,
-        flights: Array.isArray(t.flights) ? t.flights : [],
-        hotels: Array.isArray(t.hotels) ? t.hotels : [],
-        places: Array.isArray(t.places) ? t.places : [],
-        checklist: Array.isArray(t.checklist) ? t.checklist : [],
-        sources: Array.isArray(t.sources) ? t.sources : []
+    const filtered = candidates.filter(isValidTripPlan);
+    const capped = filtered.slice(0, MAX_IMPORT_TRIPS);
+    const skippedCount = candidates.length - capped.length;
+    const validTrips = capped.map(trip => ({
+        ...trip,
+        flights: Array.isArray(trip.flights) ? trip.flights.slice(0, MAX_IMPORT_FLIGHTS) : [],
+        returnFlights: Array.isArray(trip.returnFlights) ? trip.returnFlights.slice(0, MAX_IMPORT_FLIGHTS) : undefined,
+        hotels: Array.isArray(trip.hotels)
+            ? trip.hotels.slice(0, MAX_IMPORT_HOTELS).map(hotel => {
+                const imgs = normalizeImageList(hotel.imageUrl, hotel.images, (hotel as { imageUrls?: unknown }).imageUrls);
+                return imgs.length > 0 ? { ...hotel, imageUrl: imgs[0], images: imgs } : hotel;
+            })
+            : [],
+        places: Array.isArray(trip.places)
+            ? trip.places.slice(0, MAX_IMPORT_PLACES).map(place => {
+                const imgs = normalizeImageList(place.imageUrl, place.images, (place as { imageUrls?: unknown }).imageUrls);
+                return imgs.length > 0 ? { ...place, imageUrl: imgs[0], images: imgs } : place;
+            })
+            : [],
+        checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
+        sources: Array.isArray(trip.sources) ? trip.sources : []
     }));
 
     if (validTrips.length === 0) {
         return { isOk: false, trips: [], errorKey: 'io.errNoTrips' };
     }
 
-    return { isOk: true, trips: validTrips };
+    return { isOk: true, trips: validTrips, skippedCount };
 }
 
 export function mergeTrips(

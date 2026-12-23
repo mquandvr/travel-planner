@@ -196,11 +196,12 @@ test('hotel-wikimedia-image.helper prioritizes OSM tags, filters svg/pdf, falls 
     assert.equal(wikiRes.source, 'wikipedia-vi');
     assert.match(wikiRes.url, /Rex_Hotel\.jpg$/);
 
-    // 4. Local fallback when nothing found
+    // 4. Empty fallback when nothing found (no bundled stock hotel images)
     const localRes = await wikiImg.resolveHotelImageFromWikimedia(
         { name: 'Unknown Secret Inn', destination: 'Nowhere' },
         { fetchFn: async () => jsonRes({ query: { pages: {} } }) }
     );
     assert.equal(localRes.source, 'local-fallback');
-    assert.match(localRes.url, /^\.\/assets\/hotels\/.*\.webp$/);
+    assert.equal(localRes.url, '');
+    assert.deepEqual(localRes.urls, []);
 });

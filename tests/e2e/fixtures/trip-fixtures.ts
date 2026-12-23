@@ -129,8 +129,8 @@ export function createShanghaiTrip(overrides: {
                 freeCancellation: true,
                 breakfastIncluded: true,
                 hasBidet: true,
-                imageUrl: 'http://127.0.0.1:3730/assets/hotels/hotel-river-tower.webp',
-                images: ['http://127.0.0.1:3730/assets/hotels/hotel-river-tower.webp', 'http://127.0.0.1:3730/assets/hotels/hotel-lobby-lounge.webp'],
+                imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
+                images: ['http://127.0.0.1:3730/assets/logo.svg', 'http://127.0.0.1:3730/assets/logo.svg'],
                 amenities: ['Wi-Fi miễn phí', 'Hồ bơi', 'Bữa sáng'],
                 highlights: ['Gần Bến Thượng Hải'],
                 badge: 'Đề xuất',
@@ -157,8 +157,8 @@ export function createShanghaiTrip(overrides: {
                 priceVnd: 3200000,
                 priceNote: '3.200.000 ₫/đêm',
                 highlight: isStress ? LONG_MULTILANG : 'Nhận phòng tại khu trung tâm Bến Thượng Hải.',
-                imageUrl: './assets/hotels/hotel-river-tower.webp',
-                images: ['./assets/hotels/hotel-river-tower.webp'],
+                imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
+                images: ['http://127.0.0.1:3730/assets/logo.svg'],
                 durationMin: 30
             },
             {
@@ -177,8 +177,8 @@ export function createShanghaiTrip(overrides: {
                 priceNote: 'Miễn phí',
                 highlight: isStress ? LONG_MULTILANG : 'Ngắm toàn cảnh Phố Đông và đường chân trời Thượng Hải.',
                 signatureItems: isStress ? [LONG_W, 'Walkway'] : ['Tòa nhà cổ', 'Đèn đêm Phố Đông'],
-                imageUrl: './assets/hotels/hotel-city-design.webp',
-                images: ['./assets/hotels/hotel-city-design.webp', './assets/hotels/hotel-rooftop-bar.webp'],
+                imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
+                images: ['http://127.0.0.1:3730/assets/logo.svg', 'http://127.0.0.1:3730/assets/logo.svg'],
                 durationMin: 90
             },
             {
@@ -197,8 +197,8 @@ export function createShanghaiTrip(overrides: {
                 priceNote: '250.000 ₫/người',
                 highlight: isStress ? LONG_MULTILANG : 'Tiểu long bao nổi tiếng gần Dự Viên.',
                 signatureItems: isStress ? [LONG_W] : ['Tiểu long bao cua', 'Súp gà'],
-                imageUrl: './assets/hotels/hotel-breakfast-buffet.webp',
-                images: ['./assets/hotels/hotel-breakfast-buffet.webp'],
+                imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
+                images: ['http://127.0.0.1:3730/assets/logo.svg'],
                 durationMin: 60
             },
             {
@@ -216,8 +216,8 @@ export function createShanghaiTrip(overrides: {
                 priceVnd: 140000,
                 priceNote: '140.000 ₫',
                 highlight: 'Khu vườn cổ điển thời Minh ngay trung tâm.',
-                imageUrl: './assets/hotels/hotel-boutique-oldtown.webp',
-                images: ['./assets/hotels/hotel-boutique-oldtown.webp'],
+                imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
+                images: ['http://127.0.0.1:3730/assets/logo.svg'],
                 durationMin: 75
             }
         ],
@@ -238,7 +238,7 @@ export function createShanghaiTrip(overrides: {
                         dishOrActivity: isStress ? LONG_MULTILANG : 'Check-in nghỉ ngơi',
                         detail: isStress ? LONG_MULTILANG : 'Check-in nhận phòng',
                         estimatedCostVnd: 0,
-                        imageUrl: './assets/hotels/hotel-river-tower.webp'
+                        imageUrl: 'http://127.0.0.1:3730/assets/logo.svg'
                     },
                     {
                         time: '18:00',
@@ -251,7 +251,7 @@ export function createShanghaiTrip(overrides: {
                         dishOrActivity: isStress ? LONG_MULTILANG : 'Dạo bộ ngắm hoàng hôn',
                         detail: isStress ? LONG_MULTILANG : 'Chụp ảnh đường chân trời Lục Gia Chủy',
                         estimatedCostVnd: 0,
-                        imageUrl: './assets/hotels/hotel-city-design.webp'
+                        imageUrl: 'http://127.0.0.1:3730/assets/logo.svg'
                     }
                 ]
             },
@@ -271,7 +271,7 @@ export function createShanghaiTrip(overrides: {
                         dishOrActivity: isStress ? LONG_MULTILANG : 'Thưởng thức tiểu long bao',
                         detail: 'Món đặc sản Thượng Hải',
                         estimatedCostVnd: 500000,
-                        imageUrl: './assets/hotels/hotel-breakfast-buffet.webp'
+                        imageUrl: 'http://127.0.0.1:3730/assets/logo.svg'
                     }
                 ]
             },
@@ -291,7 +291,7 @@ export function createShanghaiTrip(overrides: {
                         dishOrActivity: 'Tham quan vườn cổ',
                         detail: 'Kiến trúc nhà Minh',
                         estimatedCostVnd: 280000,
-                        imageUrl: './assets/hotels/hotel-boutique-oldtown.webp'
+                        imageUrl: 'http://127.0.0.1:3730/assets/logo.svg'
                     }
                 ]
             },

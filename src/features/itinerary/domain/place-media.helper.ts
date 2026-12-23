@@ -1,5 +1,5 @@
 import type { LangCode, PlaceCategory, TripPlace } from '../../../core/types/models';
-import { buildGoogleMapsUrl } from '../../../common';
+import { buildGoogleMapsUrl, isSameOriginHttpUrl } from '../../../common';
 
 export { buildGoogleMapsUrl };
 
@@ -37,8 +37,9 @@ export interface PlaceSampleImage {
 
 export function isValidImageUrl(raw?: string): boolean {
     const trimmed = String(raw || '').trim();
-    if (!trimmed) return false;
-    return /^(https?:\/\/|blob:).+/i.test(trimmed);
+    if (!trimmed || /(?:^|\/)assets\/hotels\//i.test(trimmed)) return false;
+    if (/^(https:\/\/|blob:).+/i.test(trimmed)) return true;
+    return isSameOriginHttpUrl(trimmed);
 }
 
 export function getPlaceImages(place: PlaceImageInput): string[] {

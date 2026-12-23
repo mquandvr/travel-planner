@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../core';
+import { sanitizeCspSafeImageUrl } from './image-url-optimizer.helper';
 
 export interface SafeImageOptions {
     src?: string;
@@ -12,13 +13,14 @@ export interface SafeImageOptions {
 }
 
 export function renderSafeImage(opts: SafeImageOptions): string {
-    const src = String(opts.src || '').trim();
+    const src = sanitizeCspSafeImageUrl(opts.src || '');
     if (!src) {
         return opts.emptyHtml ?? '';
     }
     const widthAttr = opts.width ? ` width="${opts.width}"` : '';
     const heightAttr = opts.height ? ` height="${opts.height}"` : '';
-    const fbAttr = opts.fallbackSrc ? ` data-fallback-src="${escapeHtml(opts.fallbackSrc)}"` : '';
+    const safeFallback = opts.fallbackSrc ? sanitizeCspSafeImageUrl(opts.fallbackSrc) : '';
+    const fbAttr = safeFallback ? ` data-fallback-src="${escapeHtml(safeFallback)}"` : '';
     const loading = opts.loading ?? 'lazy';
     return `<img class="${escapeHtml(opts.className)}" src="${escapeHtml(src)}" alt="${escapeHtml(opts.alt)}"${widthAttr}${heightAttr} loading="${loading}" decoding="async" data-safe-img="1"${fbAttr}>`;
 }

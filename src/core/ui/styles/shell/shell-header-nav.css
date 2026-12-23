@@ -95,7 +95,7 @@ html body[data-color-scheme="dark"] .tp-net-pill.is-offline {
 }
 
 .tp-nav-btn:active {
-    transform: translateY(1px);
+    transform: scale(0.97);
 }
 
 .tp-nav-btn:focus-visible {
@@ -134,6 +134,13 @@ html body[data-color-scheme="dark"] .tp-nav-btn.is-active {
 }
 
 .tp-nav-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 32px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
     font-size: 0.72rem;
     padding: 1px 7px;
     border-radius: var(--radius-full);
@@ -230,7 +237,7 @@ html body[data-color-scheme="dark"] .tp-nav-btn.is-active {
 }
 
 .btn:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: scale(0.97);
 }
 
 .btn:disabled {

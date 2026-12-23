@@ -61,6 +61,18 @@ export function updatePrefButtons(): void {
             themeTriggerLabel.textContent = themeSelectElement.selectedOptions[0].textContent || '';
         }
     }
+    const syncSimpleSelect = (id: string, value: string) => {
+        const selectElement = document.getElementById(id) as HTMLSelectElement | null;
+        if (!selectElement) return;
+        selectElement.value = value;
+        const triggerLabel = selectElement.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-label');
+        if (triggerLabel && selectElement.selectedOptions[0]) {
+            triggerLabel.textContent = selectElement.selectedOptions[0].textContent || '';
+        }
+    };
+    syncSimpleSelect('tp-img-quality-select', S.uiPrefs.imageQuality);
+    syncSimpleSelect('tp-img-timeout-select', String(S.uiPrefs.imageTimeoutMs));
+    syncSimpleSelect('tp-import-prog-select', S.uiPrefs.importProgressDefault);
 }
 
 export function updateNetworkStatus(isForcedOnline?: boolean): void {

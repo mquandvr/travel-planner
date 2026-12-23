@@ -15,6 +15,8 @@ export class RenderMethods {
             const prevHotelListScroll = this.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
             const prevTabsScroll = this.querySelector<HTMLElement>('.tp-tabs')?.scrollLeft ?? 0;
             const prevDayPillsScroll = this.querySelector<HTMLElement>('.tp-day-pills')?.scrollLeft ?? 0;
+            const prevCatFiltersScroll = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-cat-filters')?.scrollLeft ?? 0;
+            const prevHoursFiltersScroll = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-hours-filters')?.scrollLeft ?? 0;
             const activeElId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
             const focusedTextId = ['#tp-place-search', '#tp-hotel-search', '#tp-hotel-min-m', '#tp-hotel-max-m'].includes(`#${activeElId}`)
                 ? activeElId
@@ -74,6 +76,24 @@ export class RenderMethods {
             const nextDayPillsElement = this.querySelector<HTMLElement>('.tp-day-pills');
             if (nextDayPillsElement && prevDayPillsScroll > 0) {
                 nextDayPillsElement.scrollLeft = prevDayPillsScroll;
+            }
+            const nextCatFiltersElement = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-cat-filters');
+            if (nextCatFiltersElement) {
+                nextCatFiltersElement.scrollLeft = prevCatFiltersScroll;
+                const activeChip = nextCatFiltersElement.querySelector<HTMLElement>('.tp-cat-btn.is-active');
+                if (activeChip) {
+                    const chipLeft = activeChip.offsetLeft;
+                    const chipRight = chipLeft + activeChip.offsetWidth;
+                    if (chipLeft < nextCatFiltersElement.scrollLeft) {
+                        nextCatFiltersElement.scrollLeft = Math.max(0, chipLeft - 12);
+                    } else if (chipRight > nextCatFiltersElement.scrollLeft + nextCatFiltersElement.clientWidth - 20) {
+                        nextCatFiltersElement.scrollLeft = chipRight - nextCatFiltersElement.clientWidth + 28;
+                    }
+                }
+            }
+            const nextHoursFiltersElement = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-hours-filters');
+            if (nextHoursFiltersElement && prevHoursFiltersScroll > 0) {
+                nextHoursFiltersElement.scrollLeft = prevHoursFiltersScroll;
             }
             if (focusedTextId) {
                 const inputInput = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);

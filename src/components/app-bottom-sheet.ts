@@ -1,6 +1,6 @@
 import { currentLang, escapeHtml, getNetworkModeReason, t } from '../core';
 import type { UiPreferences } from '../core/ui/ui-preferences.store';
-import { hapticTap, isWakeLockActive, isWakeLockSupported, listRegisteredThemes } from '../services/ux.service';
+import { hapticTap, isWakeLockActive, isWakeLockSupported, listRegisteredThemes, prefersReducedMotion } from '../services/ux.service';
 import { BOTTOM_SHEET_CSS } from './app-bottom-sheet.styles';
 
 export interface SheetTripContext {
@@ -12,10 +12,11 @@ export interface SheetTripContext {
 const DEFAULT_TRIP_CTX: SheetTripContext = { hasTrip: false, routeLabel: '', isEditingTripBar: false };
 
 export class AppBottomSheet extends HTMLElement {
-    private _prefs: UiPreferences = { theme: 'default-theme', layout: 'topbar', colorScheme: 'light' };
+    private _prefs: UiPreferences = { theme: 'default-theme', layout: 'topbar', colorScheme: 'light', imageQuality: 'balanced', imageTimeoutMs: 5000, importProgressDefault: 'expanded' };
     private _tripCtx: SheetTripContext = DEFAULT_TRIP_CTX;
     private _startY = 0;
     private _deltaY = 0;
+    private _closeTimer: number | null = null;
 
     constructor() {
         super();
@@ -27,6 +28,11 @@ export class AppBottomSheet extends HTMLElement {
         this._prefs = prefs;
         if (tripCtx) this._tripCtx = tripCtx;
         const existingDialogElement = this.shadowRoot?.querySelector('dialog');
+        if (this._closeTimer !== null) {
+            window.clearTimeout(this._closeTimer);
+            this._closeTimer = null;
+        }
+        existingDialogElement?.classList.remove('is-closing');
         if (existingDialogElement?.open) {
             this.render(existingDialogElement);
             return;
@@ -48,7 +54,19 @@ export class AppBottomSheet extends HTMLElement {
 
     public closeSheet(): void {
         const dialogElement = this.shadowRoot?.querySelector('dialog');
-        if (dialogElement?.open) dialogElement.close();
+        if (!dialogElement?.open) return;
+        if (prefersReducedMotion()) {
+            dialogElement.classList.remove('is-closing');
+            dialogElement.close();
+            return;
+        }
+        if (this._closeTimer !== null) return;
+        dialogElement.classList.add('is-closing');
+        this._closeTimer = window.setTimeout(() => {
+            this._closeTimer = null;
+            dialogElement.classList.remove('is-closing');
+            if (dialogElement.open) dialogElement.close();
+        }, 180);
     }
 
     private renderTripToolsCardHtml(): string {
@@ -110,6 +128,34 @@ export class AppBottomSheet extends HTMLElement {
         `;
     }
 
+    private renderMediaPrefsCardHtml(): string {
+        const qualities: Array<{ key: UiPreferences['imageQuality']; label: string }> = [
+            { key: 'balanced', label: t('pref.imgBalanced') },
+            { key: 'saver', label: t('pref.imgSaver') },
+            { key: 'hd', label: t('pref.imgHd') },
+            { key: 'text_only', label: t('pref.imgTextOnly') }
+        ];
+        const timeouts: Array<{ key: UiPreferences['imageTimeoutMs']; label: string }> = [
+            { key: 3000, label: '3s' }, { key: 5000, label: '5s' }, { key: 8000, label: '8s' }
+        ];
+        const progModes: Array<{ key: UiPreferences['importProgressDefault']; label: string }> = [
+            { key: 'expanded', label: t('nb.progModeExpanded') },
+            { key: 'auto_minimize', label: t('nb.progModeAutoMin') }
+        ];
+        const renderChips = (act: string, items: Array<{ key: string | number; label: string }>, cur: string | number) =>
+            items.map(item => `<button type="button" class="chip-btn${cur === item.key ? ' is-active' : ''}" data-sheet-act="${act}" data-sheet-val="${escapeHtml(String(item.key))}" aria-pressed="${cur === item.key ? 'true' : 'false'}">${escapeHtml(item.label)}</button>`).join('');
+        return `
+            <section class="prefs-card" aria-label="${escapeHtml(t('pref.imgQuality'))}">
+                <span class="trip-section-label">${escapeHtml(t('pref.imgQuality'))}</span>
+                <div class="chip-row">${renderChips('image-quality', qualities, this._prefs.imageQuality)}</div>
+                <span class="trip-section-label">${escapeHtml(t('pref.imgTimeout'))}</span>
+                <div class="chip-row">${renderChips('image-timeout', timeouts, this._prefs.imageTimeoutMs)}</div>
+                <span class="trip-section-label">${escapeHtml(t('pref.importProgDefault'))}</span>
+                <div class="chip-row">${renderChips('import-progress-default', progModes, this._prefs.importProgressDefault)}</div>
+            </section>
+        `;
+    }
+
     private render(targetDlg?: HTMLDialogElement): void {
         if (!this.shadowRoot) return;
         const themes = listRegisteredThemes(currentLang());
@@ -130,6 +176,7 @@ export class AppBottomSheet extends HTMLElement {
                 <div class="body">
                     ${this.renderTripToolsCardHtml()}
                     ${this.renderNetworkCardHtml()}
+                    ${this.renderMediaPrefsCardHtml()}
                     <label class="field">
                         <span>${escapeHtml(t('pref.theme'))}</span>
                         <select id="sheet-theme">
@@ -187,8 +234,9 @@ export class AppBottomSheet extends HTMLElement {
             btn.addEventListener('click', () => {
                 hapticTap(10);
                 const action = btn.dataset.sheetAct;
+                const value = btn.dataset.sheetVal;
                 if (action === 'apikey' || action?.startsWith('trip-')) this.closeSheet();
-                this.dispatchEvent(new CustomEvent('app:sheet-action', { bubbles: true, composed: true, detail: { action } }));
+                this.dispatchEvent(new CustomEvent('app:sheet-action', { bubbles: true, composed: true, detail: { action, value } }));
             });
         });
     }

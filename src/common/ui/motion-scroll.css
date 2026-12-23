@@ -1,0 +1,179 @@
+/* Apple-grade GPU motion (transform & opacity only) & horizontal scroll fade masks */
+
+@keyframes tp-tab-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tp-spring-in {
+    from { opacity: 0; transform: scale(0.97) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes tp-spring-out {
+    from { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 0; transform: scale(0.97) translateY(8px); }
+}
+
+@keyframes tp-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes tp-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+.tp-tab-panel {
+    animation: tp-tab-enter 260ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.tp-nb-dialog[open],
+.tp-add-dialog[open],
+.tp-gallery-dialog[open],
+.tp-visa-dialog[open],
+.tp-dup-dialog[open] {
+    animation: tp-spring-in 260ms var(--ease-apple-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.tp-nb-dialog[open]::backdrop,
+.tp-add-dialog[open]::backdrop,
+.tp-gallery-dialog[open]::backdrop,
+.tp-visa-dialog[open]::backdrop,
+.tp-dup-dialog[open]::backdrop {
+    animation: tp-backdrop-in 220ms ease-out both;
+}
+
+.tp-nb-dialog.is-closing,
+.tp-add-dialog.is-closing,
+.tp-gallery-dialog.is-closing,
+.tp-visa-dialog.is-closing,
+.tp-dup-dialog.is-closing {
+    pointer-events: none;
+    animation: tp-spring-out 180ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
+}
+
+.tp-nb-dialog.is-closing::backdrop,
+.tp-add-dialog.is-closing::backdrop,
+.tp-gallery-dialog.is-closing::backdrop,
+.tp-visa-dialog.is-closing::backdrop,
+.tp-dup-dialog.is-closing::backdrop {
+    animation: tp-backdrop-out 180ms ease-in forwards;
+}
+
+.tp-map-popup,
+.tp-dir-more[open] > .tp-dir-popover,
+.tp-pop-menu[open] > .tp-pop-menu-body,
+.tp-cselect-wrap.is-open > .tp-cselect-menu {
+    animation: tp-spring-in 260ms var(--ease-apple-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
+    transform-origin: bottom right;
+}
+
+.tp-pop-menu[open] > .tp-pop-menu-body,
+.tp-cselect-wrap.is-open > .tp-cselect-menu {
+    transform-origin: top center;
+}
+
+.tp-vtl-actions-row .tp-dir-popover {
+    transform-origin: bottom left;
+}
+
+/* Tactile button & pill press feedback (GPU transform only, 120ms) */
+.tp-hours-chip,
+.tp-day-chip,
+.tp-step5-chip,
+.tp-back-icon-btn,
+.tp-btn-copy-addr,
+.tp-btn-map-open,
+.tp-nav-btn,
+.tp-place-pick-btn,
+.tp-transport-mode-btn {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: 120ms;
+    transition-timing-function: var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.tp-hours-chip:active:not(:disabled),
+.tp-day-chip:active:not(:disabled),
+.tp-step5-chip:active:not(:disabled),
+.tp-back-icon-btn:active:not(:disabled),
+.tp-btn-copy-addr:active:not(:disabled),
+.tp-btn-map-open:active:not(:disabled),
+.tp-nav-btn:active:not(:disabled),
+.tp-place-pick-btn:active:not(:disabled),
+.tp-transport-mode-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Horizontal filter pill scroll fade masks */
+.tp-atlas-side-head .tp-cat-filters.has-scroll-right,
+.tp-atlas-side-head .tp-hours-filters.has-scroll-right {
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 24px), transparent 100%);
+}
+
+.tp-atlas-side-head .tp-cat-filters.has-scroll-left,
+.tp-atlas-side-head .tp-hours-filters.has-scroll-left {
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 100%);
+}
+
+.tp-atlas-side-head .tp-cat-filters.has-scroll-left.has-scroll-right,
+.tp-atlas-side-head .tp-hours-filters.has-scroll-left.has-scroll-right {
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 24px), transparent 100%);
+}
+
+/* Mobile horizontal filter pill comfortable sizing & anti-truncation */
+@media (width <= 900px) {
+    .tp-atlas-sidebar .tp-atlas-side-head .tp-cat-btn {
+        min-height: 34px;
+        padding: 5px 12px;
+        font-size: 12.5px;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .tp-atlas-sidebar .tp-atlas-side-head .tp-hours-chip {
+        min-height: 30px;
+        padding: 4px 11px;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tp-tab-panel,
+    .tp-nb-dialog[open],
+    .tp-add-dialog[open],
+    .tp-gallery-dialog[open],
+    .tp-visa-dialog[open],
+    .tp-dup-dialog[open],
+    .tp-nb-dialog.is-closing,
+    .tp-add-dialog.is-closing,
+    .tp-gallery-dialog.is-closing,
+    .tp-visa-dialog.is-closing,
+    .tp-dup-dialog.is-closing,
+    .tp-map-popup,
+    .tp-dir-more[open] > .tp-dir-popover,
+    .tp-pop-menu[open] > .tp-pop-menu-body,
+    .tp-cselect-wrap.is-open > .tp-cselect-menu {
+        animation: none !important;
+    }
+
+    .tp-hours-chip:active:not(:disabled),
+    .tp-day-chip:active:not(:disabled),
+    .tp-step5-chip:active:not(:disabled),
+    .tp-back-icon-btn:active:not(:disabled),
+    .tp-btn-copy-addr:active:not(:disabled),
+    .tp-btn-map-open:active:not(:disabled),
+    .tp-nav-btn:active:not(:disabled),
+    .tp-place-pick-btn:active:not(:disabled),
+    .tp-transport-mode-btn:active:not(:disabled) {
+        transform: none !important;
+    }
+}

@@ -67,18 +67,18 @@ function deriveSignatureItems(highlight, isEn) {
 
 function derivePlacePhoto(category, idx) {
     if (category === 'hotel') {
-        const imgs = ['assets/hotels/hotel-beach-infinity.webp', 'assets/hotels/hotel-river-tower.webp', 'assets/hotels/hotel-family-suite.webp'];
+        const imgs = ['', '', ''];
         return imgs[idx % imgs.length];
     }
     if (category === 'food') {
-        const imgs = ['assets/hotels/hotel-breakfast-buffet.webp', 'assets/hotels/hotel-rooftop-bar.webp', 'assets/hotels/hotel-boutique-oldtown.webp'];
+        const imgs = ['', '', ''];
         return imgs[idx % imgs.length];
     }
     if (category === 'play') {
-        const imgs = ['assets/hotels/hotel-ocean-balcony.webp', 'assets/hotels/hotel-resort-villa.webp', 'assets/hotels/hotel-city-design.webp'];
+        const imgs = ['', '', ''];
         return imgs[idx % imgs.length];
     }
-    return 'assets/hotels/hotel-lobby-lounge.webp';
+    return '';
 }
 
 function mapTuple(row, category, isEn, idx, days) {

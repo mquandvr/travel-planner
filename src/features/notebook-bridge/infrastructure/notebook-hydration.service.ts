@@ -6,14 +6,14 @@ import { isOfflineOrDataSaverMode, tField, tFieldList } from '../../../core';
 import { patchCachedCatalogRegion } from '../../../services/bilingual-catalog.service';
 import { toDestinationKey, upsertCollectionRegion } from '../../../services/bilingual-store.service';
 import { resolvePlaceRealImage } from '../../../services/place-image.helper';
-import { haversineMeters, normalizePlaceName } from '../../../services/place-reconcile.service';
+import { mergeFlightsByMode, mergeHotelsByMode, mergePlacesByMode } from '../domain/notebook-merge.helper';
 import type {
     NotebookFlightRecord, NotebookHotelRecord, NotebookHydrationProgress,
-    NotebookHydrationSummary, NotebookImportMode, NotebookParsedBundle, NotebookPlaceRecord
+    NotebookHydrationSummary, NotebookParsedBundle, NotebookPlaceRecord
 } from '../domain/notebook-schema.types';
 
 export interface NotebookHydrationOptions {
-    mode: NotebookImportMode;
+    mode: NotebookHydrationSummary['mode'];
     lang: LangCode;
     signal?: AbortSignal;
     onProgress?: (progress: NotebookHydrationProgress) => void;
@@ -92,44 +92,6 @@ function toTripPlace(rec: NotebookPlaceRecord, lang: LangCode): TripPlace {
     };
 }
 
-function mergeFlights(existing: FlightOption[], incoming: FlightOption[], mode: NotebookImportMode): { list: FlightOption[]; added: number; merged: number } {
-    if (incoming.length === 0) return { list: existing, added: 0, merged: 0 };
-    if (mode === 'replace') return { list: incoming, added: incoming.length, merged: 0 };
-    const next = [...existing];
-    let added = 0; let merged = 0;
-    const keyOf = (f: FlightOption) => `${f.leg || 'outbound'}|${f.airline.trim().toLowerCase()}|${(f.flightNumber || f.departureTime).trim().toLowerCase()}`;
-    const idxByKey = new Map(next.map((f, idx) => [keyOf(f), idx]));
-    for (const f of incoming) {
-        const key = keyOf(f);
-        const found = idxByKey.get(key);
-        if (found !== undefined) {
-            next[found] = { ...next[found], ...f, id: next[found].id, selected: next[found].selected };
-            merged++;
-        } else { idxByKey.set(key, next.length); next.push(f); added++; }
-    }
-    return { list: next, added, merged };
-}
-
-function matchByNameOrCoord(a: { name: string; lat?: number; lng?: number }, b: { name: string; lat?: number; lng?: number }): boolean {
-    const na = normalizePlaceName(a.name);
-    const nb = normalizePlaceName(b.name);
-    if (na.length >= 2 && nb.length >= 2 && na === nb) return true;
-    return typeof a.lat === 'number' && typeof a.lng === 'number' && typeof b.lat === 'number' && typeof b.lng === 'number' && haversineMeters(a.lat, a.lng, b.lat, b.lng) < 60;
-}
-
-function mergeByDedupe<T extends { id: string; name: string; lat?: number; lng?: number }>(
-    existing: T[], incoming: T[], preserveFields: (prev: T, inc: T) => T
-): { list: T[]; added: number; merged: number } {
-    const next = [...existing];
-    let added = 0; let merged = 0;
-    for (const inc of incoming) {
-        const idx = next.findIndex(prev => matchByNameOrCoord(prev, inc));
-        if (idx >= 0) { next[idx] = preserveFields(next[idx], inc); merged++; }
-        else { next.push(inc); added++; }
-    }
-    return { list: next, added, merged };
-}
-
 export async function hydrateNotebookImport(
     plan: TripPlan, bundle: NotebookParsedBundle, opts: NotebookHydrationOptions, deps: NotebookHydrationDeps
 ): Promise<{ plan: TripPlan; summary: NotebookHydrationSummary }> {
@@ -140,36 +102,90 @@ export async function hydrateNotebookImport(
     const isOffline = isOfflineOrDataSaverMode();
     const nowIso = new Date().toISOString();
 
-    opts.onProgress?.({ stage: 'hydrating', percent: 25, message: 'Hydrating missing coordinates & images...' });
-    let skippedApiCount = 0; let hydratedCoordsCount = 0; let hydratedImageCount = 0;
+    const groups = {
+        flights: { done: 0, total: bundle.flights.length + bundle.returnFlights.length },
+        hotels: { done: 0, total: bundle.hotels.length },
+        foods: { done: 0, total: bundle.foods.length },
+        activities: { done: 0, total: bundle.activities.length }
+    };
+    const totalCount = groups.flights.total + groups.hotels.total + groups.foods.total + groups.activities.total;
+    let processedCount = 0;
 
+    const emitProgress = (stage: NotebookHydrationProgress['stage'], message: string, forcedPercent?: number) => {
+        const computed = totalCount > 0 ? Math.min(99, Math.round((processedCount / totalCount) * 85) + 5) : 50;
+        const percent = forcedPercent !== undefined ? forcedPercent : computed;
+        opts.onProgress?.({
+            stage,
+            percent,
+            processedCount,
+            totalCount,
+            message,
+            groups: {
+                flights: { ...groups.flights },
+                hotels: { ...groups.hotels },
+                foods: { ...groups.foods },
+                activities: { ...groups.activities }
+            }
+        });
+    };
+
+    // Flights need no remote hydration; count them immediately.
+    groups.flights.done = groups.flights.total;
+    processedCount += groups.flights.total;
+    emitProgress('hydrating', 'Hydrating missing coordinates & images...');
+
+    let skippedApiCount = 0; let hydratedCoordsCount = 0; let hydratedImageCount = 0;
     const hotels = bundle.hotels.map(h => ({ ...h }));
     const places = [...bundle.foods, ...bundle.activities].map(p => ({ ...p }));
     const missingItems: Array<NotebookHotelRecord | NotebookPlaceRecord> = [];
 
     for (const item of [...hotels, ...places]) {
-        if (item.hasValidCoords && item.hasValidImage) skippedApiCount++;
-        else missingItems.push(item);
+        if (item.hasValidCoords && item.hasValidImage) {
+            skippedApiCount++;
+            processedCount++;
+            if ('stars' in item) groups.hotels.done++;
+            else if (item.category === 'food') groups.foods.done++;
+            else groups.activities.done++;
+        } else {
+            missingItems.push(item);
+        }
     }
+    emitProgress('hydrating', 'Hydrating missing coordinates & images...');
 
     await runWithConcurrency(missingItems, async item => {
+        if (opts.signal?.aborted) return;
         const nameLabel = tField(item.name, opts.lang);
         if (!item.hasValidCoords) {
             const geo = !isOffline && deps.geocodeFn ? await deps.geocodeFn(`${nameLabel}, ${dest}`, opts.signal).catch(() => null) : null;
+            if (opts.signal?.aborted) return;
             const resolved = geo || deterministicJitter(deps.fallbackCenter, nameLabel);
             item.lat = resolved.lat; item.lng = resolved.lng; item.hasValidCoords = true;
             if (geo) hydratedCoordsCount++;
         }
-        if (!item.hasValidImage && !isOffline) {
+        if (!item.hasValidImage && !isOffline && !opts.signal?.aborted) {
             const isHotel = 'stars' in item;
             const urls = isHotel
                 ? (deps.resolveHotelImageFn ? await deps.resolveHotelImageFn({ name: nameLabel, destination: dest, lat: item.lat, lng: item.lng }, opts.signal).catch(() => []) : [])
                 : (await resolvePlaceRealImage({ name: nameLabel, destination: dest, category: item.category, lat: item.lat, lng: item.lng, highlight: tField(item.description, opts.lang), signatureItems: tFieldList(item.signatureItems, opts.lang) }, { signal: opts.signal, targetCount: 3 }).catch(() => null))?.urls || [];
             if (urls.length > 0) { item.imageUrl = urls[0]; item.images = urls; item.hasValidImage = true; hydratedImageCount++; }
         }
+        if (opts.signal?.aborted) return;
+        processedCount++;
+        if ('stars' in item) groups.hotels.done++;
+        else if (item.category === 'food') groups.foods.done++;
+        else groups.activities.done++;
+        emitProgress('hydrating', `Hydrated ${processedCount}/${totalCount}`);
     }, opts.signal);
 
-    opts.onProgress?.({ stage: 'saving', percent: 75, message: 'Saving bilingual records in parallel...' });
+    if (opts.signal?.aborted) {
+        emitProgress('cancelled', 'Import cancelled', Math.min(99, Math.round((processedCount / Math.max(1, totalCount)) * 100)));
+        return {
+            plan,
+            summary: { mode: opts.mode, addedFlights: 0, addedReturnFlights: 0, addedHotels: 0, addedFoods: 0, addedActivities: 0, mergedCount: 0, skippedApiCount, hydratedCoordsCount, hydratedImageCount, storeFailures: [] }
+        };
+    }
+
+    emitProgress('saving', 'Saving bilingual records in parallel...', 92);
     const incomingFlights = bundle.flights.map(f => toFlightOption(f, opts.lang));
     const incomingReturn = bundle.returnFlights.map(f => toFlightOption(f, opts.lang));
     const incomingHotels = hotels.map(h => toHotelOption(h, opts.lang, nights, rooms));
@@ -180,27 +196,19 @@ export async function hydrateNotebookImport(
     const diningRecords: BilingualDiningRecord[] = places.filter(p => p.category === 'food').map(p => ({ id: p.id, destinationKey: destKey, updatedAt: nowIso, name: p.name, area: p.area, address: p.address, description: p.description, specialty: { vi: p.signatureItems.vi?.[0] || '', en: p.signatureItems.en?.[0] || '' }, tags: p.signatureItems, priceVnd: p.priceVnd, openHours: p.openingHours, imageUrl: p.imageUrl, images: p.images, lat: p.lat ?? deps.fallbackCenter.lat, lng: p.lng ?? deps.fallbackCenter.lng, recommendedPeriod: p.recommendedPeriod, subCategory: p.subCategory, verifiedSource: p.verifiedSource, transportHint: p.transportHint }));
     const actRecords: BilingualAttractionRecord[] = places.filter(p => p.category === 'play').map(p => ({ id: p.id, destinationKey: destKey, updatedAt: nowIso, name: p.name, area: p.area, address: p.address, description: p.description, tags: p.signatureItems, priceVnd: p.priceVnd, openHours: p.openingHours, durationMin: p.durationMin, imageUrl: p.imageUrl, images: p.images, lat: p.lat ?? deps.fallbackCenter.lat, lng: p.lng ?? deps.fallbackCenter.lng, recommendedPeriod: p.recommendedPeriod, subCategory: p.subCategory, verifiedSource: p.verifiedSource, transportHint: p.transportHint }));
 
-    const outFlightMerge = mergeFlights(plan.flights || [], incomingFlights, opts.mode);
-    const retFlightMerge = mergeFlights(plan.returnFlights || [], incomingReturn, opts.mode);
-    const hotelMerge = incomingHotels.length === 0 ? { list: plan.hotels || [], added: 0, merged: 0 }
-        : opts.mode === 'replace' ? { list: incomingHotels, added: incomingHotels.length, merged: 0 }
-            : mergeByDedupe(plan.hotels || [], incomingHotels, (prev, inc) => ({ ...prev, ...inc, id: prev.id, selected: prev.selected }));
-
+    const outFlightMerge = mergeFlightsByMode(plan.flights || [], incomingFlights, opts.mode);
+    const retFlightMerge = mergeFlightsByMode(plan.returnFlights || [], incomingReturn, opts.mode);
+    const hotelMerge = mergeHotelsByMode(plan.hotels || [], incomingHotels, opts.mode);
     const existingPlaces = plan.places || [];
-    const preservePlace = (prev: TripPlace, inc: TripPlace): TripPlace => ({ ...prev, ...inc, id: prev.id, selected: prev.selected, day: prev.day, days: prev.days });
-    const foodMerge = incomingFoods.length === 0 ? { list: existingPlaces.filter(p => p.category === 'food'), added: 0, merged: 0 }
-        : opts.mode === 'replace' ? { list: incomingFoods, added: incomingFoods.length, merged: 0 }
-            : mergeByDedupe(existingPlaces.filter(p => p.category === 'food'), incomingFoods, preservePlace);
-    const actMerge = incomingActs.length === 0 ? { list: existingPlaces.filter(p => p.category === 'play'), added: 0, merged: 0 }
-        : opts.mode === 'replace' ? { list: incomingActs, added: incomingActs.length, merged: 0 }
-            : mergeByDedupe(existingPlaces.filter(p => p.category === 'play'), incomingActs, preservePlace);
+    const foodMerge = mergePlacesByMode(existingPlaces.filter(p => p.category === 'food'), incomingFoods, opts.mode);
+    const actMerge = mergePlacesByMode(existingPlaces.filter(p => p.category === 'play'), incomingActs, opts.mode);
     const nextPlaces = [...existingPlaces.filter(p => p.category === 'airport' || p.category === 'hotel'), ...foodMerge.list, ...actMerge.list];
 
     const persistResults = await Promise.allSettled([
         Promise.resolve(outFlightMerge),
-        hotelRecords.length > 0 ? upsertCollectionRegion('hotels', destKey, hotelRecords).then(r => patchCachedCatalogRegion('hotels', destKey, r)) : Promise.resolve(),
-        diningRecords.length > 0 ? upsertCollectionRegion('dining', destKey, diningRecords).then(r => patchCachedCatalogRegion('dining', destKey, r)) : Promise.resolve(),
-        actRecords.length > 0 ? upsertCollectionRegion('attractions', destKey, actRecords).then(r => patchCachedCatalogRegion('attractions', destKey, r)) : Promise.resolve()
+        hotelRecords.length > 0 && opts.mode !== 'fill_missing' ? upsertCollectionRegion('hotels', destKey, hotelRecords).then(r => patchCachedCatalogRegion('hotels', destKey, r)) : Promise.resolve(),
+        diningRecords.length > 0 && opts.mode !== 'fill_missing' ? upsertCollectionRegion('dining', destKey, diningRecords).then(r => patchCachedCatalogRegion('dining', destKey, r)) : Promise.resolve(),
+        actRecords.length > 0 && opts.mode !== 'fill_missing' ? upsertCollectionRegion('attractions', destKey, actRecords).then(r => patchCachedCatalogRegion('attractions', destKey, r)) : Promise.resolve()
     ]);
     const storeFailures = persistResults.map((r, i) => (r.status === 'rejected' ? (['flights', 'hotels', 'foods', 'activities'][i] || 'store') : '')).filter(Boolean);
 
@@ -209,7 +217,8 @@ export async function hydrateNotebookImport(
     bundle.sources.forEach(s => pushCite(s.title, s.url));
     [...bundle.flights, ...bundle.returnFlights, ...hotels, ...places].forEach(i => pushCite(i.verifiedSource));
 
-    opts.onProgress?.({ stage: 'done', percent: 100, message: 'Import complete' });
+    processedCount = totalCount;
+    emitProgress('done', 'Import complete', 100);
     return {
         plan: { ...plan, updatedAt: nowIso, flights: outFlightMerge.list, returnFlights: retFlightMerge.list, hotels: hotelMerge.list, places: nextPlaces, sources: [...citationMap.values()] },
         summary: {

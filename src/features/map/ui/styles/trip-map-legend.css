@@ -127,6 +127,7 @@ html body[data-color-scheme="dark"] .tp-map-legend-float {
     flex: 0 0 auto;
     width: 56px;
     height: 40px;
+    aspect-ratio: 7 / 5;
     padding: 0;
     border: 2px solid transparent;
     border-radius: var(--radius-xs);

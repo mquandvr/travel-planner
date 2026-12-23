@@ -41,6 +41,13 @@ export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
             }
             setPlannerStep('result');
         } else if (page === 'planner') {
+            if (typeof __TP_PROD_BUILD__ !== 'undefined' && __TP_PROD_BUILD__ && document.getElementById('tp-main-inline') && !document.getElementById('tp-trip-form-stylesheet')) {
+                const formLinkElement = document.createElement('link');
+                formLinkElement.id = 'tp-trip-form-stylesheet';
+                formLinkElement.rel = 'stylesheet';
+                formLinkElement.href = './trip-form.min.css';
+                document.head.appendChild(formLinkElement);
+            }
             if (typeof itineraryEl?.setViewMode === 'function') {
                 itineraryEl.setViewMode('workspace');
             }

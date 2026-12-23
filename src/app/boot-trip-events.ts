@@ -47,6 +47,29 @@ async function runWithTripScraperLoading(
     }
 }
 
+async function openSavedTimelineDirectly(plan: TripPlan): Promise<void> {
+    const token = ++S.runToken;
+    const routeLabel = `${plan.request.origin} → ${plan.request.destination}`;
+    saveIntentState({
+        lastTripId: plan.id,
+        lastDestination: plan.request.destination,
+        lastRoute: routeLabel,
+        lastPage: 'timeline'
+    });
+    (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
+    await ensureItineraryReady();
+    let hydrated = plan;
+    try {
+        const { hydratePlanFromOfflinePackage } = await import('../services/offline-package.service');
+        hydrated = await hydratePlanFromOfflinePackage(plan);
+    } catch {
+        // Keep original plan on offline hydrate error.
+    }
+    if (token !== S.runToken) return;
+    (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(hydrated, 'timeline');
+    setVisiblePage('timeline');
+}
+
 export function installTripEvents(): void {
     document.addEventListener('tp:submit-trip', e => {
         const req = (e as CustomEvent<TripRequest>).detail;
@@ -133,24 +156,7 @@ export function installTripEvents(): void {
 
     document.addEventListener('tp:open-saved-timeline', e => {
         const plan = (e as CustomEvent<TripPlan>).detail;
-        const routeLabel = `${plan.request.origin} → ${plan.request.destination}`;
-        saveIntentState({
-            lastTripId: plan.id,
-            lastDestination: plan.request.destination,
-            lastRoute: routeLabel
-        });
-        (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());
-        void runWithTripScraperLoading(routeLabel, 'timeline', async () => {
-            await ensureItineraryReady();
-            let hydrated = plan;
-            try {
-                const { hydratePlanFromOfflinePackage } = await import('../services/offline-package.service');
-                hydrated = await hydratePlanFromOfflinePackage(plan);
-            } catch {
-                // Keep original plan on offline hydrate error.
-            }
-            return hydrated;
-        });
+        void openSavedTimelineDirectly(plan);
     });
 
     document.addEventListener('tp:open-demo-trip', e => {

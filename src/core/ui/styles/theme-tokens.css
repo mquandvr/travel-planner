@@ -23,6 +23,8 @@
     --text-heading: clamp(1.2rem, 1.05rem + 0.6vw, 1.65rem);
     --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
     --ease-pop: cubic-bezier(0.34, 1.36, 0.64, 1);
+    --ease-apple-decel: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-apple-spring: cubic-bezier(0.16, 1, 0.3, 1);
     --font-sans: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, -apple-system, blinkmacsystemfont, 'Segoe UI', roboto, arial, sans-serif;
     --font-serif: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, -apple-system, blinkmacsystemfont, 'Segoe UI', roboto, arial, sans-serif;
     --font-mono: ui-monospace, sfmono-regular, menlo, consolas, monospace;

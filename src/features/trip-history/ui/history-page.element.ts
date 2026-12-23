@@ -1,7 +1,8 @@
+import { getDestinationCoverDataUri } from '../../../common';
 import { CoreElement, currentLang, defineElement, escapeHtml, formatDateDdMmYyyy, formatVnd, t } from '../../../core';
 import type { TripPlan } from '../../../core';
 import { filterSavedTrips, loadDeletedTombstones } from '../infrastructure/history.store';
-import { parseImportedTrips, serializeTripsExport } from '../domain/data-transfer';
+import { MAX_HISTORY_IMPORT_BYTES, parseImportedTrips, serializeTripsExport } from '../domain/data-transfer';
 import { showToast } from '../../notifications';
 import {
     isCloudDbConfigured,
@@ -13,11 +14,16 @@ import { renderCloudCard, renderEmptyHistory } from './history-page.markup.helpe
 
 export class HistoryPageElement extends CoreElement {
     private _trips: TripPlan[] = [];
+    private _tripsSignature = '';
     private _query = '';
     private _confirmDeleteId: string | null = null;
 
     public setTrips(trips: TripPlan[]): void {
+        const nextSig = trips.map(trip => `${trip.id}:${trip.updatedAt || trip.createdAt}:${trip.budget.totalVnd}:${trip.headline}`).join('|');
+        const hasRendered = this.childElementCount > 0;
         this._trips = trips;
+        if (hasRendered && nextSig === this._tripsSignature) return;
+        this._tripsSignature = nextSig;
         this._confirmDeleteId = null;
         this.renderView();
     }
@@ -89,18 +95,20 @@ export class HistoryPageElement extends CoreElement {
                         const guests = trip.request.adults + trip.request.children;
                         const isConfirming = this._confirmDeleteId === trip.id;
                         const candidateCover = String(trip.hotels?.[0]?.imageUrl || '').trim();
-                        const rawCover = /^(https?:\/\/|\.?\/?assets\/)/i.test(candidateCover)
+                        const isExternalRealCover = /^https:\/\//i.test(candidateCover)
+                            && !/wikimedia\.org|wikipedia\.org/i.test(candidateCover)
+                            && !/^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/)?assets\/hotels\//i.test(candidateCover);
+                        const coverSrc = isExternalRealCover
                             ? candidateCover
-                            : 'assets/hotels/hotel-city-design.webp';
-                        const coverSrc = rawCover
-                            .replace(/^(assets\/hotels\/)hotel-balcony-sea\.(?:jpg|webp)$/i, '$1hotel-family-suite.webp')
-                            .replace(/^(assets\/hotels\/[a-z0-9-]+)\.jpg$/i, '$1.webp');
+                            : getDestinationCoverDataUri(idx % 2 === 0 ? 'shanghai' : 'danang');
+                        const isInlineSvgCover = coverSrc.startsWith('data:image/svg+xml');
                         const imgLoadAttr = idx === 0
-                            ? 'loading="eager" fetchpriority="high" decoding="sync"'
-                            : (idx < 2 ? 'loading="eager" decoding="async"' : 'loading="lazy" decoding="async"');
+                            ? `loading="eager" fetchpriority="high" decoding="sync"${isInlineSvgCover ? ' data-no-progressive-img="1"' : ''}`
+                            : (isInlineSvgCover ? 'loading="lazy" decoding="async" data-no-progressive-img="1"' : 'loading="lazy" decoding="async"');
+                        const corsAttr = /^https:\/\//i.test(coverSrc) ? ' crossorigin="anonymous" referrerpolicy="no-referrer"' : '';
                         return `
                         <article class="tp-hist-card">
-                            <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" ${imgLoadAttr}>
+                            <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" ${imgLoadAttr}${corsAttr}>
                             <div class="tp-hist-card-top">
                                 <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(trip.request.departDate))} → ${escapeHtml(formatDateDdMmYyyy(trip.request.returnDate))}</span>
                                 ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual">${escapeHtml(t('mode.manual'))}</span>` : ''}
@@ -160,6 +168,18 @@ export class HistoryPageElement extends CoreElement {
         fileInput?.addEventListener('change', async () => {
             const file = fileInput.files?.[0];
             if (!file) return;
+            const fileType = String(file.type || '').toLowerCase().split(';')[0].trim();
+            const isAllowedMime = ['', 'application/json', 'text/json', 'text/plain', 'application/x-json'].includes(fileType);
+            if (!/\.json$/i.test(file.name) || !isAllowedMime) {
+                showToast(t('io.errInvalidFileType'), 'error');
+                fileInput.value = '';
+                return;
+            }
+            if (file.size > MAX_HISTORY_IMPORT_BYTES) {
+                showToast(t('io.errFileTooLarge'), 'error');
+                fileInput.value = '';
+                return;
+            }
             try {
                 const text = await file.text();
                 const parsed = parseImportedTrips(text);

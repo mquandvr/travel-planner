@@ -1,3 +1,4 @@
+import { isSameOriginHttpUrl } from '../../../common';
 import type { HotelOption } from '../../../core/types/models';
 
 export interface HotelGalleryPhoto {
@@ -17,8 +18,9 @@ export function normalizeHotelAssetUrl(url: string): string {
 
 export function isRealHotelImageUrl(url: string): boolean {
     const clean = String(url || '').trim();
-    if (!clean) return false;
-    return /^(https?:\/\/|blob:).+/i.test(clean);
+    if (!clean || /(?:^|\/)assets\/hotels\//i.test(clean)) return false;
+    if (/^(https:\/\/|blob:).+/i.test(clean)) return true;
+    return isSameOriginHttpUrl(clean);
 }
 
 export function buildHotelGalleryPhotos(hotel: Partial<HotelGalleryInput>): HotelGalleryPhoto[] {

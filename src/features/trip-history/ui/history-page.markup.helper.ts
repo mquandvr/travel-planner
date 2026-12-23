@@ -46,7 +46,7 @@ export function renderEmptyHistory(): string {
                 <p class="tp-demo-heading">${escapeHtml(t('hist.demoHeading'))}</p>
                 <div class="tp-demo-grid">
                     <article class="tp-demo-card">
-                        <img class="tp-hist-cover" src="assets/hotels/hotel-city-design.webp" alt="" width="320" height="128" fetchpriority="high" decoding="async">
+                        <div class="tp-hist-cover is-cover-shanghai" aria-hidden="true"></div>
                         <div class="tp-demo-card-body">
                             <strong>${escapeHtml(isEn ? 'Ho Chi Minh City → Shanghai' : 'TP. Hồ Chí Minh → Thượng Hải')}</strong>
                             <span class="tp-muted tp-mono">5 ${escapeHtml(t('res.metaDays'))} · 2 ${escapeHtml(t('res.metaGuests'))}</span>
@@ -54,7 +54,7 @@ export function renderEmptyHistory(): string {
                         </div>
                     </article>
                     <article class="tp-demo-card">
-                        <img class="tp-hist-cover" src="assets/hotels/hotel-beach-infinity.webp" alt="" width="320" height="128" decoding="async">
+                        <div class="tp-hist-cover is-cover-danang" aria-hidden="true"></div>
                         <div class="tp-demo-card-body">
                             <strong>${escapeHtml(isEn ? 'Ho Chi Minh City → Da Nang' : 'TP. Hồ Chí Minh → Đà Nẵng')}</strong>
                             <span class="tp-muted tp-mono">4 ${escapeHtml(t('res.metaDays'))} · 2 ${escapeHtml(t('res.metaGuests'))}</span>

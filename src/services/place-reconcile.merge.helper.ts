@@ -7,15 +7,6 @@ import type {
 } from '../core';
 import type { IncomingPlaceData } from './place-reconcile.service';
 
-const DEFAULT_HOTEL_PHOTOS = [
-    'assets/hotels/hotel-city-design.webp',
-    'assets/hotels/hotel-river-tower.webp',
-    'assets/hotels/hotel-boutique-oldtown.webp',
-    'assets/hotels/hotel-family-suite.webp',
-    'assets/hotels/hotel-beach-infinity.webp',
-    'assets/hotels/hotel-lobby-lounge.webp'
-];
-
 function stableId(prefix: string, seed: string): string {
     let h = 2166136261;
     for (let i = 0; i < seed.length; i++) {
@@ -53,7 +44,7 @@ export function mergeHotelRecord(
     destination: string,
     destinationKey: string,
     nowIso: string,
-    idx: number
+    _idx: number
 ): BilingualHotelRecord {
     const viName = inc.nameVi || inc.name;
     const enName = inc.nameEn || inc.name;
@@ -76,7 +67,7 @@ export function mergeHotelRecord(
             description: mergeBilingualMap(prev.description, inc.description, inc.description),
             stars: prev.stars || inc.stars || '4★',
             rating: prev.rating > 0 ? prev.rating : (inc.rating ?? 8.6),
-            imageUrl: prev.imageUrl || inc.imageUrl || DEFAULT_HOTEL_PHOTOS[idx % DEFAULT_HOTEL_PHOTOS.length],
+            imageUrl: prev.imageUrl || inc.imageUrl || '',
             images: Array.isArray(inc.images) && inc.images.length > 0 ? inc.images : prev.images,
             lat: Number.isFinite(inc.lat) ? inc.lat : prev.lat,
             lng: Number.isFinite(inc.lng) ? inc.lng : prev.lng
@@ -101,7 +92,7 @@ export function mergeHotelRecord(
         stars: inc.stars || '4★',
         rating: inc.rating ?? 8.6,
         estimatedNightlyVnd: inc.estimatedNightlyVnd ?? 1450000,
-        imageUrl: inc.imageUrl || DEFAULT_HOTEL_PHOTOS[idx % DEFAULT_HOTEL_PHOTOS.length],
+        imageUrl: inc.imageUrl || '',
         images: Array.isArray(inc.images) && inc.images.length > 0 ? inc.images : undefined,
         lat: inc.lat,
         lng: inc.lng,

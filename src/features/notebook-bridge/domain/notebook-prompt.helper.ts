@@ -1,7 +1,8 @@
-import type { NotebookPromptContext, NotebookScope } from './notebook-schema.types';
+import type { NotebookDetailLevel, NotebookPromptContext, NotebookScope } from './notebook-schema.types';
 
 const SCOPE_LABELS_VI: Record<NotebookScope, string> = {
     all: 'Cả 4 phần: Chuyến bay, Khách sạn, Quán ăn/Đặc sản/Cà phê, Điểm vui chơi/Tham quan',
+    food_play: 'Chỉ bổ sung Món ăn (Quán ăn/Đặc sản/Cà phê) & Điểm vui chơi/Tham quan',
     flights: 'Chỉ phần Chuyến bay (chiều đi & chiều về)',
     hotels: 'Chỉ phần Khách sạn / Lưu trú',
     foods: 'Chỉ phần Món ăn / Quán ăn / Đặc sản / Cà phê địa phương',
@@ -10,6 +11,7 @@ const SCOPE_LABELS_VI: Record<NotebookScope, string> = {
 
 const SCOPE_LABELS_EN: Record<NotebookScope, string> = {
     all: 'All 4 sections: Flights, Hotels, Dining/Specialty/Cafes, Attractions/Activities',
+    food_play: 'Food & Play only: Dining/Specialties/Cafes & Attractions/Activities',
     flights: 'Flights only (outbound & return)',
     hotels: 'Hotels / Accommodations only',
     foods: 'Food / Restaurants / Local Specialties / Cafes only',
@@ -18,15 +20,30 @@ const SCOPE_LABELS_EN: Record<NotebookScope, string> = {
 
 const SCOPE_TARGETS_VI: Record<NotebookScope, string> = {
     all: '8–12 chuyến bay (đi & về), 8–12 khách sạn, 10–15 quán ăn/đặc sản/cà phê, 10–15 điểm vui chơi/tham quan',
+    food_play: '10–15 quán ăn đặc sản/bình dân/cà phê và 10–15 điểm tham quan/vui chơi/văn hóa nổi bật',
     flights: '6–10 chuyến bay chiều đi và 6–10 chuyến bay chiều về đa dạng hãng & khung giờ',
     hotels: '8–12 khách sạn/resort/căn hộ đa dạng hạng sao (3★–5★) và khu vực',
     foods: '10–15 quán ăn đặc sản, quán ăn bình dân, nhà hàng và cà phê/tráng miệng nổi bật',
     activities: '10–15 điểm tham quan, khu vui chơi, bảo tàng, công viên và trải nghiệm văn hóa/check-in'
 };
 
+const DETAIL_RULES_VI: Record<NotebookDetailLevel, string> = {
+    lite: 'Chế độ GỌN NHẸ (Lite): chỉ lấy trường cốt lõi (tên, địa chỉ, lat/lng, giá, giờ mở cửa) + 1–2 URL ảnh định dạng web nhẹ (.webp, .avif hoặc thumbnail Wikimedia 640px).',
+    full: 'Chế độ ĐẦY ĐỦ (Full): đầy đủ song ngữ vi/en, mô tả, tiện ích, món đặc trưng, rating và 3–5 URL ảnh tối ưu web (.webp, .avif hoặc thumbnail Wikimedia 640px).',
+    budget: 'Chế độ TIẾT KIỆM (Budget): ưu tiên các lựa chọn bình dân, miễn phí hoặc giá tốt (quán địa phương, vé tham quan thấp/miễn phí, khách sạn 2★–3★ sạch đẹp) + 1–3 URL ảnh nhẹ (.webp/.avif/640px).'
+};
+
+const DETAIL_RULES_EN: Record<NotebookDetailLevel, string> = {
+    lite: 'LITE mode: core fields only (name, address, lat/lng, price, opening hours) + 1–2 lightweight web image URLs (.webp, .avif, or Wikimedia 640px thumbnail).',
+    full: 'FULL mode: complete VI/EN bilingual fields, descriptions, amenities, signature items, ratings, and 3–5 web-optimized image URLs (.webp, .avif, or Wikimedia 640px thumbnail).',
+    budget: 'BUDGET mode: prioritize affordable, local-value, and free options (street food, free/low-fee sights, clean value stays) + 1–3 lightweight image URLs (.webp/.avif/640px).'
+};
+
 export function buildResearchPrompt(ctx: NotebookPromptContext): string {
     const guests = Math.max(1, ctx.adults + ctx.children);
+    const detailLevel: NotebookDetailLevel = ctx.detailLevel || 'full';
     const scopeLabel = ctx.lang === 'en' ? SCOPE_LABELS_EN[ctx.scope] : SCOPE_LABELS_VI[ctx.scope];
+    const detailRule = ctx.lang === 'en' ? DETAIL_RULES_EN[detailLevel] : DETAIL_RULES_VI[detailLevel];
     const targetNote = SCOPE_TARGETS_VI[ctx.scope];
 
     return [
@@ -36,6 +53,7 @@ export function buildResearchPrompt(ctx: NotebookPromptContext): string {
         `- Ngày đi / về: ${ctx.departDate} → ${ctx.returnDate} (${ctx.days} ngày)`,
         `- Số khách: ${guests} (${ctx.adults} người lớn, ${ctx.children} trẻ em)`,
         `- Phạm vi thu thập: ${scopeLabel}`,
+        `- Mức độ chi tiết: ${detailRule}`,
         `- Số lượng gợi ý: ${targetNote}`,
         ``,
         `YÊU CẦU KIỂM CHỨNG ĐA NGUỒN (BẮT BUỘC):`,
@@ -44,33 +62,35 @@ export function buildResearchPrompt(ctx: NotebookPromptContext): string {
         `3. Ghi rõ nguồn xác thực (\`verifiedSource\`) gồm tên nguồn + đường dẫn tham khảo cho từng mục.`,
         `4. Cung cấp thông tin thực tế: tên gốc bản địa, địa chỉ số nhà/tên đường đầy đủ, quận/khu vực, giờ mở cửa thật, món đặc trưng (\`signature\`), giá tham khảo quy đổi VND, ghi chú di chuyển.`,
         ``,
-        `DANH SÁCH API CÔNG KHAI & QUY TẮC TRÍCH XUẤT URL / TỌA ĐỘ THẬT CỦA DU HÍ:`,
-        `Hãy trích xuất trước tọa độ thật (\`lat\`, \`lng\`), địa chỉ chuẩn và \`imageUrl\` trực tiếp theo đúng quy tắc các API sau:`,
+        `DANH SÁCH API CÔNG KHAI & QUY TẮC ẢNH ĐỊNH DẠNG WEB TỐI ƯU:`,
         `- OpenStreetMap Overpass API: https://overpass-api.de/api/interpreter hoặc https://overpass.private.coffee/api/interpreter`,
         `  -> Trích xuất tên gốc bản địa (\`name\`), \`lat\`, \`lon\`, \`addr:*\`, \`opening_hours\`.`,
         `- Nominatim Search API: https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&extratags=1&q=<tên+thành_phố>`,
         `  -> Chuẩn hóa địa chỉ đường/quận/phường và tọa độ \`lat\` / \`lon\`.`,
         `- Wikimedia Commons API: https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&prop=imageinfo&iiprop=url&iiurlwidth=640&gsrsearch=<tên_địa_điểm>`,
-        `  -> Lấy trực tiếp \`imageUrl\` dạng https://upload.wikimedia.org/... (không lấy trang HTML trung gian, không dùng ảnh watermark).`,
+        `  -> BẮT BUỘC ưu tiên URL ảnh định dạng tối ưu web (\`.webp\`, \`.avif\`) hoặc thumbnail Wikimedia có gắn kích thước web (\`640px-...\`, \`iiurlwidth=640\`). Tuyệt đối tránh trả về link ảnh gốc dung lượng lớn chưa nén (.jpg/.png vài MB).`,
         `- Wikipedia REST API: https://en.wikipedia.org/api/rest_v1/page/summary/<title>`,
-        `  -> Lấy \`thumbnail.source\` hoặc \`originalimage.source\` hợp lệ và tóm tắt xác thực.`,
+        `  -> Ưu tiên \`thumbnail.source\` gọn nhẹ (tránh \`originalimage.source\` nặng) và tóm tắt xác thực.`,
         ``,
-        `Định dạng trả lời bước 1: Lập bảng/danh sách rõ ràng kèm nguồn đối chiếu, tọa độ (\`lat\`, \`lng\`), giờ mở cửa, khoảng giá VND và link ảnh thực tế (nếu tìm được) để tôi nạp làm nguồn trong NotebookLM trước khi chạy Prompt 2.`
+        `Định dạng trả lời bước 1: Lập bảng/danh sách rõ ràng kèm nguồn đối chiếu, tọa độ (\`lat\`, \`lng\`), giờ mở cửa, khoảng giá VND và link ảnh web nhẹ thực tế (.webp/.avif/640px) để nạp vào NotebookLM trước khi chạy Prompt 2.`
     ].join('\n');
 }
 
 export function buildBilingualJsonPrompt(ctx: NotebookPromptContext): string {
+    const detailLevel: NotebookDetailLevel = ctx.detailLevel || 'full';
     const scopeLabel = ctx.lang === 'en' ? SCOPE_LABELS_EN[ctx.scope] : SCOPE_LABELS_VI[ctx.scope];
+    const detailRule = ctx.lang === 'en' ? DETAIL_RULES_EN[detailLevel] : DETAIL_RULES_VI[detailLevel];
     const sample = buildSampleJsonSchema(ctx.scope);
 
     return [
         `Dựa HOÀN TOÀN vào các nguồn tài liệu đã thu thập & đối chiếu trong NotebookLM này, hãy chuẩn hóa dữ liệu chuyến đi ${ctx.origin} → ${ctx.destination} (${ctx.departDate} → ${ctx.returnDate}, ${ctx.days} ngày, ${ctx.adults} người lớn, ${ctx.children} trẻ em).`,
         `Phạm vi xuất: ${scopeLabel}.`,
+        `Mức độ chi tiết: ${detailRule}`,
         ``,
         `QUY TẮC BẮT BUỘC:`,
         `1. Song ngữ ĐẦY ĐỦ Tiếng Việt (\`vi\`) và Tiếng Anh (\`en\`) cho mọi trường mô tả: \`name\`, \`area\`, \`address\`, \`description\`, \`signature\` / \`signatureItems\`, \`transportHint\`, \`amenities\`, \`stops\`, \`cabin\`, \`badge\`, \`reason\`.`,
-        `2. Giữ chính xác \`lat\` (số thực -90..90), \`lng\` (số thực -180..180), \`imageUrls\` (mảng chuỗi URL ảnh trực tiếp https://upload.wikimedia.org/... không trùng lặp) và \`imageUrl\` (ảnh đại diện đầu tiên; để mảng rỗng [] / "" nếu chưa xác minh được — tuyệt đối không bịa link).`,
-        `3. \`priceVnd\` / \`estimatedNightlyVnd\` / \`estimatedPriceVnd\` là số nguyên VND (0 nếu miễn phí).`,
+        `2. Giữ chính xác \`lat\` (-90..90), \`lng\` (-180..180). Trường \`imageUrls\` BẮT BUỘC ưu tiên URL ảnh định dạng tối ưu cho web (\`.webp\`, \`.avif\`) hoặc thumbnail Wikimedia gắn kích thước web (\`640px-...\`, \`iiurlwidth=640\`); tuyệt đối KHÔNG trả về ảnh gốc dung lượng lớn chưa nén; không trùng lặp; \`imageUrl\` là ảnh đầu tiên (để [] / "" nếu chưa xác minh được).`,
+        `3. \`priceVnd\` / \`estimatedNightlyVnd\` / \`estimatedPriceVnd\` là số nguyên VND (0 nếu miễn phí).${detailLevel === 'budget' ? ' Ưu tiên mức giá tiết kiệm/bình dân hoặc miễn phí.' : ''}`,
         `4. \`openingHours\` ghi dạng ngắn gọn dễ máy đọc, ví dụ: "07:00-22:00" hoặc "24/7".`,
         `5. \`subCategory\` dùng đúng enum:`,
         `   - Với \`foods\`: "specialty" | "restaurant" | "cafe"`,
@@ -78,7 +98,7 @@ export function buildBilingualJsonPrompt(ctx: NotebookPromptContext): string {
         `6. Mọi mục đều có \`verifiedSource\` ghi rõ nguồn đối chiếu đã xác thực.`,
         `7. CHỈ XUẤT RA DUY NHẤT MỘT KHỐI JSON HỢP LỆ (không kèm lời chào, không kèm giải thích ngoài khối \`\`\`json ... \`\`\`).`,
         ``,
-        `TYPE SCRIPT JSON SCHEMA MẪU CẦN KHỚP CHÍNH XÁC:`,
+        `JSON SCHEMA MẪU CẦN KHỚP CHÍNH XÁC:`,
         '```json',
         sample,
         '```'
@@ -170,6 +190,7 @@ export function buildSampleJsonSchema(scope: NotebookScope): string {
     if (scope === 'hotels') return JSON.stringify({ hotels: [hotelSample] }, null, 2);
     if (scope === 'foods') return JSON.stringify({ foods: [foodSample] }, null, 2);
     if (scope === 'activities') return JSON.stringify({ activities: [activitySample] }, null, 2);
+    if (scope === 'food_play') return JSON.stringify({ foods: [foodSample], activities: [activitySample] }, null, 2);
     return JSON.stringify({
         flights: [flightSample],
         hotels: [hotelSample],

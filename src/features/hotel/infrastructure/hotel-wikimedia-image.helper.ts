@@ -1,4 +1,5 @@
 import type { HotelOption } from '../../../core';
+import { loadUiPreferences } from '../../../core/ui/ui-preferences.store';
 import {
     clearPlaceImageCache,
     resolvePlaceRealImage,
@@ -25,23 +26,10 @@ export interface HotelImageResolution {
 
 export type WikimediaImageOptions = PlaceImageResolveOptions;
 
-export const LOCAL_HOTEL_FALLBACK_IMAGES: readonly string[] = [
-    './assets/hotels/hotel-city-design.webp',
-    './assets/hotels/hotel-boutique-oldtown.webp',
-    './assets/hotels/hotel-river-tower.webp',
-    './assets/hotels/hotel-beach-infinity.webp',
-    './assets/hotels/hotel-resort-villa.webp',
-    './assets/hotels/hotel-lobby-lounge.webp'
-];
+export const LOCAL_HOTEL_FALLBACK_IMAGES: readonly string[] = [];
 
-export function pickLocalHotelFallbackGallery(seed: string, count = TARGET_GALLERY_PHOTOS): string[] {
-    const start = stableHash(String(seed || 'hotel')) % LOCAL_HOTEL_FALLBACK_IMAGES.length;
-    const total = Math.min(Math.max(1, count), LOCAL_HOTEL_FALLBACK_IMAGES.length);
-    const out: string[] = [];
-    for (let i = 0; i < total; i++) {
-        out.push(LOCAL_HOTEL_FALLBACK_IMAGES[(start + i) % LOCAL_HOTEL_FALLBACK_IMAGES.length]);
-    }
-    return out;
+export function pickLocalHotelFallbackGallery(_seed: string, _count = TARGET_GALLERY_PHOTOS): string[] {
+    return [];
 }
 
 export function clearHotelWikimediaImageCache(): void {
@@ -52,6 +40,9 @@ export async function resolveHotelImageFromWikimedia(
     input: HotelWikimediaQuery,
     opts: WikimediaImageOptions = {}
 ): Promise<HotelImageResolution> {
+    if (loadUiPreferences().imageQuality === 'text_only') {
+        return { url: '', urls: [], source: 'local-fallback', isCached: false };
+    }
     const resolved = await resolvePlaceRealImage({
         name: input.name,
         destination: input.destination,
@@ -63,14 +54,7 @@ export async function resolveHotelImageFromWikimedia(
 
     if (resolved && resolved.urls.length > 0) return resolved;
 
-    const searchQuery = [input.name, input.destination].filter(Boolean).join(' ').trim();
-    const fallbacks = pickLocalHotelFallbackGallery(searchQuery, opts.targetCount ?? TARGET_GALLERY_PHOTOS);
-    return {
-        url: fallbacks[0],
-        urls: fallbacks,
-        source: 'local-fallback',
-        isCached: false
-    };
+    return { url: '', urls: [], source: 'local-fallback', isCached: false };
 }
 
 export type OsmTagMap = Record<string, Record<string, string>>;

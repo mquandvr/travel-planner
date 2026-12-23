@@ -1,6 +1,6 @@
 import { escapeHtml, t } from '../../../core';
 import { buildBilingualJsonPrompt, buildResearchPrompt, buildSampleJsonSchema } from '../domain/notebook-prompt.helper';
-import type { NotebookModalViewState, NotebookScope, NotebookValidationReport } from '../domain/notebook-schema.types';
+import type { NotebookDetailLevel, NotebookModalViewState, NotebookScope, NotebookValidationReport } from '../domain/notebook-schema.types';
 
 const BOOK_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
 const COPY_ICON_SVG = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
@@ -12,7 +12,7 @@ export function renderNotebookTriggerButton(scope: NotebookScope, label?: string
 }
 
 export function renderNotebookValidationMarkup(report: NotebookValidationReport | null, rawText: string): string {
-    if (!rawText.trim()) {
+    if (!rawText.trim() && !report) {
         return `<p class="tp-nb-val-empty tp-muted">${escapeHtml(t('nb.importEmptyHint'))}</p>`;
     }
     if (!report) return '';
@@ -25,11 +25,12 @@ export function renderNotebookValidationMarkup(report: NotebookValidationReport 
     }
     const { counts } = report;
     const totalFlights = counts.flights + counts.returnFlights;
+    const skippedText = counts.skippedCount > 0 ? ` · ${counts.skippedCount} ${escapeHtml(t('nb.unitSkipped'))}` : '';
     return `
     <div class="tp-nb-val-box is-ok" role="status">
         <div class="tp-nb-val-summary">
             <strong>✓ ${escapeHtml(t('nb.valValidTitle'))}</strong>
-            <span class="tp-mono">${totalFlights} ${escapeHtml(t('nb.unitFlights'))} · ${counts.hotels} ${escapeHtml(t('nb.unitHotels'))} · ${counts.foods} ${escapeHtml(t('nb.unitFoods'))} · ${counts.activities} ${escapeHtml(t('nb.unitActivities'))}</span>
+            <span class="tp-mono">${totalFlights} ${escapeHtml(t('nb.unitFlights'))} · ${counts.hotels} ${escapeHtml(t('nb.unitHotels'))} · ${counts.foods} ${escapeHtml(t('nb.unitFoods'))} · ${counts.activities} ${escapeHtml(t('nb.unitActivities'))}${skippedText}</span>
         </div>
         ${report.hasStrippedFence ? `<p class="tp-nb-val-note">${escapeHtml(t('nb.valFenceStripped'))}</p>` : ''}
         ${report.warnings.length > 0 ? `<ul class="tp-nb-val-warns">${report.warnings.slice(0, 4).map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
@@ -40,13 +41,20 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
     if (!state.isOpen) return '';
     const scopes: Array<{ key: NotebookScope; label: string }> = [
         { key: 'all', label: t('nb.scopeAll') },
+        { key: 'food_play', label: t('nb.scopeFoodPlay') },
         { key: 'flights', label: t('nb.scopeFlights') },
         { key: 'hotels', label: t('nb.scopeHotels') },
         { key: 'foods', label: t('nb.scopeFoods') },
         { key: 'activities', label: t('nb.scopeActivities') }
     ];
-    const prompt1 = buildResearchPrompt({ ...state.context, scope: state.scope });
-    const prompt2 = buildBilingualJsonPrompt({ ...state.context, scope: state.scope });
+    const details: Array<{ key: NotebookDetailLevel; label: string }> = [
+        { key: 'lite', label: t('nb.detailLite') },
+        { key: 'full', label: t('nb.detailFull') },
+        { key: 'budget', label: t('nb.detailBudget') }
+    ];
+    const promptCtx = { ...state.context, scope: state.scope, detailLevel: state.detailLevel };
+    const prompt1 = buildResearchPrompt(promptCtx);
+    const prompt2 = buildBilingualJsonPrompt(promptCtx);
     const sampleJson = buildSampleJsonSchema(state.scope);
     const totalGuests = Math.max(1, state.context.adults + state.context.children);
     const canApply = Boolean(state.validation?.isValid) && !state.isHydrating;
@@ -66,6 +74,12 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                 <span class="tp-nb-scope-lbl">${escapeHtml(t('nb.scopeLabel'))}</span>
                 <div class="tp-nb-scope-pills">
                     ${scopes.map(sc => `<button type="button" class="tp-cat-btn${state.scope === sc.key ? ' is-active' : ''}" data-nb-scope="${sc.key}" aria-pressed="${state.scope === sc.key ? 'true' : 'false'}">${escapeHtml(sc.label)}</button>`).join('')}
+                </div>
+            </div>
+            <div class="tp-nb-scope-bar tp-nb-detail-bar" role="group" aria-label="${escapeHtml(t('nb.detailAria'))}">
+                <span class="tp-nb-scope-lbl">${escapeHtml(t('nb.detailLabel'))}</span>
+                <div class="tp-nb-scope-pills tp-nb-detail-pills">
+                    ${details.map(dt => `<button type="button" class="tp-cat-btn${state.detailLevel === dt.key ? ' is-active' : ''}" data-nb-detail="${dt.key}" aria-pressed="${state.detailLevel === dt.key ? 'true' : 'false'}">${escapeHtml(dt.label)}</button>`).join('')}
                 </div>
             </div>
 
@@ -103,7 +117,7 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                 <section class="tp-nb-pane">
                     <div class="tp-nb-dropzone" id="tp-nb-dropzone">
                         <label class="tp-nb-upload-label" for="tp-nb-file-input">${UPLOAD_ICON_SVG}<span>${escapeHtml(t('nb.dropzoneHint'))}</span></label>
-                        <input type="file" id="tp-nb-file-input" accept=".json,application/json,text/plain" class="tp-nb-file-input">
+                        <input type="file" id="tp-nb-file-input" accept=".json,application/json" class="tp-nb-file-input">
                         <div class="tp-nb-dropzone-btns">
                             <button type="button" class="btn btn-sm" id="btn-nb-paste-clipboard">${escapeHtml(t('nb.btnPasteClipboard'))}</button>
                             <button type="button" class="btn btn-sm" id="btn-nb-clear-json">${escapeHtml(t('nb.btnClearJson'))}</button>
@@ -114,9 +128,14 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                     <fieldset class="tp-nb-mode-group">
                         <legend>${escapeHtml(t('nb.modeLegend'))}</legend>
                         <label class="tp-nb-mode-opt"><input type="radio" name="nb-import-mode" value="merge"${state.importMode === 'merge' ? ' checked' : ''}><span>${escapeHtml(t('nb.modeMerge'))}</span></label>
+                        <label class="tp-nb-mode-opt"><input type="radio" name="nb-import-mode" value="fill_missing"${state.importMode === 'fill_missing' ? ' checked' : ''}><span>${escapeHtml(t('nb.modeFillMissing'))}</span></label>
                         <label class="tp-nb-mode-opt"><input type="radio" name="nb-import-mode" value="replace"${state.importMode === 'replace' ? ' checked' : ''}><span>${escapeHtml(t('nb.modeReplace'))}</span></label>
                     </fieldset>
-                    ${state.isHydrating ? `<div class="tp-nb-loader-wrap"><app-scraper-stage mode="compact" title="${escapeHtml(t('nb.hydratingTitle'))}" route-label="${escapeHtml(state.context.destination)}" channels="flights,hotels,food,attractions,images" cancel-event="tp:cancel-notebook-hydrate"></app-scraper-stage></div>` : ''}
+                    <fieldset class="tp-nb-mode-group">
+                        <legend>${escapeHtml(t('nb.progModeLabel'))}</legend>
+                        <label class="tp-nb-mode-opt"><input type="radio" name="nb-prog-mode" value="expanded"${state.progressDefault === 'expanded' ? ' checked' : ''}><span>${escapeHtml(t('nb.progModeExpanded'))}</span></label>
+                        <label class="tp-nb-mode-opt"><input type="radio" name="nb-prog-mode" value="auto_minimize"${state.progressDefault === 'auto_minimize' ? ' checked' : ''}><span>${escapeHtml(t('nb.progModeAutoMin'))}</span></label>
+                    </fieldset>
                     <footer class="tp-nb-import-foot">
                         <button type="button" class="btn btn-sm" id="btn-nb-cancel">${escapeHtml(t('btn.close'))}</button>
                         <button type="button" class="btn btn-accent" id="btn-nb-import-apply"${canApply ? '' : ' disabled'}>${escapeHtml(t(state.isHydrating ? 'nb.hydratingTitle' : 'nb.btnApplyImport'))}</button>

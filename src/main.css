@@ -2,6 +2,7 @@
 @import url("./common/ui/common-ui.css");
 @import url("./common/ui/action-cluster.css");
 @import url("./common/ui/image-progressive-loader.css");
+@import url("./common/ui/motion-scroll.css");
 @import url("./features/trip-form/ui/trip-form.css");
 @import url("./features/trip-history/ui/history-page.css");
 @import url("./core/ui/styles/shell/shell-layout.css");

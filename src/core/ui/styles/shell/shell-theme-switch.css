@@ -69,11 +69,9 @@
 .tp-cat-btn,
 .tp-stay-subtab,
 .tp-price-mode-btn {
-    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
-        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
-        transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition-property: background-color, border-color, color, opacity, transform;
+    transition-duration: 120ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn:active:not(:disabled),
@@ -85,12 +83,16 @@
     transform: scale(0.97);
 }
 
-::view-transition-old(root) {
+::view-transition-old(root),
+::view-transition-old(tp-main-view),
+::view-transition-old(tp-tab-view) {
     animation: tp-view-out 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-::view-transition-new(root) {
-    animation: tp-view-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-new(root),
+::view-transition-new(tp-main-view),
+::view-transition-new(tp-tab-view) {
+    animation: tp-view-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes tp-view-out {
@@ -105,7 +107,11 @@
 
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root),
-    ::view-transition-new(root) {
+    ::view-transition-new(root),
+    ::view-transition-old(tp-main-view),
+    ::view-transition-new(tp-main-view),
+    ::view-transition-old(tp-tab-view),
+    ::view-transition-new(tp-tab-view) {
         animation: none !important;
     }
 

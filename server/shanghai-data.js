@@ -93,18 +93,18 @@ function buildShanghaiFlights(input, links, totalGuests, cabin) {
 }
 
 const SHANGHAI_HOTEL_ROWS = [
-    ['ht-sh-1', 'JI Hotel (Shanghai People\'s Square)', '4★', 'People\'s Square', 'Near Metro Lines 1, 2, 8 · Central Huangpu', '9.5 / 10', 2184000, 'hotel', 'assets/hotels/hotel-city-design.webp', 'Gần ga Metro 1, 2, 8 (9.544 đánh giá); phòng tối giản hiện đại, cực tiện đi khắp Thượng Hải.', 'Near Metro Lines 1, 2, 8 (9,544 reviews); modern minimalist rooms, ideal transit hub.', true],
-    ['ht-sh-2', 'Jinjiang Metropolo Shanghai Xintiandi Hotel', '4★', 'Dapuqiao / Xintiandi', 'Near Metro · Surrounded by local restaurants', '9.6 / 10', 1291000, 'hotel', 'assets/hotels/hotel-boutique-oldtown.webp', 'Điểm cực cao 9.6/10 (5.561 đánh giá), gần Metro, nhiều quán ăn xung quanh, có xe đạp trước cửa.', 'Top-rated 9.6/10 (5,561 reviews), near Metro, surrounded by dining, bikes out front.', false],
-    ['ht-sh-3', 'Metropolo Xin Cheng Hotel, The Bund', '4★', 'The Bund', 'Walkable to The Bund & Nanjing Road', '9.6 / 10', 2445000, 'hotel', 'assets/hotels/hotel-river-tower.webp', 'Kiến trúc Art Deco cổ điển (3.249 đánh giá), đi bộ thẳng ra Bến Thượng Hải & phố Nam Kinh.', 'Classic Art Deco stay (3,249 reviews), walkable to The Bund & Nanjing Road.', false],
-    ['ht-sh-4', 'Metropolo Nanjing Road Nanjing Hotel', '4★', 'People\'s Square / Nanjing Rd', 'Walkable to Nanjing Rd & The Bund', '9.5 / 10', 2379000, 'hotel', 'assets/hotels/hotel-lobby-lounge.webp', '6.894 đánh giá trên Trip.com, đối diện nhiều quán ăn địa phương, sát phố đi bộ Nam Kinh.', '6,894 Trip.com reviews, dining across the street, steps from Nanjing Rd Pedestrian St.', false],
-    ['ht-sh-5', 'Shanghai Jinjiang Metropolo East Nanjing Rd', '4★', 'The Bund', 'Directly on Nanjing Rd Pedestrian St · Metro Line 2', '9.4 / 10', 2410000, 'hotel', 'assets/hotels/hotel-luxury-bath.webp', 'Nằm ngay phố đi bộ Nam Kinh Đông, gần Metro Line 2 (đi thẳng PVG), phòng có bồn tắm.', 'Directly on East Nanjing Rd, near Metro Line 2 (direct to PVG), rooms feature bathtubs.', false],
-    ['ht-sh-6', 'JI Hotel (People\'s Square Nanjing Road)', '4★', 'People\'s Square', 'Central Nanjing Road · Foreign-guest friendly', '9.4 / 10', 1412000, 'hotel', 'assets/hotels/hotel-city-design.webp', 'Giá cực tốt từ 1.41tr/đêm (6.446 đánh giá), phòng sạch và nhân viên hỗ trợ khách quốc tế nhiệt tình.', 'Great value from 1.41M VND/night (6,446 reviews); spotless rooms, helpful staff for foreign guests.', false],
-    ['ht-sh-7', 'JI Hotel (People\'s Square Fuzhou Road)', '4★', 'People\'s Square', 'Next to Nanjing Rd · 900m from The Bund', '9.1 / 10', 2090000, 'hotel', 'assets/hotels/hotel-rooftop-bar.webp', 'Sát phố đi bộ Nam Kinh, cách Bến Thượng Hải 900m, dưới nhà có rất nhiều nhà hàng.', 'Next to Nanjing Rd Pedestrian St, 900m from The Bund, packed with restaurants downstairs.', false],
-    ['ht-sh-8', 'JI Hotel (The Bund Jinling East Road)', '4★', 'The Bund', '100m from Yuyuan Garden Metro Station', '8.9 / 10', 1840000, 'hotel', 'assets/hotels/hotel-boutique-oldtown.webp', 'Chỉ cách ga Metro Vườn Dự Viên 100m (8.708 đánh giá), thuận tiện tham quan phố cổ & Bến Thượng Hải.', '100m from Yuyuan Garden Metro (8,708 reviews), ideal for Yu Garden & The Bund.', false],
-    ['ht-sh-9', 'Metropolo YMCA Hotel, People\'s Square', '4★', 'Huaihai Rd / People\'s Square', 'Right behind Metro Line 2 · 500 CNY deposit', '9.5 / 10', 2078000, 'hotel', 'assets/hotels/hotel-lobby-lounge.webp', 'Ngay sau ga Metro Line 2 (3.307 đánh giá); lưu ý đặt cọc hoàn lại 500 CNY khi nhận phòng.', 'Right behind Metro Line 2 (3,307 reviews); requires a 500 CNY refundable check-in deposit.', false],
-    ['ht-sh-10', 'Metropolo Dahua Hotel Jing\'an Temple', '4★', 'Jing\'an', 'Quiet soundproof windows · Afternoon tea', '9.5 / 10', 1376000, 'hotel', 'assets/hotels/hotel-spa-wellness.webp', 'Cửa sổ cách âm tốt, có trà chiều sảnh, cho thuê xe đạp dạo khu Tô Giới Pháp gần đó.', 'Well-sealed quiet windows, lobby afternoon tea, bike rentals near French Concession.', false],
-    ['ht-sh-11', 'Waldorf Astoria Shanghai on the Bund', '5★', 'The Bund', 'Direct Huangpu River skyline views', '9.6 / 10', 8500000, 'hotel', 'assets/hotels/hotel-river-tower.webp', 'Khách sạn 5★ biểu tượng nhìn trực diện sông Hoàng Phố và đường chân trời Lục Gia Chủy.', 'Iconic 5★ landmark with direct Huangpu River & Lujiazui skyline views.', false],
-    ['ht-sh-12', 'People\'s Square Serviced Apartment / Duplex', '4★', 'People\'s Square', 'Central Duplex · HD Projector · Family stay', '9.0 / 10', 1700000, 'home', 'assets/hotels/hotel-family-suite.webp', 'Căn hộ / Duplex trung tâm Quảng trường Nhân Dân có máy chiếu HD, phù hợp nhóm bạn hoặc gia đình.', 'Central People\'s Square serviced apartment/duplex with HD projector for groups & families.', false]
+    ['ht-sh-1', 'JI Hotel (Shanghai People\'s Square)', '4★', 'People\'s Square', 'Near Metro Lines 1, 2, 8 · Central Huangpu', '9.5 / 10', 2184000, 'hotel', '', 'Gần ga Metro 1, 2, 8 (9.544 đánh giá); phòng tối giản hiện đại, cực tiện đi khắp Thượng Hải.', 'Near Metro Lines 1, 2, 8 (9,544 reviews); modern minimalist rooms, ideal transit hub.', true],
+    ['ht-sh-2', 'Jinjiang Metropolo Shanghai Xintiandi Hotel', '4★', 'Dapuqiao / Xintiandi', 'Near Metro · Surrounded by local restaurants', '9.6 / 10', 1291000, 'hotel', '', 'Điểm cực cao 9.6/10 (5.561 đánh giá), gần Metro, nhiều quán ăn xung quanh, có xe đạp trước cửa.', 'Top-rated 9.6/10 (5,561 reviews), near Metro, surrounded by dining, bikes out front.', false],
+    ['ht-sh-3', 'Metropolo Xin Cheng Hotel, The Bund', '4★', 'The Bund', 'Walkable to The Bund & Nanjing Road', '9.6 / 10', 2445000, 'hotel', '', 'Kiến trúc Art Deco cổ điển (3.249 đánh giá), đi bộ thẳng ra Bến Thượng Hải & phố Nam Kinh.', 'Classic Art Deco stay (3,249 reviews), walkable to The Bund & Nanjing Road.', false],
+    ['ht-sh-4', 'Metropolo Nanjing Road Nanjing Hotel', '4★', 'People\'s Square / Nanjing Rd', 'Walkable to Nanjing Rd & The Bund', '9.5 / 10', 2379000, 'hotel', '', '6.894 đánh giá trên Trip.com, đối diện nhiều quán ăn địa phương, sát phố đi bộ Nam Kinh.', '6,894 Trip.com reviews, dining across the street, steps from Nanjing Rd Pedestrian St.', false],
+    ['ht-sh-5', 'Shanghai Jinjiang Metropolo East Nanjing Rd', '4★', 'The Bund', 'Directly on Nanjing Rd Pedestrian St · Metro Line 2', '9.4 / 10', 2410000, 'hotel', '', 'Nằm ngay phố đi bộ Nam Kinh Đông, gần Metro Line 2 (đi thẳng PVG), phòng có bồn tắm.', 'Directly on East Nanjing Rd, near Metro Line 2 (direct to PVG), rooms feature bathtubs.', false],
+    ['ht-sh-6', 'JI Hotel (People\'s Square Nanjing Road)', '4★', 'People\'s Square', 'Central Nanjing Road · Foreign-guest friendly', '9.4 / 10', 1412000, 'hotel', '', 'Giá cực tốt từ 1.41tr/đêm (6.446 đánh giá), phòng sạch và nhân viên hỗ trợ khách quốc tế nhiệt tình.', 'Great value from 1.41M VND/night (6,446 reviews); spotless rooms, helpful staff for foreign guests.', false],
+    ['ht-sh-7', 'JI Hotel (People\'s Square Fuzhou Road)', '4★', 'People\'s Square', 'Next to Nanjing Rd · 900m from The Bund', '9.1 / 10', 2090000, 'hotel', '', 'Sát phố đi bộ Nam Kinh, cách Bến Thượng Hải 900m, dưới nhà có rất nhiều nhà hàng.', 'Next to Nanjing Rd Pedestrian St, 900m from The Bund, packed with restaurants downstairs.', false],
+    ['ht-sh-8', 'JI Hotel (The Bund Jinling East Road)', '4★', 'The Bund', '100m from Yuyuan Garden Metro Station', '8.9 / 10', 1840000, 'hotel', '', 'Chỉ cách ga Metro Vườn Dự Viên 100m (8.708 đánh giá), thuận tiện tham quan phố cổ & Bến Thượng Hải.', '100m from Yuyuan Garden Metro (8,708 reviews), ideal for Yu Garden & The Bund.', false],
+    ['ht-sh-9', 'Metropolo YMCA Hotel, People\'s Square', '4★', 'Huaihai Rd / People\'s Square', 'Right behind Metro Line 2 · 500 CNY deposit', '9.5 / 10', 2078000, 'hotel', '', 'Ngay sau ga Metro Line 2 (3.307 đánh giá); lưu ý đặt cọc hoàn lại 500 CNY khi nhận phòng.', 'Right behind Metro Line 2 (3,307 reviews); requires a 500 CNY refundable check-in deposit.', false],
+    ['ht-sh-10', 'Metropolo Dahua Hotel Jing\'an Temple', '4★', 'Jing\'an', 'Quiet soundproof windows · Afternoon tea', '9.5 / 10', 1376000, 'hotel', '', 'Cửa sổ cách âm tốt, có trà chiều sảnh, cho thuê xe đạp dạo khu Tô Giới Pháp gần đó.', 'Well-sealed quiet windows, lobby afternoon tea, bike rentals near French Concession.', false],
+    ['ht-sh-11', 'Waldorf Astoria Shanghai on the Bund', '5★', 'The Bund', 'Direct Huangpu River skyline views', '9.6 / 10', 8500000, 'hotel', '', 'Khách sạn 5★ biểu tượng nhìn trực diện sông Hoàng Phố và đường chân trời Lục Gia Chủy.', 'Iconic 5★ landmark with direct Huangpu River & Lujiazui skyline views.', false],
+    ['ht-sh-12', 'People\'s Square Serviced Apartment / Duplex', '4★', 'People\'s Square', 'Central Duplex · HD Projector · Family stay', '9.0 / 10', 1700000, 'home', '', 'Căn hộ / Duplex trung tâm Quảng trường Nhân Dân có máy chiếu HD, phù hợp nhóm bạn hoặc gia đình.', 'Central People\'s Square serviced apartment/duplex with HD projector for groups & families.', false]
 ];
 
 function buildShanghaiHotels(input, nights, rooms) {
@@ -124,7 +124,7 @@ function buildShanghaiHotels(input, nights, rooms) {
             rating,
             ratingLabel: scoreNum >= 9.3 ? (isEn ? 'Superb' : 'Xuất sắc') : (isEn ? 'Very Good' : 'Tuyệt vời'),
             imageUrl,
-            images: [imageUrl, 'assets/hotels/hotel-lobby-lounge.webp', 'assets/hotels/hotel-luxury-bath.webp'],
+            images: imageUrl ? [imageUrl] : [],
             roomType: propertyType === 'home'
                 ? (isEn ? 'Serviced Apartment · Living & Projector' : 'Căn hộ dịch vụ · Phòng khách & Máy chiếu')
                 : (isEn ? 'Superior King / Twin Room · 28–35 m²' : 'Phòng Superior King / Twin · 28–35 m²'),
@@ -218,7 +218,7 @@ function buildShanghaiPlaces(input, isEn, days) {
             priceNote: isEn ? 'Maglev 50 RMB (40 w/ ticket) · Metro L2 3–9 CNY · DiDi 130–180 CNY' : 'Maglev 50 RMB (40 RMB kèm vé bay) · Metro L2 3–9 CNY · DiDi 130–180 CNY',
             openHours: isEn ? 'Open 24/7' : 'Mở cửa 24/7',
             signatureItems: ['Maglev 8 phút', 'Metro Line 2', 'SIM 7 ngày 80–150 RMB'],
-            imageUrl: 'assets/hotels/hotel-lobby-lounge.webp',
+            imageUrl: '',
             highlight: isEn ? 'Arrive at PVG, pick up 7-day SIM (80–150 RMB) or activate eSIM, ride Maglev/Metro Line 2 to People\'s Square' : 'Hạ cánh PVG, kích hoạt eSIM/VPN hoặc mua SIM 7 ngày (80–150 RMB), đi Maglev hoặc Metro Line 2 vào trung tâm',
             transportHint: isEn ? 'Maglev 8 min + Metro L2 (~45 min total)' : 'Maglev 8 phút + Metro Line 2 (~45 phút)',
             durationMin: 60,
@@ -238,7 +238,7 @@ function buildShanghaiPlaces(input, isEn, days) {
             priceNote: '2.184.000đ / đêm (9.5/10)',
             openHours: isEn ? 'Open 24/7' : 'Mở cửa 24/7',
             signatureItems: ['Metro Lines 1, 2, 8', '9.5/10 Trip.com'],
-            imageUrl: 'assets/hotels/hotel-city-design.webp',
+            imageUrl: '',
             highlight: isEn ? 'Top central hub right at People\'s Square Metro Lines 1, 2, 8' : 'Vị trí trung tâm cực tiện ngay nút giao Metro 1, 2, 8 Quảng trường Nhân Dân',
             transportHint: isEn ? 'Start point for daily routes' : 'Điểm xuất phát tối ưu cho các ngày',
             durationMin: 30,
@@ -258,7 +258,7 @@ function buildShanghaiPlaces(input, isEn, days) {
             priceNote: '1.291.000đ / đêm (9.6/10)',
             openHours: isEn ? 'Open 24/7' : 'Mở cửa 24/7',
             signatureItems: ['9.6/10 Trip.com', 'Giá tốt nhất'],
-            imageUrl: 'assets/hotels/hotel-boutique-oldtown.webp',
+            imageUrl: '',
             highlight: isEn ? '9.6/10 rated stay near Xintiandi & Metro' : 'Điểm 9.6/10 gần Tân Thiên Địa & ga Metro',
             transportHint: 'Metro Line 9/10',
             durationMin: 20,
@@ -278,7 +278,7 @@ function buildShanghaiPlaces(input, isEn, days) {
             priceNote: '2.445.000đ / đêm (9.6/10)',
             openHours: isEn ? 'Open 24/7' : 'Mở cửa 24/7',
             signatureItems: ['Đi bộ ra Bến Thượng Hải', 'Art Deco'],
-            imageUrl: 'assets/hotels/hotel-river-tower.webp',
+            imageUrl: '',
             highlight: isEn ? 'Walkable to The Bund & Nanjing Rd' : 'Đi bộ thẳng ra Bến Thượng Hải & Phố Nam Kinh',
             transportHint: 'Metro Line 2 East Nanjing Rd',
             durationMin: 20,
@@ -309,8 +309,8 @@ function buildShanghaiPlaces(input, isEn, days) {
         day: Math.min(days, r[13])
     }));
 
-    const food = mapItems(SHANGHAI_FOOD, 'food', ['assets/hotels/hotel-breakfast-buffet.webp', 'assets/hotels/hotel-rooftop-bar.webp', 'assets/hotels/hotel-boutique-oldtown.webp']);
-    const play = mapItems(SHANGHAI_PLAY, 'play', ['assets/hotels/hotel-river-tower.webp', 'assets/hotels/hotel-city-design.webp', 'assets/hotels/hotel-ocean-balcony.webp']);
+    const food = mapItems(SHANGHAI_FOOD, 'food', ['', '', '']);
+    const play = mapItems(SHANGHAI_PLAY, 'play', ['', '', '']);
     return [...core, ...food, ...play];
 }
 
