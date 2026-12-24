@@ -33,6 +33,7 @@ export abstract class TripMapBase extends CoreElement {
     protected _resizeObserver: ResizeObserver | null = null;
     protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
     protected _renderSeq = 0;
+    protected _eventsAbort: AbortController | null = null;
     protected _precacheAbort: AbortController | null = null;
     protected _detachEnvListeners: (() => void) | null = null;
 
@@ -90,6 +91,8 @@ export abstract class TripMapBase extends CoreElement {
             document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
             this.handleDocumentPointerDown = null;
         }
+        this._eventsAbort?.abort();
+        this._eventsAbort = null;
         this._detachEnvListeners?.();
         this._detachEnvListeners = null;
     }
@@ -285,14 +288,9 @@ export abstract class TripMapBase extends CoreElement {
             ? rawPts.filter(p => haversineKm(p.lat, p.lng, this._destLat!, this._destLng!) <= 120)
             : rawPts;
         const next = computeFitViewport(destPts, {
-            width: this._width,
-            height: this._height,
-            padX: Math.max(80, this._width * 0.22),
-            padY: Math.max(80, this._height * 0.24),
-            fallbackLat: this._destLat,
-            fallbackLng: this._destLng,
-            fallbackZoom: 12,
-            outlierDelta: 1.35
+            width: this._width, height: this._height,
+            padX: Math.max(80, this._width * 0.22), padY: Math.max(80, this._height * 0.24),
+            fallbackLat: this._destLat, fallbackLng: this._destLng, fallbackZoom: 12, outlierDelta: 1.35
         });
         if (next) this.setView(next.lat, next.lng, next.zoom);
     }

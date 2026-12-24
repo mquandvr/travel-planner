@@ -1,5 +1,5 @@
 import { initProgressiveImageLoader, reapplyImagePreferences, registerCommonNotifier, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
-import { applyLanguage, currentLang } from '../core';
+import { applyLanguage, currentLang, registerAppShell } from '../core';
 import { showToast } from '../features/notifications';
 import { applyUiPreferencesToDom, loadUiPreferences } from '../core/ui/ui-preferences.store';
 import { enhanceCustomSelects } from '../components/app-select';
@@ -19,6 +19,7 @@ import { maybeShowFirstVisitGuideHint } from './guide-hint';
 import { attachBilingualAssertIfTest } from './lazy-itinerary';
 
 export function boot(): void {
+    registerAppShell();
     registerCommonNotifier(showToast);
     S.uiPrefs = loadUiPreferences();
     setImageQualityMode(S.uiPrefs.imageQuality);

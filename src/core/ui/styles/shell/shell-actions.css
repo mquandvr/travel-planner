@@ -149,6 +149,12 @@ body[data-layout="sidebar"] .tp-guide-trigger .tp-guide-label {
     to { opacity: 1; transform: translateY(0); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .tp-guide-hint {
+        animation: none;
+    }
+}
+
 .tp-guide-hint-head {
     display: flex;
     align-items: center;

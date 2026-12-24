@@ -44,6 +44,11 @@ import { BindPlacesMethods } from './bindings/bind-places';
 import { BindAddPlaceSearchMethods } from './bindings/bind-add-place-search';
 import { BindAddPlaceMethods } from './bindings/bind-add-place';
 import { BindNotebookMethods } from './bindings/bind-notebook';
+import { registerLiveClock, type LiveClockElement } from './elements/live-clock';
+import { registerBudgetSummary } from './elements/budget-summary';
+import { registerMapPanel } from './elements/map-panel';
+import { registerFilterBar } from './elements/filter-bar';
+import { registerPlaceCard } from './elements/place-card';
 
 export type TabKey = 'flights' | 'hotels' | 'food' | 'play' | 'days' | 'map' | 'budget' | 'sources';
 
@@ -144,6 +149,19 @@ class ItineraryViewBase extends CoreElement {
     _hotelDestKey = '';
     _detachPopoverDismiss: (() => void) | null = null;
     _localClockTimer: number | null = null;
+    _eventsAbort: AbortController | null = null;
+
+    getBindSignal(this: ItineraryViewElement): AbortSignal {
+        if (!this._eventsAbort) {
+            this._eventsAbort = new AbortController();
+        }
+        return this._eventsAbort.signal;
+    }
+
+    resetEventsAbort(this: ItineraryViewElement): void {
+        this._eventsAbort?.abort();
+        this._eventsAbort = new AbortController();
+    }
 
     public getTripToolsContext(this: ItineraryViewElement): ActiveTripToolsContext {
         if (!this._plan) {
@@ -158,12 +176,18 @@ class ItineraryViewBase extends CoreElement {
 
     syncLocalClockDisplay(this: ItineraryViewElement): void {
         if (!this._plan) return;
-        const clockElement = this.querySelector<HTMLElement>('.tp-trip-local-clock');
-        if (!clockElement) return;
+        const clockElement = this.querySelector<LiveClockElement>('live-clock.tp-trip-local-clock');
+        if (clockElement && typeof clockElement.syncClock === 'function') {
+            clockElement.setAttribute('destination', this._plan.request.destination);
+            clockElement.syncClock();
+            return;
+        }
+        const fallbackEl = this.querySelector<HTMLElement>('.tp-trip-local-clock');
+        if (!fallbackEl) return;
         const destination = this._plan.request.destination;
         const lang = currentLang();
-        clockElement.textContent = formatCompactLocalClock(destination, lang);
-        clockElement.title = formatLocalClockNote(destination, lang);
+        fallbackEl.textContent = formatCompactLocalClock(destination, lang);
+        fallbackEl.title = formatLocalClockNote(destination, lang);
     }
 
     public refreshLanguage(this: ItineraryViewElement): void {
@@ -205,6 +229,8 @@ class ItineraryViewBase extends CoreElement {
 
     public disconnectedCallback(this: ItineraryViewElement): void {
         this.abortPendingSearches();
+        this._eventsAbort?.abort();
+        this._eventsAbort = null;
         if (this._hotelLazyObserver) {
             this._hotelLazyObserver.disconnect();
             this._hotelLazyObserver = null;
@@ -239,5 +265,10 @@ function applyMixins(target: { prototype: object }, sources: Array<{ prototype: 
 applyMixins(ItineraryViewBase, [PlanStateMethods, SearchMethods, AsyncDataMethods, RenderMethods, MarkupMethods, CalendarMethods, TripMergeMethods, TripEditMethods, BindCoreMethods, BindFlightsMethods, BindHotelsMethods, BindHotelFiltersMethods, BindTimelineMethods, BindPlacesMethods, BindAddPlaceSearchMethods, BindAddPlaceMethods, BindNotebookMethods]);
 
 export function registerItineraryViewElement(): void {
+    registerLiveClock();
+    registerBudgetSummary();
+    registerMapPanel();
+    registerFilterBar();
+    registerPlaceCard();
     defineElement('tp-itinerary-view', ItineraryViewBase);
 }

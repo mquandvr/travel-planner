@@ -103,6 +103,32 @@ function scanPatternContent(rel, raw, findings) {
                 add('error', 'plugin-unmount-required', 'Seasonal event plugin must use SeasonalManager.definePlugin() or implement unmount() cleanup.', 0);
             }
         }
+
+        // 8. Fine-grained DOM guard: forbid raw innerHTML assignment on page/tab-level containers
+        if (/^src\/features\/(?:itinerary|map|hotel)\/ui\//.test(rel) && !rel.endsWith('.renderer.ts')) {
+            for (const m of clean.matchAll(/\bthis\.innerHTML\s*=/g)) {
+                add('error', 'no-container-innerhtml', 'Avoid `this.innerHTML =` in itinerary/map/hotel UI components; use `morphElementFromHtml()` or `BaseElement` fine-grained patching.', m.index);
+            }
+        }
+        for (const m of clean.matchAll(/querySelector(?:<[^>]+>)?\(\s*['"`](#app|#tp-tabpanel|\.tp-result-shell|tp-itinerary-view|tp-trip-map|tp-hotel-map)['"`]\s*\)\s*[?.]*\s*innerHTML\s*=/g)) {
+            add('error', 'no-container-innerhtml', `Avoid raw innerHTML assignment on container \`${m[1]}\`; use \`morphElementFromHtml()\` or scoped patching.`, m.index);
+        }
+
+        // 9. Brand-agnostic naming guard: forbid brand names in custom element tags, class names, or filenames
+        const fileName = path.basename(rel).toLowerCase();
+        if (/(?:duhi|travel-planner)/.test(fileName)) {
+            add('error', 'no-brand-in-identifier', `Filename \`${fileName}\` must be brand-agnostic (use pure domain-functional naming).`, 0);
+        }
+        for (const m of clean.matchAll(/\bdefineElement\s*\(\s*['"`]([^'"`]+)['"`]/g)) {
+            if (/(?:duhi|travel-planner)/i.test(m[1])) {
+                add('error', 'no-brand-in-identifier', `Custom element tag \`<${m[1]}>\` must not contain a brand name.`, m.index);
+            }
+        }
+        for (const m of clean.matchAll(/\bclass\s+([A-Za-z0-9_]+)\b/g)) {
+            if (/(?:duhi|travelplanner)/i.test(m[1])) {
+                add('error', 'no-brand-in-identifier', `Class name \`${m[1]}\` must not contain a brand name.`, m.index);
+            }
+        }
     }
 }
 

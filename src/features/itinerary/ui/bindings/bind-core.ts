@@ -9,6 +9,7 @@ import type { TabKey } from '../itinerary-view.element';
 
 export class BindCoreMethods {
     bindEvents(this: ItineraryViewElement): void {
+        if (!this._eventsAbort) this.resetEventsAbort();
         this.bindNav();
         if (!this._plan) return;
         this.bindTopControls();
@@ -27,13 +28,13 @@ export class BindCoreMethods {
     bindNav(this: ItineraryViewElement): void {
         this.querySelector('#btn-back-home')?.addEventListener('click', () => {
             this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
-        });
+        }, { signal: this.getBindSignal() });
         this.querySelector('#btn-empty-go-home')?.addEventListener('click', () => {
             this.dispatchEvent(new CustomEvent('tp:go-home', { bubbles: true }));
-        });
+        }, { signal: this.getBindSignal() });
         this.querySelector('#btn-empty-new-trip')?.addEventListener('click', () => {
             this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true }));
-        });
+        }, { signal: this.getBindSignal() });
     }
 
     bindTopControls(this: ItineraryViewElement): void {
@@ -48,7 +49,7 @@ export class BindCoreMethods {
                     this.invalidateVisibleMaps();
                 });
             }
-        });
+        }, { signal: this.getBindSignal() });
 
         const inlineForm = this.querySelector<HTMLFormElement>('#tp-inline-trip-form');
         bindAutoClearErrors(inlineForm);
@@ -57,7 +58,7 @@ export class BindCoreMethods {
             if (this.applyInlineTripEdit()) {
                 this._isEditingTripBar = false;
             }
-        });
+        }, { signal: this.getBindSignal() });
 
         bindCityComboboxes(this);
         this.querySelector('#btn-inline-swap-city')?.addEventListener('click', () => {
@@ -81,7 +82,7 @@ export class BindCoreMethods {
                 el.setAttribute('aria-expanded', 'false');
             });
             this.querySelectorAll<HTMLElement>('.tp-city-dropdown').forEach(d => { d.hidden = true; });
-        });
+        }, { signal: this.getBindSignal() });
 
         this.bindInlineCalendarEvents();
 
@@ -91,7 +92,7 @@ export class BindCoreMethods {
                 if (!mode || mode === this._priceMode) return;
                 this._priceMode = mode;
                 this.renderView();
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-flight-leg]').forEach(btn => {
@@ -102,7 +103,7 @@ export class BindCoreMethods {
                 this._flightPage = 1;
                 this._expandedFlightId = null;
                 this.renderView(`[data-flight-leg="${leg}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-transport-mode]').forEach(btn => {
@@ -123,34 +124,34 @@ export class BindCoreMethods {
                     if (withTrains !== this._plan) this._plan = withTrains;
                 }
                 this.renderView(`[data-transport-mode="${mode}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector('#btn-search-flights')?.addEventListener('click', () => {
             void this.searchFlightsExplicit();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-search-trains')?.addEventListener('click', () => {
             void this.searchTrainsExplicit();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-search-hotels')?.addEventListener('click', () => {
             void this.searchHotelsExplicit();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('app-scraper-stage[cancel-event="tp:cancel-flight-search"]')?.addEventListener('tp:cancel-flight-search', () => {
             this._flightReloadCtrl?.abort();
             this._flightReloadCtrl = null;
             this._isFlightsLoading = false;
             this.renderView('#btn-search-flights');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('app-scraper-stage[cancel-event="tp:cancel-hotel-search"]')?.addEventListener('tp:cancel-hotel-search', () => {
             this._hotelReloadCtrl?.abort();
             this._hotelReloadCtrl = null;
             this._isHotelsLoading = false;
             this.renderView('#btn-search-hotels');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLSelectElement>('#tp-flight-cabin-select')?.addEventListener('change', e => {
             if (!this._plan) return;
@@ -159,7 +160,7 @@ export class BindCoreMethods {
             this._flightPage = 1;
             this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightCabin: cabin } });
             this.renderView('#tp-flight-cabin-select');
-        });
+        }, { signal: this.getBindSignal() });
     }
 
     bindTabsAndGallery(this: ItineraryViewElement): void {
@@ -171,19 +172,19 @@ export class BindCoreMethods {
             tabsWrapElement.classList.toggle('has-overflow-right', hasMoreRight);
         };
         if (tabsScrollElement) {
-            tabsScrollElement.addEventListener('scroll', syncTabsOverflow, { passive: true });
+            tabsScrollElement.addEventListener('scroll', syncTabsOverflow, { passive: true, signal: this.getBindSignal() });
             requestAnimationFrame(syncTabsOverflow);
         }
         this.querySelector('#btn-tabs-scroll-next')?.addEventListener('click', () => {
             tabsScrollElement?.scrollBy({ left: 140, behavior: 'smooth' });
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLElement>('.tp-atlas-side-head .tp-cat-filters, .tp-atlas-side-head .tp-hours-filters').forEach(stripElement => {
             const syncFadeMask = () => {
                 stripElement.classList.toggle('has-scroll-left', stripElement.scrollLeft > 4);
                 stripElement.classList.toggle('has-scroll-right', stripElement.scrollLeft + stripElement.clientWidth < stripElement.scrollWidth - 4);
             };
-            stripElement.addEventListener('scroll', syncFadeMask, { passive: true });
+            stripElement.addEventListener('scroll', syncFadeMask, { passive: true, signal: this.getBindSignal() });
             requestAnimationFrame(syncFadeMask);
         });
 
@@ -202,7 +203,7 @@ export class BindCoreMethods {
                         this.querySelector<HTMLElement>(`#tp-tab-${key}`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
                     });
                 }
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-thumb-hotel]').forEach(btn => {
@@ -212,7 +213,7 @@ export class BindCoreMethods {
                 if (!hid) return;
                 this._activePhotoByHotel[hid] = idx;
                 this.renderView(`[data-thumb-hotel="${hid}"][data-thumb-idx="${idx}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-open-gallery-id]').forEach(btn => {
@@ -223,7 +224,7 @@ export class BindCoreMethods {
                 this._galleryIdx = Number(btn.dataset.galleryIdx || 0);
                 this.renderView('#btn-gallery-close');
                 void this.enrichHotelAddress(hid);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         const dialogElement = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
@@ -237,24 +238,24 @@ export class BindCoreMethods {
             dialogElement.addEventListener('cancel', e => {
                 e.preventDefault();
                 handleCloseGallery();
-            });
+            }, { signal: this.getBindSignal() });
             dialogElement.addEventListener('click', e => {
                 if (e.target === dialogElement) handleCloseGallery();
-            });
-            this.querySelector('#btn-gallery-close')?.addEventListener('click', handleCloseGallery);
+            }, { signal: this.getBindSignal() });
+            this.querySelector('#btn-gallery-close')?.addEventListener('click', handleCloseGallery, { signal: this.getBindSignal() });
             this.querySelector('#btn-gallery-prev')?.addEventListener('click', () => {
                 this._galleryIdx--;
                 this.renderView('#btn-gallery-prev');
-            });
+            }, { signal: this.getBindSignal() });
             this.querySelector('#btn-gallery-next')?.addEventListener('click', () => {
                 this._galleryIdx++;
                 this.renderView('#btn-gallery-next');
-            });
+            }, { signal: this.getBindSignal() });
             this.querySelectorAll<HTMLButtonElement>('[data-dialog-thumb-idx]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     this._galleryIdx = Number(btn.dataset.dialogThumbIdx || 0);
                     this.renderView(`[data-dialog-thumb-idx="${this._galleryIdx}"]`);
-                });
+                }, { signal: this.getBindSignal() });
             });
             dialogElement.addEventListener('keydown', e => {
                 if (e.key === 'ArrowLeft') {
@@ -266,7 +267,7 @@ export class BindCoreMethods {
                     this._galleryIdx++;
                     this.renderView('#btn-gallery-next');
                 }
-            });
+            }, { signal: this.getBindSignal() });
         }
     }
 }

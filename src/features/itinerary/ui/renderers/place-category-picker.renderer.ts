@@ -178,6 +178,7 @@ export function renderPlaceCategoryPickerTab(
                         const displayAddr = formatFullAddress({ address: place.address, area: place.area, name: place.name, destination: destCity });
                         return `
                         <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}">
+                            <place-card data-item-id="${escapeHtml(place.id)}" selected="${isPicked ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
                             <div class="tp-place-row-content">
                                 <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
                                     <span class="tp-place-row-main">
@@ -210,13 +211,16 @@ export function renderPlaceCategoryPickerTab(
                                     ], { className: 'tp-place-row-btns' })}
                                 </div>
                             </div>
+                            </place-card>
                         </li>`;
                     }).join('')}
                 </ul>
             </aside>
 
             <div class="tp-atlas-canvas">
-                <tp-trip-map id="el-trip-map"></tp-trip-map>
+                <map-panel visible="true">
+                    <tp-trip-map id="el-trip-map"></tp-trip-map>
+                </map-panel>
             </div>
         </div>
 

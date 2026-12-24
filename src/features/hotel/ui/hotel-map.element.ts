@@ -1,4 +1,4 @@
-import { bindMapPanGesture, bindSafeImages, formatVnd, renderVerifiedBadge } from '../../../common';
+import { bindMapPanGesture, bindSafeImages, formatVnd, morphElementFromHtml, renderVerifiedBadge } from '../../../common';
 import { defineElement, escapeHtml, sanitizeAddressText, t } from '../../../core';
 import {
     bindDirectionsClusters, buildCopyAddressText, buildTileLayerMarkup, clearAreaPrecache, closeOpenDirectionMenus,
@@ -15,8 +15,11 @@ export class HotelMapElement extends HotelMapBase {
         this._isDragging = false;
         this._hasDragMoved = false;
         const seq = ++this._renderSeq;
-        this.innerHTML = this.buildMarkup();
-        this.bindEvents();
+        this._eventsAbort?.abort();
+        this._eventsAbort = new AbortController();
+        const signal = this._eventsAbort.signal;
+        morphElementFromHtml(this, this.buildMarkup());
+        this.bindEvents(signal);
         const isOfflineMode = isLowBandwidthOrOffline();
         void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq);
     }
@@ -109,7 +112,8 @@ export class HotelMapElement extends HotelMapBase {
         </div>`;
     }
 
-    private bindEvents(): void {
+    private bindEvents(signal: AbortSignal): void {
+        const opts = { signal };
         this.querySelector('#btn-map-offline-dl')?.addEventListener('click', e => {
             e.stopPropagation();
             if (this._offlineState.isDownloading) return;
@@ -120,15 +124,15 @@ export class HotelMapElement extends HotelMapBase {
                 this.getPrecachePoints(), this._offlineState, this._precacheAbort,
                 () => this.renderView(), () => this.renderView(), this._destinationKey, hotelImgUrls
             );
-        });
+        }, opts);
         this.querySelector('#btn-map-offline-clear')?.addEventListener('click', e => {
             e.stopPropagation();
             void clearAreaPrecache(this.getPrecachePoints(), this._offlineState, () => this.renderView(), this._destinationKey);
-        });
+        }, opts);
         this.querySelector('#btn-map-offline-cancel')?.addEventListener('click', e => {
             e.stopPropagation();
             this._precacheAbort?.abort();
-        });
+        }, opts);
         this.querySelector('#btn-hmap-in')?.addEventListener('click', () => {
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.min(limits.max, this._zoom + 1);
@@ -138,7 +142,7 @@ export class HotelMapElement extends HotelMapBase {
                 bubbles: true,
                 detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._isAreaDirty }
             }));
-        });
+        }, opts);
         this.querySelector('#btn-hmap-out')?.addEventListener('click', () => {
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.max(limits.min, this._zoom - 1);
@@ -148,14 +152,14 @@ export class HotelMapElement extends HotelMapBase {
                 bubbles: true,
                 detail: { bounds: this.getBounds(), center: { lat: this._centerLat, lng: this._centerLng }, zoom: this._zoom, isAreaDirty: this._isAreaDirty }
             }));
-        });
+        }, opts);
         this.querySelector('#btn-hmap-fit')?.addEventListener('click', () => {
             this.computeFitBounds();
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.max(limits.min, Math.min(limits.max, this._zoom));
             this._isAreaDirty = false;
             this.renderView();
-        });
+        }, opts);
         this.querySelector('#btn-hmap-search-area')?.addEventListener('click', e => {
             e.stopPropagation();
             if (this._isSearchingArea) return;
@@ -163,11 +167,11 @@ export class HotelMapElement extends HotelMapBase {
                 bubbles: true,
                 detail: this.getBounds()
             }));
-        });
+        }, opts);
         this.querySelectorAll<HTMLButtonElement>('[data-hmap-pin]').forEach(btn => {
             btn.addEventListener('pointerdown', () => {
                 this._hasDragMoved = false;
-            });
+            }, opts);
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (this._hasDragMoved) return;
@@ -178,24 +182,25 @@ export class HotelMapElement extends HotelMapBase {
                 this._focusedId = nextId;
                 this.renderView();
                 this.dispatchEvent(new CustomEvent('tp:hotel-pin-select', { bubbles: true, detail: nextId }));
-            });
+            }, opts);
         });
 
         this.querySelector('#btn-hmap-close-popup')?.addEventListener('click', e => {
             e.stopPropagation();
             this.closePopup(true);
-        });
+        }, opts);
         bindDirectionsClusters(this);
         this.querySelector('.tp-hmap-popup')?.addEventListener('click', e => {
             closeOpenDirectionMenus(this, e.target);
-        });
+        }, opts);
         this.querySelector<HTMLElement>('.tp-hmap-popup')?.addEventListener('keydown', e => {
             if (e.key === 'Escape') this.closePopup(true);
-        });
+        }, opts);
         bindSafeImages(this);
 
         const stageElement = this.querySelector<HTMLElement>('.tp-hmap-stage');
-        if (!stageElement) return;
+        if (!stageElement || stageElement.dataset.panBound === '1') return;
+        stageElement.dataset.panBound = '1';
         bindMapPanGesture(stageElement, {
             ignoreSelector: 'button, a, .tp-hmap-popup',
             getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-pins')),

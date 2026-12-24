@@ -22,7 +22,7 @@ export class BindFlightsMethods {
                 this._flightFilter = { ...this._flightFilter, sort };
                 this._flightPage = 1;
                 this.renderView(`[data-flight-sort="${sort}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-flight-stops]').forEach(btn => {
@@ -35,7 +35,7 @@ export class BindFlightsMethods {
                     this.persistPlan({ ...this._plan, request: { ...this._plan.request, directOnly: stops === 'direct' } });
                 }
                 this.renderView(`[data-flight-stops="${stops}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<HTMLSelectElement>('#tp-flight-time-select')?.addEventListener('change', e => {
@@ -47,7 +47,7 @@ export class BindFlightsMethods {
                 this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightTime: mapped as TripPlan['request']['flightTime'] } });
             }
             this.renderView('#tp-flight-time-select');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLInputElement>('[data-flight-airline-chk]').forEach(chk => {
             chk.addEventListener('change', () => {
@@ -59,20 +59,20 @@ export class BindFlightsMethods {
                 this._flightFilter = { ...this._flightFilter, airlines: [...cur] };
                 this._flightPage = 1;
                 this.renderView(`#tp-flight-airline-pop > summary`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector('#btn-flight-airlines-clear')?.addEventListener('click', () => {
             this._flightFilter = { ...this._flightFilter, airlines: [] };
             this._flightPage = 1;
             this.renderView('#tp-flight-airline-pop > summary');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLInputElement>('#tp-flight-checked-bag')?.addEventListener('change', e => {
             this._flightFilter = { ...this._flightFilter, hasCheckedBag: Boolean((e.target as HTMLInputElement).checked) };
             this._flightPage = 1;
             this.renderView('#tp-flight-checked-bag');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLInputElement>('#tp-flight-notes-input')?.addEventListener('change', e => {
             const notes = (e.target as HTMLInputElement).value.trim();
@@ -85,7 +85,7 @@ export class BindFlightsMethods {
                 const cnt = (this._flightFilter.hasCheckedBag ? 1 : 0) + (notes ? 1 : 0);
                 sumSpan.textContent = cnt > 0 ? `${t('flight.moreBtn')} (${cnt})` : t('flight.moreBtn');
             }
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-flight-reset-filter')?.addEventListener('click', () => {
             this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', hasCheckedBag: false, flightNotes: '' };
@@ -97,14 +97,14 @@ export class BindFlightsMethods {
                 });
             }
             this.renderView();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-expand-flight-id]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.expandFlightId || null;
                 this._expandedFlightId = this._expandedFlightId === id ? null : id;
                 this.renderView(`[data-expand-flight-id="${id}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-flight-page]').forEach(btn => {
@@ -113,7 +113,7 @@ export class BindFlightsMethods {
                 if (!Number.isFinite(next) || next < 1) return;
                 this._flightPage = next;
                 this.renderView('#tp-flights-title');
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         bindTrainInteractions(this);
@@ -127,7 +127,7 @@ export class BindFlightsMethods {
                 this._activeTab = next;
                 this.renderView(`#tp-tab-${next}`, true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-select-flight-id]').forEach(btn => {
@@ -183,7 +183,7 @@ export class BindFlightsMethods {
                     this.renderView(`[data-select-flight-id="${flightId}"]`);
                     if (!isCurrentlySelected) showToast(t('toast.flightSelected'), 'success');
                 }
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-select-hotel-id]').forEach(btn => {
@@ -248,7 +248,7 @@ export class BindFlightsMethods {
                     showToast(t('toast.hotelSelected'), 'success');
                     void this.enrichHotelAddress(chosen.id);
                 }
-            });
+            }, { signal: this.getBindSignal() });
         });
     }
 }

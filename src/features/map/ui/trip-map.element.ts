@@ -1,4 +1,4 @@
-import { bindMapPanGesture, bindSafeImages } from '../../../common';
+import { bindMapPanGesture, bindSafeImages, morphElementFromHtml } from '../../../common';
 import { defineElement, escapeHtml, t } from '../../../core';
 import { getPlaceDays } from '../../itinerary/domain/route-optimizer';
 import { getPlaceImages } from '../../itinerary/domain/place-media.helper';
@@ -23,8 +23,11 @@ export class TripMapElement extends TripMapBase {
         this._isDragging = false;
         this._hasDragMoved = false;
         const seq = ++this._renderSeq;
-        this.innerHTML = this.buildMarkup();
-        this.bindEvents();
+        this._eventsAbort?.abort();
+        this._eventsAbort = new AbortController();
+        const signal = this._eventsAbort.signal;
+        morphElementFromHtml(this, this.buildMarkup());
+        this.bindEvents(signal);
         const isOfflineMode = isLowBandwidthOrOffline();
         void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq);
     }
@@ -135,7 +138,8 @@ export class TripMapElement extends TripMapBase {
         </div>`;
     }
 
-    private bindEvents(): void {
+    private bindEvents(signal: AbortSignal): void {
+        const opts = { signal };
         this.querySelector('#btn-map-offline-dl')?.addEventListener('click', e => {
             e.stopPropagation();
             if (this._offlineState.isDownloading) return;
@@ -146,34 +150,34 @@ export class TripMapElement extends TripMapBase {
                 this.getPrecachePoints(), this._offlineState, this._precacheAbort,
                 () => this.renderView(), () => this.renderView(), this._data.tripId || this._destinationKey, placeImgUrls
             );
-        });
+        }, opts);
         this.querySelector('#btn-map-offline-clear')?.addEventListener('click', e => {
             e.stopPropagation();
             void clearAreaPrecache(this.getPrecachePoints(), this._offlineState, () => this.renderView(), this._data.tripId || this._destinationKey);
-        });
-        this.querySelector('#btn-map-offline-cancel')?.addEventListener('click', e => { e.stopPropagation(); this._precacheAbort?.abort(); });
-        this.querySelector('#btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); this.renderView(); });
-        this.querySelector('#btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); this.renderView(); });
+        }, opts);
+        this.querySelector('#btn-map-offline-cancel')?.addEventListener('click', e => { e.stopPropagation(); this._precacheAbort?.abort(); }, opts);
+        this.querySelector('#btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); this.renderView(); }, opts);
+        this.querySelector('#btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); this.renderView(); }, opts);
         this.querySelector('#btn-map-fit')?.addEventListener('click', () => {
             this.measureViewport();
             this.computeFitBounds();
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.max(limits.min, Math.min(limits.max, this._zoom));
             this.renderView();
-        });
+        }, opts);
         this.querySelector('#btn-map-style')?.addEventListener('click', () => {
             this._mapStyle = this._mapStyle === 'minimal' ? 'streets' : 'minimal';
             this.renderView();
-        });
+        }, opts);
         this.querySelector('#btn-map-close-popup')?.addEventListener('click', () => {
             this.closePopup(true);
-        });
+        }, opts);
 
         bindDirectionsClusters(this);
 
         this.querySelector('.tp-map-popup')?.addEventListener('click', e => {
             closeOpenDirectionMenus(this, e.target);
-        });
+        }, opts);
 
         bindSafeImages(this);
 
@@ -195,16 +199,16 @@ export class TripMapElement extends TripMapBase {
                 tBtn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
             });
         };
-        this.querySelector('#btn-popup-img-prev')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx - 1, e));
-        this.querySelector('#btn-popup-img-next')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx + 1, e));
+        this.querySelector('#btn-popup-img-prev')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx - 1, e), opts);
+        this.querySelector('#btn-popup-img-next')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx + 1, e), opts);
         this.querySelectorAll<HTMLButtonElement>('[data-popup-thumb-idx]').forEach(tBtn => {
-            tBtn.addEventListener('click', e => setPopupPhoto(Number(tBtn.dataset.popupThumbIdx || 0), e));
+            tBtn.addEventListener('click', e => setPopupPhoto(Number(tBtn.dataset.popupThumbIdx || 0), e), opts);
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-pin-id]').forEach(btn => {
             btn.addEventListener('pointerdown', () => {
                 this._hasDragMoved = false;
-            });
+            }, opts);
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (this._hasDragMoved) return;
@@ -214,11 +218,12 @@ export class TripMapElement extends TripMapBase {
                 this._data.focusedPlaceId = nextId;
                 this.renderView();
                 this.dispatchEvent(new CustomEvent('tp:place-focus', { bubbles: true, detail: nextId }));
-            });
+            }, opts);
         });
 
         const stageElement = this.querySelector<HTMLElement>('.tp-map-stage');
-        if (stageElement) {
+        if (stageElement && stageElement.dataset.panBound !== '1') {
+            stageElement.dataset.panBound = '1';
             bindMapPanGesture(stageElement, {
                 ignoreSelector: 'button, .tp-map-popup',
                 getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')),
@@ -248,7 +253,7 @@ export class TripMapElement extends TripMapBase {
             if (e.key === 'Escape') {
                 this.closePopup(true);
             }
-        });
+        }, opts);
     }
 }
 

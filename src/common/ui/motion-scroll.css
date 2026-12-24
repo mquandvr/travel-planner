@@ -25,8 +25,8 @@
     to { opacity: 0; }
 }
 
-.tp-tab-panel {
-    animation: tp-tab-enter 180ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) both;
+.tp-tab-panel.is-tab-entering {
+    animation: tp-tab-enter 150ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .tp-nb-dialog[open],

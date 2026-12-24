@@ -55,6 +55,7 @@ export abstract class HotelMapBase extends CoreElement {
     protected _resizeObs: ResizeObserver | null = null;
     protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
     protected _renderSeq = 0;
+    protected _eventsAbort: AbortController | null = null;
     protected _precacheAbort: AbortController | null = null;
     protected _detachEnvListeners: (() => void) | null = null;
     protected handleDocumentPointerDown: ((e: PointerEvent) => void) | null = null;
@@ -79,6 +80,8 @@ export abstract class HotelMapBase extends CoreElement {
             document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
             this.handleDocumentPointerDown = null;
         }
+        this._eventsAbort?.abort();
+        this._eventsAbort = null;
         this._detachEnvListeners?.();
         this._detachEnvListeners = null;
     }

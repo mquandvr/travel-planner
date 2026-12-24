@@ -101,9 +101,6 @@ export function renderMapPlannerTab(
         ]);
     });
 
-    const selectedCount = places.filter(p => p.selected).length;
-    const totalKm = Math.round(routes.reduce((sum, r) => sum + r.totalDistanceKm, 0) * 10) / 10;
-    const totalMin = routes.reduce((sum, r) => sum + r.totalDurationMin, 0);
     const activeRoute = activeDay > 0 ? routes.find(r => r.day === activeDay) : null;
     const visibleRoutes = activeRoute ? [activeRoute] : routes;
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
@@ -139,9 +136,6 @@ export function renderMapPlannerTab(
             </div>
 
             <div class="tp-atlas-bar-right">
-                <span class="tp-atlas-stat tp-mono">
-                    <strong>${selectedCount}</strong> ${escapeHtml(t('map.stopsUnit'))} · <strong>${totalKm} km</strong> · ~${totalMin} ${escapeHtml(t('map.minUnit'))}
-                </span>
                 <button type="button" class="btn btn-sm" id="btn-map-optimize">${escapeHtml(t('map.btnOptimize'))}</button>
                 <button type="button" class="btn btn-accent btn-sm" id="btn-map-apply">${escapeHtml(t('map.btnApplyDays'))}</button>
             </div>
@@ -260,7 +254,9 @@ export function renderMapPlannerTab(
             </aside>
 
             <div class="tp-atlas-canvas">
-                <tp-trip-map id="el-trip-map"></tp-trip-map>
+                <map-panel visible="true">
+                    <tp-trip-map id="el-trip-map"></tp-trip-map>
+                </map-panel>
             </div>
         </div>
 

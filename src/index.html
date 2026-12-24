@@ -23,7 +23,7 @@
 </head>
 <body data-theme="default-theme" data-color-scheme="light" data-layout="topbar">
     <a class="tp-skip-link" href="#tp-main-content" data-i18n="header.skipToMain">Chuyển tới nội dung chính</a>
-    <div class="tp-shell">
+    <app-shell class="tp-shell" data-active-route="home">
         <header class="tp-header" data-i18n-aria="header.navAria" aria-label="Thanh điều hướng ứng dụng">
             <div class="tp-brand-row">
                 <div class="tp-brand">
@@ -179,7 +179,7 @@
                 </div>
             </main>
         </div>
-    </div>
+    </app-shell>
 
     <app-bottom-nav id="el-bottom-nav"></app-bottom-nav>
     <app-bottom-sheet id="el-bottom-sheet"></app-bottom-sheet>

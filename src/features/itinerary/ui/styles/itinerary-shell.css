@@ -5,6 +5,26 @@ tp-itinerary-view {
     max-width: none;
 }
 
+app-shell {
+    display: block;
+}
+
+budget-summary,
+filter-bar,
+map-panel,
+place-card {
+    display: contents;
+}
+
+map-panel.is-map-hidden {
+    display: none;
+}
+
+live-clock {
+    display: inline-flex;
+    align-items: center;
+}
+
 .tp-result-shell {
     display: flex;
     flex-direction: column;

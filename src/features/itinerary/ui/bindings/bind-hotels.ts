@@ -9,7 +9,7 @@ export class BindHotelsMethods {
             this._shouldShowHotelMap = !this._shouldShowHotelMap;
             this.renderView('#btn-toggle-hotel-map');
             if (this._shouldShowHotelMap) this.invalidateVisibleMaps();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-page]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -17,7 +17,7 @@ export class BindHotelsMethods {
                 if (!Number.isFinite(next) || next < 1) return;
                 this._hotelPage = next;
                 this.renderView();
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this._hotelLazyObserver?.disconnect();
@@ -57,7 +57,7 @@ export class BindHotelsMethods {
                 const targetElement = e.target as HTMLElement | null;
                 if (targetElement?.closest('a, button, summary, details, input')) return;
                 focusHotelCard(id);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-focus-hotel-map]').forEach(btn => {
@@ -65,7 +65,7 @@ export class BindHotelsMethods {
                 e.stopPropagation();
                 const id = btn.dataset.focusHotelMap || null;
                 if (id) focusHotelCard(id);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<HotelMapElement>('#el-hotel-map')?.addEventListener('tp:hotel-pin-select', e => {
@@ -93,13 +93,13 @@ export class BindHotelsMethods {
                 this.querySelector<HTMLElement>(`[data-hotel-card-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
             void this.enrichHotelAddress(id);
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HotelMapElement>('#el-hotel-map')?.addEventListener('tp:hotel-map-search-bounds', e => {
             const bounds = (e as CustomEvent<MapBounds>).detail;
             if (!bounds || !this._plan) return;
             void this.searchHotelsInMapBounds(bounds);
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HotelMapElement>('#el-hotel-map')?.addEventListener('tp:hotel-map-moveend', e => {
             const detail = (e as CustomEvent<{ center?: { lat: number; lng: number }; zoom?: number; isAreaDirty?: boolean }>).detail;
@@ -111,7 +111,7 @@ export class BindHotelsMethods {
                 zoom: detail.zoom!,
                 isAreaDirty: Boolean(detail.isAreaDirty)
             };
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-focus-pinned-hotel]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -135,7 +135,7 @@ export class BindHotelsMethods {
                 }
                 this._hotelPage = 1;
                 this.renderView(`[data-hotel-card-id="${id}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
     }
 }

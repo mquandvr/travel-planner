@@ -23,7 +23,7 @@ export class BindAddPlaceSearchMethods {
                     e.stopPropagation();
                     resultsBox.hidden = true;
                 }
-            });
+            }, { signal: this.getBindSignal() });
             onlineInput.addEventListener('input', () => {
                 if (this._onlineSearchTimer) window.clearTimeout(this._onlineSearchTimer);
                 this._onlineSearchCtrl?.abort();
@@ -105,7 +105,7 @@ export class BindAddPlaceSearchMethods {
                         });
                     });
                 }, 400);
-            });
+            }, { signal: this.getBindSignal() });
         }
     }
 }

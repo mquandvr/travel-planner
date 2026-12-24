@@ -85,20 +85,20 @@ export function bindTrainInteractions(view: ItineraryViewElement): void {
             if (!trainType) return;
             view._trainFilter = { ...view._trainFilter, trainType };
             view.renderView(`[data-train-type="${trainType}"]`);
-        });
+        }, { signal: view.getBindSignal() });
     });
 
     view.querySelector<HTMLSelectElement>('#tp-train-seat-select')?.addEventListener('change', e => {
         const seatClass = ((e.target as HTMLSelectElement).value || 'all') as TrainSeatClassFilter;
         view._trainFilter = { ...view._trainFilter, seatClass };
         view.renderView('#tp-train-seat-select');
-    });
+    }, { signal: view.getBindSignal() });
 
     view.querySelector<HTMLSelectElement>('#tp-train-time-select')?.addEventListener('change', e => {
         const timeWindow = ((e.target as HTMLSelectElement).value || 'all') as TrainTimeFilter;
         view._trainFilter = { ...view._trainFilter, timeWindow };
         view.renderView('#tp-train-time-select');
-    });
+    }, { signal: view.getBindSignal() });
 
     view.querySelectorAll<HTMLButtonElement>('[data-train-sort]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -106,18 +106,18 @@ export function bindTrainInteractions(view: ItineraryViewElement): void {
             if (!sort) return;
             view._trainFilter = { ...view._trainFilter, sort };
             view.renderView(`[data-train-sort="${sort}"]`);
-        });
+        }, { signal: view.getBindSignal() });
     });
 
     view.querySelector('#btn-train-reset-filter')?.addEventListener('click', () => {
         view._trainFilter = { ...DEFAULT_TRAIN_FILTER };
         view.renderView();
-    });
+    }, { signal: view.getBindSignal() });
 
     view.querySelector('#btn-close-train-map')?.addEventListener('click', () => {
         view._focusedTrainId = null;
         view.renderView();
-    });
+    }, { signal: view.getBindSignal() });
 
     view.querySelectorAll<HTMLElement>('[data-train-focus-id]').forEach(el => {
         const handleFocus = (e: Event) => {
@@ -129,14 +129,14 @@ export function bindTrainInteractions(view: ItineraryViewElement): void {
             view.renderView();
             view.querySelector('#tp-train-map-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         };
-        el.addEventListener('click', handleFocus);
+        el.addEventListener('click', handleFocus, { signal: view.getBindSignal() });
         if (el.tagName !== 'BUTTON') {
             el.addEventListener('keydown', e => {
                 if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') {
                     e.preventDefault();
                     handleFocus(e);
                 }
-            });
+            }, { signal: view.getBindSignal() });
         }
     });
 
@@ -193,6 +193,6 @@ export function bindTrainInteractions(view: ItineraryViewElement): void {
                 view.renderView(`[data-select-train-id="${trainId}"]`);
                 if (!isCurrentlySelected) showToast(t('toast.trainSelected'), 'success');
             }
-        });
+        }, { signal: view.getBindSignal() });
     });
 }

@@ -16,6 +16,7 @@ export default [
             'playwright.config.ts',
             'tests/e2e/iphone-touch-and-full-flow.spec.ts',
             'tests/e2e/full-matrix-and-audit.spec.ts',
+            'tests/e2e/no-full-rerender.spec.ts',
             'tests/e2e/fixtures/trip-fixtures.ts',
           ],
         },

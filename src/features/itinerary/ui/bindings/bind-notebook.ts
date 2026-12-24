@@ -93,7 +93,7 @@ export class BindNotebookMethods {
                 e.stopPropagation();
                 const scope = (btn.dataset.openNotebook || 'all') as NotebookScope;
                 this.openNotebookModal(scope);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-step-subcat]').forEach(btn => {
@@ -102,7 +102,7 @@ export class BindNotebookMethods {
                 if (this._activeTab === 'food') this._foodSubFilter = nextSub as typeof this._foodSubFilter;
                 else if (this._activeTab === 'play') this._playSubFilter = nextSub as typeof this._playSubFilter;
                 this.renderView(`[data-step-subcat="${nextSub}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-pick]').forEach(btn => {
@@ -122,7 +122,7 @@ export class BindNotebookMethods {
                 this.syncPlacesAndItinerary(nextPlaces);
                 this.renderView(`[data-place-pick="${id}"]`);
                 if (isNextSelected && id) void this.enrichPlaceAddress(id);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         const dialogElement = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
@@ -131,12 +131,12 @@ export class BindNotebookMethods {
         dialogElement.addEventListener('cancel', e => {
             e.preventDefault();
             this.closeNotebookModal();
-        });
+        }, { signal: this.getBindSignal() });
         dialogElement.addEventListener('click', e => {
             if (e.target === dialogElement) this.closeNotebookModal();
-        });
-        this.querySelector('#btn-nb-close')?.addEventListener('click', () => this.closeNotebookModal());
-        this.querySelector('#btn-nb-cancel')?.addEventListener('click', () => this.closeNotebookModal());
+        }, { signal: this.getBindSignal() });
+        this.querySelector('#btn-nb-close')?.addEventListener('click', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
+        this.querySelector('#btn-nb-cancel')?.addEventListener('click', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-nb-scope]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -146,7 +146,7 @@ export class BindNotebookMethods {
                     this._notebookValidation = validateAndSanitizeNotebookJson(this._notebookJsonText, nextScope);
                 }
                 this.renderView(`[data-nb-scope="${nextScope}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-nb-detail]').forEach(btn => {
@@ -154,7 +154,7 @@ export class BindNotebookMethods {
                 const nextDetail = (btn.dataset.nbDetail || 'full') as NotebookDetailLevel;
                 this._notebookDetailLevel = nextDetail;
                 this.renderView(`[data-nb-detail="${nextDetail}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-nb-tab]').forEach(btn => {
@@ -162,27 +162,27 @@ export class BindNotebookMethods {
                 const nextTab = (btn.dataset.nbTab || 'research') as NotebookModalTab;
                 this._notebookTab = nextTab;
                 this.renderView(`[data-nb-tab="${nextTab}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         const handleCopyPrompt = (builder: typeof buildResearchPrompt, key: string) => {
             void copyToClipboard(builder(this.getNotebookPromptContext()), { successMsg: t(key), errorMsg: t('toast.copyFailed') });
         };
-        this.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => handleCopyPrompt(buildResearchPrompt, 'nb.copiedPrompt1'));
-        this.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => handleCopyPrompt(buildBilingualJsonPrompt, 'nb.copiedPrompt2'));
+        this.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => handleCopyPrompt(buildResearchPrompt, 'nb.copiedPrompt1'), { signal: this.getBindSignal() });
+        this.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => handleCopyPrompt(buildBilingualJsonPrompt, 'nb.copiedPrompt2'), { signal: this.getBindSignal() });
         this.querySelector('#btn-nb-toggle-sample')?.addEventListener('click', () => {
             this._isNotebookSampleVisible = !this._isNotebookSampleVisible;
             this.renderView('#btn-nb-toggle-sample');
-        });
-        this.querySelector<HTMLTextAreaElement>('#tp-nb-json-input')?.addEventListener('input', e => this.updateNotebookJsonInput((e.target as HTMLTextAreaElement).value));
-        this.querySelector('#btn-nb-clear-json')?.addEventListener('click', () => this.updateNotebookJsonInput('', true));
+        }, { signal: this.getBindSignal() });
+        this.querySelector<HTMLTextAreaElement>('#tp-nb-json-input')?.addEventListener('input', e => this.updateNotebookJsonInput((e.target as HTMLTextAreaElement).value), { signal: this.getBindSignal() });
+        this.querySelector('#btn-nb-clear-json')?.addEventListener('click', () => this.updateNotebookJsonInput('', true), { signal: this.getBindSignal() });
         this.querySelector('#btn-nb-paste-clipboard')?.addEventListener('click', async () => {
             try {
                 const text = await navigator.clipboard.readText();
                 if (!text?.trim()) { showToast(t('nb.toastClipboardEmpty'), 'warn'); return; }
                 this.updateNotebookJsonInput(text, true);
             } catch { showToast(t('nb.toastClipboardEmpty'), 'warn'); }
-        });
+        }, { signal: this.getBindSignal() });
 
         const fileInputElement = this.querySelector<HTMLInputElement>('#tp-nb-file-input');
         const loadJsonFile = async (file: File | undefined) => {
@@ -197,18 +197,18 @@ export class BindNotebookMethods {
             catch { showToast(t('nb.toastFileReadError'), 'error'); }
             finally { if (fileInputElement) fileInputElement.value = ''; }
         };
-        fileInputElement?.addEventListener('change', e => void loadJsonFile((e.target as HTMLInputElement).files?.[0]));
+        fileInputElement?.addEventListener('change', e => void loadJsonFile((e.target as HTMLInputElement).files?.[0]), { signal: this.getBindSignal() });
         const dropzoneElement = this.querySelector<HTMLElement>('#tp-nb-dropzone');
-        dropzoneElement?.addEventListener('dragover', e => { e.preventDefault(); dropzoneElement.classList.add('is-dragover'); });
-        dropzoneElement?.addEventListener('dragleave', () => dropzoneElement.classList.remove('is-dragover'));
-        dropzoneElement?.addEventListener('drop', e => { e.preventDefault(); dropzoneElement.classList.remove('is-dragover'); void loadJsonFile(e.dataTransfer?.files?.[0]); });
+        dropzoneElement?.addEventListener('dragover', e => { e.preventDefault(); dropzoneElement.classList.add('is-dragover'); }, { signal: this.getBindSignal() });
+        dropzoneElement?.addEventListener('dragleave', () => dropzoneElement.classList.remove('is-dragover'), { signal: this.getBindSignal() });
+        dropzoneElement?.addEventListener('drop', e => { e.preventDefault(); dropzoneElement.classList.remove('is-dragover'); void loadJsonFile(e.dataTransfer?.files?.[0]); }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLInputElement>('input[name="nb-import-mode"]').forEach(radio => {
             radio.addEventListener('change', () => {
                 if (!radio.checked) return;
                 const val = radio.value;
                 this._notebookImportMode = (val === 'replace' || val === 'fill_missing' ? val : 'merge') as NotebookImportMode;
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLInputElement>('input[name="nb-prog-mode"]').forEach(radio => {
@@ -216,18 +216,18 @@ export class BindNotebookMethods {
                 if (radio.checked) {
                     this._notebookProgressDefault = (radio.value === 'auto_minimize' ? 'auto_minimize' : 'expanded') as NotebookProgressDefaultMode;
                 }
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector('#btn-nb-import-apply')?.addEventListener('click', () => {
             void this.applyNotebookImport();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('app-scraper-stage[cancel-event="tp:cancel-notebook-hydrate"]')?.addEventListener('tp:cancel-notebook-hydrate', () => {
             this._notebookHydrateCtrl?.abort();
             this._notebookHydrateCtrl = null;
             this._isNotebookHydrating = false;
             this.renderView('#btn-nb-import-apply');
-        });
+        }, { signal: this.getBindSignal() });
     }
 }

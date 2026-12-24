@@ -175,7 +175,7 @@ export function buildTileLayerMarkup(
                 ? `/api/map-tile/${z}/${wx}/${ty}.png?v=gm`
                 : `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`;
             const srcAttr = isOfflineMode ? '' : ` data-tile-src="${liveUrl}"`;
-            tiles.push(`<img class="tp-map-tile" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
+            tiles.push(`<img class="tp-map-tile" data-tile-key="${z}/${wx}/${ty}" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
         }
     }
     return tiles.join('');
@@ -208,6 +208,11 @@ export async function hydrateMapTileImages(
         const x = Number(img.dataset.tileX);
         const y = Number(img.dataset.tileY);
         if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+
+        // Already hydrated & loaded in persistent map container — keep DOM node untouched
+        if (!img.hidden && img.getAttribute('src') && img.complete && img.naturalWidth > 0) {
+            return;
+        }
 
         // Always check IndexedDB exact tile first (zero network if cached!)
         const cachedUrl = await cache.getCachedTileObjectUrl(z, x, y);

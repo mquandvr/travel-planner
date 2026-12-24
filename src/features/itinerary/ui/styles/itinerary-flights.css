@@ -62,21 +62,30 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play { background: #1e3a5f; 
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: 10px;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.tp-atlas-bar > .tp-day-pills {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.tp-atlas-bar > .tp-day-pills::-webkit-scrollbar {
+    display: none;
 }
 
 .tp-atlas-bar-right {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
     gap: 8px;
-}
-
-.tp-atlas-stat {
-    font-size: 0.8rem;
-    color: var(--surface-700);
-    margin-right: 4px;
     white-space: nowrap;
 }
 

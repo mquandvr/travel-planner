@@ -122,7 +122,7 @@ export class MarkupMethods {
         );
         const leftTabs = isTimelineView ? timelinePrimaryTabs : workspaceSteps;
         const budgetPillHtml = effectiveTab !== 'budget'
-            ? `<button type="button" class="tp-budget-pill-toggle${!this._isBudgetRailCollapsed ? ' is-open' : ''}" id="btn-toggle-budget-rail" aria-expanded="${!this._isBudgetRailCollapsed ? 'true' : 'false'}" title="${escapeHtml(t(this._isBudgetRailCollapsed ? 'tl.expandBudget' : 'tl.collapseBudget'))}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg><span>${escapeHtml(t('res.tabBudget'))}: <strong class="tp-mono">${escapeHtml(formatVnd(shownBudgetVnd))}</strong></span><span class="tp-budget-pill-caret" aria-hidden="true">▾</span></button>`
+            ? `<budget-summary amount="${escapeHtml(formatVnd(shownBudgetVnd))}" label="${escapeHtml(t('res.tabBudget'))}" is-open="${!this._isBudgetRailCollapsed ? 'true' : 'false'}" tooltip="${escapeHtml(t(this._isBudgetRailCollapsed ? 'tl.expandBudget' : 'tl.collapseBudget'))}"><button type="button" class="tp-budget-pill-toggle${!this._isBudgetRailCollapsed ? ' is-open' : ''}" id="btn-toggle-budget-rail" aria-expanded="${!this._isBudgetRailCollapsed ? 'true' : 'false'}" title="${escapeHtml(t(this._isBudgetRailCollapsed ? 'tl.expandBudget' : 'tl.collapseBudget'))}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg><span><span data-bind="budget-label">${escapeHtml(t('res.tabBudget'))}</span>: <strong class="tp-mono" data-bind="budget-amount">${escapeHtml(formatVnd(shownBudgetVnd))}</strong></span><span class="tp-budget-pill-caret" aria-hidden="true">▾</span></button></budget-summary>`
             : '';
 
         return `
@@ -152,11 +152,12 @@ export class MarkupMethods {
                                 <button type="button" class="tp-price-mode-btn${this._priceMode === 'group' ? ' is-active' : ''}" data-price-mode="group">${escapeHtml(t('price.modeGroup'))}</button>
                                 <button type="button" class="tp-price-mode-btn${this._priceMode === 'perPerson' ? ' is-active' : ''}" data-price-mode="perPerson">${escapeHtml(t('price.modePerPerson'))}</button>
                             </div>
-                            <span class="tp-trip-local-clock tp-mono" data-local-clock-dest="${escapeHtml(plan.request.destination)}" title="${escapeHtml(formatLocalClockNote(plan.request.destination, currentLang()))}">${escapeHtml(formatCompactLocalClock(plan.request.destination, currentLang()))}</span>
+                            <live-clock class="tp-trip-local-clock tp-mono" variant="header" destination="${escapeHtml(plan.request.destination)}" data-local-clock-dest="${escapeHtml(plan.request.destination)}" title="${escapeHtml(formatLocalClockNote(plan.request.destination, currentLang()))}">${escapeHtml(formatCompactLocalClock(plan.request.destination, currentLang()))}</live-clock>
                         </div>
                     </div>
                 </div>
 
+                <filter-bar active-value="${escapeHtml(effectiveTab)}">
                 <div class="tp-tabs-scroll-wrap">
                     <div class="tp-tabs${isTimelineView ? ' has-inline-wx' : ''}">
                         <div class="tp-tabs-group" role="tablist" aria-label="${escapeHtml(t('res.eyebrow'))}">
@@ -190,6 +191,7 @@ export class MarkupMethods {
                     </div>
                     <button type="button" class="tp-tabs-scroll-hint" id="btn-tabs-scroll-next" aria-label="${escapeHtml(t('res.scrollTabsNext'))}">›</button>
                 </div>
+                </filter-bar>
             </div>
 
             <header class="tp-hero-card is-compact"${this._isEditingTripBar ? '' : ' hidden'}>

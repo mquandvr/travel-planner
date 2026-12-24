@@ -121,6 +121,12 @@
     animation: tp-spin 0.9s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .tp-wx-inline-refresh.is-loading svg {
+        animation: none;
+    }
+}
+
 .tp-wx-arrow {
     color: var(--brand-600);
     font-weight: 700;

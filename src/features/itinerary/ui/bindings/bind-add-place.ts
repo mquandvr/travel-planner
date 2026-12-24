@@ -47,12 +47,12 @@ export class BindAddPlaceMethods {
         addDlg.addEventListener('cancel', e => {
             e.preventDefault();
             handleCloseAddPlaceDialog();
-        });
+        }, { signal: this.getBindSignal() });
         addDlg.addEventListener('click', e => {
             if (e.target === addDlg) handleCloseAddPlaceDialog();
-        });
-        this.querySelector('#btn-add-place-close')?.addEventListener('click', handleCloseAddPlaceDialog);
-        this.querySelector('#btn-add-place-cancel')?.addEventListener('click', handleCloseAddPlaceDialog);
+        }, { signal: this.getBindSignal() });
+        this.querySelector('#btn-add-place-close')?.addEventListener('click', handleCloseAddPlaceDialog, { signal: this.getBindSignal() });
+        this.querySelector('#btn-add-place-cancel')?.addEventListener('click', handleCloseAddPlaceDialog, { signal: this.getBindSignal() });
 
         const categorySelectElement = this.querySelector<HTMLSelectElement>('#tp-add-cat');
         const hotelExtraSection = this.querySelector<HTMLElement>('#tp-add-hotel-extra');
@@ -80,15 +80,15 @@ export class BindAddPlaceMethods {
                 imagePreviewElement.dataset.fbApplied = '1';
                 imagePreviewElement.src = fb;
             }
-        });
+        }, { signal: this.getBindSignal() });
         imgUrlInput?.addEventListener('input', () => {
             updatePreviewSrc(imgUrlInput.value.trim());
-        });
+        }, { signal: this.getBindSignal() });
         categorySelectElement?.addEventListener('change', () => {
             const cat = ((categorySelectElement.value as PlaceCategory) || 'food');
             if (hotelExtraSection) hotelExtraSection.hidden = cat !== 'hotel';
             if (!imgUrlInput?.value.trim()) updatePreviewSrc('');
-        });
+        }, { signal: this.getBindSignal() });
         return { hotelExtra: hotelExtraSection, imgUrlInput, updatePreviewSrc };
     }
 
@@ -229,6 +229,6 @@ export class BindAddPlaceMethods {
                 isSubmitting = false;
                 if (submitBtn) submitBtn.disabled = false;
             }
-        });
+        }, { signal: this.getBindSignal() });
     }
 }

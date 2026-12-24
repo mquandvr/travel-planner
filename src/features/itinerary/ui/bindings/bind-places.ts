@@ -22,7 +22,7 @@ export class BindPlacesMethods {
                     this.renderView(`[data-place-cat="${cat}"]`);
                     void enrichMissingPlanImages(this, cat === 'selected' ? 'all' : cat);
                 }
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-hours]').forEach(btn => {
@@ -30,7 +30,7 @@ export class BindPlacesMethods {
                 const next = (btn.dataset.placeHours || 'all') as PlaceHoursFilter;
                 this._placeHoursFilter = next;
                 this.renderView(`[data-place-hours="${next}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLInputElement>('[data-place-toggle]').forEach(input => {
@@ -60,13 +60,13 @@ export class BindPlacesMethods {
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-toggle="${id}"]`);
                 if (isNextSelected && id) void this.enrichPlaceAddress(id);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLElement>('.tp-place-row-controls').forEach(rowControls => {
             rowControls.addEventListener('click', e => {
                 e.stopPropagation();
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-day-chip]').forEach(btn => {
@@ -92,7 +92,7 @@ export class BindPlacesMethods {
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
                 if (isNextSelected && id) void this.enrichPlaceAddress(id);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-focus]').forEach(btn => {
@@ -112,7 +112,7 @@ export class BindPlacesMethods {
                 }
                 void this.enrichPlaceAddress(id);
                 void enrichSinglePlaceImage(this, id);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<TripMapElement>('#el-trip-map')?.addEventListener('tp:place-focus', e => {
@@ -126,7 +126,7 @@ export class BindPlacesMethods {
                 void this.enrichPlaceAddress(placeId);
                 void enrichSinglePlaceImage(this, placeId);
             }
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-map-optimize')?.addEventListener('click', () => {
             if (!this._plan) return;
@@ -135,7 +135,7 @@ export class BindPlacesMethods {
             this.syncPlacesAndItinerary(this.getPlaces());
             this.renderView('#btn-map-optimize');
             showToast(t('toast.routeOptimized'), 'success');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-map-apply')?.addEventListener('click', () => {
             if (!this._plan) return;
@@ -147,7 +147,7 @@ export class BindPlacesMethods {
             this.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true }));
             this.renderView();
             showToast(t('toast.routeApplied'), 'success');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLInputElement>('[data-check-id]').forEach(input => {
             input.addEventListener('change', () => {
@@ -162,11 +162,11 @@ export class BindPlacesMethods {
                 };
                 this.persistPlan(updated);
                 this.renderView(`[data-check-id="${id}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
-        this.querySelector('#btn-res-save')?.addEventListener('click', () => this.saveCurrentPlan());
-        this.querySelectorAll<HTMLButtonElement>('[data-tl-save-plan]').forEach(btn => btn.addEventListener('click', () => this.saveCurrentPlan()));
+        this.querySelector('#btn-res-save')?.addEventListener('click', () => this.saveCurrentPlan(), { signal: this.getBindSignal() });
+        this.querySelectorAll<HTMLButtonElement>('[data-tl-save-plan]').forEach(btn => btn.addEventListener('click', () => this.saveCurrentPlan(), { signal: this.getBindSignal() }));
     }
 
     saveCurrentPlan(this: ItineraryViewElement): void {
@@ -278,17 +278,17 @@ export class BindPlacesMethods {
 
     bindExport(this: ItineraryViewElement): void {
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="md"]').forEach(btn => {
-            btn.addEventListener('click', () => { void this.runTripToolAction('trip-copy-md'); });
+            btn.addEventListener('click', () => { void this.runTripToolAction('trip-copy-md'); }, { signal: this.getBindSignal() });
         });
-        this.querySelector('#btn-res-visa-pdf')?.addEventListener('click', () => { void this.runTripToolAction('trip-visa-pdf'); });
-        this.querySelector('#btn-res-visa-docx')?.addEventListener('click', () => { void this.runTripToolAction('trip-visa-docx'); });
-        this.querySelector('#btn-res-offline-pkg')?.addEventListener('click', () => { void this.runTripToolAction('trip-offline-pkg'); });
-        this.querySelector('#btn-res-gsheet')?.addEventListener('click', () => { void this.runTripToolAction('trip-gsheet'); });
+        this.querySelector('#btn-res-visa-pdf')?.addEventListener('click', () => { void this.runTripToolAction('trip-visa-pdf'); }, { signal: this.getBindSignal() });
+        this.querySelector('#btn-res-visa-docx')?.addEventListener('click', () => { void this.runTripToolAction('trip-visa-docx'); }, { signal: this.getBindSignal() });
+        this.querySelector('#btn-res-offline-pkg')?.addEventListener('click', () => { void this.runTripToolAction('trip-offline-pkg'); }, { signal: this.getBindSignal() });
+        this.querySelector('#btn-res-gsheet')?.addEventListener('click', () => { void this.runTripToolAction('trip-gsheet'); }, { signal: this.getBindSignal() });
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="json"]').forEach(btn => {
-            btn.addEventListener('click', () => { void this.runTripToolAction('trip-export-json'); });
+            btn.addEventListener('click', () => { void this.runTripToolAction('trip-export-json'); }, { signal: this.getBindSignal() });
         });
         this.querySelectorAll<HTMLButtonElement>('[data-res-action="print"]').forEach(btn => {
-            btn.addEventListener('click', () => { void this.runTripToolAction('trip-print'); });
+            btn.addEventListener('click', () => { void this.runTripToolAction('trip-print'); }, { signal: this.getBindSignal() });
         });
     }
 }

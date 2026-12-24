@@ -14,19 +14,19 @@ export class BindTimelineMethods {
                 this._activeDay = Number(btn.dataset.dayFilter || 0);
                 this._tlFocusedPlaceId = null;
                 this.renderView(`[data-day-filter="${this._activeDay}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector('#btn-refresh-weather')?.addEventListener('click', () => {
             void this.refreshWeather(true);
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-swap-budget-side')?.addEventListener('click', () => {
             this._tlBudgetSide = this._tlBudgetSide === 'right' ? 'left' : 'right';
             lsSet('tp_tl_budget_side_v1', this._tlBudgetSide);
             this.renderView('#btn-swap-budget-side');
             requestAnimationFrame(() => this.invalidateVisibleMaps());
-        });
+        }, { signal: this.getBindSignal() });
 
         const handleToggleBudgetRail = () => {
             this._isBudgetRailCollapsed = !this._isBudgetRailCollapsed;
@@ -34,8 +34,8 @@ export class BindTimelineMethods {
             this.renderView('#btn-toggle-budget-rail');
             requestAnimationFrame(() => this.invalidateVisibleMaps());
         };
-        this.querySelector('#btn-toggle-budget-rail')?.addEventListener('click', handleToggleBudgetRail);
-        this.querySelector('#btn-close-budget-rail')?.addEventListener('click', handleToggleBudgetRail);
+        this.querySelector('#btn-toggle-budget-rail')?.addEventListener('click', handleToggleBudgetRail, { signal: this.getBindSignal() });
+        this.querySelector('#btn-close-budget-rail')?.addEventListener('click', handleToggleBudgetRail, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-tl-pane]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -47,7 +47,7 @@ export class BindTimelineMethods {
                         requestAnimationFrame(() => this.invalidateVisibleMaps());
                     }
                 }
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         const focusTimelinePlace = (placeId: string, shouldPanMap: boolean) => {
@@ -85,7 +85,7 @@ export class BindTimelineMethods {
                 e.stopPropagation();
                 const placeId = btn.dataset.tlFocusId || null;
                 if (placeId) focusTimelinePlace(placeId, true);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<TripMapElement>('#el-timeline-map')?.addEventListener('tp:place-focus', e => {
@@ -98,7 +98,7 @@ export class BindTimelineMethods {
                     li.classList.remove('is-selected', 'is-map-focused');
                 });
             }
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
             const placeId = li.dataset.tlPlaceId || null;
@@ -107,7 +107,7 @@ export class BindTimelineMethods {
                 const targetElement = e.target as HTMLElement | null;
                 if (targetElement?.closest('a, button, summary, details, input')) return;
                 focusTimelinePlace(placeId, true);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         bindSafeImages(this);
@@ -119,19 +119,19 @@ export class BindTimelineMethods {
                 this._focusedPlaceId = null;
                 this._tripMapView = null;
                 this.renderView(`[data-map-day="${this._mapDay}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<HTMLInputElement>('#tp-place-search')?.addEventListener('input', e => {
             this._placeSearch = (e.target as HTMLInputElement).value;
             this.renderView();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-open-add-place')?.addEventListener('click', () => {
             this._editingPlaceId = null;
             this._isAddPlaceOpen = true;
             this.renderView('#tp-add-online-search');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-edit]').forEach(btn => {
             btn.addEventListener('click', e => {
@@ -141,7 +141,7 @@ export class BindTimelineMethods {
                 this._editingPlaceId = id;
                 this._isAddPlaceOpen = true;
                 this.renderView('#tp-add-name');
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<HTMLSelectElement>('#tp-day-start-select')?.addEventListener('change', e => {
@@ -154,7 +154,7 @@ export class BindTimelineMethods {
             };
             this.syncPlacesAndItinerary(this.getPlaces(), nextPrefs);
             this.renderView('#tp-day-start-select');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLInputElement>('#tp-day-return-hotel')?.addEventListener('change', e => {
             if (!this._plan || this._mapDay <= 0) return;
@@ -166,7 +166,7 @@ export class BindTimelineMethods {
             };
             this.syncPlacesAndItinerary(this.getPlaces(), nextPrefs);
             this.renderView('#tp-day-return-hotel');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-place-remove]').forEach(btn => {
             btn.addEventListener('click', e => {
@@ -190,7 +190,7 @@ export class BindTimelineMethods {
                 this.syncPlacesAndItinerary(nextPlaces, nextPrefs, nextHotels);
                 this.renderView('#btn-open-add-place');
                 showToast(t('toast.placeRemoved'), 'info');
-            });
+            }, { signal: this.getBindSignal() });
         });
     }
 }

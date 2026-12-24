@@ -14,3 +14,4 @@ export * from './ui/image-url-optimizer.helper';
 export * from './ui/image-fallback.helper';
 export * from './ui/image-progressive-loader';
 export * from './ui/map-viewport.helper';
+export * from './ui/dom-morph.helper';

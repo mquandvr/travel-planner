@@ -22,7 +22,7 @@ export class BindHotelFiltersMethods {
                     this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelStars: nextStar === 'all' ? 'any' : `${nextStar}★` } });
                 }
                 this.renderView(`[data-hotel-star="${star}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-type]').forEach(btn => {
@@ -36,7 +36,7 @@ export class BindHotelFiltersMethods {
                     this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelPropertyType: nextType } });
                 }
                 this.renderView(`[data-hotel-type="${propType}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-quick-toggle]').forEach(btn => {
@@ -49,7 +49,7 @@ export class BindHotelFiltersMethods {
                 this._hotelFilter = { ...this._hotelFilter, quickToggles: [...cur] };
                 this._hotelPage = 1;
                 this.renderView(`[data-hotel-quick-toggle="${qKey}"]`);
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelectorAll<HTMLInputElement>('[data-hotel-extra-chk]').forEach(chk => {
@@ -62,7 +62,7 @@ export class BindHotelFiltersMethods {
                 this._hotelFilter = { ...this._hotelFilter, extraPerks: [...cur] };
                 this._hotelPage = 1;
                 this.renderView('#tp-hotel-extra-pop > summary');
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<HTMLInputElement>('#tp-hotel-extra-notes')?.addEventListener('change', e => {
@@ -76,7 +76,7 @@ export class BindHotelFiltersMethods {
                 const cnt = (this._hotelFilter.extraPerks?.length || 0) + (notes ? 1 : 0);
                 sumSpan.textContent = `${t('hotel.extraPerksBtn')}${cnt > 0 ? ` (${cnt})` : ' (+)'}`;
             }
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLButtonElement>('[data-hotel-budget-preset]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -84,7 +84,7 @@ export class BindHotelFiltersMethods {
                 this._hotelFilter = { ...this._hotelFilter, budgetPreset: preset, minPriceM: '', maxPriceM: '' };
                 this._hotelPage = 1;
                 this.renderView('#tp-hotel-budget-pop > summary');
-            });
+            }, { signal: this.getBindSignal() });
         });
 
         this.querySelector<HTMLInputElement>('#tp-hotel-min-m')?.addEventListener('input', e => {
@@ -92,14 +92,14 @@ export class BindHotelFiltersMethods {
             this._hotelFilter = { ...this._hotelFilter, budgetPreset: 'custom', minPriceM };
             this._hotelPage = 1;
             this.renderView();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLInputElement>('#tp-hotel-max-m')?.addEventListener('input', e => {
             const maxPriceM = (e.target as HTMLInputElement).value.trim();
             this._hotelFilter = { ...this._hotelFilter, budgetPreset: 'custom', maxPriceM };
             this._hotelPage = 1;
             this.renderView();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLSelectElement>('#tp-hotel-rating-select')?.addEventListener('change', e => {
             const minRating = ((e.target as HTMLSelectElement).value || 'all') as HotelRatingFilter;
@@ -109,7 +109,7 @@ export class BindHotelFiltersMethods {
                 this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelMinRating: minRating } });
             }
             this.renderView('#tp-hotel-rating-select');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLInputElement>('#tp-hotel-rooms-input')?.addEventListener('change', e => {
             const rooms = Math.max(1, Math.min(10, Number((e.target as HTMLInputElement).value) || 1));
@@ -131,7 +131,7 @@ export class BindHotelFiltersMethods {
                 this.persistPlan(nextPlan);
             }
             this.renderView('#tp-hotel-room-pop > summary');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLSelectElement>('#tp-hotel-bed-select')?.addEventListener('change', e => {
             const bedType = ((e.target as HTMLSelectElement).value || 'any') as HotelBedFilter;
@@ -141,20 +141,20 @@ export class BindHotelFiltersMethods {
                 this.persistPlan({ ...this._plan, request: { ...this._plan.request, hotelBedType: bedType === 'king_twin' ? 'king' : bedType } });
             }
             this.renderView('#tp-hotel-bed-select');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLInputElement>('#tp-hotel-search')?.addEventListener('input', e => {
             const query = (e.target as HTMLInputElement).value;
             this._hotelFilter = { ...this._hotelFilter, query };
             this._hotelPage = 1;
             this.renderView();
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector<HTMLSelectElement>('#tp-hotel-sort')?.addEventListener('change', e => {
             const sort = (e.target as HTMLSelectElement).value as HotelSortKey;
             this._hotelFilter = { ...this._hotelFilter, sort };
             this.renderView('#tp-hotel-sort');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelector('#btn-hotel-reset-filter')?.addEventListener('click', () => {
             const rooms = this._plan?.request.hotelRooms || 1;
@@ -174,7 +174,7 @@ export class BindHotelFiltersMethods {
                 });
             }
             this.renderView('#tp-tab-hotels');
-        });
+        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop').forEach(pop => {
             pop.addEventListener('toggle', () => {
@@ -182,7 +182,7 @@ export class BindHotelFiltersMethods {
                 this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]').forEach(other => {
                     if (other !== pop) other.open = false;
                 });
-            });
+            }, { signal: this.getBindSignal() });
         });
     }
 }

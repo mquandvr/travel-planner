@@ -1,3 +1,4 @@
+import { morphElementFromHtml } from '../../../../common';
 import { filterAndSortHotels } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
 import { TripMapElement } from '../../../map';
@@ -45,11 +46,20 @@ export class RenderMethods {
             const openPopIds = Array.from(this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]'))
                 .map(el => el.id)
                 .filter(Boolean);
-            this.innerHTML = this.buildMarkup();
+            const prevTab = this.querySelector<HTMLElement>('.tp-tab-panel')?.getAttribute('aria-labelledby') || '';
+            morphElementFromHtml(this, this.buildMarkup());
             for (const popId of openPopIds) {
                 const popEl = this.querySelector<HTMLDetailsElement>(`#${popId}`);
                 if (popEl) popEl.open = true;
             }
+            const nextPanel = this.querySelector<HTMLElement>('.tp-tab-panel');
+            const nextTab = nextPanel?.getAttribute('aria-labelledby') || '';
+            if (nextPanel && prevTab && nextTab && prevTab !== nextTab) {
+                nextPanel.classList.remove('is-tab-entering');
+                void nextPanel.offsetWidth;
+                nextPanel.classList.add('is-tab-entering');
+            }
+            this.resetEventsAbort();
             this.bindEvents();
             enhanceCustomSelects(this);
             this.syncMapElement();
