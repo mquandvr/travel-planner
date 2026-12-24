@@ -1,3 +1,4 @@
+import { renderCloseButton } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { formatVnd } from '../../itinerary/domain/itinerary-export';
@@ -32,7 +33,7 @@ export function renderHotelGalleryDialog(
                     <h4 id="tp-gallery-title">${escapeHtml(hotel.name)}</h4>
                     <span class="tp-muted tp-mono">${safeIdx + 1} / ${slides.length} ${escapeHtml(t('hotel.photoCount'))} · ${escapeHtml(hotel.area)}</span>
                 </div>
-                <button type="button" class="btn btn-sm" id="btn-gallery-close" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                ${renderCloseButton({ id: 'btn-gallery-close', ariaLabel: t('btn.close') })}
             </header>
             <figure class="tp-gallery-figure">
                 <div class="tp-gallery-stage">

@@ -1,3 +1,4 @@
+import { renderCloseButton } from '../../../../common';
 import { escapeHtml, t } from '../../../../core';
 import type { PlaceCategory, TripPlace } from '../../../../core';
 import { getPlaceCategoryIcon, isValidImageUrl } from '../../domain/place-media.helper';
@@ -26,7 +27,7 @@ export function renderAddPlaceDialog(
         <form class="tp-add-form" id="tp-add-place-form" novalidate>
             <header class="tp-add-head">
                 <h3 id="tp-add-place-title">${escapeHtml(t(isEdit ? 'map.editTitle' : 'map.addTitle'))}</h3>
-                <button type="button" class="btn btn-sm" id="btn-add-place-close" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                ${renderCloseButton({ id: 'btn-add-place-close', ariaLabel: t('btn.close') })}
             </header>
 
             <div class="tp-add-body">

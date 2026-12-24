@@ -1,3 +1,4 @@
+import { CLOSE_ICON_SVG } from '../../common';
 import { CoreElement, defineElement, t, type ToastType } from '../../core';
 
 const MAX_TOASTS = 3;
@@ -63,9 +64,10 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'toast-item-close';
+    closeBtn.className = 'toast-item-close tp-close-btn is-compact';
     closeBtn.setAttribute('aria-label', t('btn.close'));
-    closeBtn.textContent = '×';
+    closeBtn.setAttribute('title', t('btn.close'));
+    closeBtn.innerHTML = CLOSE_ICON_SVG;
 
     itemDiv.appendChild(textDiv);
     itemDiv.appendChild(closeBtn);

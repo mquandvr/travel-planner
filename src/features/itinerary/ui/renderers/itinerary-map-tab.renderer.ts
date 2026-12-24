@@ -1,4 +1,5 @@
 import {
+    CLOSE_ICON_SVG,
     formatFullAddress,
     renderActionCluster,
     renderDaySelectorPills,
@@ -9,12 +10,10 @@ import {
 import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
 import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
-import { renderNotebookTriggerButton } from '../../../notebook-bridge';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
 import { buildCopyAddressText, DAY_COLORS, renderCopyAddressButton } from '../../../map';
-import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
 
 export function dayColorFor(day: number): string {
     return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
@@ -106,23 +105,10 @@ export function renderMapPlannerTab(
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
     const selectedPlaces = places.filter(p => p.selected);
 
-    const chosenFlight = getSelectedLegTransport(plan, 'outbound');
-    const chosenHotel = (plan.hotels || []).find(h => h.selected) || null;
-    const pickedFoodCount = places.filter(p => p.category === 'food' && p.selected).length;
-    const pickedPlayCount = places.filter(p => p.category === 'play' && p.selected).length;
     const sortedFiltered = [...filteredPlaces].sort((a, b) => Number(b.selected) - Number(a.selected));
 
     return `
     <div class="tp-atlas-workspace">
-        <div class="tp-step5-summary" aria-label="${escapeHtml(t('res.tabMap'))}">
-            <div class="tp-step5-chips">
-                <button type="button" class="tp-step5-chip${chosenFlight ? ' is-ready' : ''}" data-next-tab="flights">${escapeHtml(chosenFlight ? formatTransportShortLabel(chosenFlight) : `✈ ${t('step5.flightMissing')}`)}</button>
-                <button type="button" class="tp-step5-chip${chosenHotel ? ' is-ready' : ''}" data-next-tab="hotels">🏨 ${escapeHtml(chosenHotel ? chosenHotel.name : t('step5.hotelMissing'))}</button>
-                <button type="button" class="tp-step5-chip${pickedFoodCount > 0 ? ' is-ready' : ''}" data-next-tab="food">🍜 ${pickedFoodCount} ${escapeHtml(t('step5.foodsUnit'))}</button>
-                <button type="button" class="tp-step5-chip${pickedPlayCount > 0 ? ' is-ready' : ''}" data-next-tab="play">📍 ${pickedPlayCount} ${escapeHtml(t('step5.activitiesUnit'))}</button>
-            </div>
-            ${renderNotebookTriggerButton('all')}
-        </div>
         <header class="tp-atlas-bar">
             <div class="tp-day-pills" role="group" aria-label="${escapeHtml(t('map.dayFilterAria'))}">
                 <button type="button" class="tp-pill${activeDay === 0 ? ' is-active' : ''}" data-map-day="0">${escapeHtml(t('res.allDays'))}</button>
@@ -244,7 +230,7 @@ export function renderMapPlannerTab(
                                     ${renderActionCluster([
                                         renderCopyAddressButton(buildCopyAddressText(place.name, displayAddr)),
                                         `<button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>`,
-                                        `<button type="button" class="tp-place-del-btn" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}">×</button>`
+                                        `<button type="button" class="tp-place-del-btn tp-close-btn is-compact" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}" title="${escapeHtml(t('map.removeCustomAria'))}">${CLOSE_ICON_SVG}</button>`
                                     ], { className: 'tp-place-row-btns' })}
                                 </div>
                             </div>

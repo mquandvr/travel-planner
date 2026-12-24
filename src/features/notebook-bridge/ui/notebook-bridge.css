@@ -121,13 +121,22 @@ html body[data-color-scheme="dark"] .tp-verified-badge {
 .tp-nb-scope-pills {
     display: flex;
     flex-wrap: nowrap;
+    flex: 1 1 auto;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
     scrollbar-width: none;
     gap: 5px;
     min-width: 0;
-    padding-right: 24px;
-    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+    padding: 2px 18px 2px 2px;
+    cursor: grab;
+}
+
+.tp-nb-scope-pills.is-dragging,
+.tp-nb-tabs.is-dragging {
+    cursor: grabbing;
+    user-select: none;
 }
 
 .tp-nb-scope-pills::-webkit-scrollbar { display: none; }
@@ -141,6 +150,9 @@ html body[data-color-scheme="dark"] .tp-verified-badge {
     padding: 8px 16px 0;
     border-bottom: 1px solid var(--surface-200);
     overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    cursor: grab;
     scrollbar-width: none;
 }
 

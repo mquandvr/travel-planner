@@ -216,11 +216,40 @@ html body[data-color-scheme="dark"] .tp-nav-btn:not(.is-active) {
     color: #e2e8f0;
 }
 
-html body[data-color-scheme="dark"] .tp-customize-trigger,
 html body[data-color-scheme="dark"] #btn-lang {
     background: var(--white);
     border-color: var(--surface-300);
     color: var(--surface-900);
+}
+
+/* Unified thin-stroke SVG close button */
+.tp-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: var(--radius-full);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--surface-600);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tp-close-btn.is-compact { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+.tp-close-btn:hover { background: var(--surface-200); color: var(--surface-900); }
+.tp-close-btn:active { transform: scale(0.94); }
+.tp-close-btn:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
+html body[data-color-scheme="dark"] .tp-close-btn { color: #cbd5e1; }
+html body[data-color-scheme="dark"] .tp-close-btn:hover { background: rgb(255 255 255 / 12%); color: #f8fafc; }
+
+@media (pointer: coarse), (width <= 900px) {
+    .tp-close-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 }
 
 /* Defensive long-word / WWWW... wrapping guards */

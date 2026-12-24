@@ -16,7 +16,10 @@ const DEFAULT_PRESERVED_CLASSES = new Set([
     'is-tab-entering', 'tp-glider-track'
 ]);
 
-const SKIP_CHILDREN_TAGS = new Set(['TP-TRIP-MAP', 'TP-HOTEL-MAP', 'APP-SCRAPER-STAGE', 'APP-LOADING-STAGE']);
+const SKIP_CHILDREN_TAGS = new Set([
+    'TP-TRIP-MAP', 'TP-HOTEL-MAP', 'APP-SCRAPER-STAGE', 'APP-LOADING-STAGE',
+    'TRIP-HEADER-BAR', 'STEP-NAV-BAR', 'SELECTION-SUMMARY-STRIP', 'BUDGET-SUMMARY', 'LIVE-CLOCK'
+]);
 
 function getNodeKey(node: Node): string | null {
     if (node.nodeType !== 1) return null;

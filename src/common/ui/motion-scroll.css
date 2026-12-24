@@ -106,23 +106,55 @@
     transform: scale(0.97);
 }
 
-/* Horizontal filter pill scroll fade masks */
+/* Horizontal filter pill scroll fade masks & desktop mouse drag cursor */
+.tp-cat-filters,
+.tp-hours-filters,
+.tp-nb-scope-pills,
+.tp-nb-tabs,
+.tp-day-pills,
+.tp-hotel-filters {
+    cursor: grab;
+}
+
+.tp-cat-filters.is-dragging,
+.tp-hours-filters.is-dragging,
+.tp-nb-scope-pills.is-dragging,
+.tp-nb-tabs.is-dragging,
+.tp-tabs.is-dragging,
+.tp-day-pills.is-dragging,
+.tp-hotel-filters.is-dragging {
+    cursor: grabbing;
+    user-select: none;
+}
+
 .tp-atlas-side-head .tp-cat-filters.has-scroll-right,
-.tp-atlas-side-head .tp-hours-filters.has-scroll-right {
+.tp-atlas-side-head .tp-hours-filters.has-scroll-right,
+.tp-nb-scope-pills.has-scroll-right,
+.tp-nb-tabs.has-scroll-right,
+.tp-day-pills.has-scroll-right,
+.tp-hotel-filters.has-scroll-right {
     /* stylelint-disable-next-line property-no-vendor-prefix */
     -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 24px), transparent 100%);
     mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 24px), transparent 100%);
 }
 
 .tp-atlas-side-head .tp-cat-filters.has-scroll-left,
-.tp-atlas-side-head .tp-hours-filters.has-scroll-left {
+.tp-atlas-side-head .tp-hours-filters.has-scroll-left,
+.tp-nb-scope-pills.has-scroll-left,
+.tp-nb-tabs.has-scroll-left,
+.tp-day-pills.has-scroll-left,
+.tp-hotel-filters.has-scroll-left {
     /* stylelint-disable-next-line property-no-vendor-prefix */
     -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 100%);
     mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 100%);
 }
 
 .tp-atlas-side-head .tp-cat-filters.has-scroll-left.has-scroll-right,
-.tp-atlas-side-head .tp-hours-filters.has-scroll-left.has-scroll-right {
+.tp-atlas-side-head .tp-hours-filters.has-scroll-left.has-scroll-right,
+.tp-nb-scope-pills.has-scroll-left.has-scroll-right,
+.tp-nb-tabs.has-scroll-left.has-scroll-right,
+.tp-day-pills.has-scroll-left.has-scroll-right,
+.tp-hotel-filters.has-scroll-left.has-scroll-right {
     /* stylelint-disable-next-line property-no-vendor-prefix */
     -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 24px), transparent 100%);
     mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 24px), transparent 100%);

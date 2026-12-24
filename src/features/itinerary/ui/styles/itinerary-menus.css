@@ -131,11 +131,12 @@
 }
 
 .tp-stay-picked {
-    font-size: 0.78rem;
-    max-width: 340px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    flex: 1 1 260px;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 html body[data-color-scheme="dark"] .tp-inline-field input {

@@ -1,3 +1,4 @@
+import { renderCloseButton } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import { showToast } from '../../notifications/toast.element';
 import { formatTileCacheBytes } from '../domain/map-tile-bounds.helper';
@@ -68,7 +69,7 @@ function renderDownloadProgressPill(state: OfflineMapUiState): string {
                     <div class="tp-map-dl-fill" style="width:${pct}%"></div>
                 </div>
             </div>
-            <button type="button" class="tp-map-dl-cancel" id="btn-map-offline-cancel" aria-label="${escapeHtml(t('map.offlineCancelAria'))}">×</button>
+            ${renderCloseButton({ id: 'btn-map-offline-cancel', ariaLabel: t('map.offlineCancelAria'), className: 'tp-map-dl-cancel', isCompact: true })}
         </div>`;
 }
 

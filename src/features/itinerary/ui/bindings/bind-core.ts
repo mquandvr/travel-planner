@@ -175,9 +175,6 @@ export class BindCoreMethods {
             tabsScrollElement.addEventListener('scroll', syncTabsOverflow, { passive: true, signal: this.getBindSignal() });
             requestAnimationFrame(syncTabsOverflow);
         }
-        this.querySelector('#btn-tabs-scroll-next')?.addEventListener('click', () => {
-            tabsScrollElement?.scrollBy({ left: 140, behavior: 'smooth' });
-        }, { signal: this.getBindSignal() });
 
         this.querySelectorAll<HTMLElement>('.tp-atlas-side-head .tp-cat-filters, .tp-atlas-side-head .tp-hours-filters').forEach(stripElement => {
             const syncFadeMask = () => {

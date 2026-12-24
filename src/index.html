@@ -90,55 +90,6 @@
 
             <div class="tp-prefs-wrap">
                 <div class="tp-prefs" id="tp-prefs-panel" data-i18n-aria="header.prefsAria" aria-label="Tùy chỉnh giao diện">
-                    <details class="tp-pop-menu tp-customize-pop" id="tp-customize-pop">
-                        <summary class="btn btn-sm tp-pref-btn tp-pop-menu-trigger tp-customize-trigger" id="btn-customize-menu"
-                            data-i18n-aria="pref.customizeAria" aria-label="Tùy chỉnh chủ đề và bố cục">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                            <span data-i18n="pref.customize">Tùy chỉnh</span>
-                            <span class="tp-pop-menu-caret" aria-hidden="true">▾</span>
-                        </summary>
-                        <div class="tp-pop-menu-body">
-                            <label class="tp-pref-field">
-                                <span class="tp-pref-label" data-i18n="pref.theme">Chủ đề</span>
-                                <select id="tp-theme-select" class="tp-pref-select" data-i18n-aria="pref.theme" aria-label="Chủ đề">
-                                    <option value="default-theme">Default</option>
-                                </select>
-                            </label>
-                            <label class="tp-pref-field">
-                                <span class="tp-pref-label" data-i18n="pref.imgQuality">Chất lượng ảnh</span>
-                                <select id="tp-img-quality-select" class="tp-pref-select" data-i18n-aria="pref.imgQuality" aria-label="Chất lượng ảnh">
-                                    <option value="balanced" data-i18n="pref.imgBalanced">Cân bằng (WebP 640px)</option>
-                                    <option value="saver" data-i18n="pref.imgSaver">Tiết kiệm 3G (AVIF/WebP 320px)</option>
-                                    <option value="hd" data-i18n="pref.imgHd">Sắc nét HD (WebP 1024px)</option>
-                                    <option value="text_only" data-i18n="pref.imgTextOnly">Chỉ hiện chữ (Tắt ảnh ngoài)</option>
-                                </select>
-                            </label>
-                            <label class="tp-pref-field">
-                                <span class="tp-pref-label" data-i18n="pref.imgTimeout">Chờ tải ảnh tối đa</span>
-                                <select id="tp-img-timeout-select" class="tp-pref-select" data-i18n-aria="pref.imgTimeout" aria-label="Chờ tải ảnh tối đa">
-                                    <option value="3000">3s</option>
-                                    <option value="5000" selected>5s</option>
-                                    <option value="8000">8s</option>
-                                </select>
-                            </label>
-                            <label class="tp-pref-field">
-                                <span class="tp-pref-label" data-i18n="pref.importProgDefault">Tiến trình nạp JSON</span>
-                                <select id="tp-import-prog-select" class="tp-pref-select" data-i18n-aria="pref.importProgDefault" aria-label="Tiến trình nạp JSON">
-                                    <option value="expanded" data-i18n="nb.progModeExpanded">Mở rộng</option>
-                                    <option value="auto_minimize" data-i18n="nb.progModeAutoMin">Tự thu nhỏ sau 1.5s</option>
-                                </select>
-                            </label>
-                            <button type="button" class="btn btn-sm tp-pref-btn" id="btn-layout" data-i18n="pref.layoutSide">Header dọc</button>
-                            <div class="tp-pop-net-box">
-                                <label class="tp-pop-net-toggle" for="btn-data-saver">
-                                    <span class="tp-pop-net-label" data-i18n="net.modeLabel">Chế độ ngoại tuyến</span>
-                                    <input type="checkbox" class="tp-pop-net-input" id="btn-data-saver" role="switch" aria-checked="false" aria-label="Ngoại tuyến — Đang trực tuyến" />
-                                </label>
-                                <button type="button" class="btn btn-sm tp-pop-sync-btn" id="btn-network-sync" data-i18n="net.syncNowBtn">Kiểm tra &amp; đồng bộ</button>
-                            </div>
-                        </div>
-                    </details>
-
                     <div class="tp-pref-row tp-pref-row-switch">
                         <label class="tp-theme-switch">
                             <input type="checkbox" class="tp-switch-input" id="btn-scheme" role="switch" data-i18n-aria="btn.darkMode" aria-label="Chế độ tối">

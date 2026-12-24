@@ -1,4 +1,5 @@
 import {
+    CLOSE_ICON_SVG,
     formatFullAddress,
     renderActionCluster,
     renderFilterChipGroup,
@@ -207,7 +208,7 @@ export function renderPlaceCategoryPickerTab(
                                     ${renderActionCluster([
                                         renderCopyAddressButton(buildCopyAddressText(place.name, displayAddr)),
                                         `<button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>`,
-                                        `<button type="button" class="tp-place-del-btn" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}">×</button>`
+                                        `<button type="button" class="tp-place-del-btn tp-close-btn is-compact" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}" title="${escapeHtml(t('map.removeCustomAria'))}">${CLOSE_ICON_SVG}</button>`
                                     ], { className: 'tp-place-row-btns' })}
                                 </div>
                             </div>

@@ -3,6 +3,7 @@ import {
     bindMapLinkClusters,
     buildCopyAddressText,
     copyButtonWithFeedback,
+    renderCloseButton,
     renderCopyAddressButton as renderCommonCopyAddressButton,
     renderMapLinkCluster,
     renderVerifiedBadge,
@@ -148,7 +149,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
                 <span class="tp-cat-pill is-${focused.category}">${catIcon ? `${catIcon} ` : ''}${escapeHtml(t(`map.cat.${focused.category}`))}</span>
                 ${renderVerifiedBadge(focused.verifiedSource, t('nb.verifiedBadge'))}
                 <span class="tp-open-badge ${statusCls}">${escapeHtml(status.label)}</span>
-                <button type="button" class="tp-map-popup-close" id="btn-map-close-popup" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                ${renderCloseButton({ id: 'btn-map-close-popup', ariaLabel: t('btn.close'), className: 'tp-map-popup-close', isCompact: true })}
             </div>
             <h4>${escapeHtml(focused.name)}</h4>
             ${meta.hasRating ? `

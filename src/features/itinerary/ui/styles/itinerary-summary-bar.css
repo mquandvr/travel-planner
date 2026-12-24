@@ -129,6 +129,54 @@
     border-bottom: 1px solid var(--surface-200);
 }
 
+trip-header-bar,
+step-nav-bar,
+selection-summary-strip {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+}
+
+trip-header-bar[hidden],
+step-nav-bar[hidden],
+selection-summary-strip[hidden],
+budget-summary[hidden],
+.tp-tab[hidden],
+.tp-tabs-divider[hidden],
+.tp-inline-wx-slot[hidden],
+.tp-tab-lbl-short[hidden] {
+    display: none !important;
+}
+
+.tp-tabular,
+.tp-trip-local-clock,
+.tp-budget-pill-toggle [data-bind="budget-amount"],
+.tp-step5-chip {
+    font-variant-numeric: tabular-nums;
+}
+
+.tp-tab-lbl-solo {
+    display: inline !important;
+}
+
+.tp-result-shell:has(.tp-tab-panel.is-mobile-map-mode) selection-summary-strip {
+    display: none;
+}
+
+@media (width <= 900px) {
+    .tp-atlas-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .tp-atlas-bar-right {
+        flex-wrap: wrap;
+        white-space: normal;
+        justify-content: flex-start;
+    }
+}
+
 .tp-trip-sticky-bar {
     background: var(--card-bg);
     border: 1px solid var(--surface-200);

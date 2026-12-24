@@ -20,6 +20,7 @@ function animateViewEnter(el: HTMLElement | null): void {
 export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
     const prevPage = S.activePage;
     S.activePage = page;
+    document.querySelector('app-shell')?.setAttribute('data-active-route', page);
     const syncNavButtons = () => {
         const homeNavButton = document.getElementById('btn-nav-home');
         const plannerNavButton = document.getElementById('btn-nav-planner');
@@ -36,7 +37,6 @@ export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
         S.activePage = page;
         const plannerEl = document.getElementById('tp-page-planner');
         const historyEl = document.getElementById('tp-page-history');
-        const customizePopoverDetails = document.getElementById('tp-customize-pop') as HTMLDetailsElement | null;
         const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
 
         if (page === 'timeline') {
@@ -72,7 +72,6 @@ export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
         if (historyEl) historyEl.hidden = page !== 'home';
         if (prevPage !== page) animateViewEnter(page === 'home' ? historyEl : plannerEl);
         syncNavButtons();
-        if (customizePopoverDetails) customizePopoverDetails.open = false;
         const trips = loadSavedTrips();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
         requestAnimationFrame(() => {

@@ -4,6 +4,27 @@ import { buildMapLinks, type MapLinksInput } from '../formatters/map-links.helpe
 const COPY_SVG = `<svg class="tp-copy-icon-default" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const CHECK_SVG = `<svg class="tp-copy-icon-done" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
 const MAP_PIN_SVG = `<svg class="tp-map-open-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+export const CLOSE_ICON_SVG = `<svg class="tp-close-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
+export interface CloseButtonOptions {
+    id?: string;
+    ariaLabel: string;
+    className?: string;
+    title?: string;
+    dataAttrs?: Record<string, string>;
+    isCompact?: boolean;
+}
+
+export function renderCloseButton(opts: CloseButtonOptions): string {
+    const classes = ['tp-close-btn', opts.isCompact ? 'is-compact' : '', opts.className || ''].filter(Boolean).join(' ');
+    const idAttr = opts.id ? ` id="${escapeHtml(opts.id)}"` : '';
+    const safeLabel = escapeHtml(opts.ariaLabel);
+    const titleAttr = ` title="${escapeHtml(opts.title || opts.ariaLabel)}"`;
+    const extraAttrs = opts.dataAttrs
+        ? Object.entries(opts.dataAttrs).map(([k, v]) => ` ${escapeHtml(k)}="${escapeHtml(v)}"`).join('')
+        : '';
+    return `<button type="button" class="${escapeHtml(classes)}"${idAttr}${extraAttrs} aria-label="${safeLabel}"${titleAttr}>${CLOSE_ICON_SVG}</button>`;
+}
 
 export interface ActionClusterOptions {
     className?: string;

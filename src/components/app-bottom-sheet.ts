@@ -1,3 +1,4 @@
+import { bindDragScroll, CLOSE_ICON_SVG } from '../common';
 import { currentLang, escapeHtml, getNetworkModeReason, t } from '../core';
 import type { UiPreferences } from '../core/ui/ui-preferences.store';
 import { hapticTap, isWakeLockActive, isWakeLockSupported, listRegisteredThemes, prefersReducedMotion } from '../services/ux.service';
@@ -17,11 +18,17 @@ export class AppBottomSheet extends HTMLElement {
     private _startY = 0;
     private _deltaY = 0;
     private _closeTimer: number | null = null;
+    private _detachDragScroll: (() => void) | null = null;
 
     constructor() {
         super();
         const shadow = this.attachShadow({ mode: 'open' });
         shadow.adoptedStyleSheets = [BOTTOM_SHEET_CSS];
+    }
+
+    disconnectedCallback(): void {
+        this._detachDragScroll?.();
+        this._detachDragScroll = null;
     }
 
     public openSheet(prefs: UiPreferences, _isStatic?: boolean, tripCtx?: SheetTripContext): void {
@@ -171,7 +178,7 @@ export class AppBottomSheet extends HTMLElement {
                 <div class="handle-wrap" id="sheet-handle" aria-hidden="true"><span class="handle"></span></div>
                 <header class="head">
                     <h3 id="sheet-title">${escapeHtml(t('ux.sheetTitle'))}</h3>
-                    <button type="button" class="btn btn-close" id="btn-close" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                    <button type="button" class="btn-close" id="btn-close" aria-label="${escapeHtml(t('btn.close'))}" title="${escapeHtml(t('btn.close'))}">${CLOSE_ICON_SVG}</button>
                 </header>
                 <div class="body">
                     ${this.renderTripToolsCardHtml()}
@@ -239,6 +246,8 @@ export class AppBottomSheet extends HTMLElement {
                 this.dispatchEvent(new CustomEvent('app:sheet-action', { bubbles: true, composed: true, detail: { action, value } }));
             });
         });
+        this._detachDragScroll?.();
+        this._detachDragScroll = bindDragScroll(this.shadowRoot, '.chip-row');
     }
 }
 

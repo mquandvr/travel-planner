@@ -6,6 +6,8 @@ import { HotelMapElement } from '../../../hotel';
 import { runViewTransition } from '../../../../services/ux.service';
 import { enhanceCustomSelects } from '../../../../components/app-select';
 import { syncGliders } from '../../../../core/ui/glider.helper';
+import { renderInlineWeatherBar } from '../renderers/itinerary-weather.renderer';
+import type { StepNavBarElement } from '../elements/step-nav-bar';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class RenderMethods {
@@ -48,6 +50,12 @@ export class RenderMethods {
                 .filter(Boolean);
             const prevTab = this.querySelector<HTMLElement>('.tp-tab-panel')?.getAttribute('aria-labelledby') || '';
             morphElementFromHtml(this, this.buildMarkup());
+            if (this._plan) {
+                const stepNavBar = this.querySelector<StepNavBarElement>('step-nav-bar');
+                if (stepNavBar && typeof stepNavBar.syncWeatherHtml === 'function') {
+                    stepNavBar.syncWeatherHtml(this._viewMode === 'timeline' ? renderInlineWeatherBar(this._plan, this._isWeatherLoading) : '');
+                }
+            }
             for (const popId of openPopIds) {
                 const popEl = this.querySelector<HTMLDetailsElement>(`#${popId}`);
                 if (popEl) popEl.open = true;

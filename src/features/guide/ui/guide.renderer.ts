@@ -1,3 +1,4 @@
+import { renderCloseButton } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import { GUIDE_SCREENS, getGuideScreenIndex, type GuideScreenId } from './guide.screens';
 import { GUIDE_TIPS, type GuideTab, type GuideTourStep } from './guide.steps';
@@ -146,7 +147,7 @@ export function renderGuideCardHtml(
                     <span class="tp-guide-badge" aria-hidden="true">?</span>
                     <h3 id="tp-guide-title" class="tp-guide-title">${escapeHtml(t('guide.title'))}</h3>
                 </div>
-                <button type="button" class="btn tp-guide-close" data-guide-act="close" aria-label="${escapeHtml(t('guide.closeAria'))}">×</button>
+                ${renderCloseButton({ ariaLabel: t('guide.closeAria'), className: 'tp-guide-close', dataAttrs: { 'data-guide-act': 'close' } })}
             </header>
             <div class="tp-guide-tabs" role="tablist" aria-label="${escapeHtml(t('guide.title'))}">
                 <button type="button" role="tab" class="tp-guide-tab${tab === 'screens' ? ' is-active' : ''}" data-guide-tab="screens" aria-selected="${tab === 'screens' ? 'true' : 'false'}">${escapeHtml(t('guide.tabScreens'))}</button>

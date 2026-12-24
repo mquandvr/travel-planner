@@ -1,4 +1,4 @@
-import { currentLang, escapeHtml, getNetworkModeReason, isOfflineOrDataSaverMode, t, ThemeRegistry } from '../core';
+import { escapeHtml, getNetworkModeReason, isOfflineOrDataSaverMode, t } from '../core';
 import type { AppPage, PlannerStep } from '../core';
 import { loadUiPreferences, type UiPreferences } from '../core/ui/ui-preferences.store';
 import type { AppOfflineBanner } from '../components/app-offline-banner';
@@ -40,56 +40,14 @@ export function updatePrefButtons(): void {
         schemeInput.setAttribute('aria-label', lbl);
         schemeInput.closest('.tp-theme-switch')?.setAttribute('title', lbl);
     }
-    const layoutBtn = document.getElementById('btn-layout');
-    if (layoutBtn) {
-        layoutBtn.textContent = t(S.uiPrefs.layout === 'sidebar' ? 'pref.layoutTop' : 'pref.layoutSide');
-    }
-    const themeSelectElement = document.getElementById('tp-theme-select') as HTMLSelectElement | null;
-    if (themeSelectElement) {
-        const lang = currentLang();
-        const themes = ThemeRegistry.list();
-        themeSelectElement.innerHTML = '';
-        for (const item of themes) {
-            const optionElement = document.createElement('option');
-            optionElement.value = item.id;
-            optionElement.textContent = item.name[lang] || item.id;
-            if (item.id === S.uiPrefs.theme) optionElement.selected = true;
-            themeSelectElement.appendChild(optionElement);
-        }
-        const themeTriggerLabel = themeSelectElement.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-label');
-        if (themeTriggerLabel && themeSelectElement.selectedOptions[0]) {
-            themeTriggerLabel.textContent = themeSelectElement.selectedOptions[0].textContent || '';
-        }
-    }
-    const syncSimpleSelect = (id: string, value: string) => {
-        const selectElement = document.getElementById(id) as HTMLSelectElement | null;
-        if (!selectElement) return;
-        selectElement.value = value;
-        const triggerLabel = selectElement.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-label');
-        if (triggerLabel && selectElement.selectedOptions[0]) {
-            triggerLabel.textContent = selectElement.selectedOptions[0].textContent || '';
-        }
-    };
-    syncSimpleSelect('tp-img-quality-select', S.uiPrefs.imageQuality);
-    syncSimpleSelect('tp-img-timeout-select', String(S.uiPrefs.imageTimeoutMs));
-    syncSimpleSelect('tp-import-prog-select', S.uiPrefs.importProgressDefault);
 }
 
 export function updateNetworkStatus(isForcedOnline?: boolean): void {
     const badgeElement = document.getElementById('tp-net-badge');
-    const saverInput = document.getElementById('btn-data-saver') as HTMLInputElement | null;
     const isOnline = typeof isForcedOnline === 'boolean'
         ? isForcedOnline
         : (typeof navigator === 'undefined' ? true : navigator.onLine);
     const reason = !isOnline ? 'offline' : getNetworkModeReason();
-    const isOfflineOrSaver = reason !== 'online';
-    if (saverInput) {
-        const visibleLabel = t('net.offlineToggle');
-        const statusLabel = t(isOfflineOrSaver ? 'net.dataSaverOn' : 'net.dataSaverOff');
-        saverInput.checked = isOfflineOrSaver;
-        saverInput.setAttribute('aria-checked', isOfflineOrSaver ? 'true' : 'false');
-        saverInput.setAttribute('aria-label', `${visibleLabel} — ${statusLabel}`);
-    }
     if (badgeElement) {
         const label = t(reason === 'online' ? 'net.online' : (reason === 'offline' ? 'net.offlineTip' : 'net.dataSaverTip'));
         badgeElement.className = `tp-net-pill ${reason === 'online' ? 'is-online' : 'is-offline'}`;

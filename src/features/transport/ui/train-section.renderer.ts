@@ -1,4 +1,4 @@
-import { formatVnd, renderFilterChipGroup } from '../../../common';
+import { formatVnd, renderCloseButton, renderFilterChipGroup } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { FlightOption, TripPlan } from '../../../core';
 import { renderNotebookTriggerButton } from '../../notebook-bridge';
@@ -171,7 +171,7 @@ export function renderTrainsPanel(opts: TrainsPanelOptions): string {
             <div class="tp-train-map-preview" id="tp-train-map-preview">
                 <div class="tp-train-map-preview-head">
                     <span>🗺 <strong>${escapeHtml(focusedTrain.trainCode || focusedTrain.airline)}</strong>: ${escapeHtml(focusedTrain.departureStation || origStationLabel)} → ${escapeHtml(focusedTrain.arrivalStation || destStationLabel)}</span>
-                    <button type="button" class="btn btn-sm" id="btn-close-train-map" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                    ${renderCloseButton({ id: 'btn-close-train-map', ariaLabel: t('btn.close'), isCompact: true })}
                 </div>
                 <tp-trip-map id="el-train-route-map"></tp-trip-map>
             </div>

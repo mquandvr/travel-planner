@@ -14,6 +14,9 @@ test('brand-agnostic custom elements exist and follow <= 300 line ceiling', () =
         'src/features/itinerary/ui/elements/map-panel.ts',
         'src/features/itinerary/ui/elements/filter-bar.ts',
         'src/features/itinerary/ui/elements/place-card.ts',
+        'src/features/itinerary/ui/elements/trip-header-bar.ts',
+        'src/features/itinerary/ui/elements/step-nav-bar.ts',
+        'src/features/itinerary/ui/elements/selection-summary-strip.ts',
         'src/common/ui/dom-morph.helper.ts'
     ];
     for (const rel of files) {

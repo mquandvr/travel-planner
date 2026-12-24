@@ -1,3 +1,4 @@
+import { renderCloseButton } from '../../../common';
 import { escapeHtml, currentLang, t } from '../../../core';
 import type { TripRequest } from '../../../core';
 import { addDaysToIso, calcDaysBetween, formatDisplayDate, formatIsoDate } from '../domain/trip-form.validator';
@@ -109,7 +110,7 @@ export function renderCalendarPopover(
                 <strong>${escapeHtml(t(hintKey))}</strong>
                 <span class="tp-cal-summary tp-mono">${escapeHtml(formatDisplayDate(departIso))} → ${escapeHtml(formatDisplayDate(returnIso))} (${nights} ${escapeHtml(t('form.calNightUnit'))})</span>
             </div>
-            <button type="button" class="btn btn-sm" id="btn-cal-close" aria-label="${escapeHtml(t('form.calClose'))}">✕</button>
+            ${renderCloseButton({ id: 'btn-cal-close', ariaLabel: t('form.calClose'), isCompact: true })}
         </div>
 
         <div class="tp-cal-presets" role="group" aria-label="${escapeHtml(t('form.calQuickLabel'))}">

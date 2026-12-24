@@ -1,4 +1,4 @@
-import { bindPopoverDismiss, reapplyImagePreferences, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
+import { bindDragScroll, bindPopoverDismiss, reapplyImagePreferences, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
 import { currentLang, isOfflineOrDataSaverMode, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage } from '../core';
 import { applyUiPreferencesToDom, saveUiPreferences, type ImageQualityPreset, type ImageTimeoutMs, type ImportProgressDefaultMode } from '../core/ui/ui-preferences.store';
 import { showToast } from '../features/notifications';
@@ -167,15 +167,8 @@ export function installShellListeners(): void {
         updateNetworkStatus();
     });
 
-    document.getElementById('btn-data-saver')?.addEventListener('change', e => {
-        applyOfflineModeToggle((e.target as HTMLInputElement).checked);
-    });
-
-    document.getElementById('btn-network-sync')?.addEventListener('click', () => {
-        void handleManualNetworkSync();
-    });
-
     bindPopoverDismiss(document, 'details.tp-pop-menu[open]');
+    bindDragScroll(document);
 
     document.getElementById('btn-nav-home')?.addEventListener('click', () => {
         syncHistoryViews();
@@ -200,35 +193,6 @@ export function installShellListeners(): void {
 
     document.getElementById('btn-guide')?.addEventListener('click', () => {
         void openUserGuideLazy('screens');
-    });
-
-    document.getElementById('tp-theme-select')?.addEventListener('change', e => {
-        const val = (e.target as HTMLSelectElement).value;
-        S.uiPrefs = { ...S.uiPrefs, theme: val };
-        applyUiPreferencesToDom(S.uiPrefs);
-        saveUiPreferences(S.uiPrefs);
-        broadcastSync('prefs-updated');
-    });
-    document.getElementById('tp-img-quality-select')?.addEventListener('change', e => {
-        updateMediaPreference('imageQuality', (e.target as HTMLSelectElement).value as ImageQualityPreset, 'pref.imgQualitySaved');
-    });
-    document.getElementById('tp-img-timeout-select')?.addEventListener('change', e => {
-        const parsed = Number((e.target as HTMLSelectElement).value);
-        updateMediaPreference('imageTimeoutMs', parsed === 3000 || parsed === 8000 ? parsed : 5000, 'pref.imgTimeoutSaved');
-    });
-    document.getElementById('tp-import-prog-select')?.addEventListener('change', e => {
-        const val = (e.target as HTMLSelectElement).value === 'auto_minimize' ? 'auto_minimize' : 'expanded';
-        updateMediaPreference('importProgressDefault', val, 'pref.importProgSaved');
-    });
-
-    document.getElementById('btn-layout')?.addEventListener('click', () => {
-        S.uiPrefs = { ...S.uiPrefs, layout: S.uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
-        applyUiPreferencesToDom(S.uiPrefs);
-        saveUiPreferences(S.uiPrefs);
-        broadcastSync('prefs-updated');
-        updatePrefButtons();
-        const popoverElement = document.getElementById('tp-customize-pop') as HTMLDetailsElement | null;
-        if (popoverElement) popoverElement.open = false;
     });
 
     document.getElementById('btn-scheme')?.addEventListener('change', e => {

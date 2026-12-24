@@ -1,4 +1,4 @@
-import { bindMapPanGesture, bindSafeImages, formatVnd, morphElementFromHtml, renderVerifiedBadge } from '../../../common';
+import { bindMapPanGesture, bindSafeImages, formatVnd, morphElementFromHtml, renderCloseButton, renderVerifiedBadge } from '../../../common';
 import { defineElement, escapeHtml, sanitizeAddressText, t } from '../../../core';
 import {
     bindDirectionsClusters, buildCopyAddressText, buildTileLayerMarkup, clearAreaPrecache, closeOpenDirectionMenus,
@@ -79,7 +79,7 @@ export class HotelMapElement extends HotelMapBase {
                         ${renderVerifiedBadge(focusedHotel.verifiedSource, t('nb.verifiedBadge'))}
                         <span class="tp-hotel-stars">${escapeHtml(focusedHotel.stars || '★')}</span>
                         ${focusedHotel.rating && focusedHotel.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(focusedHotel.rating)}</span>` : ''}
-                        <button type="button" class="tp-map-popup-close" id="btn-hmap-close-popup" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                        ${renderCloseButton({ id: 'btn-hmap-close-popup', ariaLabel: t('btn.close'), className: 'tp-map-popup-close', isCompact: true })}
                     </div>
                     <h4>${escapeHtml(focusedHotel.name)}</h4>
                     ${addr ? `<div class="tp-map-popup-addr-row"><p class="tp-map-popup-addr" title="${escapeHtml(addr)}">📍 ${escapeHtml(addr)}</p></div>` : ''}

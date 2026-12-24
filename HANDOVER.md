@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-25 00:05 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Đã kiểm tra và sửa triệt để lỗi Service Worker không tự cập nhật (Hybrid Network-First / Cache-First)`
+- **Cập nhật lần cuối:** `2026-12-25 06:43 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Đã chuẩn hóa toàn bộ nút đóng sang icon SVG stroke mảnh thống nhất trên mọi modal/sheet/popover/toolbar/card`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
@@ -12,6 +12,52 @@
 ## 1. Active Request / In Progress
 
 - Không có tác vụ đang chạy (`IDLE`).
+- **Yêu cầu gần nhất (ĐÃ HOÀN TẤT — Chuẩn hóa toàn bộ nút đóng `close` sang SVG thống nhất):**
+  1. **Primitive dùng chung:** Thêm `CLOSE_ICON_SVG` (`stroke-width="2" stroke-linecap="round" stroke-linejoin="round" currentColor`) & `renderCloseButton()` trong [action-cluster.ts](file:///e:/project/travel-planner/src/common/ui/action-cluster.ts) (xuất qua `src/common/index.ts`).
+  2. **CSS đồng bộ Light/Dark & cảm ứng:** Thêm `.tp-close-btn` (căn giữa tuyệt đối, bo tròn mềm, nền trong suốt, hover nổi nhẹ, `:focus-visible` rõ nét, `44×44px` trên `@media (pointer: coarse), (width <= 900px)`) trong [common-ui.css](file:///e:/project/travel-planner/src/common/ui/common-ui.css) và đồng bộ `.btn-close` trong Shadow DOM [app-bottom-sheet.styles.ts](file:///e:/project/travel-planner/src/components/app-bottom-sheet.styles.ts); xóa rule `.tp-customize-trigger` thừa.
+  3. **Thay toàn bộ 13 điểm nút đóng thô (`×`/`✕`)** — xác nhận **0** kết quả còn sót trong `src/`:
+     - [app-bottom-sheet.ts](file:///e:/project/travel-planner/src/components/app-bottom-sheet.ts), [guide.renderer.ts](file:///e:/project/travel-planner/src/features/guide/ui/guide.renderer.ts), [hotel-list.renderer.ts](file:///e:/project/travel-planner/src/features/hotel/ui/hotel-list.renderer.ts), [hotel-map.element.ts](file:///e:/project/travel-planner/src/features/hotel/ui/hotel-map.element.ts), [add-place-dialog.renderer.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/renderers/add-place-dialog.renderer.ts), [map-offline-ui.helper.ts](file:///e:/project/travel-planner/src/features/map/ui/map-offline-ui.helper.ts), [trip-map.renderer.ts](file:///e:/project/travel-planner/src/features/map/ui/trip-map.renderer.ts), [notebook-bridge-dialog.renderer.ts](file:///e:/project/travel-planner/src/features/notebook-bridge/ui/notebook-bridge-dialog.renderer.ts), [toast.element.ts](file:///e:/project/travel-planner/src/features/notifications/toast.element.ts), [train-section.renderer.ts](file:///e:/project/travel-planner/src/features/transport/ui/train-section.renderer.ts), [date-range-picker.ts](file:///e:/project/travel-planner/src/features/trip-form/ui/date-range-picker.ts), [itinerary-map-tab.renderer.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/renderers/itinerary-map-tab.renderer.ts), [place-category-picker.renderer.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/renderers/place-category-picker.renderer.ts).
+  - **Kết quả kiểm chứng (`2026-12-25 06:43`):**
+    - Grep `×`/`✕` nút đóng trong `src/`: **0 còn sót**.
+    - `npm run lint`: **0 errors** (6 warnings sẵn có ngoài phạm vi).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`unit-cft-tests`: **166 / 166 PASS**, startup **`128.7 KB raw / 28.6 KB gz <= 550 KB`**).
+    - `npm run build:web`: **PASS** (`cache: prod-2c07f1bf36`).
+    - `tests/e2e/no-full-rerender.spec.ts`: **12 / 12 PASS** (`4/4 desktop`, `4/4 tablet`, `4/4 mobile` iOS × `VI/EN × Light/Dark`, `CLS <= 0.01`, `0` console error).
+    - **Chưa chạy trong sandbox:** Full `npm run test:e2e:all`.
+- **Yêu cầu gần nhất (ĐÃ HOÀN TẤT — Gộp `Tùy chỉnh` vào `Công cụ`, sửa cắt chữ & bật kéo ngang mượt):**
+  1. **Gộp `Tùy chỉnh ▾` vào `Công cụ`:** Gỡ hoàn toàn `<details id="tp-customize-pop">` / `#btn-customize-menu` khỏi [src/index.html](file:///e:/project/travel-planner/src/index.html) và dọn toàn bộ dead listeners/lookups trong [boot-shell.ts](file:///e:/project/travel-planner/src/app/boot-shell.ts), [app-state.ts](file:///e:/project/travel-planner/src/app/app-state.ts), [page-nav.ts](file:///e:/project/travel-planner/src/app/page-nav.ts). Toàn bộ cài đặt (In/PDF, Mạng & Đồng bộ, Chất lượng ảnh, Timeout ảnh, Tiến trình JSON, Chủ đề, Giao diện, Ngôn ngữ, Header dọc, Giữ sáng màn hình) nằm thống nhất trong `Công cụ` (`app-bottom-sheet`).
+  2. **Helper Mouse Drag-to-Scroll dùng chung:** Tạo [drag-scroll.helper.ts](file:///e:/project/travel-planner/src/common/ui/drag-scroll.helper.ts) (xuất qua `src/common/index.ts`), phân biệt `drag` (`> 5px`) với `click`, hỗ trợ cả Light DOM lẫn Shadow DOM (`app-bottom-sheet`), tự bật `.has-scroll-left` / `.has-scroll-right` fade masks và cursor `grab`/`grabbing`.
+  3. **Sửa triệt để lỗi cắt chữ & tràn mép:**
+     - `CHẤT LƯỢNG ẢNH` (`Công cụ` Shadow DOM — [app-bottom-sheet.styles.ts](file:///e:/project/travel-planner/src/components/app-bottom-sheet.styles.ts)): fade masks + padding + `bindDragScroll`.
+     - `Phạm vi:` & tabs `NotebookLM` ([notebook-bridge.css](file:///e:/project/travel-planner/src/features/notebook-bridge/ui/notebook-bridge.css)) & Filter Pills toàn app ([motion-scroll.css](file:///e:/project/travel-planner/src/common/ui/motion-scroll.css)): dynamic fade masks + mouse drag.
+     - Tiêu đề cột trái bước `3. Món ăn` / `4. Vui chơi` ([itinerary-flights.css](file:///e:/project/travel-planner/src/features/itinerary/ui/styles/itinerary-flights.css)): cho phép `flex-wrap: wrap` để không cắt `...` cạnh nút `NotebookLM` + `+ Thêm`.
+     - Thanh tóm tắt đáy bước `1. Phương tiện` ([itinerary-menus.css](file:///e:/project/travel-planner/src/features/itinerary/ui/styles/itinerary-menus.css)): bỏ trần `max-width: 340px` / `nowrap` để không cắt giữa tên hãng/sân bay.
+     - Thanh thời tiết + pill `Ngân sách & Checklist` ([itinerary-weather.css](file:///e:/project/travel-planner/src/features/itinerary/ui/styles/itinerary-weather.css), [itinerary-hours-chips.css](file:///e:/project/travel-planner/src/features/itinerary/ui/styles/itinerary-hours-chips.css)): `flex-shrink: 0` cho pill ngân sách để không cắt mất `₫`; mở rộng popover `Thời tiết Điểm đi ↔ Điểm đến` (`min-width: 340px; width: min(400px, calc(100vw - 24px))` Desktop, `min(92vw, 360px)` Mobile) với `tabular-nums` + `white-space: nowrap` cho nhiệt độ.
+  4. **Tests:** Cập nhật [iphone-touch-and-full-flow.spec.ts](file:///e:/project/travel-planner/tests/e2e/iphone-touch-and-full-flow.spec.ts) & [no-full-rerender.spec.ts](file:///e:/project/travel-planner/tests/e2e/no-full-rerender.spec.ts) (khóa không còn `#btn-customize-menu`/`#tp-customize-pop`, cuộn ngang `.chip-row` trong `Công cụ`, độ rộng popover thời tiết).
+  - **Kết quả kiểm chứng (`2026-12-25 06:39`):**
+    - `npm run lint`: **0 errors** (6 warnings sẵn có ngoài phạm vi).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`unit-cft-tests`: **166 / 166 PASS**, startup **`129.2 KB raw / 28.6 KB gz <= 550 KB`**).
+    - `npm run check:ui-ux`: **0 errors, 0 warnings**.
+    - `npm run build:web`: **PASS** (`cache: prod-4da1abdcde`).
+    - `tests/e2e/no-full-rerender.spec.ts`: **12 / 12 PASS** (`4/4 desktop`, `4/4 tablet`, `4/4 mobile` iOS × `VI/EN × Light/Dark`, `CLS <= 0.01`, `0` console error).
+    - **Chưa chạy trong sandbox:** Full `npm run test:e2e:all` và Lighthouse `workers: 1`.
+- **Yêu cầu gần nhất (ĐÃ HOÀN TẤT — Chuyển đổi 4 dải giao diện phía trên sang Light-DOM Custom Elements cập nhật tại chỗ):**
+  1. **Dải 1 — Top Navigation Header (`<app-shell>`, `header.tp-header`)**: Giữ nguyên khung header cố định; đồng bộ `data-active-route` trên `<app-shell>` trong [page-nav.ts](file:///e:/project/travel-planner/src/app/page-nav.ts).
+  2. **Dải 2 — Trip Header Bar ([trip-header-bar.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/elements/trip-header-bar.ts))**: Tạo custom element `<trip-header-bar>` phi thương hiệu (`<= 120` dòng), dùng `morphElementFromHtml` dựng 1 lần rồi cập nhật tại chỗ bằng `patchText` / `toggleAttr` / `classList.toggle` (bao gồm `<live-clock>` và cụm nút `Cả nhóm / 1 người`).
+  3. **Dải 3 — Step Navigation Bar ([step-nav-bar.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/elements/step-nav-bar.ts))**: Tạo custom element `<step-nav-bar>` phi thương hiệu (`<= 160` dòng), giữ cố định toàn bộ tab `1. Phương tiện` .. `5. Lập lịch trình`, `Lịch trình chi tiết`, `Cẩm nang & Nguồn`, `Ngân sách & Checklist` và `<budget-summary>` (toggle `hidden` giữa `workspace` và `timeline`, cập nhật số tiền `tabular-nums` tại chỗ, slot thời tiết inline qua `morphElementFromHtml`).
+  4. **Dải 4 — Selection Summary Strip ([selection-summary-strip.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/elements/selection-summary-strip.ts))**: Tạo custom element `<selection-summary-strip>` phi thương hiệu (`<= 80` dòng), chuyển ra khỏi `renderMapPlannerTab()` để sống xuyên suốt các bước `1..5` (ẩn bằng `hidden` khi không ở bước 5), chỉ cập nhật `textContent` và `.is-ready` trên các pill phương tiện/khách sạn/món ăn/vui chơi và nút `NotebookLM`.
+  5. **Bảo vệ cây con & CSS (`dom-morph.helper.ts`, `itinerary-summary-bar.css`)**: Thêm `TRIP-HEADER-BAR`, `STEP-NAV-BAR`, `SELECTION-SUMMARY-STRIP`, `BUDGET-SUMMARY`, `LIVE-CLOCK` vào `SKIP_CHILDREN_TAGS` trong [dom-morph.helper.ts](file:///e:/project/travel-planner/src/common/ui/dom-morph.helper.ts); thêm `display: block`, `[hidden] { display: none !important; }`, `font-variant-numeric: tabular-nums` và **sửa lỗi thực tế trên Mobile `375px` VI** (`.tp-atlas-bar-right` đè lên `.tp-day-pills` — xếp dọc trên `@media (width <= 900px)` trong [itinerary-summary-bar.css](file:///e:/project/travel-planner/src/features/itinerary/ui/styles/itinerary-summary-bar.css), giữ `itinerary-flights.css` ở `293` dòng `<= 300`).
+  6. **Khóa Anti-Rerender & Kiểm thử ([no-full-rerender.spec.ts](file:///e:/project/travel-planner/tests/e2e/no-full-rerender.spec.ts), [base-element-and-morph.test.js](file:///e:/project/travel-planner/tests/ut/base-element-and-morph.test.js))**: Mở rộng 12 `evaluateHandle` assertions (`initialNode === currentNode`) phủ cả 4 dải phía trên khi đổi bước `1..5`, đổi `Lập lịch trình` ↔ `Lịch trình chi tiết` ↔ `Công cụ`, chọn/bỏ chọn món ăn, đổi filter và đổi ngày `N1..N4`; sửa thứ tự LIFO route mock + `serviceWorkers: 'block'`.
+  - **Kết quả kiểm chứng thực tế (`2026-12-25 06:29`):**
+    - `npm run lint`: **0 errors** (6 warnings sẵn có ngoài phạm vi).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`check-patterns`: `0 err / 0 warn`, `unit-cft-tests`: **166 / 166 PASS**, startup **`129.2 KB raw / 28.6 KB gz <= 550 KB`**).
+    - `npm run check:ui-ux`: **0 errors, 0 warnings**.
+    - `npm run build:web`: **PASS** (`cache: prod-bc65cd3fa6`).
+    - `tests/e2e/no-full-rerender.spec.ts`: **12 / 12 PASS** (`4/4 desktop`, `4/4 tablet`, `4/4 mobile` iOS × `VI/EN × Light/Dark`, `CLS <= 0.01`, `0` console error).
+    - **Chưa chạy trong sandbox:** Full `npm run test:e2e:all` và Lighthouse `workers: 1` (tiến trình `webServer` Playwright giữ keep-alive sau khi exit trong sandbox; khuyến nghị chạy trực tiếp trên máy thật khi nghiệm thu phát hành).
 - **Yêu cầu gần nhất (ĐÃ HOÀN TẤT — Kiểm tra & sửa triệt để Service Worker tự cập nhật):**
   - **Chẩn đoán chiến lược:** **Hybrid — Network-First (Web-First, `cache: 'no-store'`)** cho file mã nguồn (`.html`, `.js`, `.ts`, `.css`, `.json`, `.webmanifest`, navigation) + **Cache-First** cho ảnh Firebase Storage (`googleapis.com`), ảnh/font tĩnh và map tiles. Version cache tự sinh bằng SHA-256 (`prod-<10hex>` / `dev-<10hex>`) qua [cache-version.js](file:///e:/project/travel-planner/scripts/cache-version.js).
   - **Nguyên nhân gốc đã sửa:**

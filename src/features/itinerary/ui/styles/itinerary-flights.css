@@ -123,19 +123,20 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-play { background: #1e3a5f; 
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
 }
 
 .tp-atlas-side-head h3 {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: 0.85rem;
-    line-height: 1.25;
+    font-size: 0.9rem;
+    line-height: 1.3;
     color: var(--surface-900);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: break-word;
     min-width: 0;
+    flex: 1 1 auto;
 }
 
 .tp-btn-add-place {

@@ -49,6 +49,10 @@ import { registerBudgetSummary } from './elements/budget-summary';
 import { registerMapPanel } from './elements/map-panel';
 import { registerFilterBar } from './elements/filter-bar';
 import { registerPlaceCard } from './elements/place-card';
+import { registerTripHeaderBar } from './elements/trip-header-bar';
+import { renderInlineWeatherBar } from './renderers/itinerary-weather.renderer';
+import { registerStepNavBar, type StepNavBarElement } from './elements/step-nav-bar';
+import { registerSelectionSummaryStrip } from './elements/selection-summary-strip';
 
 export type TabKey = 'flights' | 'hotels' | 'food' | 'play' | 'days' | 'map' | 'budget' | 'sources';
 
@@ -211,6 +215,10 @@ class ItineraryViewBase extends CoreElement {
 
     protected onMount(this: ItineraryViewElement): void {
         this.bindEvents();
+        if (this._plan) {
+            const stepNavBar = this.querySelector<StepNavBarElement>('step-nav-bar');
+            stepNavBar?.syncWeatherHtml?.(this._viewMode === 'timeline' ? renderInlineWeatherBar(this._plan, this._isWeatherLoading) : '');
+        }
         this.syncMapElement();
         syncGliders(this);
         this.syncLocalClockDisplay();
@@ -270,5 +278,8 @@ export function registerItineraryViewElement(): void {
     registerMapPanel();
     registerFilterBar();
     registerPlaceCard();
+    registerTripHeaderBar();
+    registerStepNavBar();
+    registerSelectionSummaryStrip();
     defineElement('tp-itinerary-view', ItineraryViewBase);
 }

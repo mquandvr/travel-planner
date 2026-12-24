@@ -224,9 +224,19 @@ select, .btn {
     border-color: var(--brand-600, #0f5f58);
     color: var(--on-brand, #ffffff);
 }
-    .btn-close { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.55rem; }
+    .btn-close { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border-radius: 9999px; border: 1px solid transparent; background: transparent; color: var(--surface-600, #4a453c); cursor: pointer; flex-shrink: 0; transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .btn-close:hover { background: var(--surface-200, #e5e1d8); color: var(--surface-900, #181816); }
+    .btn-close:active { transform: scale(0.94); }
+    .btn-close:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
+    :host-context(body[data-color-scheme="dark"]) .btn-close { color: #cbd5e1; }
+    :host-context(body[data-color-scheme="dark"]) .btn-close:hover { background: rgba(255, 255, 255, 0.12); color: #f8fafc; }
+    @media (pointer: coarse), (max-width: 900px) { .btn-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; } }
     .prefs-card { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.75rem 0.85rem; border-radius: var(--radius-md, 0.75rem); border: 1px solid var(--surface-200, #e5e1d8); background: var(--surface-100, #f5f3ee); }
-    .chip-row { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.35rem; padding-bottom: 2px; }
+    .chip-row { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; gap: 0.35rem; padding: 2px 16px 4px 2px; cursor: grab; min-width: 0; max-width: 100%; }
+    .chip-row.is-dragging { cursor: grabbing; user-select: none; }
+    .chip-row.has-scroll-right { -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%); }
+    .chip-row.has-scroll-left { -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%); mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%); }
+    .chip-row.has-scroll-left.has-scroll-right { -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 22px), transparent 100%); }
     .chip-row::-webkit-scrollbar { display: none; }
     .chip-btn { flex-shrink: 0; white-space: nowrap; min-height: 2.15rem; padding: 0 0.65rem; border-radius: 9999px; border: 1px solid var(--surface-300, #d6d0c4); background: var(--white, #ffffff); color: var(--surface-900, #181816); font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-color 120ms ease; }
     .chip-btn:active { transform: scale(0.97); }

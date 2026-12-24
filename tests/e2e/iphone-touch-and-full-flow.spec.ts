@@ -265,7 +265,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 await page.locator('label.tp-theme-switch').click();
                 await page.waitForTimeout(300);
             }
-            for (const sel of ['#btn-customize-menu', '#btn-lang', '#btn-guide', '#btn-nav-planner', '#btn-nav-home']) {
+            for (const sel of ['#btn-nav-tools', '#btn-lang', '#btn-guide', '#btn-nav-planner', '#btn-nav-home']) {
                 const c = await computeContrastRatio(page, sel);
                 expect(c.ratio, `${scheme} contrast for ${sel} (${c.fg} on ${c.bg})`).toBeGreaterThanOrEqual(4.5);
             }
@@ -273,14 +273,18 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         // Switch back to Light
         await page.locator('label.tp-theme-switch').click();
 
-        // Customize popover & Sidebar toggle
-        await page.locator('#btn-customize-menu').click();
-        await expect(page.locator('#tp-customize-pop .tp-pop-menu-body')).toBeVisible();
-        await page.locator('#btn-layout').click();
+        // Top Header must not contain removed Customize dropdown
+        await expect(page.locator('#btn-customize-menu')).toHaveCount(0);
+        await expect(page.locator('#tp-customize-pop')).toHaveCount(0);
+
+        // Tools drawer & Sidebar toggle
+        await page.locator('#btn-nav-tools').click();
+        await expect(page.locator('#el-bottom-sheet dialog')).toBeVisible();
+        await page.locator('#el-bottom-sheet [data-sheet-act="layout"]').click();
         await expect(page.locator('body')).toHaveAttribute('data-layout', 'sidebar');
-        await page.locator('#btn-customize-menu').click();
-        await page.locator('#btn-layout').click();
+        await page.locator('#el-bottom-sheet [data-sheet-act="layout"]').click();
         await expect(page.locator('body')).toHaveAttribute('data-layout', 'topbar');
+        await page.locator('#el-bottom-sheet #btn-close').click();
 
         // VI <-> EN toggle
         await page.locator('#btn-lang').click();
@@ -358,9 +362,10 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('#tp-wx-pop > summary').click();
         await page.locator('#tp-wx-pop > summary').click();
 
-        // Enable data-saver (inside Desktop Customize popover) & real offline reload
-        await page.locator('#btn-customize-menu').click();
-        await page.locator('label[for="btn-data-saver"]').click();
+        // Enable data-saver (inside unified Tools panel) & real offline reload
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('#el-bottom-sheet #sheet-net-toggle').click();
+        await page.locator('#el-bottom-sheet #btn-close').click();
         await context.setOffline(true);
         await page.reload();
         await expect(page.locator('#btn-nav-home')).toBeVisible();
@@ -369,8 +374,9 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await openFirstTripFromHistory(page, 'view');
         await expect(page.locator('.tp-vtl-item').first()).toBeVisible();
         await context.setOffline(false);
-        await page.locator('#btn-customize-menu').click();
-        await page.locator('label[for="btn-data-saver"]').click();
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('#el-bottom-sheet #sheet-net-toggle').click();
+        await page.locator('#el-bottom-sheet #btn-close').click();
 
         expect(failedLocalRequests, `Failed local requests: ${failedLocalRequests.join(', ')}`).toEqual([]);
         expect(consoleErrors.filter(e => !e.includes('ERR_INTERNET_DISCONNECTED') && !e.includes('Failed to fetch')), 'Unexpected console errors').toEqual([]);

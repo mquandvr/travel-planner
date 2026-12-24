@@ -1,3 +1,4 @@
+import { renderCloseButton } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import { buildBilingualJsonPrompt, buildResearchPrompt, buildSampleJsonSchema } from '../domain/notebook-prompt.helper';
 import type { NotebookDetailLevel, NotebookModalViewState, NotebookScope, NotebookValidationReport } from '../domain/notebook-schema.types';
@@ -71,7 +72,7 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                     <h3 id="tp-nb-dialog-title">${BOOK_ICON_SVG}<span>${escapeHtml(t('nb.modalTitle'))}</span></h3>
                     <p class="tp-nb-ctx-line tp-mono">${escapeHtml(state.context.origin)} → ${escapeHtml(state.context.destination)} · ${escapeHtml(state.context.departDate)} → ${escapeHtml(state.context.returnDate)} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</p>
                 </div>
-                <button type="button" class="btn btn-sm tp-nb-close-btn" id="btn-nb-close" aria-label="${escapeHtml(t('btn.close'))}">×</button>
+                ${renderCloseButton({ id: 'btn-nb-close', ariaLabel: t('btn.close'), className: 'tp-nb-close-btn' })}
             </header>
 
             <div class="tp-nb-scope-bar" role="group" aria-label="${escapeHtml(t('nb.scopeAria'))}">
