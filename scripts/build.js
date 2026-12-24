@@ -225,7 +225,9 @@ async function buildAll() {
         if (fs.existsSync(srcFile)) fs.copyFileSync(srcFile, path.join(OUT, extraFile));
     }
 
-    const version = computeProdVersion(OUT);
+    const swIn = path.join(SRC, 'sw.js');
+    const swTemplate = fs.existsSync(swIn) ? fs.readFileSync(swIn, 'utf8') : '';
+    const version = computeProdVersion(OUT, swTemplate);
     const outHtmlPath = path.join(OUT, 'index.html');
     const tokensCss = fs.existsSync(path.join(OUT, 'core/ui/styles/theme-tokens.css')) ? fs.readFileSync(path.join(OUT, 'core/ui/styles/theme-tokens.css'), 'utf8') : '';
     const defaultThemeCss = fs.existsSync(path.join(OUT, 'themes/default-theme/theme.css')) ? fs.readFileSync(path.join(OUT, 'themes/default-theme/theme.css'), 'utf8') : '';
@@ -258,9 +260,22 @@ async function buildAll() {
         .replaceAll('src="./bundle.min.js"', `src="./bundle.min.js?v=${version}"`);
     fs.writeFileSync(outHtmlPath, bustedHtml, 'utf8');
 
-    const swIn = path.join(SRC, 'sw.js');
-    if (fs.existsSync(swIn)) {
-        const swRendered = renderServiceWorker(fs.readFileSync(swIn, 'utf8'), version, true);
+    if (swTemplate) {
+        const swRendered = renderServiceWorker(swTemplate, version, true);
+        if (swRendered.includes('__TP_CACHE_VERSION__')) {
+            throw new Error('Rendered dist-web/sw.js still contains unresolved __TP_CACHE_VERSION__ token');
+        }
+        const coreMatch = swRendered.match(/const\s+CORE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+        if (coreMatch) {
+            const coreEntries = [...coreMatch[1].matchAll(/'(\.\/[^']+)'/g)].map(m => m[1]);
+            for (const entry of coreEntries) {
+                if (entry === './') continue;
+                const fullAsset = path.join(OUT, entry.slice(2));
+                if (!fs.existsSync(fullAsset)) {
+                    throw new Error(`CORE_ASSETS entry missing from dist-web: ${entry}`);
+                }
+            }
+        }
         fs.writeFileSync(path.join(OUT, 'sw.js'), swRendered, 'utf8');
     }
 

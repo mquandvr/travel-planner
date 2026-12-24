@@ -20,7 +20,6 @@ function walkFiles(dir, out = []) {
 function computeDevVersion(srcDir) {
     const hash = crypto.createHash('sha256');
     for (const file of walkFiles(srcDir)) {
-        if (path.basename(file) === 'sw.js') continue;
         const stat = fs.statSync(file);
         hash.update(path.relative(srcDir, file));
         hash.update(String(stat.mtimeMs));
@@ -29,17 +28,24 @@ function computeDevVersion(srcDir) {
     return `dev-${hash.digest('hex').slice(0, 10)}`;
 }
 
-function computeProdVersion(outDir) {
+function computeProdVersion(outDir, swSource = '') {
     const hash = crypto.createHash('sha256');
     for (const file of walkFiles(outDir)) {
         if (path.basename(file) === 'sw.js') continue;
         hash.update(path.relative(outDir, file));
         hash.update(fs.readFileSync(file));
     }
+    if (swSource) {
+        hash.update('sw.js');
+        hash.update(swSource);
+    }
     return `prod-${hash.digest('hex').slice(0, 10)}`;
 }
 
 function renderServiceWorker(swSource, version, isProd) {
+    if (!swSource.includes(CACHE_TOKEN)) {
+        throw new Error(`Service worker template is missing required token: ${CACHE_TOKEN}`);
+    }
     let out = swSource.replace(CACHE_TOKEN, version);
     if (isProd) {
         out = out.replace("'./main.css',", "'./index.min.css',\n    './bundle.min.js',");

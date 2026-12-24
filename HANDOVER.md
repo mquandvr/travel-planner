@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-24 23:02 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất cập nhật NotebookLM Data Bridge tự động lập lịch trình 3 tầng (giờ giấc, link, ảnh WebP)`
+- **Cập nhật lần cuối:** `2026-12-25 00:05 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Đã kiểm tra và sửa triệt để lỗi Service Worker không tự cập nhật (Hybrid Network-First / Cache-First)`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
@@ -12,6 +12,46 @@
 ## 1. Active Request / In Progress
 
 - Không có tác vụ đang chạy (`IDLE`).
+- **Yêu cầu gần nhất (ĐÃ HOÀN TẤT — Kiểm tra & sửa triệt để Service Worker tự cập nhật):**
+  - **Chẩn đoán chiến lược:** **Hybrid — Network-First (Web-First, `cache: 'no-store'`)** cho file mã nguồn (`.html`, `.js`, `.ts`, `.css`, `.json`, `.webmanifest`, navigation) + **Cache-First** cho ảnh Firebase Storage (`googleapis.com`), ảnh/font tĩnh và map tiles. Version cache tự sinh bằng SHA-256 (`prod-<10hex>` / `dev-<10hex>`) qua [cache-version.js](file:///e:/project/travel-planner/scripts/cache-version.js).
+  - **Nguyên nhân gốc đã sửa:**
+    1. [sw.js](file:///e:/project/travel-planner/src/sw.js): Xóa `./ui-preferences-boot.js` (file đã bị xóa gây 404 mỗi lần `install`) khỏi `CORE_ASSETS`.
+    2. [sw.js](file:///e:/project/travel-planner/src/sw.js): Bỏ qua `/sw.js` khỏi `fetch` handler để trình duyệt luôn revalidate bản SW mới.
+    3. [sw.js](file:///e:/project/travel-planner/src/sw.js): Bảo vệ ghi cache trong nhánh Network-First bằng `safeCachePut(req, res.clone())`, bổ sung `isCacheableSourceResponse()` (không cache `4xx`/`5xx`, `error`, `opaque`, hoặc trang HTML fallback trả về cho chunk `.js`/`.css`).
+    4. [sw.js](file:///e:/project/travel-planner/src/sw.js): Trong `activate`, xóa sạch toàn bộ cache version cũ nhưng bảo toàn `PRESERVED_CACHES` (`tp-offline-media-v1`, `tp-map-tiles-v1`) chứa dữ liệu ngoại tuyến của người dùng; khi fallback offline chỉ đọc từ `CACHE_NAME` hiện tại (`matchCurrentCache`) tránh phục vụ chunk cũ.
+    5. [sw-register.js](file:///e:/project/travel-planner/src/sw-register.js): Bổ sung `sessionStorage` reload-loop guard (`tp_sw_reloaded_at`, cooldown `10s`) khi `controllerchange`, theo dõi `registration.installing` ngay lúc đăng ký, và gọi `registration.update()` trên `load`, `visibilitychange`, và `online`.
+    6. [cache-version.js](file:///e:/project/travel-planner/scripts/cache-version.js) & [build.js](file:///e:/project/travel-planner/scripts/build.js): Hash cả nội dung `sw.js` khi tính `computeDevVersion`/`computeProdVersion` (sửa riêng `sw.js` cũng tự nâng version), fail-fast nếu thiếu token `__TP_CACHE_VERSION__` hoặc có entry trong `CORE_ASSETS` không tồn tại trong `dist-web/`.
+  - **Kiểm thử & Chống tái phát:** Thêm [service-worker-lifecycle.test.js](file:///e:/project/travel-planner/tests/ut/service-worker-lifecycle.test.js) (6 tests: `install`, `activate`, `SKIP_WAITING`, Network-First `fetch`, reload-loop guard, hash `sw.js` & fail-fast token).
+  - **Kết quả cổng kiểm tra (`2026-12-25`):**
+    - `npm run lint`: **0 errors** (6 warnings `oxlint` sẵn có / false-positive `require-post-message-target-origin` trên `ServiceWorker.postMessage`).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`0` err, `unslop-detect`: `0 err / 0 warn`, startup **`129.1 KB raw / 28.6 KB gz <= 550 KB`**).
+    - `npm test`: **166 / 166 PASS** (`0` fail).
+    - `npm run build:web`: **PASS** (`cache: prod-60b21aa2a0`).
+
+### Lịch sử yêu cầu gần nhất (đã hoàn tất)
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT — **Fine-Grained DOM Updates, Brand-Agnostic Native Light-DOM Web Components & Anti-Rerender Tests**):
+  - **Lớp nền & Custom Elements phi thương hiệu (`src/core/ui/base-element.ts`, `src/core/ui/app-shell.ts`, `src/common/ui/dom-morph.helper.ts`, `src/features/itinerary/ui/elements/{live-clock,budget-summary,map-panel,filter-bar,place-card}.ts`)**:
+    - Xây dựng `BaseElement` (`<= 160` dòng, có SSR fallback `ssrBaseElement` không cảnh báo `oxlint`) quản lý `isMounted`, `AbortController`, timer/interval cleanup, `subscribeSlice`, `patchText`, `toggleAttr`, `reconcileKeyedList`.
+    - Triển khai các thẻ thuần chức năng (0 tên thương hiệu): `<app-shell>`, `<live-clock>`, `<budget-summary>`, `<map-panel>`, `<filter-bar>`, `<place-card>`.
+    - Xây dựng `morphElementFromHtml()` (`282` dòng) đối chiếu theo key (`data-item-id`, `data-place-row-id`, `data-hotel-card-id`, `data-flight-id`, `data-train-id`, `data-tile-key`, `data-pin-id`, `id`), giữ nguyên cây con của `<tp-trip-map>`, `<tp-hotel-map>`, thẻ `<img>` đã tải (`img.complete && img.naturalWidth > 0`), focus/cursor input và `select` wrapper.
+    - Nối `AbortSignal` cho toàn bộ 140 event listener trong `src/features/itinerary/ui/bindings/` chống trùng listener sau khi morph; rút gọn animation chỉ chạy khi thực sự chuyển tab (`150ms`).
+  - **Khóa tĩnh & Sửa toàn bộ lỗi review (`scripts/checks/check-patterns.js`, `shell-actions.css`, `itinerary-weather.css`, `trip-map-stage.css`, `import-progress.css`, `trip-map.base.ts`)**:
+    - Bổ sung rule `no-container-innerhtml` và `no-brand-in-identifier` trong `check-patterns.js`.
+    - Đưa `unslop-detect` từ **5 lỗi → 0 lỗi, 0 warning** (thêm `@media (prefers-reduced-motion: reduce)` cho `shell-actions.css` & `itinerary-weather.css`; thay pulse trang trí bằng ring tĩnh ở `trip-map-stage.css` & `import-progress.css`).
+    - Rút gọn `trip-map.base.ts` xuống **`297` dòng (`<= 300`)**.
+  - **Tests (`tests/ut/base-element-and-morph.test.js`, `tests/e2e/no-full-rerender.spec.ts`)**:
+    - Bổ sung 3 unit tests kiểm tra ceiling `<= 300` dòng, brand-agnostic naming, `BaseElement` API, và static rules `check-patterns.js`.
+    - Bổ sung Playwright E2E `no-full-rerender.spec.ts` chạy 4 biến thể `VI/EN × Light/Dark` trên 3 platform (`desktop`, `tablet`, `mobile` iOS) với mock mạng/tile đầy đủ xác nhận node identity (`app-shell`, `header.tp-header`, `#el-hotel-map .tp-hmap-stage`, `#el-trip-map`), `<live-clock>`, `<budget-summary>`, `CLS <= 0.01`, `0` console error.
+  - **Kiểm chứng thực tế (`2026-12-24 23:45`)**:
+    - `npm run lint`: **0 errors** (5 warnings sẵn có ngoài phạm vi; `0` warning mới).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`0` err, **`unslop-detect`: 0 err / 0 warn**, startup **`129.0 KB raw / 28.6 KB gz <= 550 KB`**).
+    - `npm run check:ui-ux`: **0 errors, 0 warnings**.
+    - `npm test`: **160 / 160 PASS** (`0` fail).
+    - `npm run build:web`: **PASS** (`cache: prod-24d235bbc1`).
+    - `npx playwright test tests/e2e/no-full-rerender.spec.ts --project=desktop --project=tablet --project=mobile --workers=2`: **12 / 12 PASS** (`19.4s`, **0 console errors**).
+    - Ghi chú: Chưa chạy lại full `npm run test:e2e:all` và Lighthouse `workers: 1` sau lượt sửa này; có thể chuẩn hóa các chuỗi định danh DB/cache cũ (`travel-planner-db`, `tp_*`) kèm migration ở commit riêng nếu muốn.
 - Yêu cầu gần nhất (ĐÃ HOÀN TẤT — **NotebookLM Data Bridge Auto-Itinerary 3 tầng**):
   - **Types & Core (`src/core/types/itinerary.types.ts`, `src/features/notebook-bridge/domain/notebook-schema.types.ts`)**:
     - Thêm optional `sourceLink`, `dataOrigin` trên `TripPlace` và `startTime`, `endTime`, `durationMin`, `bufferMin`, `sourceLink`, `dataOrigin`, `verifiedSource`, `area`, `travelNote` trên `ItineraryBlock`.
