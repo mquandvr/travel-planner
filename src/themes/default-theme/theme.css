@@ -15,6 +15,7 @@ body[data-theme="default-theme"] {
     --focus-ring: inset 0 0 0 1.5px var(--brand-600), 0 0 0 3.5px rgb(15 95 88 / 34%);
 }
 
+:root[data-color-scheme="dark"],
 html body[data-theme="default-theme"][data-color-scheme="dark"] {
     --bg-canvas: #0e1312;
     --card-bg: #151c1a;

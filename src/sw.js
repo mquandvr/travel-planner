@@ -59,6 +59,12 @@ self.addEventListener('activate', event => {
     );
 });
 
+function safeCachePut(req, res) {
+    caches.open(CACHE_NAME)
+        .then(cache => cache.put(req, res))
+        .catch(() => { /* Ignore transient Cache API abort on WebKit context teardown. */ });
+}
+
 self.addEventListener('fetch', event => {
     const req = event.request;
     if (req.method !== 'GET') return;
@@ -70,8 +76,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             caches.match(req).then(cached => cached || fetch(req).then(res => {
                 if (res && (res.ok || res.type === 'opaque')) {
-                    const copy = res.clone();
-                    caches.open(CACHE_NAME).then(c => c.put(req, copy));
+                    safeCachePut(req, res.clone());
                 }
                 return res;
             }).catch(() => new Response('', { status: 503 })))
@@ -86,8 +91,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             caches.match(req).then(cached => cached || fetch(req).then(res => {
                 if (res && res.ok) {
-                    const copy = res.clone();
-                    caches.open(CACHE_NAME).then(c => c.put(req, copy));
+                    safeCachePut(req, res.clone());
                 }
                 return res;
             }).catch(() => new Response('', { status: 503 })))

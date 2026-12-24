@@ -215,6 +215,7 @@
     .tp-tab-panel.is-mobile-map-mode .tp-step-search-bar,
     .tp-tab-panel.is-mobile-map-mode .tp-hotel-filters,
     .tp-tab-panel.is-mobile-map-mode .tp-hotels-toolbar,
+    .tp-tab-panel.is-mobile-map-mode .tp-step5-summary,
     .tp-tab-panel.is-mobile-map-mode .tp-hotel-pinned-oob {
         display: none;
     }

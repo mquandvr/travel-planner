@@ -1,6 +1,6 @@
 import { bindPopoverDismiss, lsGet } from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
-import type { OptimizedDayRoute, PlaceCategory, TripPlan } from '../../../core';
+import type { OptimizedDayRoute, TripPlan } from '../../../core';
 import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
 import {
     DEFAULT_TRAIN_FILTER,

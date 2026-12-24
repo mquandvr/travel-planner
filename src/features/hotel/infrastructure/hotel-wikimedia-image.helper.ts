@@ -3,7 +3,6 @@ import { loadUiPreferences } from '../../../core/ui/ui-preferences.store';
 import {
     clearPlaceImageCache,
     resolvePlaceRealImage,
-    stableHash,
     TARGET_GALLERY_PHOTOS,
     type PlaceImageResolveOptions,
     type PlaceImageSource

@@ -16,7 +16,19 @@ const DICT: Record<LangCode, Record<string, string>> = {
     en: EN_DICT
 };
 
-let _lang: LangCode = 'vi';
+const LANG_STORAGE_KEY = 'tp_lang_v1';
+
+function detectInitialLang(): LangCode {
+    if (typeof document !== 'undefined' && document.documentElement?.lang === 'en') return 'en';
+    try {
+        if (typeof localStorage !== 'undefined' && localStorage.getItem(LANG_STORAGE_KEY) === 'en') return 'en';
+    } catch {
+        // Ignore storage errors in restricted contexts.
+    }
+    return 'vi';
+}
+
+let _lang: LangCode = detectInitialLang();
 const _listeners = new Set<(lang: LangCode) => void>();
 
 export function currentLang(): LangCode {
@@ -30,6 +42,11 @@ export function onLanguageChange(fn: (lang: LangCode) => void): () => void {
 
 export function setLanguage(lang: LangCode): void {
     _lang = lang;
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+        // Ignore storage errors in restricted contexts.
+    }
     applyLanguage(lang);
     _listeners.forEach(fn => fn(lang));
 }

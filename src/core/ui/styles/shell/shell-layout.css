@@ -206,6 +206,12 @@ body[data-layout="topbar"] .tp-header {
     border-bottom: 1px solid var(--surface-200);
 }
 
+@media (width >= 1024px) {
+    body[data-layout="topbar"] .tp-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    body[data-layout="topbar"] .tp-brand-row { justify-content: flex-start; }
+    body[data-layout="topbar"] .tp-prefs-wrap { justify-self: end; }
+}
+
 body[data-layout="topbar"] #tp-theme-select,
 body[data-layout="topbar"] .tp-pref-select,
 body[data-layout="topbar"] .tp-prefs .tp-cselect-wrap {
@@ -242,44 +248,21 @@ body[data-layout="topbar"] .tp-nav {
     flex-shrink: 0;
 }
 
-body[data-layout="topbar"] .tp-prefs {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
+body[data-layout="topbar"] .tp-prefs { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+body[data-layout="topbar"] .tp-pref-label { display: none; }
+body[data-layout="topbar"] .tp-pref-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+.tp-brand-slogan { margin: 2px 0 0; font-size: 0.72rem; line-height: 1.3; color: var(--surface-500); font-style: italic; }
+.tp-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+html[data-pending-route="planner"]:not([data-app-ready="1"]) #tp-page-history,
+html[data-pending-route="timeline"]:not([data-app-ready="1"]) #tp-page-history { display: none; }
+
+@keyframes tp-view-enter {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-body[data-layout="topbar"] .tp-pref-label {
-    display: none;
-}
+.tp-view-enter { animation: tp-view-enter 180ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) both; }
 
-body[data-layout="topbar"] .tp-pref-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-}
-
-.tp-brand-slogan {
-    margin: 2px 0 0;
-    font-size: 0.72rem;
-    line-height: 1.3;
-    color: var(--surface-500);
-    font-style: italic;
-}
-
-.tp-brand-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.tp-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
+@media (prefers-reduced-motion: reduce) { .tp-view-enter { animation: none !important; } }

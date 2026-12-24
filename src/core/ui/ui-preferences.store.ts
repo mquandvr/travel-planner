@@ -82,6 +82,9 @@ export function applyUiPreferencesToDom(prefs: UiPreferences): void {
     const manifest = ThemeRegistry.get(prefs.theme) ?? ThemeRegistry.list()[0];
     const resolvedTheme = manifest ? manifest.id : prefs.theme;
 
+    document.documentElement.dataset.theme = prefs.colorScheme;
+    document.documentElement.dataset.colorScheme = prefs.colorScheme;
+    document.documentElement.dataset.layout = prefs.layout;
     document.body.dataset.theme = resolvedTheme;
     document.body.dataset.layout = prefs.layout;
     document.body.dataset.colorScheme = prefs.colorScheme;

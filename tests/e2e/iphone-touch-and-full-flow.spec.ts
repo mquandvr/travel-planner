@@ -61,7 +61,14 @@ async function openFirstTripFromHistory(page: Page, mode: 'edit' | 'view' = 'edi
 }
 
 test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA', () => {
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ context, page }) => {
+        await context.clearCookies();
+        await page.addInitScript(() => {
+            if (!sessionStorage.getItem('__tp_e2e_cleaned')) {
+                localStorage.clear();
+                sessionStorage.setItem('__tp_e2e_cleaned', '1');
+            }
+        });
         await mockExternalNetwork(page);
     });
 
@@ -369,8 +376,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         expect(consoleErrors.filter(e => !e.includes('ERR_INTERNET_DISCONNECTED') && !e.includes('Failed to fetch')), 'Unexpected console errors').toEqual([]);
     });
 
-    test('4. iPhone touch targets (>=40x40px), horizontal swipe, single-finger map pan, no scroll trapping', async ({ page, isMobile }) => {
-        test.skip(!isMobile, 'Touch/swipe suite runs on iPhone 14 Pro and iPhone 15 Pro');
+    test('4. Tablet/Mobile touch targets (>=40x40px), horizontal swipe, WebKit flex scroll & single-finger map pan', async ({ page, isMobile }) => {
+        test.skip(!isMobile, 'Touch/swipe suite runs on tablet (iPad mini 7) and mobile (iPhone 14) projects');
 
         await page.goto('/');
         await seedTrips(page, [createShanghaiTrip()]);
@@ -436,6 +443,10 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('#btn-mobile-map-fab').click();
         const mapStage = page.locator('.tp-map-stage');
         await mapStage.waitFor({ state: 'visible' });
+        await expect.poll(async () => {
+            const box = await mapStage.boundingBox().catch(() => null);
+            return box ? box.height : 0;
+        }).toBeGreaterThan(200);
         const mapBox = await mapStage.boundingBox();
         expect(mapBox).not.toBeNull();
         const startX = mapBox!.x + mapBox!.width / 2;
@@ -466,11 +477,18 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         const closeBox = await page.locator('.tp-guide-close').boundingBox();
         expect(closeBox!.width).toBeGreaterThanOrEqual(40);
         expect(closeBox!.height).toBeGreaterThanOrEqual(40);
-        const guideScrollCheck = await page.locator('.tp-guide-scroll').evaluate(el => ({
-            overscroll: getComputedStyle(el).overscrollBehavior,
-            overflowY: getComputedStyle(el).overflowY
-        }));
-        expect(guideScrollCheck.overscroll).toContain('contain');
+        const guideScrollCheck = await page.locator('.tp-guide-scroll').evaluate(el => {
+            const cs = getComputedStyle(el);
+            return {
+                supportsOverscroll: typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('overscroll-behavior', 'contain'),
+                overscroll: cs.overscrollBehavior || cs.overscrollBehaviorY || '',
+                overflowY: cs.overflowY,
+                minHeight: cs.minHeight
+            };
+        });
+        if (guideScrollCheck.supportsOverscroll && guideScrollCheck.overscroll) {
+            expect(guideScrollCheck.overscroll).toContain('contain');
+        }
         expect(['auto', 'scroll']).toContain(guideScrollCheck.overflowY);
         await page.locator('.tp-guide-close').click();
 

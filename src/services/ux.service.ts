@@ -28,20 +28,33 @@ export function runViewTransition(updateDom: () => void): void {
             };
         })
         : null;
-    if (_isInViewTransition || !doc || typeof doc.startViewTransition !== 'function' || prefersReducedMotion()) {
+    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isWebKitWithoutChromium = /AppleWebKit/i.test(userAgent) && !/Chrome|Chromium|Edg/i.test(userAgent);
+    if (_isInViewTransition || isWebKitWithoutChromium || !doc || typeof doc.startViewTransition !== 'function' || prefersReducedMotion()) {
         updateDom();
         return;
     }
     try {
         _isInViewTransition = true;
+        let hasSettled = false;
+        const releaseLock = () => {
+            if (hasSettled) return;
+            hasSettled = true;
+            _isInViewTransition = false;
+        };
+        const safetyTimer = setTimeout(releaseLock, 800);
         const vt = doc.startViewTransition(() => {
-            try {
-                updateDom();
-            } finally {
-                _isInViewTransition = false;
-            }
+            updateDom();
         });
-        vt?.finished?.catch(() => undefined).finally(() => { _isInViewTransition = false; });
+        const finish = () => {
+            clearTimeout(safetyTimer);
+            releaseLock();
+        };
+        if (vt?.finished) {
+            vt.finished.then(finish, finish);
+        } else {
+            finish();
+        }
         vt?.ready?.catch(() => undefined);
         vt?.updateCallbackDone?.catch(() => undefined);
     } catch {

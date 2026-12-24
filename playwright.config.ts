@@ -1,11 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const iPadMini7Device = {
+    ...devices['iPad Mini'],
+    browserName: 'webkit' as const,
+    viewport: { width: 744, height: 1133 },
+    isMobile: true,
+    hasTouch: true
+};
+
 export default defineConfig({
     testDir: './tests/e2e',
+    fullyParallel: true,
     timeout: 60_000,
     expect: { timeout: 10_000 },
     retries: 0,
-    workers: 1,
+    workers: process.env.CI ? 2 : 4,
     reporter: [['list']],
     use: {
         baseURL: 'http://127.0.0.1:3730',
@@ -15,35 +24,31 @@ export default defineConfig({
     webServer: {
         command: 'node server.js',
         url: 'http://127.0.0.1:3730',
-        reuseExistingServer: true,
+        reuseExistingServer: !process.env.CI,
         timeout: 30_000,
         stdout: 'ignore',
         stderr: 'ignore'
     },
     projects: [
         {
-            name: 'Desktop',
+            name: 'desktop',
             use: {
                 ...devices['Desktop Chrome'],
                 viewport: { width: 1440, height: 900 }
             }
         },
         {
-            name: 'iPhone 14 Pro',
-            use: {
-                ...devices['iPhone 14 Pro'],
-                browserName: 'chromium',
-                hasTouch: true,
-                isMobile: true
-            }
+            name: 'tablet',
+            use: iPadMini7Device
         },
         {
-            name: 'iPhone 15 Pro',
+            name: 'mobile',
             use: {
-                ...devices['iPhone 15 Pro'],
-                browserName: 'chromium',
-                hasTouch: true,
-                isMobile: true
+                ...devices['iPhone 14'],
+                browserName: 'webkit',
+                viewport: { width: 375, height: 812 },
+                isMobile: true,
+                hasTouch: true
             }
         }
     ]

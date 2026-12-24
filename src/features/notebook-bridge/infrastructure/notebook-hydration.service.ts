@@ -31,7 +31,8 @@ async function runWithConcurrency<T>(items: T[], worker: (item: T) => Promise<vo
     if (items.length === 0) return;
     const queue = [...items];
     const workers = Array.from({ length: Math.min(MAX_CONCURRENCY, queue.length) }, async () => {
-        while (queue.length > 0 && !signal?.aborted) {
+        while (queue.length > 0) {
+            if (signal?.aborted) break;
             const next = queue.shift();
             if (next !== undefined) await worker(next);
         }

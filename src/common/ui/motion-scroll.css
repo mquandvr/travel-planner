@@ -1,8 +1,8 @@
 /* Apple-grade GPU motion (transform & opacity only) & horizontal scroll fade masks */
 
 @keyframes tp-tab-enter {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes tp-spring-in {
@@ -26,7 +26,7 @@
 }
 
 .tp-tab-panel {
-    animation: tp-tab-enter 260ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    animation: tp-tab-enter 180ms var(--ease-apple-decel, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .tp-nb-dialog[open],

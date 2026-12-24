@@ -9,6 +9,14 @@ import { loadIntentState, pushRouteHash, runViewTransition, saveIntentState } fr
 import { S } from './app-state';
 import { ensureItineraryReady } from './lazy-itinerary';
 
+function animateViewEnter(el: HTMLElement | null): void {
+    if (!el) return;
+    el.classList.remove('tp-view-enter');
+    void el.offsetWidth;
+    el.classList.add('tp-view-enter');
+    el.addEventListener('animationend', () => el.classList.remove('tp-view-enter'), { once: true });
+}
+
 export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
     const prevPage = S.activePage;
     S.activePage = page;
@@ -36,7 +44,9 @@ export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
                 itineraryEl.setViewMode('timeline');
             } else {
                 void ensureItineraryReady().then(() => {
-                    (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setViewMode('timeline');
+                    const readyEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+                    readyEl?.setViewMode('timeline');
+                    requestAnimationFrame(() => readyEl?.invalidateVisibleMaps?.());
                 });
             }
             setPlannerStep('result');
@@ -60,11 +70,15 @@ export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
         }
         if (plannerEl) plannerEl.hidden = page === 'home';
         if (historyEl) historyEl.hidden = page !== 'home';
+        if (prevPage !== page) animateViewEnter(page === 'home' ? historyEl : plannerEl);
         syncNavButtons();
         if (customizePopoverDetails) customizePopoverDetails.open = false;
         const trips = loadSavedTrips();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(page, trips.length);
-        requestAnimationFrame(() => syncGliders(document));
+        requestAnimationFrame(() => {
+            syncGliders(document);
+            if (page === 'planner' || page === 'timeline') itineraryEl?.invalidateVisibleMaps?.();
+        });
     };
     if (prevPage !== page) {
         runViewTransition(apply);
@@ -77,6 +91,7 @@ export function setVisiblePage(page: AppPage, shouldPushHash = true): void {
 }
 
 export function setPlannerStep(step: PlannerStep): void {
+    const prevStep = S.activeStep;
     const apply = () => {
         S.activeStep = step;
         const formWrap = document.getElementById('tp-step-form');
@@ -86,11 +101,17 @@ export function setPlannerStep(step: PlannerStep): void {
         if (formWrap) formWrap.hidden = step !== 'form';
         if (pipeWrap) pipeWrap.hidden = step !== 'pipeline';
         if (resWrap) resWrap.hidden = step !== 'result';
+        if (prevStep !== step) {
+            animateViewEnter(step === 'form' ? formWrap : (step === 'pipeline' ? pipeWrap : resWrap));
+        }
         if (step === 'result') {
-            requestAnimationFrame(() => syncGliders(document));
+            requestAnimationFrame(() => {
+                syncGliders(document);
+                (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.invalidateVisibleMaps?.();
+            });
         }
     };
-    if (S.activeStep !== step) runViewTransition(apply);
+    if (prevStep !== step) runViewTransition(apply);
     else apply();
 }
 

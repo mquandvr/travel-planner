@@ -148,7 +148,7 @@ export class RenderMethods {
                 this._hotelCache.upsertHotels([], initBounds);
             }
         }
-        mapEl.invalidateSize();
+        requestAnimationFrame(() => mapEl.invalidateSize());
     }
 
     syncGalleryDialog(this: ItineraryViewElement): void {
@@ -186,7 +186,7 @@ export class RenderMethods {
                 destLat: mapData.destLat,
                 destLng: mapData.destLng
             }, true);
-            trainMap.invalidateSize();
+            requestAnimationFrame(() => trainMap.invalidateSize());
             return;
         }
         if (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play') {
@@ -210,7 +210,7 @@ export class RenderMethods {
                 destLat: destCtx.lat,
                 destLng: destCtx.lng
             }, !this._focusedPlaceId && !preservedTripView, preservedTripView);
-            mapEl.invalidateSize();
+            requestAnimationFrame(() => mapEl.invalidateSize());
             return;
         }
         if (this._activeTab === 'days') {
@@ -260,7 +260,7 @@ export class RenderMethods {
                 destLat: destCtx.lat,
                 destLng: destCtx.lng
             }, !this._tlFocusedPlaceId);
-            tlMap.invalidateSize();
+            requestAnimationFrame(() => tlMap.invalidateSize());
         }
     }
 }

@@ -14,7 +14,7 @@
         if (typeof parsed.theme === 'string' && parsed.theme) {
             document.body.dataset.theme = parsed.theme;
         }
-    } catch (_err) {
+    } catch {
         // Ignore storage errors during pre-paint boot.
     }
 })();

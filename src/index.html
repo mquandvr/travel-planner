@@ -8,7 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111514" media="(prefers-color-scheme: dark)">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://commons.wikimedia.org https://en.wikipedia.org https://vi.wikipedia.org https://www.wikidata.org https://graph.mapillary.com https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org https://tile.openstreetmap.org https:; font-src 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pJIyee6VwrwK9xhjsavxlkznMxbRbw+XcNaW3Yn0q1Y='; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://commons.wikimedia.org https://en.wikipedia.org https://vi.wikipedia.org https://www.wikidata.org https://graph.mapillary.com https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org https://tile.openstreetmap.org https:; font-src 'self';">
+    <script>(function(){try{var r=document.documentElement,p=JSON.parse(localStorage.getItem("tp_ui_prefs_v1")||"{}")||{},s=p.colorScheme==="dark"?"dark":"light",l=localStorage.getItem("tp_lang_v1")==="en"?"en":"vi",h=(location.hash||"").replace("#",""),it=JSON.parse(localStorage.getItem("tp_intent_v1")||"{}")||{},rt=(h==="planner"||h==="timeline"||h==="home")?h:((it.lastPage==="planner"||it.lastPage==="timeline")?it.lastPage:"home");r.dataset.theme=s;r.dataset.colorScheme=s;r.lang=l;r.dataset.initialRoute=rt;if(h==="planner"||h==="timeline")r.dataset.pendingRoute=h;if(p.layout==="sidebar"||p.layout==="topbar")r.dataset.layout=p.layout;}catch(_){}})();</script>
     <meta name="description" content="Lập kế hoạch du lịch ngoại tuyến: chọn chuyến bay, khách sạn chuẩn Trip.com, tối ưu bản đồ và lịch trình từng ngày kèm thời tiết và ngân sách.">
     <title>Du Hí</title>
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
@@ -21,7 +22,6 @@
     <link rel="stylesheet" href="./main.css">
 </head>
 <body data-theme="default-theme" data-color-scheme="light" data-layout="topbar">
-    <script defer src="./ui-preferences-boot.js"></script>
     <a class="tp-skip-link" href="#tp-main-content" data-i18n="header.skipToMain">Chuyển tới nội dung chính</a>
     <div class="tp-shell">
         <header class="tp-header" data-i18n-aria="header.navAria" aria-label="Thanh điều hướng ứng dụng">

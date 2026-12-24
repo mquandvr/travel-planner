@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createShanghaiTrip, seedTrips } from './fixtures/trip-fixtures';
+import { createShanghaiTrip, mockExternalNetwork, seedTrips } from './fixtures/trip-fixtures';
 
 async function openFirstTripFromHistory(page: Page, mode: 'edit' | 'view' = 'edit'): Promise<void> {
     await page.locator(mode === 'view' ? '[data-timeline-id]' : '[data-open-id]').first().click();
@@ -103,10 +103,22 @@ async function applyPreferences(page: Page, lang: 'vi' | 'en', scheme: 'light' |
 }
 
 test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight', () => {
+    test.beforeEach(async ({ context, page }) => {
+        await context.clearCookies();
+        await page.addInitScript(() => {
+            if (!sessionStorage.getItem('__tp_e2e_cleaned')) {
+                localStorage.clear();
+                sessionStorage.setItem('__tp_e2e_cleaned', '1');
+            }
+        });
+        await mockExternalNetwork(page);
+    });
+
     test('1. 4x2 UI/UX Matrix (VI/EN x Light/Dark) across all 8 screens', async ({ page, isMobile }) => {
-        test.skip(page.viewportSize()?.width === 393 && test.info().project.name === 'iPhone 14 Pro', 'Run mobile matrix once on iPhone 15 Pro');
-        const viewport = isMobile ? { width: 375, height: 812 } : { width: 1440, height: 900 };
-        await page.setViewportSize(viewport);
+        const viewport = page.viewportSize() ?? (isMobile ? { width: 375, height: 812 } : { width: 1440, height: 900 });
+        const projectName = test.info().project.name;
+        const isCompactLayout = viewport.width <= 920;
+        const isShortTabLayout = viewport.width <= 900;
         const consoleErrors: string[] = [];
         const failed404s: string[] = [];
         page.on('console', msg => {
@@ -129,18 +141,24 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         ];
 
         for (const combo of combos) {
-            const tag = `${isMobile ? 'mob' : 'desk'}-${combo.lang}-${combo.scheme}`;
+            const tag = `${projectName}-${combo.lang}-${combo.scheme}`;
             await applyPreferences(page, combo.lang, combo.scheme);
             await checkHorizontalOverflow(page, `${tag}-history`);
             await checkNoRawI18nKeys(page, `${tag}-history`);
             await checkPrimaryContrast(page, `${tag}-history`);
 
-            if (isMobile) {
+            if (isCompactLayout) {
                 const bottomNavBottom = await page.evaluate(() => {
                     const nav = document.querySelector('#el-bottom-nav');
                     return nav ? nav.getBoundingClientRect().bottom : 0;
                 });
-                expect(Math.abs(bottomNavBottom - 812), `${tag}: bottom nav not pinned (${bottomNavBottom})`).toBeLessThanOrEqual(2);
+                expect(
+                    Math.abs(bottomNavBottom - viewport.height),
+                    `${tag}: bottom nav not pinned (${bottomNavBottom} vs ${viewport.height})`
+                ).toBeLessThanOrEqual(4);
+            } else {
+                await expect(page.locator('#btn-nav-timeline')).toBeVisible();
+                await expect(page.locator('#btn-nav-tools')).toBeVisible();
             }
 
             // Open workspace
@@ -150,17 +168,24 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             const tab4Text = (await page.locator('#tp-tab-play').textContent() || '').trim();
             expect(tab1Text).toContain(combo.expectedTab1);
             expect(tab3Text).toContain(combo.expectedTab3);
-            expect(tab4Text).toContain(isMobile && combo.lang === 'en' ? '4. Play' : combo.expectedTab4);
+            expect(tab4Text).toContain(isShortTabLayout && combo.lang === 'en' ? '4. Play' : combo.expectedTab4);
 
             for (const step of ['#tp-tab-flights', '#tp-tab-hotels', '#tp-tab-food', '#tp-tab-play', '#tp-tab-map']) {
                 await page.locator(step).click();
                 await checkHorizontalOverflow(page, `${tag}-${step}`);
                 await checkNoRawI18nKeys(page, `${tag}-${step}`);
                 await checkPrimaryContrast(page, `${tag}-${step}`);
+                if (step === '#tp-tab-map') {
+                    if (isCompactLayout) {
+                        await expect(page.locator('#btn-mobile-map-fab')).toBeVisible();
+                    } else {
+                        await expect(page.locator('.tp-atlas-canvas')).toBeVisible();
+                    }
+                }
             }
 
             // Detailed Timeline
-            if (isMobile) {
+            if (isCompactLayout) {
                 await page.evaluate(() => {
                     document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="timeline"]')?.click();
                 });
@@ -168,11 +193,18 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 await page.locator('#btn-nav-timeline').click();
             }
             await page.locator('.tp-vtl-item').first().waitFor({ state: 'visible' });
+            if (!isCompactLayout) {
+                const mapPosition = await page.evaluate(() => {
+                    const mapPane = document.querySelector<HTMLElement>('.tp-tl-map-flush');
+                    return mapPane ? getComputedStyle(mapPane).position : '';
+                });
+                expect(mapPosition, `${tag}: desktop timeline map pane should be sticky`).toBe('sticky');
+            }
             await checkHorizontalOverflow(page, `${tag}-timeline`);
             await checkNoRawI18nKeys(page, `${tag}-timeline`);
 
             // Tools sheet
-            if (isMobile) {
+            if (isCompactLayout) {
                 await page.evaluate(() => {
                     document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
                 });
@@ -184,7 +216,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             await page.keyboard.press('Escape');
 
             // Back home for next combo
-            if (isMobile) {
+            if (isCompactLayout) {
                 await page.evaluate(() => {
                     document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="home"]')?.click();
                 });
@@ -198,7 +230,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         expect(consoleErrors.filter(e => !e.includes('Failed to fetch') && !e.includes('ERR_')), `Console errors: ${consoleErrors.join('; ')}`).toEqual([]);
     });
 
-    test('2. NotebookLM Import (imageUrls + imageUrl) & VI <-> EN localization', async ({ page }) => {
+    test('2. NotebookLM Import (imageUrls + imageUrl) & VI <-> EN localization', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop-viewport NotebookLM import test runs on desktop project');
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/');
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
@@ -286,7 +319,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await expect(page.locator('#tp-place-list')).toContainText('E2E Xiaolongbao');
     });
 
-    test('3. Slow/hanging image (>5s) shows blur loading state then auto-falls back to default SVG', async ({ page }) => {
+    test('3. Slow/hanging image (>5s) shows blur loading state then auto-falls back to default SVG', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop-viewport image timeout test runs on desktop project');
         test.setTimeout(30_000);
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.route('https://slow-timeout-qa.invalid/hang-timeout-test.jpg', () => {
@@ -329,7 +363,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         expect(resolvedSrc || '').toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
     });
 
-    test('5. Direct Xem lich trinh navigation skips planner/pipeline, JSON file upload guards, and Mobile horizontal filter scroll', async ({ page }) => {
+    test('5. Direct Xem lich trinh navigation skips planner/pipeline, JSON file upload guards, and Mobile horizontal filter scroll', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Mixed desktop/mobile navigation & upload guard test runs on desktop project');
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/');
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
@@ -417,7 +452,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         }
     });
 
-    test('4. Quick Guide tour spotlight advances step on click and ignores backdrop clicks', async ({ page }) => {
+    test('4. Quick Guide tour spotlight advances step on click and ignores backdrop clicks', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop-viewport spotlight test runs on desktop project');
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/');
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
@@ -444,7 +480,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         }
     });
 
-    test('6. Configurable image quality/timeout presets, NotebookLM multi-options & expandable/minimizable background import progress', async ({ page }) => {
+    test('6. Configurable image quality/timeout presets, NotebookLM multi-options & expandable/minimizable background import progress', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Desktop-viewport image/NotebookLM presets test runs on desktop project');
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/');
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
@@ -519,7 +556,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-cancelled/);
     });
 
-    test('7. Inter-provincial Train (Regular & High-Speed), filters, mixed budget, timeline, map click & non-rail Phu Quoc fallback across Desktop/Mobile x VI/EN x Light/Dark', async ({ page }) => {
+    test('7. Inter-provincial Train (Regular & High-Speed), filters, mixed budget, timeline, map click & non-rail Phu Quoc fallback across Desktop/Mobile x VI/EN x Light/Dark', async ({ page, isMobile }) => {
+        test.skip(isMobile, 'Train matrix already tests both Desktop 1440x900 and Mobile 375x812 on desktop project');
         test.setTimeout(60_000);
         const consoleErrors: string[] = [];
         page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });

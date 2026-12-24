@@ -40,6 +40,8 @@ export function boot(): void {
     if (initialHash === '#planner') setVisiblePage('planner', false);
     else if (initialHash === '#timeline') setVisiblePage('timeline', false);
     else setVisiblePage('home', false);
+    document.documentElement.dataset.appReady = '1';
+    delete document.documentElement.dataset.pendingRoute;
 
     initNavigationSync(hash => {
         if (hash === '#planner') setVisiblePage('planner', false);

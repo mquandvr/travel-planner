@@ -351,6 +351,12 @@ export async function mockExternalNetwork(page: Page): Promise<void> {
     await page.route('https://tile.openstreetmap.org/**', async route => {
         await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
     });
+    await page.route('https://*.tile.openstreetmap.org/**', async route => {
+        await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+    });
+    await page.route('https://*.basemaps.cartocdn.com/**', async route => {
+        await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+    });
     await page.route('https://upload.wikimedia.org/**', async route => {
         await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
     });
@@ -361,6 +367,9 @@ export async function mockExternalNetwork(page: Page): Promise<void> {
         await route.fulfill({ status: 200, contentType: 'application/json', body: '{"elements":[]}' });
     });
     await page.route('https://du-hi-cloud-proxy.mquandvr.workers.dev/**', async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await page.route('https://*.firebaseio.com/**', async route => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
     await page.route('**/api/weather**', async route => {

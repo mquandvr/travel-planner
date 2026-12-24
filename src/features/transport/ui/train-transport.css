@@ -11,7 +11,7 @@
 }
 
 .tp-transport-panel-body {
-    animation: tp-transport-panel-enter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: tp-transport-panel-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
     will-change: transform, opacity;
 }
 
@@ -76,7 +76,7 @@ html body[data-color-scheme="dark"] .tp-train-type-badge.is-hsr {
 
 html body[data-color-scheme="dark"] .tp-train-type-badge.is-regular {
     background: var(--surface-200);
-    color: var(--surface-800);
+    color: var(--surface-900);
 }
 
 .tp-train-seat-pill {

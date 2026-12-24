@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "commit-archaeologist": {
+      "commit": "4e7cb56c5d241f000c744a4cbb7246666c8b5f09",
+      "computedHash": "89a1a14ef2291eece120bba23ef23ddf0d021002272fcf5f6fb376975916d99c",
+      "skillPath": "agent_skills/commit-archaeologist/SKILL.md",
+      "source": "Shubhamsaboo/awesome-llm-apps",
+      "sourceType": "github"
+    },
+    "dependency-doctor": {
+      "commit": "4e7cb56c5d241f000c744a4cbb7246666c8b5f09",
+      "computedHash": "070bc25713f71702884e6867f4e98342ddef9ce0a4b64ad7e2ca991f15a04432",
+      "skillPath": "agent_skills/dependency-doctor/SKILL.md",
+      "source": "Shubhamsaboo/awesome-llm-apps",
+      "sourceType": "github"
+    },
+    "scope-creep-detector": {
+      "commit": "4e7cb56c5d241f000c744a4cbb7246666c8b5f09",
+      "computedHash": "6312f9674cb0490f3e4368776364839684929425ee2a6a7893f688dfb69eaf51",
+      "skillPath": "agent_skills/scope-creep-detector/SKILL.md",
+      "source": "Shubhamsaboo/awesome-llm-apps",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

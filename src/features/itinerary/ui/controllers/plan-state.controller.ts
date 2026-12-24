@@ -202,9 +202,8 @@ export class PlanStateMethods {
 
     invalidateVisibleMaps(this: ItineraryViewElement): void {
         requestAnimationFrame(() => {
-            this.querySelector<HotelMapElement>('#el-hotel-map')?.invalidateSize();
-            this.querySelector<TripMapElement>('#el-trip-map')?.invalidateSize();
-            this.querySelector<TripMapElement>('#el-timeline-map')?.invalidateSize();
+            (['#el-hotel-map', '#el-trip-map', '#el-timeline-map', '#el-train-route-map'] as const)
+                .forEach(sel => (this.querySelector<HotelMapElement | TripMapElement>(sel))?.invalidateSize());
         });
     }
 

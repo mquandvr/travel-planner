@@ -220,7 +220,7 @@ async function buildAll() {
 
     const assetsIn = path.join(SRC, 'assets');
     if (fs.existsSync(assetsIn)) fs.cpSync(assetsIn, path.join(OUT, 'assets'), { recursive: true });
-    for (const extraFile of ['manifest.webmanifest', 'sw-register.js', 'ui-preferences-boot.js']) {
+    for (const extraFile of ['manifest.webmanifest', 'sw-register.js']) {
         const srcFile = path.join(SRC, extraFile);
         if (fs.existsSync(srcFile)) fs.copyFileSync(srcFile, path.join(OUT, extraFile));
     }
