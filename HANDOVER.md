@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-24 21:38 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Triệt tiêu nháy màn hình khi reload, khóa CLS = 0.00, chuyển cảnh mượt 180ms chuẩn Apple & Lighthouse 100/100 Mobile/Desktop`
+- **Cập nhật lần cuối:** `2026-12-24 23:02 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất cập nhật NotebookLM Data Bridge tự động lập lịch trình 3 tầng (giờ giấc, link, ảnh WebP)`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
@@ -12,7 +12,52 @@
 ## 1. Active Request / In Progress
 
 - Không có tác vụ đang chạy (`IDLE`).
-- Yêu cầu gần nhất (ĐÃ HOÀN TẤT):
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT — **NotebookLM Data Bridge Auto-Itinerary 3 tầng**):
+  - **Types & Core (`src/core/types/itinerary.types.ts`, `src/features/notebook-bridge/domain/notebook-schema.types.ts`)**:
+    - Thêm optional `sourceLink`, `dataOrigin` trên `TripPlace` và `startTime`, `endTime`, `durationMin`, `bufferMin`, `sourceLink`, `dataOrigin`, `verifiedSource`, `area`, `travelNote` trên `ItineraryBlock`.
+    - Thêm scope `auto_itinerary` (`Tự động lập lịch trình (3 tầng)`), `NotebookItineraryStopRecord`, `itineraryDays`/`itineraryStops` trong `NotebookValidationCounts`, `addedItineraryDays` trong `NotebookHydrationSummary`.
+  - **Parser / Validator & Hydration (`notebook-json-coerce.helper.ts`, `notebook-json.validator.ts`, `notebook-itinerary.helper.ts`, `notebook-hydration.service.ts`)**:
+    - Validate `startTime`/`endTime` (`HH:MM`, tự tính `endTime` từ `durationMin` nếu thiếu), `bufferMin`, `durationMin`, `period`, `sourceLink` (lọc URL an toàn `^https?://`), `imageUrls`/`imageUrl` (chặn placeholder).
+    - Hỗ trợ cả schema mới `itineraryDays[].stops` (`dayNumber`/`dayTitle`) lẫn schema cũ `itineraryDays[].blocks` (tương thích ngược 100%, mirror 2 chiều).
+    - Tách helper `notebook-itinerary.helper.ts` (`buildPlanItineraryFromNotebook`) đổ trực tiếp `itineraryDays` vào `plan.itinerary` & `plan.places` (tự gắn `selected: true`, `sourceLink`, `imageUrl`/`images`).
+  - **Prompt 1, Prompt 2 & Sample Schema (`notebook-prompt.helper.ts`, `notebook-sample-schema.helper.ts`)**:
+    - Tích hợp quy tắc nguồn dữ liệu 3 tầng (Tầng 1 nguồn Notebook → Tầng 2 link/ảnh → Tầng 3 tự tìm kiếm bổ sung) và tự xếp lịch trình có giờ giấc (`startTime`, `endTime`, `durationMin`, `bufferMin`, `period`, gom cụm `area`, khớp `openingHours`, `sourceLink`, `.webp`/`.avif`/Wikimedia `640px`) vào `auto_itinerary`, `all` và `food_play`.
+    - Bổ sung sample `itineraryDays[].stops` chuẩn mới (2 stops) và nhánh `auto_itinerary` có `meta` + `itineraryDays`.
+  - **UI Modal, `Lịch trình chi tiết` & `Unified Map Detail Card` (`notebook-bridge-dialog.renderer.ts`, `bind-notebook.ts`, `bind-notebook-import.helper.ts`, `render.controller.ts`, `itinerary-days.renderer.ts`, `trip-map.renderer.ts`, `action-cluster.css`, `vi.ts`, `en.ts`)**:
+    - Thêm pill **`Tự động lập lịch trình (3 tầng)`** (`auto_itinerary`) và hiển thị số `ngày lịch trình` trong hộp validation & toast.
+    - Khi import JSON có `itineraryDays`, tự mở thẳng tab `Lịch trình chi tiết` (`days`), hiển thị `startTime – endTime`, `durationMin`, `+bufferMin`, nút `↗ Nguồn` (`sourceLink`) và ảnh `WebP` (thu gọn hẳn khối ảnh nếu rỗng ở cả `Lịch trình chi tiết` lẫn `tp-map-popup`).
+  - **Unit Tests (`tests/ut/notebook-bridge.test.js`)**:
+    - Thêm test `auto_itinerary 3-tier scope: prompts, itineraryDays[].stops validation, legacy blocks & direct hydration`.
+  - **Code Review Fixes (`2026-12-24 23:05`)**:
+    - Tách [itinerary-days.renderer.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/renderers/itinerary-days.renderer.ts) (`319 → 196` dòng) + [itinerary-stay-steps.renderer.ts](file:///e:/project/travel-planner/src/features/itinerary/ui/renderers/itinerary-stay-steps.renderer.ts) (`132` dòng) đảm bảo 100% file code trong `src/` đều `<= 293` dòng.
+    - Sửa empty `catch {}` tại `render.controller.ts` (guard theo `inputInput.type === 'text' || 'search'`).
+    - Thêm `font-variant-numeric: tabular-nums` tường minh cho `.tp-vtl-time-col` và `.tp-day-cost-val` trong `itinerary-minimal-timeline.css`.
+  - **Kiểm chứng thực tế (`2026-12-24 23:04`)**:
+    - `npm run lint`: **0 errors** (5 warnings sẵn có ngoài phạm vi).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`0` err, startup **`129.0 KB raw / 28.6 KB gz <= 550 KB`**).
+    - `npm run check:ui-ux`: **0 errors, 0 warnings**.
+    - `npm test`: **157 / 157 PASS** (`0` fail).
+    - `npm run build:web`: **PASS** (`cache: prod-846b7de7e7`).
+    - `npm run test:e2e:all`: Toàn bộ test NotebookLM (#2, #5, #6), Image Timeout (#3), Tour Spotlight (#4), Tablet/Mobile touch & stress tests (#1, #2, #4) đã **PASS**; test `1. 4x2 UI/UX Matrix` (desktop/mobile) và desktop #3/#7 cần chạy lại trên máy có mạng (hoặc mock tile route `*.tile.openstreetmap.org`) cùng Lighthouse `workers: 1`.
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT — **NotebookLM Data Bridge Prompt 1/2 & Validator v2**):
+  - **Schema & Coercion Helpers (`src/features/notebook-bridge/domain/notebook-schema.types.ts`, `notebook-json-coerce.helper.ts`, `notebook-transport.sanitizer.ts`, `notebook-json.validator.ts`, `notebook-hydration.service.ts`)**:
+    - Bổ sung `amenities`, `signature`, `recommendedPeriod` hỗ trợ thêm `'dinner'` (map an toàn về `'evening'` khi hydrate vào `TripPlace` giữ nguyên `src/core/`), `itineraryDays` (`NotebookItineraryDayRecord[]`), và chi tiết `trains` (`operator`, `departureStation`/`arrivalStation` hỗ trợ cả `string` cũ lẫn object `{ stationCode, name, address, stationLat, stationLng }`, `durationMin`, `timeSlot`, `seatOptions`, `isCombinedLeg`, `combinedTransferNote`).
+    - Tách `notebook-json-coerce.helper.ts` dùng chung để giữ mọi file trong `src/features/notebook-bridge/` dưới trần `300` dòng (lớn nhất `294` dòng).
+    - Giữ 100% tương thích ngược khi import JSON cũ thiếu các trường mới và validate biên tọa độ `lat`/`lng`/`stationLat`/`stationLng`.
+  - **Prompt 1, Prompt 2 & Full JSON Schema Sample (`src/features/notebook-bridge/domain/notebook-sample-schema.helper.ts`, `notebook-prompt.helper.ts`)**:
+    - Prompt 1 bổ sung đủ 4 API mở chuẩn (Overpass `overpass-api.de` & `overpass.private.coffee`, Nominatim, Wikimedia Commons `iiurlwidth=640`, Wikipedia REST `thumbnail.source`) và yêu cầu thu thập 100% trường khớp Prompt 2 (`hotels`, `foods` với cả `signature` & `signatureItems`, `activities`, `trains`).
+    - Prompt 2 nhúng JSON Schema mẫu đầy đủ (`flights`, `trains`, `hotels`, `foods`, `activities`, `itineraryDays`, `sources`), ràng buộc 1 khối ```` ```json ... ``` ````, song ngữ `vi`/`en`, `imageUrl = imageUrls[0]`, giới hạn `<= 200` bản ghi.
+  - **Unit Tests (`tests/ut/notebook-bridge.test.js`)**:
+    - Bổ sung test case kiểm thử đầy đủ Prompt 1/2, mẫu JSON `all`, validator schema mới (gồm invalid station coords) và JSON cũ tương thích ngược (`recommendedPeriod: 'dinner'` hydrate an toàn).
+  - **Kiểm chứng thực tế (`2026-12-24 22:18`)**:
+    - Đã sửa 3 mục review (#1 thang điểm `rating` khách sạn `10.0` vs quán ăn/vui chơi `5.0`; #2 xóa URL giả `thumb/example/` khỏi mẫu JSON + chặn trong `parseImages()`; #5 loại bỏ tọa độ ga tàu Null Island `(0, 0)`).
+    - `npm run lint`: **0 errors** (5 warnings sẵn có ngoài phạm vi; `0` warning trong `notebook-bridge`).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`0` err, startup **`127.8 KB raw / 28.4 KB gz <= 550 KB`**).
+    - `npm test`: **156 / 156 PASS** (`0` fail).
+    - `npm run build:web`: **PASS** (`cache: prod-55c8a73f4d`).
+- Yêu cầu trước đó (ĐÃ HOÀN TẤT):
   - **Triệt tiêu nháy giao diện khi Reload (`src/index.html`, `src/core/ui/ui-preferences.store.ts`, `src/core/i18n/index.ts`, `src/app/boot.ts`, `src/core/ui/styles/theme-tokens.css`, `src/themes/default-theme/theme.css`, `src/core/ui/styles/shell/shell-layout.css`, `scripts/build.js`)**:
     - Thêm inline anti-flicker script `648 bytes` (`< 1KB`) trong `<head>` kèm CSP hash `script-src 'self' 'sha256-pJIyee6VwrwK9xhjsavxlkznMxbRbw+XcNaW3Yn0q1Y='` (0 `'unsafe-inline'`, 0 CSP violation), đọc ngay `theme` (`light`/`dark`), `lang` (`vi`/`en`) và route đang mở từ `localStorage` để gán `data-theme`, `data-color-scheme`, `lang`, `data-initial-route` và `data-pending-route` lên `document.documentElement` trước khi render `<body>`.
     - Bỏ `<script defer src="./ui-preferences-boot.js">`, đồng bộ lưu `tp_lang_v1` trong `i18n`, kích hoạt token Dark Mode ngay từ `:root[data-color-scheme="dark"]`, giữ cố định App Shell (Header + Thanh điều hướng), không có màn hình chờ giả (`loading-pre`).

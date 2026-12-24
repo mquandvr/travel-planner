@@ -41,6 +41,8 @@ export interface TripPlace {
     reviews?: Array<{ author: string; text: string }>;
     subCategory?: PlaceSubCategory;
     verifiedSource?: string;
+    sourceLink?: string;
+    dataOrigin?: string;
     bilingual?: PlaceBilingualFields;
 }
 
@@ -102,14 +104,23 @@ export interface TripWeatherData {
 export interface ItineraryBlock {
     period: string;
     time: string;
+    startTime?: string;
+    endTime?: string;
+    durationMin?: number;
+    bufferMin?: number;
     place: string;
     category?: PlaceCategory;
     placeId?: string;
+    area?: string;
     address?: string;
     openHours?: string;
     signatureItems?: string[];
     imageUrl?: string;
     images?: string[];
+    sourceLink?: string;
+    dataOrigin?: string;
+    verifiedSource?: string;
+    travelNote?: string;
     dishOrActivity?: string;
     estimatedCostVnd?: number;
     costNote?: string;

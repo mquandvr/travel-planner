@@ -85,12 +85,19 @@ export async function runNotebookBackgroundImport(view: ItineraryViewElement): P
         view._plan = result.plan;
         view.recomputeRoutes();
         view._plan = view.recalcFlightHotelBudget(view._plan);
+        const importedDays = result.summary.addedItineraryDays || 0;
+        if (importedDays > 0) {
+            view._viewMode = 'timeline';
+            view._activeTab = 'days';
+            view._activeDay = 0;
+        }
         view.persistPlan(view._plan);
 
         const summary = result.summary;
+        const daysSuffix = importedDays > 0 ? `, ${importedDays} ${t('nb.unitItineraryDays')}` : '';
         const countLabel = importMode === 'fill_missing'
             ? `${summary.mergedCount} ${t('nb.unitSkipped').replace('bỏ qua', 'cập nhật').replace('skipped', 'updated')}`
-            : `${summary.addedFlights + summary.addedReturnFlights} ${t('nb.unitFlights')}, ${summary.addedHotels} ${t('nb.unitHotels')}, ${summary.addedFoods} ${t('nb.unitFoods')}, ${summary.addedActivities} ${t('nb.unitActivities')}`;
+            : `${summary.addedFlights + summary.addedReturnFlights} ${t('nb.unitFlights')}, ${summary.addedHotels} ${t('nb.unitHotels')}, ${summary.addedFoods} ${t('nb.unitFoods')}, ${summary.addedActivities} ${t('nb.unitActivities')}${daysSuffix}`;
         const hasPartial = summary.storeFailures.length > 0;
         const toastMsg = hasPartial ? t('nb.toastImportPartial') : `${t('nb.toastImported')}: ${countLabel}`;
         progressElement.completeSession(toastMsg, hasPartial);

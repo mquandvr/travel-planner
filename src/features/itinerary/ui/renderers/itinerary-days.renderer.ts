@@ -1,23 +1,22 @@
-import { formatFullAddress, formatVnd } from '../../../../common';
+import { formatFullAddress, formatVnd, renderSafeImage } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
-import type { HotelOption, OptimizedDayRoute, TripPlan } from '../../../../core';
-import { renderHotelsSection, type HotelFilterState } from '../../../hotel';
+import type { OptimizedDayRoute, TripPlan } from '../../../../core';
 import { buildCopyAddressText, renderDirectionsGroup } from '../../../map';
-import {
-    DEFAULT_TRAIN_FILTER,
-    formatTransportShortLabel,
-    getSelectedLegTransport,
-    renderFlightsSection,
-    type FlightFilterState,
-    type FlightLegTab,
-    type PriceDisplayMode,
-    type TrainFilterState,
-    type TransportModeId
-} from '../../../transport';
+import { type PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
 import { findDayWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
 import { dayColorFor } from './itinerary-map-tab.renderer';
+
+export {
+    renderChecklistCard, renderBudgetChecklistRail, renderBudgetBreakdownCard,
+    renderBudgetTab, renderSourcesTab, type BudgetPanelSide
+} from './itinerary-sections.renderer';
+
+export {
+    renderFlightsStep, renderHotelsStep, renderMissingPrereqNote,
+    type StaySubTab, type StayTabViewOptions
+} from './itinerary-stay-steps.renderer';
 
 const PIN_ICON_SVG = `<svg class="tp-vtl-pin-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
@@ -35,129 +34,7 @@ function formatDurationLabel(durationMin: number): string {
     return `${hours} ${t('tl.hourUnit')} ${mins} ${t('tl.durationUnit')}`;
 }
 
-export {
-    renderChecklistCard, renderBudgetChecklistRail, renderBudgetBreakdownCard,
-    renderBudgetTab, renderSourcesTab, type BudgetPanelSide
-} from './itinerary-sections.renderer';
-
 export type TimelineMobilePane = 'schedule' | 'map';
-export type StaySubTab = 'flights' | 'hotels';
-
-export interface StayTabViewOptions {
-    subTab: StaySubTab;
-    flightFilter: FlightFilterState;
-    trainFilter?: TrainFilterState;
-    activeTransportMode?: TransportModeId;
-    focusedTrainId?: string | null;
-    expandedFlightId: string | null;
-    flightPage: number;
-    isFlightsLoading: boolean;
-    hotelFilter: HotelFilterState;
-    activePhotoByHotel: Record<string, number>;
-    hotelPage: number;
-    isHotelsLoading: boolean;
-    focusedHotelId: string | null;
-    shouldShowHotelMap: boolean;
-    priceMode: PriceDisplayMode;
-    activeFlightLeg: FlightLegTab;
-    regionHotels?: HotelOption[];
-    outOfBoundsSelected?: HotelOption[];
-}
-
-const DEFAULT_HOTEL_FILTER: HotelFilterState = { star: 'all', propType: 'all', quick: 'all', sort: 'recommended' };
-const DEFAULT_FLIGHT_FILTER: FlightFilterState = { sort: 'best', stops: 'all', airline: 'all', timeWindow: 'all' };
-
-export function renderMissingPrereqNote(plan: TripPlan, tab: 'hotels' | 'map' | 'days'): string {
-    const hasOut = Boolean(getSelectedLegTransport(plan, 'outbound'));
-    const hasRetList = (Array.isArray(plan.returnFlights) && plan.returnFlights.length > 0)
-        || (Array.isArray(plan.returnTrains) && plan.returnTrains.length > 0);
-    const hasRet = !hasRetList || Boolean(getSelectedLegTransport(plan, 'return'));
-    const isMissingFlight = !hasOut || !hasRet;
-    const isMissingHotel = !(plan.hotels || []).some(h => h.selected);
-
-    if (tab === 'hotels') {
-        if (!isMissingFlight) return '';
-        return `
-        <div class="tp-step-note-banner" role="status">
-            <span>ℹ️ ${escapeHtml(t('note.missingFlight'))}</span>
-            <button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="flights">${escapeHtml(t('note.goStep1'))}</button>
-        </div>`;
-    }
-    if (!isMissingFlight && !isMissingHotel) return '';
-    const msgKey = isMissingFlight && isMissingHotel ? 'note.missingBoth' : (isMissingFlight ? 'note.missingFlight' : 'note.missingHotel');
-    return `
-    <div class="tp-step-note-banner" role="status">
-        <span>ℹ️ ${escapeHtml(t(msgKey))}</span>
-        <div class="tp-note-actions">
-            ${isMissingFlight ? `<button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="flights">${escapeHtml(t('note.goStep1'))}</button>` : ''}
-            ${isMissingHotel ? `<button type="button" class="btn btn-sm tp-note-jump-btn" data-next-tab="hotels">${escapeHtml(t('note.goStep2'))}</button>` : ''}
-        </div>
-    </div>`;
-}
-
-export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOptions> = {}): string {
-    const chosenOut = getSelectedLegTransport(plan, 'outbound');
-    const chosenRet = getSelectedLegTransport(plan, 'return');
-    const pickedParts: string[] = [];
-    if (chosenOut) pickedParts.push(`${t('flight.departingLeg')}: ${formatTransportShortLabel(chosenOut)}`);
-    if (chosenRet) pickedParts.push(`${t('flight.returnLeg')}: ${formatTransportShortLabel(chosenRet)}`);
-    return `
-    <div class="tp-tab-stack">
-        ${renderFlightsSection(
-            plan,
-            opts.flightFilter || DEFAULT_FLIGHT_FILTER,
-            {
-                expandedFlightId: opts.expandedFlightId ?? null,
-                flightPage: opts.flightPage || 1,
-                isFlightsLoading: Boolean(opts.isFlightsLoading),
-                priceMode: opts.priceMode || 'group',
-                activeLeg: opts.activeFlightLeg || 'outbound',
-                activeTransportMode: opts.activeTransportMode || 'flight',
-                trainFilter: opts.trainFilter || DEFAULT_TRAIN_FILTER,
-                focusedTrainId: opts.focusedTrainId ?? null
-            }
-        )}
-        <div class="tp-step-footer-cta">
-            <span class="tp-muted tp-stay-picked">
-                ${pickedParts.length > 0 ? escapeHtml(pickedParts.join(' · ')) : escapeHtml(t('flight.unselected'))}
-            </span>
-            <button type="button" class="btn btn-accent btn-sm" data-next-tab="hotels">
-                ${escapeHtml(t('stay.btnNextHotels'))}
-            </button>
-        </div>
-    </div>`;
-}
-
-export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOptions> = {}): string {
-    const chosenHotels = plan.hotels.filter(h => h.selected);
-    const pickedText = chosenHotels.length > 0
-        ? chosenHotels.map(h => h.name).join(', ')
-        : t('flight.unselected');
-    return `
-    <div class="tp-tab-stack">
-        ${renderMissingPrereqNote(plan, 'hotels')}
-        ${renderHotelsSection(
-            plan,
-            opts.hotelFilter || DEFAULT_HOTEL_FILTER,
-            {
-                activePhotoByHotel: opts.activePhotoByHotel || {},
-                hotelPage: opts.hotelPage || 1,
-                isHotelsLoading: Boolean(opts.isHotelsLoading),
-                focusedHotelId: opts.focusedHotelId ?? null,
-                shouldShowHotelMap: opts.shouldShowHotelMap !== false,
-                priceMode: opts.priceMode || 'group',
-                regionHotels: opts.regionHotels,
-                outOfBoundsSelected: opts.outOfBoundsSelected || []
-            }
-        )}
-        <div class="tp-step-footer-cta">
-            <span class="tp-muted tp-stay-picked">${escapeHtml(pickedText)}</span>
-            <button type="button" class="btn btn-accent btn-sm" data-next-tab="food">
-                ${escapeHtml(t('stay.btnNextFood'))}
-            </button>
-        </div>
-    </div>`;
-}
 
 export function renderDaysTab(
     plan: TripPlan,
@@ -245,13 +122,19 @@ export function renderDaysTab(
                                     || (typeof b.lat === 'number' && typeof b.lng === 'number' && Number.isFinite(b.lat) && Number.isFinite(b.lng)
                                         ? `tl-blk-${day.day}-${blockIdx}`
                                         : '');
-                                const durationLabel = formatDurationLabel(linkedPlace?.durationMin || 0);
+                                const durationLabel = formatDurationLabel(b.durationMin || linkedPlace?.durationMin || 0);
+                                const bufferLabel = typeof b.bufferMin === 'number' && b.bufferMin > 0 ? `+${b.bufferMin} ${t('tl.bufferUnit')}` : '';
+                                const startClock = formatShortClock(b.startTime || b.time);
+                                const endClock = b.endTime ? formatShortClock(b.endTime) : '';
+                                const timeLabel = endClock ? `${startClock}<span class="tp-vtl-end-time">${escapeHtml(endClock)}</span>` : escapeHtml(startClock);
+                                const stopImage = b.imageUrl || b.images?.[0] || linkedPlace?.imageUrl || linkedPlace?.images?.[0] || '';
+                                const stopSourceLink = b.sourceLink || linkedPlace?.sourceLink || '';
                                 const compactCost = typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0
                                     ? formatCompactVnd(b.estimatedCostVnd, lang)
                                     : (b.costNote && !/chưa có giá|chưa nêu|tùy món/i.test(b.costNote) ? b.costNote : '');
                                 const addrText = formatFullAddress({
                                     address: b.address || linkedPlace?.address,
-                                    area: linkedPlace?.area,
+                                    area: b.area || linkedPlace?.area,
                                     name: b.place,
                                     destination: destCity
                                 });
@@ -260,30 +143,39 @@ export function renderDaysTab(
 
                                 return `
                                 <li class="tp-vtl-item is-readonly${isFocused ? ' is-selected is-map-focused' : ''}"${focusId ? ` data-tl-place-id="${escapeHtml(focusId)}"` : ''} data-tl-time="${escapeHtml(b.time)}" data-tl-name="${escapeHtml(b.place)}">
-                                    <time class="tp-vtl-time-col tp-mono">${escapeHtml(formatShortClock(b.time))}</time>
+                                    <time class="tp-vtl-time-col tp-mono">${timeLabel}</time>
                                     <div class="tp-vtl-axis" aria-hidden="true">
                                         <span class="tp-vtl-dot"></span>
                                         <span class="tp-vtl-line"></span>
                                     </div>
                                     <div class="tp-vtl-content">
-                                        <div class="tp-vtl-head-row">
-                                            ${focusId
-                                                ? `<button type="button" class="tp-slot-focus-title" data-tl-focus-id="${escapeHtml(focusId)}">${escapeHtml(b.place)}</button>`
-                                                : `<strong class="tp-slot-title-static">${escapeHtml(b.place)}</strong>`}
-                                        </div>
-                                        ${(durationLabel || compactCost) ? `
-                                            <div class="tp-vtl-meta-row">
-                                                ${durationLabel ? `<span class="tp-vtl-dur-row">${escapeHtml(durationLabel)}</span>` : ''}
-                                                ${durationLabel && compactCost ? `<span class="tp-dot-sep" aria-hidden="true">·</span>` : ''}
-                                                ${compactCost ? `<span class="tp-vtl-cost tp-mono">${escapeHtml(compactCost)}</span>` : ''}
-                                            </div>` : ''}
-                                        <div class="tp-vtl-foot-row">
-                                            <div class="tp-vtl-addr-wrap">
-                                                <span class="tp-vtl-addr-inline" title="${escapeHtml(addrText)}">${PIN_ICON_SVG}<span>${escapeHtml(addrText)}</span></span>
+                                        <div class="tp-vtl-body-flex">
+                                            <div class="tp-vtl-body-main">
+                                                <div class="tp-vtl-head-row">
+                                                    ${focusId
+                                                        ? `<button type="button" class="tp-slot-focus-title" data-tl-focus-id="${escapeHtml(focusId)}">${escapeHtml(b.place)}</button>`
+                                                        : `<strong class="tp-slot-title-static">${escapeHtml(b.place)}</strong>`}
+                                                </div>
+                                                ${(durationLabel || bufferLabel || compactCost) ? `
+                                                    <div class="tp-vtl-meta-row">
+                                                        ${durationLabel ? `<span class="tp-vtl-dur-row">${escapeHtml(durationLabel)}</span>` : ''}
+                                                        ${bufferLabel ? `<span class="tp-vtl-dur-row tp-vtl-buffer">${escapeHtml(bufferLabel)}</span>` : ''}
+                                                        ${(durationLabel || bufferLabel) && compactCost ? `<span class="tp-dot-sep" aria-hidden="true">·</span>` : ''}
+                                                        ${compactCost ? `<span class="tp-vtl-cost tp-mono">${escapeHtml(compactCost)}</span>` : ''}
+                                                    </div>` : ''}
+                                                <div class="tp-vtl-foot-row">
+                                                    <div class="tp-vtl-addr-wrap">
+                                                        <span class="tp-vtl-addr-inline" title="${escapeHtml(addrText)}">${PIN_ICON_SVG}<span>${escapeHtml(addrText)}</span></span>
+                                                    </div>
+                                                </div>
                                             </div>
+                                            ${stopImage ? renderSafeImage({
+                                                src: stopImage, alt: b.place, className: 'tp-vtl-thumb', width: 56, height: 56, emptyHtml: ''
+                                            }) : ''}
                                         </div>
                                         <div class="tp-vtl-actions-row">
                                             ${renderDirectionsGroup({ name: b.place, address: addrText, lat: b.lat, lng: b.lng, destination: destCity, copyText, variant: 'card' })}
+                                            ${stopSourceLink ? `<a class="tp-source-link-btn" href="${escapeHtml(stopSourceLink)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>` : ''}
                                         </div>
                                     </div>
                                 </li>`;

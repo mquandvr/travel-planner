@@ -71,6 +71,7 @@ html body[data-color-scheme="dark"] .tp-day-card-pill.is-active {
     line-height: 1.25;
     color: var(--surface-900);
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
 .tp-day-cost-lbl {
@@ -101,6 +102,7 @@ html body[data-color-scheme="dark"] .tp-day-card-pill.is-active {
     text-align: right;
     padding-top: 1px;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
 body[data-color-scheme="dark"] .tp-vtl-time-col {

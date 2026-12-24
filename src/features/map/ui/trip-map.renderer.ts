@@ -120,7 +120,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
                 : 'is-unknown';
     const clockNote = destCity ? formatMapLocalClock(destCity, lang) : '';
     const clockTitle = destCity ? formatLocalClockNote(destCity, lang) : '';
-    const catIcon = getPlaceCategoryIcon(focused.category);
+    const catIcon = hasPhoto ? '' : getPlaceCategoryIcon(focused.category);
     const displayAddr = sanitizeAddressText(focused.address || focused.area, destCity);
     return `
     <aside class="tp-map-popup" role="dialog" aria-label="${escapeHtml(focused.name)}">
@@ -142,19 +142,10 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
                     `).join('')}
                 </div>
             ` : ''}
-        ` : `
-            <div class="tp-map-popup-cover is-empty">
-                <span class="tp-popup-empty-icon" aria-hidden="true">${catIcon}</span>
-                <span class="tp-popup-empty-text">${escapeHtml(t('place.noRealPhoto'))}</span>
-                <div class="tp-popup-empty-links">
-                    <a class="tp-empty-ext-link" href="${escapeHtml(meta.googleMapsUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openGoogleMaps'))}</a>
-                    <a class="tp-empty-ext-link" href="${escapeHtml(meta.tripComUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openTripCom'))}</a>
-                </div>
-            </div>
-        `}
+        ` : ''}
         <div class="tp-map-popup-body">
             <div class="tp-map-popup-head">
-                <span class="tp-cat-pill is-${focused.category}">${escapeHtml(t(`map.cat.${focused.category}`))}</span>
+                <span class="tp-cat-pill is-${focused.category}">${catIcon ? `${catIcon} ` : ''}${escapeHtml(t(`map.cat.${focused.category}`))}</span>
                 ${renderVerifiedBadge(focused.verifiedSource, t('nb.verifiedBadge'))}
                 <span class="tp-open-badge ${statusCls}">${escapeHtml(status.label)}</span>
                 <button type="button" class="tp-map-popup-close" id="btn-map-close-popup" aria-label="${escapeHtml(t('btn.close'))}">×</button>
@@ -198,7 +189,10 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
             `}
             <div class="tp-map-popup-meta">
                 <span class="tp-mono">${escapeHtml(focused.priceNote)}</span>
-                ${renderDirectionsGroup({ name: focused.name, address: displayAddr, lat: focused.lat, lng: focused.lng, destination: destCity, copyText: buildCopyAddressText(focused.name, displayAddr), variant: 'popup' })}
+                <div class="tp-map-popup-actions">
+                    ${focused.sourceLink ? `<a class="tp-source-link-btn" href="${escapeHtml(focused.sourceLink)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>` : ''}
+                    ${renderDirectionsGroup({ name: focused.name, address: displayAddr, lat: focused.lat, lng: focused.lng, destination: destCity, copyText: buildCopyAddressText(focused.name, displayAddr), variant: 'popup' })}
+                </div>
             </div>
         </div>
     </aside>`;

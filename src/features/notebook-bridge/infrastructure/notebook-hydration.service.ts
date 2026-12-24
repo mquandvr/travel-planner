@@ -7,6 +7,7 @@ import { patchCachedCatalogRegion } from '../../../services/bilingual-catalog.se
 import { toDestinationKey, upsertCollectionRegion } from '../../../services/bilingual-store.service';
 import { resolvePlaceRealImage } from '../../../services/place-image.helper';
 import { mergeFlightsByMode, mergeHotelsByMode, mergePlacesByMode } from '../domain/notebook-merge.helper';
+import { buildPlanItineraryFromNotebook } from '../domain/notebook-itinerary.helper';
 import type {
     NotebookFlightRecord, NotebookHotelRecord, NotebookHydrationProgress,
     NotebookHydrationSummary, NotebookParsedBundle, NotebookPlaceRecord
@@ -106,6 +107,7 @@ function toHotelOption(rec: NotebookHotelRecord, lang: LangCode, nights: number,
 }
 
 function toTripPlace(rec: NotebookPlaceRecord, lang: LangCode): TripPlace {
+    const recommendedPeriod: TripPlace['recommendedPeriod'] = rec.recommendedPeriod === 'dinner' ? 'evening' : rec.recommendedPeriod;
     return {
         id: rec.id, name: tField(rec.name, lang), category: rec.category, subCategory: rec.subCategory,
         address: tField(rec.address, lang), area: tField(rec.area, lang), lat: rec.lat ?? 0, lng: rec.lng ?? 0,
@@ -113,8 +115,8 @@ function toTripPlace(rec: NotebookPlaceRecord, lang: LangCode): TripPlace {
         highlight: tField(rec.description, lang), openHours: rec.openingHours,
         signatureItems: tFieldList(rec.signatureItems, lang), imageUrl: rec.imageUrl, images: rec.images,
         transportHint: tField(rec.transportHint, lang) || (lang === 'en' ? 'Walk / Taxi' : 'Đi bộ / Taxi'),
-        durationMin: rec.durationMin, recommendedPeriod: rec.recommendedPeriod, selected: false, day: 1,
-        rating: rec.rating, verifiedSource: rec.verifiedSource,
+        durationMin: rec.durationMin, recommendedPeriod, selected: false, day: 1,
+        rating: rec.rating, sourceLink: rec.sourceLink, verifiedSource: rec.verifiedSource,
         bilingual: { name: rec.name, area: rec.area, address: rec.address, highlight: rec.description, signatureItems: rec.signatureItems, transportHint: rec.transportHint }
     };
 }
@@ -222,8 +224,8 @@ export async function hydrateNotebookImport(
     const incomingActs = places.filter(p => p.category === 'play').map(p => toTripPlace(p, opts.lang));
 
     const hotelRecords: BilingualHotelRecord[] = hotels.map(h => ({ id: h.id, destinationKey: destKey, updatedAt: nowIso, name: h.name, area: h.area, address: h.address, description: h.description, amenities: h.amenities, stars: h.stars, rating: h.rating, estimatedNightlyVnd: h.estimatedNightlyVnd, imageUrl: h.imageUrl || '', images: h.images, lat: h.lat ?? deps.fallbackCenter.lat, lng: h.lng ?? deps.fallbackCenter.lng, freeCancellation: h.hasFreeCancellation, breakfastIncluded: h.hasBreakfastIncluded, hasPool: h.hasPool, nearBeach: h.isNearBeach, hasBidet: h.hasBidet, propertyType: h.propertyType, verifiedSource: h.verifiedSource }));
-    const diningRecords: BilingualDiningRecord[] = places.filter(p => p.category === 'food').map(p => ({ id: p.id, destinationKey: destKey, updatedAt: nowIso, name: p.name, area: p.area, address: p.address, description: p.description, specialty: { vi: p.signatureItems.vi?.[0] || '', en: p.signatureItems.en?.[0] || '' }, tags: p.signatureItems, priceVnd: p.priceVnd, openHours: p.openingHours, imageUrl: p.imageUrl, images: p.images, lat: p.lat ?? deps.fallbackCenter.lat, lng: p.lng ?? deps.fallbackCenter.lng, recommendedPeriod: p.recommendedPeriod, subCategory: p.subCategory, verifiedSource: p.verifiedSource, transportHint: p.transportHint }));
-    const actRecords: BilingualAttractionRecord[] = places.filter(p => p.category === 'play').map(p => ({ id: p.id, destinationKey: destKey, updatedAt: nowIso, name: p.name, area: p.area, address: p.address, description: p.description, tags: p.signatureItems, priceVnd: p.priceVnd, openHours: p.openingHours, durationMin: p.durationMin, imageUrl: p.imageUrl, images: p.images, lat: p.lat ?? deps.fallbackCenter.lat, lng: p.lng ?? deps.fallbackCenter.lng, recommendedPeriod: p.recommendedPeriod, subCategory: p.subCategory, verifiedSource: p.verifiedSource, transportHint: p.transportHint }));
+    const diningRecords: BilingualDiningRecord[] = places.filter(p => p.category === 'food').map(p => ({ id: p.id, destinationKey: destKey, updatedAt: nowIso, name: p.name, area: p.area, address: p.address, description: p.description, specialty: { vi: p.signature?.vi || p.signatureItems.vi?.[0] || '', en: p.signature?.en || p.signatureItems.en?.[0] || '' }, tags: p.signatureItems, priceVnd: p.priceVnd, openHours: p.openingHours, imageUrl: p.imageUrl, images: p.images, lat: p.lat ?? deps.fallbackCenter.lat, lng: p.lng ?? deps.fallbackCenter.lng, recommendedPeriod: p.recommendedPeriod === 'dinner' ? 'evening' : p.recommendedPeriod, subCategory: p.subCategory, verifiedSource: p.verifiedSource, transportHint: p.transportHint }));
+    const actRecords: BilingualAttractionRecord[] = places.filter(p => p.category === 'play').map(p => ({ id: p.id, destinationKey: destKey, updatedAt: nowIso, name: p.name, area: p.area, address: p.address, description: p.description, tags: p.signatureItems, priceVnd: p.priceVnd, openHours: p.openingHours, durationMin: p.durationMin, imageUrl: p.imageUrl, images: p.images, lat: p.lat ?? deps.fallbackCenter.lat, lng: p.lng ?? deps.fallbackCenter.lng, recommendedPeriod: p.recommendedPeriod === 'dinner' ? 'evening' : p.recommendedPeriod, subCategory: p.subCategory, verifiedSource: p.verifiedSource, transportHint: p.transportHint }));
 
     const outFlightMerge = mergeFlightsByMode(plan.flights || [], incomingFlights, opts.mode);
     const retFlightMerge = mergeFlightsByMode(plan.returnFlights || [], incomingReturn, opts.mode);
@@ -233,7 +235,17 @@ export async function hydrateNotebookImport(
     const existingPlaces = plan.places || [];
     const foodMerge = mergePlacesByMode(existingPlaces.filter(p => p.category === 'food'), incomingFoods, opts.mode);
     const actMerge = mergePlacesByMode(existingPlaces.filter(p => p.category === 'play'), incomingActs, opts.mode);
-    const nextPlaces = [...existingPlaces.filter(p => p.category === 'airport' || p.category === 'station' || p.category === 'hotel'), ...foodMerge.list, ...actMerge.list];
+    let nextPlaces = [...existingPlaces.filter(p => p.category === 'airport' || p.category === 'station' || p.category === 'hotel'), ...foodMerge.list, ...actMerge.list];
+    let nextItinerary = plan.itinerary;
+    let addedItineraryDays = 0;
+    if (Array.isArray(bundle.itineraryDays) && bundle.itineraryDays.length > 0 && opts.mode !== 'fill_missing') {
+        const built = buildPlanItineraryFromNotebook(bundle.itineraryDays, nextPlaces, opts.lang, plan.request.departDate);
+        if (built.itinerary.length > 0) {
+            nextItinerary = built.itinerary;
+            nextPlaces = built.mergedPlaces;
+            addedItineraryDays = built.itinerary.length;
+        }
+    }
 
     const persistResults = await Promise.allSettled([
         Promise.resolve(outFlightMerge),
@@ -260,6 +272,7 @@ export async function hydrateNotebookImport(
             returnTrains: retTrainMerge.list,
             hotels: hotelMerge.list,
             places: nextPlaces,
+            itinerary: nextItinerary,
             sources: [...citationMap.values()]
         },
         summary: {
@@ -271,6 +284,7 @@ export async function hydrateNotebookImport(
             addedHotels: hotelMerge.added,
             addedFoods: foodMerge.added,
             addedActivities: actMerge.added,
+            addedItineraryDays,
             mergedCount: outFlightMerge.merged + retFlightMerge.merged + outTrainMerge.merged + retTrainMerge.merged + hotelMerge.merged + foodMerge.merged + actMerge.merged,
             skippedApiCount, hydratedCoordsCount, hydratedImageCount, storeFailures
         }

@@ -6,11 +6,92 @@ import type {
     TripCitation
 } from '../../../core';
 
-export type NotebookScope = 'all' | 'food_play' | 'flights' | 'hotels' | 'foods' | 'activities';
+export type NotebookScope = 'all' | 'auto_itinerary' | 'food_play' | 'flights' | 'hotels' | 'foods' | 'activities';
 export type NotebookDetailLevel = 'lite' | 'full' | 'budget';
 export type NotebookImportMode = 'merge' | 'fill_missing' | 'replace';
 export type NotebookModalTab = 'research' | 'schema' | 'import';
 export type NotebookProgressDefaultMode = 'expanded' | 'auto_minimize';
+export type NotebookRecommendedPeriod = 'morning' | 'lunch' | 'afternoon' | 'dinner' | 'evening';
+export type NotebookTimeSlot = 'morning' | 'afternoon' | 'evening' | 'night';
+
+export interface NotebookStationDetail {
+    stationCode?: string;
+    name?: BilingualMap<string>;
+    address?: BilingualMap<string>;
+    stationLat?: number;
+    stationLng?: number;
+}
+
+export interface NotebookSeatOption {
+    seatClass: string;
+    label?: BilingualMap<string>;
+    estimatedPriceVnd: number;
+}
+
+export interface NotebookItineraryBlockRecord {
+    period: string;
+    time: string;
+    startTime?: string;
+    endTime?: string;
+    placeId?: string;
+    place: BilingualMap<string>;
+    category?: 'airport' | 'station' | 'hotel' | 'food' | 'play';
+    durationMin?: number;
+    bufferMin?: number;
+    transportHint?: BilingualMap<string>;
+    travelNote?: BilingualMap<string>;
+    estimatedCostVnd?: number;
+    detail?: BilingualMap<string>;
+    sourceLink?: string;
+    imageUrl?: string;
+    imageUrls?: string[];
+    verifiedSource?: string;
+    dataOrigin?: string;
+}
+
+export interface NotebookItineraryStopRecord {
+    id: string;
+    refItemId?: string;
+    category: 'airport' | 'station' | 'hotel' | 'food' | 'play';
+    subCategory?: FoodSubCategory | PlaySubCategory;
+    period: NotebookRecommendedPeriod;
+    startTime: string;
+    endTime: string;
+    durationMin: number;
+    bufferMin: number;
+    dataOrigin?: string;
+    name: BilingualMap<string>;
+    area: BilingualMap<string>;
+    address: BilingualMap<string>;
+    description: BilingualMap<string>;
+    signature?: BilingualMap<string>;
+    signatureItems: BilingualMap<string[]>;
+    amenities?: BilingualMap<string[]>;
+    transportHint: BilingualMap<string>;
+    travelNote?: BilingualMap<string>;
+    rating?: number;
+    priceVnd: number;
+    openingHours: string;
+    lat?: number;
+    lng?: number;
+    hasValidCoords: boolean;
+    sourceLink?: string;
+    imageUrl?: string;
+    images?: string[];
+    imageUrls?: string[];
+    hasValidImage: boolean;
+    verifiedSource?: string;
+}
+
+export interface NotebookItineraryDayRecord {
+    day: number;
+    dayNumber?: number;
+    date?: string;
+    title: BilingualMap<string>;
+    dayTitle?: BilingualMap<string>;
+    blocks: NotebookItineraryBlockRecord[];
+    stops?: NotebookItineraryStopRecord[];
+}
 
 export interface NotebookPromptContext {
     origin: string;
@@ -34,14 +115,22 @@ export interface NotebookFlightRecord {
     aircraft?: string;
     trainType?: 'regular' | 'high-speed';
     trainCode?: string;
+    operator?: BilingualMap<string>;
     departureStation?: string;
     arrivalStation?: string;
+    departureStationDetail?: NotebookStationDetail;
+    arrivalStationDetail?: NotebookStationDetail;
     departureStationLat?: number;
     departureStationLng?: number;
     stationLat?: number;
     stationLng?: number;
     seatClass?: string;
+    seatOptions?: NotebookSeatOption[];
     maxSpeedKmh?: number;
+    durationMin?: number;
+    timeSlot?: NotebookTimeSlot;
+    isCombinedLeg?: boolean;
+    combinedTransferNote?: BilingualMap<string>;
     amenities?: BilingualMap<string[]>;
     route: string;
     departureTime: string;
@@ -91,12 +180,14 @@ export interface NotebookPlaceRecord {
     area: BilingualMap<string>;
     address: BilingualMap<string>;
     description: BilingualMap<string>;
+    amenities?: BilingualMap<string[]>;
+    signature?: BilingualMap<string>;
     signatureItems: BilingualMap<string[]>;
     transportHint: BilingualMap<string>;
     priceVnd: number;
     openingHours: string;
     durationMin: number;
-    recommendedPeriod: 'morning' | 'lunch' | 'afternoon' | 'evening';
+    recommendedPeriod: NotebookRecommendedPeriod;
     lat?: number;
     lng?: number;
     hasValidCoords: boolean;
@@ -105,6 +196,7 @@ export interface NotebookPlaceRecord {
     imageUrls?: string[];
     hasValidImage: boolean;
     rating?: number;
+    sourceLink?: string;
     verifiedSource?: string;
 }
 
@@ -116,6 +208,7 @@ export interface NotebookParsedBundle {
     hotels: NotebookHotelRecord[];
     foods: NotebookPlaceRecord[];
     activities: NotebookPlaceRecord[];
+    itineraryDays?: NotebookItineraryDayRecord[];
     sources: TripCitation[];
 }
 
@@ -127,6 +220,8 @@ export interface NotebookValidationCounts {
     hotels: number;
     foods: number;
     activities: number;
+    itineraryDays?: number;
+    itineraryStops?: number;
     totalValid: number;
     skippedCount: number;
 }
@@ -149,6 +244,7 @@ export interface NotebookHydrationSummary {
     addedHotels: number;
     addedFoods: number;
     addedActivities: number;
+    addedItineraryDays?: number;
     mergedCount: number;
     skippedApiCount: number;
     hydratedCoordsCount: number;

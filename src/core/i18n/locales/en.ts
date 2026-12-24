@@ -818,6 +818,7 @@ export const EN_DICT: Record<string, string> = {
     'nb.scopeLabel': 'Scope:',
     'nb.scopeAria': 'Choose NotebookLM data scope',
     'nb.scopeAll': 'All 4 steps',
+    'nb.scopeAutoItinerary': 'Auto-plan itinerary (3-tier)',
     'nb.scopeFlights': 'Flights',
     'nb.scopeHotels': 'Hotels',
     'nb.scopeFoods': 'Dining',
@@ -849,6 +850,7 @@ export const EN_DICT: Record<string, string> = {
     'nb.unitHotels': 'hotels',
     'nb.unitFoods': 'dining',
     'nb.unitActivities': 'activities',
+    'nb.unitItineraryDays': 'itinerary days',
     'nb.unitSkipped': 'skipped',
     'nb.errFileTooLarge': 'File exceeds the 2 MB safety limit.',
     'nb.errInvalidFileType': 'Only valid .json files are accepted (binary files are blocked).',
@@ -891,5 +893,7 @@ export const EN_DICT: Record<string, string> = {
     'pref.importProgDefault': 'Import progress bar',
     'pref.imgQualitySaved': 'Image quality updated.',
     'pref.imgTimeoutSaved': 'Image timeout updated.',
-    'pref.importProgSaved': 'Import progress mode updated.'
+    'pref.importProgSaved': 'Import progress mode updated.',
+    'tl.bufferUnit': 'm buffer',
+    'tl.sourceLinkBtn': 'Source'
 };

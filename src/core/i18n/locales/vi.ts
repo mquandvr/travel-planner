@@ -818,6 +818,7 @@ export const VI_DICT: Record<string, string> = {
     'nb.scopeLabel': 'Phạm vi:',
     'nb.scopeAria': 'Chọn phạm vi dữ liệu NotebookLM',
     'nb.scopeAll': 'Cả 4 bước',
+    'nb.scopeAutoItinerary': 'Tự động lập lịch trình (3 tầng)',
     'nb.scopeFlights': 'Chuyến bay',
     'nb.scopeHotels': 'Khách sạn',
     'nb.scopeFoods': 'Món ăn',
@@ -849,6 +850,7 @@ export const VI_DICT: Record<string, string> = {
     'nb.unitHotels': 'khách sạn',
     'nb.unitFoods': 'quán ăn',
     'nb.unitActivities': 'điểm vui chơi',
+    'nb.unitItineraryDays': 'ngày lịch trình',
     'nb.unitSkipped': 'bỏ qua',
     'nb.errFileTooLarge': 'Tệp vượt quá giới hạn an toàn 2 MB.',
     'nb.errInvalidFileType': 'Chỉ chấp nhận tệp .json hợp lệ (chặn tệp nhị phân).',
@@ -891,5 +893,7 @@ export const VI_DICT: Record<string, string> = {
     'pref.importProgDefault': 'Tiến trình nạp JSON',
     'pref.imgQualitySaved': 'Đã cập nhật chất lượng ảnh.',
     'pref.imgTimeoutSaved': 'Đã cập nhật ngưỡng chờ tải ảnh.',
-    'pref.importProgSaved': 'Đã cập nhật chế độ tiến trình nạp.'
+    'pref.importProgSaved': 'Đã cập nhật chế độ tiến trình nạp.',
+    'tl.bufferUnit': 'p di chuyển',
+    'tl.sourceLinkBtn': 'Nguồn'
 };

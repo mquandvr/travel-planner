@@ -1,19 +1,20 @@
-import type { BilingualMap, FoodSubCategory, PlaySubCategory, TripCitation } from '../../../core';
+import type { FoodSubCategory, PlaySubCategory, TripCitation } from '../../../core';
 import {
     MAX_IMPORT_FLIGHTS, MAX_IMPORT_HOTELS, MAX_IMPORT_JSON_CHARS, MAX_IMPORT_PLACES, hasBinaryContent
 } from './notebook-import-guards.helper';
+import {
+    SAFE_URL_RE, asObject, cleanText, makeFallbackId, parseCoords, parseImages,
+    sanitizeItineraryDaysWithWarnings, sanitizeSafeUrl, toBilingualList, toBilingualText, toPositiveNumber
+} from './notebook-json-coerce.helper';
 import { sanitizeTransportRecord } from './notebook-transport.sanitizer';
 import type {
     NotebookFlightRecord, NotebookHotelRecord, NotebookParsedBundle,
-    NotebookPlaceRecord, NotebookScope, NotebookValidationReport
+    NotebookPlaceRecord, NotebookRecommendedPeriod, NotebookScope, NotebookValidationReport
 } from './notebook-schema.types';
 
-const SAFE_URL_RE = /^https?:\/\/[^\s"'<>]+$/i;
 const FOOD_SUBS = new Set<FoodSubCategory>(['specialty', 'restaurant', 'cafe']);
 const PLAY_SUBS = new Set<PlaySubCategory>(['sightseeing', 'entertainment', 'culture']);
-const PERIODS = new Set(['morning', 'lunch', 'afternoon', 'evening']);
-
-type RawObject = Record<string, unknown>;
+const PERIODS = new Set<NotebookRecommendedPeriod>(['morning', 'lunch', 'afternoon', 'dinner', 'evening']);
 
 export function extractJsonText(raw: string): { jsonText: string; hasStrippedFence: boolean } {
     const trimmed = String(raw || '').trim();
@@ -35,80 +36,8 @@ export function extractJsonText(raw: string): { jsonText: string; hasStrippedFen
     return { jsonText: trimmed, hasStrippedFence: false };
 }
 
-function asObj(val: unknown): RawObject | null {
-    return val && typeof val === 'object' && !Array.isArray(val) ? (val as RawObject) : null;
-}
-
-function cleanText(val: unknown): string {
-    return typeof val === 'string' ? val.trim() : (typeof val === 'number' && Number.isFinite(val) ? String(val) : '');
-}
-
-function toBilingualText(val: unknown, fallback = ''): BilingualMap<string> {
-    const obj = asObj(val);
-    if (obj) {
-        const vi = cleanText(obj.vi) || cleanText(obj.en) || fallback;
-        const en = cleanText(obj.en) || cleanText(obj.vi) || fallback;
-        return { vi, en };
-    }
-    const text = cleanText(val) || fallback;
-    return { vi: text, en: text };
-}
-
-function toBilingualList(val: unknown): BilingualMap<string[]> {
-    const toStrings = (arr: unknown): string[] => Array.isArray(arr) ? arr.map(cleanText).filter(Boolean) : [];
-    const obj = asObj(val);
-    if (obj) {
-        const vi = toStrings(obj.vi);
-        const en = toStrings(obj.en);
-        return { vi: vi.length ? vi : en, en: en.length ? en : vi };
-    }
-    if (typeof val === 'string' && val.trim()) {
-        const items = val.split(/[,;|]/).map(s => s.trim()).filter(Boolean);
-        return { vi: items, en: items };
-    }
-    const list = toStrings(val);
-    return { vi: list, en: list };
-}
-
-function toPositiveNumber(val: unknown, fallback = 0): number {
-    if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.round(val));
-    if (typeof val === 'string') {
-        const digits = val.replace(/[^\d.-]/g, '');
-        const parsed = Number(digits);
-        if (Number.isFinite(parsed)) return Math.max(0, Math.round(parsed));
-    }
-    return fallback;
-}
-
-function parseCoords(raw: RawObject): { lat?: number; lng?: number; hasValidCoords: boolean } {
-    const lat = raw.lat !== undefined && raw.lat !== '' ? Number(raw.lat) : NaN;
-    const rawLng = raw.lng !== undefined ? raw.lng : raw.lon;
-    const lng = rawLng !== undefined && rawLng !== '' ? Number(rawLng) : NaN;
-    const isValid = Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && (Math.abs(lat) > 0.001 || Math.abs(lng) > 0.001);
-    return isValid ? { lat, lng, hasValidCoords: true } : { hasValidCoords: false };
-}
-
-function parseImages(raw: RawObject): { imageUrl?: string; images?: string[]; imageUrls?: string[]; hasValidImage: boolean } {
-    const list: string[] = [];
-    const seen = new Set<string>();
-    const pushUrl = (candidate: unknown) => {
-        const clean = cleanText(candidate);
-        if (clean && SAFE_URL_RE.test(clean) && !seen.has(clean)) { seen.add(clean); list.push(clean); }
-    };
-    if (Array.isArray(raw.imageUrls)) raw.imageUrls.forEach(pushUrl);
-    else if (typeof raw.imageUrls === 'string') pushUrl(raw.imageUrls);
-    if (Array.isArray(raw.images)) raw.images.forEach(pushUrl);
-    pushUrl(raw.imageUrl);
-    return list.length > 0 ? { imageUrl: list[0], images: list, imageUrls: list, hasValidImage: true } : { imageUrls: [], hasValidImage: false };
-}
-
-function makeFallbackId(prefix: string, seed: string, idx: number): string {
-    const slug = seed.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'item';
-    return `${prefix}-${slug}-${idx + 1}`;
-}
-
 function sanitizeHotel(rawVal: unknown, idx: number): NotebookHotelRecord | null {
-    const raw = asObj(rawVal);
+    const raw = asObject(rawVal);
     if (!raw) return null;
     const name = toBilingualText(raw.name);
     if (!name.vi && !name.en) return null;
@@ -137,7 +66,7 @@ function sanitizeHotel(rawVal: unknown, idx: number): NotebookHotelRecord | null
 }
 
 function sanitizePlace(rawVal: unknown, idx: number, defaultCategory: 'food' | 'play'): NotebookPlaceRecord | null {
-    const raw = asObj(rawVal);
+    const raw = asObject(rawVal);
     if (!raw) return null;
     const name = toBilingualText(raw.name);
     if (!name.vi && !name.en) return null;
@@ -152,19 +81,26 @@ function sanitizePlace(rawVal: unknown, idx: number, defaultCategory: 'food' | '
     const sigMain = toBilingualText(raw.signature);
     if (sigMain.vi && !sigItems.vi?.includes(sigMain.vi)) sigItems.vi = [sigMain.vi, ...(sigItems.vi || [])];
     if (sigMain.en && !sigItems.en?.includes(sigMain.en)) sigItems.en = [sigMain.en, ...(sigItems.en || [])];
+    const amenitiesParsed = raw.amenities || raw.highlights ? toBilingualList(raw.amenities ?? raw.highlights) : undefined;
+    const amenities = amenitiesParsed && (amenitiesParsed.vi?.length || amenitiesParsed.en?.length) ? amenitiesParsed : undefined;
+    const signature = sigMain.vi || sigMain.en ? sigMain : undefined;
     const rawPeriod = cleanText(raw.recommendedPeriod).toLowerCase();
-    const recommendedPeriod = (PERIODS.has(rawPeriod) ? rawPeriod : (category === 'food' ? 'lunch' : 'morning')) as NotebookPlaceRecord['recommendedPeriod'];
+    const recommendedPeriod: NotebookRecommendedPeriod = PERIODS.has(rawPeriod as NotebookRecommendedPeriod)
+        ? (rawPeriod as NotebookRecommendedPeriod)
+        : (category === 'food' ? 'lunch' : 'morning');
     const rawRating = Number(raw.rating);
     return {
         id: cleanText(raw.id) || makeFallbackId(category === 'food' ? 'nb-food' : 'nb-act', name.en || name.vi || '', idx),
         category, subCategory, name, area: toBilingualText(raw.area), address: toBilingualText(raw.address),
         description: toBilingualText(raw.description ?? raw.highlight),
+        amenities, signature,
         signatureItems: sigItems, transportHint: toBilingualText(raw.transportHint),
         priceVnd: toPositiveNumber(raw.priceVnd, 0),
         openingHours: cleanText(raw.openingHours ?? raw.openHours) || (category === 'food' ? '07:00-22:00' : '08:00-18:00'),
         durationMin: Math.max(15, toPositiveNumber(raw.durationMin, category === 'food' ? 60 : 90)),
         recommendedPeriod, ...parseCoords(raw), ...parseImages(raw),
         rating: Number.isFinite(rawRating) && rawRating > 0 ? Math.min(5, rawRating) : undefined,
+        sourceLink: sanitizeSafeUrl(raw.sourceLink),
         verifiedSource: cleanText(raw.verifiedSource) || undefined
     };
 }
@@ -173,7 +109,7 @@ function collectSources(rawSources: unknown): TripCitation[] {
     if (!Array.isArray(rawSources)) return [];
     const out: TripCitation[] = [];
     for (const s of rawSources) {
-        const obj = asObj(s);
+        const obj = asObject(s);
         if (!obj) continue;
         const title = cleanText(obj.title);
         const urlRaw = cleanText(obj.url);
@@ -184,7 +120,7 @@ function collectSources(rawSources: unknown): TripCitation[] {
 }
 
 export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: NotebookScope = 'all'): NotebookValidationReport {
-    const emptyCounts = { flights: 0, returnFlights: 0, trains: 0, returnTrains: 0, hotels: 0, foods: 0, activities: 0, totalValid: 0, skippedCount: 0 };
+    const emptyCounts = { flights: 0, returnFlights: 0, trains: 0, returnTrains: 0, hotels: 0, foods: 0, activities: 0, itineraryDays: 0, itineraryStops: 0, totalValid: 0, skippedCount: 0 };
     const sourceText = String(rawInput || '');
     if (sourceText.length > MAX_IMPORT_JSON_CHARS) {
         return { isValid: false, hasStrippedFence: false, errors: ['JSON input exceeds the 2,000,000-character safety limit.'], warnings: [], counts: emptyCounts, bundle: null };
@@ -202,11 +138,12 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
         return { isValid: false, hasStrippedFence, errors: [`Invalid JSON syntax: ${err instanceof Error ? err.message : String(err)}`], warnings: [], counts: emptyCounts, bundle: null };
     }
 
-    const bundle: NotebookParsedBundle = { flights: [], returnFlights: [], trains: [], returnTrains: [], hotels: [], foods: [], activities: [], sources: [] };
+    const bundle: NotebookParsedBundle = { flights: [], returnFlights: [], trains: [], returnTrains: [], hotels: [], foods: [], activities: [], itineraryDays: [], sources: [] };
     let skippedCount = 0;
     let cappedFlights = 0;
     let cappedHotels = 0;
     let cappedPlaces = 0;
+    let itineraryStopCount = 0;
     const warnings: string[] = [];
     const pushTransport = (rec: NotebookFlightRecord | null, idx: number, label: string) => {
         if (!rec) { skippedCount++; warnings.push(`Skipped invalid ${label} #${idx + 1}.`); return; }
@@ -234,16 +171,12 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
         else if (activeScope === 'hotels') parsed.forEach((v, i) => pushHotel(sanitizeHotel(v, i), i));
         else if (activeScope === 'foods') parsed.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'food'), bundle.foods, i, 'food'));
         else if (activeScope === 'activities') parsed.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'play'), bundle.activities, i, 'activity'));
-        else if (activeScope === 'food_play') parsed.forEach((v, i) => {
-            const p = sanitizePlace(v, i, 'play');
-            pushPlace(p, p?.category === 'food' ? bundle.foods : bundle.activities, i, 'place');
-        });
         else parsed.forEach((v, i) => {
             const p = sanitizePlace(v, i, 'play');
             pushPlace(p, p?.category === 'food' ? bundle.foods : bundle.activities, i, 'place');
         });
     } else {
-        const root = asObj(parsed);
+        const root = asObject(parsed);
         if (!root) return { isValid: false, hasStrippedFence, errors: ['JSON root must be an object or array.'], warnings: [], counts: emptyCounts, bundle: null };
         if (Array.isArray(root.flights)) root.flights.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'outbound', 'flight'), i, 'flight'));
         if (Array.isArray(root.returnFlights)) root.returnFlights.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'return', 'flight'), i, 'return flight'));
@@ -259,6 +192,10 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
             const p = sanitizePlace(v, i, 'play');
             pushPlace(p, p?.category === 'food' ? bundle.foods : bundle.activities, i, 'place');
         });
+        const itinResult = sanitizeItineraryDaysWithWarnings(root.itineraryDays);
+        bundle.itineraryDays = itinResult.days;
+        itineraryStopCount = itinResult.stopCount;
+        if (itinResult.warnings.length > 0) warnings.push(...itinResult.warnings);
         bundle.sources = collectSources(root.sources);
     }
 
@@ -276,8 +213,11 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
         hotels: bundle.hotels.length,
         foods: bundle.foods.length,
         activities: bundle.activities.length,
+        itineraryDays: bundle.itineraryDays?.length || 0,
+        itineraryStops: itineraryStopCount,
         totalValid,
         skippedCount
     };
-    return { isValid: totalValid > 0, hasStrippedFence, errors: totalValid > 0 ? [] : ['No valid flights, trains, hotels, foods, or activities found in JSON.'], warnings, counts, bundle: totalValid > 0 ? bundle : null };
+    const isValid = totalValid > 0 || itineraryStopCount > 0;
+    return { isValid, hasStrippedFence, errors: isValid ? [] : ['No valid flights, trains, hotels, foods, activities, or itineraryDays found in JSON.'], warnings, counts, bundle: isValid ? bundle : null };
 }

@@ -1,59 +1,63 @@
-import type { BilingualMap } from '../../../core';
-import type { NotebookFlightRecord } from './notebook-schema.types';
+import {
+    SAFE_URL_RE, asObject, cleanText, makeFallbackId,
+    parseOptionalCoord, toBilingualList, toBilingualText, toPositiveNumber
+} from './notebook-json-coerce.helper';
+import type {
+    NotebookFlightRecord, NotebookSeatOption, NotebookStationDetail, NotebookTimeSlot
+} from './notebook-schema.types';
 
-const SAFE_URL_RE = /^https?:\/\/[^\s"'<>]+$/i;
-type RawObject = Record<string, unknown>;
+const VALID_TIME_SLOTS = new Set<NotebookTimeSlot>(['morning', 'afternoon', 'evening', 'night']);
 
-function asObj(val: unknown): RawObject | null {
-    return val && typeof val === 'object' && !Array.isArray(val) ? (val as RawObject) : null;
-}
-
-function cleanText(val: unknown): string {
-    return typeof val === 'string' ? val.trim() : (typeof val === 'number' && Number.isFinite(val) ? String(val) : '');
-}
-
-function toBilingualText(val: unknown, fallback = ''): BilingualMap<string> {
-    const obj = asObj(val);
+function parseStationField(
+    rawStation: unknown,
+    fallbackLat: unknown,
+    fallbackLng: unknown
+): { label?: string; detail?: NotebookStationDetail; lat?: number; lng?: number } {
+    const isNullIsland = (lat?: number, lng?: number) =>
+        lat !== undefined && lng !== undefined && Math.abs(lat) <= 0.001 && Math.abs(lng) <= 0.001;
+    const obj = asObject(rawStation);
     if (obj) {
-        const vi = cleanText(obj.vi) || cleanText(obj.en) || fallback;
-        const en = cleanText(obj.en) || cleanText(obj.vi) || fallback;
-        return { vi, en };
+        const name = toBilingualText(obj.name);
+        let stationLat = parseOptionalCoord(obj.stationLat ?? obj.lat ?? fallbackLat, -90, 90);
+        let stationLng = parseOptionalCoord(obj.stationLng ?? obj.lng ?? obj.lon ?? fallbackLng, -180, 180);
+        if (isNullIsland(stationLat, stationLng)) { stationLat = undefined; stationLng = undefined; }
+        const address = obj.address ? toBilingualText(obj.address) : undefined;
+        const stationCode = cleanText(obj.stationCode ?? obj.code) || undefined;
+        const label = name.vi || name.en || stationCode || undefined;
+        return {
+            label,
+            detail: { stationCode, name: name.vi || name.en ? name : undefined, address, stationLat, stationLng },
+            lat: stationLat,
+            lng: stationLng
+        };
     }
-    const text = cleanText(val) || fallback;
-    return { vi: text, en: text };
+    const label = cleanText(rawStation) || undefined;
+    let lat = parseOptionalCoord(fallbackLat, -90, 90);
+    let lng = parseOptionalCoord(fallbackLng, -180, 180);
+    if (isNullIsland(lat, lng)) { lat = undefined; lng = undefined; }
+    return {
+        label,
+        detail: label || lat !== undefined || lng !== undefined ? { name: label ? { vi: label, en: label } : undefined, stationLat: lat, stationLng: lng } : undefined,
+        lat,
+        lng
+    };
 }
 
-function toBilingualList(val: unknown): BilingualMap<string[]> | undefined {
-    if (!val) return undefined;
-    const toStrings = (arr: unknown): string[] => Array.isArray(arr) ? arr.map(cleanText).filter(Boolean) : [];
-    const obj = asObj(val);
-    if (obj) {
-        const vi = toStrings(obj.vi);
-        const en = toStrings(obj.en);
-        return { vi: vi.length ? vi : en, en: en.length ? en : vi };
+function parseSeatOptions(rawOptions: unknown): NotebookSeatOption[] | undefined {
+    if (!Array.isArray(rawOptions)) return undefined;
+    const out: NotebookSeatOption[] = [];
+    for (const item of rawOptions) {
+        const obj = asObject(item);
+        if (!obj) continue;
+        const seatClass = cleanText(obj.seatClass ?? obj.class);
+        if (!seatClass) continue;
+        out.push({
+            seatClass,
+            label: obj.label ? toBilingualText(obj.label) : undefined,
+            estimatedPriceVnd: toPositiveNumber(obj.estimatedPriceVnd ?? obj.priceVnd, 0)
+        });
     }
-    const list = toStrings(val);
-    return list.length > 0 ? { vi: list, en: list } : undefined;
-}
-
-function toPositiveNumber(val: unknown, fallback = 0): number {
-    if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.round(val));
-    if (typeof val === 'string') {
-        const parsed = Number(val.replace(/[^\d.-]/g, ''));
-        if (Number.isFinite(parsed)) return Math.max(0, Math.round(parsed));
-    }
-    return fallback;
-}
-
-function parseOptionalCoord(val: unknown, min: number, max: number): number | undefined {
-    if (val === undefined || val === null || val === '') return undefined;
-    const n = Number(val);
-    return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
-}
-
-function makeFallbackId(prefix: string, seed: string, idx: number): string {
-    const slug = seed.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'item';
-    return `${prefix}-${slug}-${idx + 1}`;
+    return out.length > 0 ? out : undefined;
 }
 
 export function sanitizeTransportRecord(
@@ -62,21 +66,23 @@ export function sanitizeTransportRecord(
     defaultLeg: 'outbound' | 'return',
     defaultMode: 'flight' | 'train' = 'flight'
 ): NotebookFlightRecord | null {
-    const raw = asObj(rawVal);
+    const raw = asObject(rawVal);
     if (!raw) return null;
     const rawMode = cleanText(raw.mode).toLowerCase();
     const trainCode = cleanText(raw.trainCode);
     const rawTrainType = cleanText(raw.trainType).toLowerCase();
-    const departureStation = cleanText(raw.departureStation);
-    const arrivalStation = cleanText(raw.arrivalStation);
+    const depStation = parseStationField(raw.departureStation, raw.departureStationLat, raw.departureStationLng);
+    const arrStation = parseStationField(raw.arrivalStation, raw.stationLat ?? raw.lat, raw.stationLng ?? raw.lng ?? raw.lon);
+
     const isTrain = rawMode === 'train'
         || defaultMode === 'train'
         || Boolean(trainCode)
         || rawTrainType === 'high-speed'
         || rawTrainType === 'regular'
-        || Boolean(departureStation || arrivalStation);
+        || Boolean(depStation.label || arrStation.label);
     const mode: 'flight' | 'train' = isTrain ? 'train' : 'flight';
-    const airline = cleanText(raw.airline ?? raw.operator) || (isTrain ? 'VNR' : '');
+    const operator = raw.operator ? toBilingualText(raw.operator) : undefined;
+    const airline = cleanText(raw.airline) || operator?.vi || operator?.en || (isTrain ? 'VNR' : '');
     const departureTime = cleanText(raw.departureTime);
     const flightNumber = cleanText(raw.flightNumber) || trainCode;
     if (!airline || (!departureTime && !flightNumber)) return null;
@@ -86,15 +92,20 @@ export function sanitizeTransportRecord(
     const trainType = isTrain
         ? (rawTrainType === 'high-speed' || rawTrainType === 'hsr' ? 'high-speed' : 'regular')
         : undefined;
-    const stationLat = parseOptionalCoord(raw.stationLat ?? raw.lat, -90, 90);
-    const stationLng = parseOptionalCoord(raw.stationLng ?? raw.lng ?? raw.lon, -180, 180);
-    const departureStationLat = parseOptionalCoord(raw.departureStationLat, -90, 90);
-    const departureStationLng = parseOptionalCoord(raw.departureStationLng, -180, 180);
     const maxSpeedRaw = toPositiveNumber(raw.maxSpeedKmh, 0);
     const maxSpeedKmh = maxSpeedRaw > 0 ? Math.min(600, maxSpeedRaw) : undefined;
+    const durationMinRaw = toPositiveNumber(raw.durationMin, 0);
+    const durationMin = durationMinRaw > 0 ? durationMinRaw : undefined;
+    const rawTimeSlot = cleanText(raw.timeSlot).toLowerCase();
+    const timeSlot = VALID_TIME_SLOTS.has(rawTimeSlot as NotebookTimeSlot) ? (rawTimeSlot as NotebookTimeSlot) : undefined;
     const seatClass = cleanText(raw.seatClass) || undefined;
-    const defaultRoute = departureStation && arrivalStation ? `${departureStation} → ${arrivalStation}` : '';
+    const seatOptions = parseSeatOptions(raw.seatOptions);
+    const amenitiesParsed = raw.amenities ? toBilingualList(raw.amenities) : undefined;
+    const amenities = amenitiesParsed && (amenitiesParsed.vi?.length || amenitiesParsed.en?.length) ? amenitiesParsed : undefined;
+    const defaultRoute = depStation.label && arrStation.label ? `${depStation.label} → ${arrStation.label}` : '';
     const prefix = isTrain ? `nb-tr-${leg === 'return' ? 'ret' : 'out'}` : `nb-fl-${leg === 'return' ? 'ret' : 'out'}`;
+    const isCombinedLeg = typeof raw.isCombinedLeg === 'boolean' ? raw.isCombinedLeg : undefined;
+    const combinedTransferNote = raw.combinedTransferNote ? toBilingualText(raw.combinedTransferNote) : undefined;
 
     return {
         id: cleanText(raw.id) || makeFallbackId(prefix, `${airline}-${flightNumber || departureTime}`, idx),
@@ -105,15 +116,23 @@ export function sanitizeTransportRecord(
         aircraft: cleanText(raw.aircraft) || undefined,
         trainType,
         trainCode: isTrain ? (trainCode || flightNumber || undefined) : undefined,
-        departureStation: departureStation || undefined,
-        arrivalStation: arrivalStation || undefined,
-        departureStationLat,
-        departureStationLng,
-        stationLat,
-        stationLng,
+        operator,
+        departureStation: depStation.label,
+        arrivalStation: arrStation.label,
+        departureStationDetail: depStation.detail,
+        arrivalStationDetail: arrStation.detail,
+        departureStationLat: depStation.lat,
+        departureStationLng: depStation.lng,
+        stationLat: arrStation.lat,
+        stationLng: arrStation.lng,
         seatClass,
+        seatOptions,
         maxSpeedKmh,
-        amenities: toBilingualList(raw.amenities),
+        durationMin,
+        timeSlot,
+        isCombinedLeg,
+        combinedTransferNote,
+        amenities,
         route: cleanText(raw.route) || defaultRoute,
         departureTime: departureTime || '08:00',
         arrivalTime: cleanText(raw.arrivalTime) || '',

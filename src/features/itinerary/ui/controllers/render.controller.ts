@@ -100,7 +100,9 @@ export class RenderMethods {
                 const inputInput = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
                 if (inputInput) {
                     inputInput.focus({ preventScroll: true });
-                    try { inputInput.setSelectionRange(inputInput.value.length, inputInput.value.length); } catch {}
+                    if (inputInput.type === 'text' || inputInput.type === 'search') {
+                        inputInput.setSelectionRange(inputInput.value.length, inputInput.value.length);
+                    }
                 }
             } else if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
@@ -240,8 +242,11 @@ export class RenderMethods {
                         signatureItems: b.signatureItems,
                         imageUrl: b.imageUrl,
                         images: b.images,
+                        sourceLink: b.sourceLink,
+                        dataOrigin: b.dataOrigin,
+                        verifiedSource: b.verifiedSource,
                         transportHint: b.transport || '',
-                        durationMin: 60,
+                        durationMin: b.durationMin || 60,
                         recommendedPeriod: 'morning',
                         selected: true,
                         day: day.day,

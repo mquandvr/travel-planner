@@ -27,12 +27,13 @@ export function renderNotebookValidationMarkup(report: NotebookValidationReport 
     const totalFlights = counts.flights + counts.returnFlights;
     const totalTrains = (counts.trains || 0) + (counts.returnTrains || 0);
     const trainsPart = totalTrains > 0 ? ` · ${totalTrains} ${escapeHtml(t('nb.unitTrains'))}` : '';
+    const daysPart = (counts.itineraryDays || 0) > 0 ? ` · ${counts.itineraryDays} ${escapeHtml(t('nb.unitItineraryDays'))}` : '';
     const skippedText = counts.skippedCount > 0 ? ` · ${counts.skippedCount} ${escapeHtml(t('nb.unitSkipped'))}` : '';
     return `
     <div class="tp-nb-val-box is-ok" role="status">
         <div class="tp-nb-val-summary">
             <strong>✓ ${escapeHtml(t('nb.valValidTitle'))}</strong>
-            <span class="tp-mono">${totalFlights} ${escapeHtml(t('nb.unitFlights'))}${trainsPart} · ${counts.hotels} ${escapeHtml(t('nb.unitHotels'))} · ${counts.foods} ${escapeHtml(t('nb.unitFoods'))} · ${counts.activities} ${escapeHtml(t('nb.unitActivities'))}${skippedText}</span>
+            <span class="tp-mono">${totalFlights} ${escapeHtml(t('nb.unitFlights'))}${trainsPart} · ${counts.hotels} ${escapeHtml(t('nb.unitHotels'))} · ${counts.foods} ${escapeHtml(t('nb.unitFoods'))} · ${counts.activities} ${escapeHtml(t('nb.unitActivities'))}${daysPart}${skippedText}</span>
         </div>
         ${report.hasStrippedFence ? `<p class="tp-nb-val-note">${escapeHtml(t('nb.valFenceStripped'))}</p>` : ''}
         ${report.warnings.length > 0 ? `<ul class="tp-nb-val-warns">${report.warnings.slice(0, 4).map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
@@ -43,6 +44,7 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
     if (!state.isOpen) return '';
     const scopes: Array<{ key: NotebookScope; label: string }> = [
         { key: 'all', label: t('nb.scopeAll') },
+        { key: 'auto_itinerary', label: t('nb.scopeAutoItinerary') },
         { key: 'food_play', label: t('nb.scopeFoodPlay') },
         { key: 'flights', label: t('nb.scopeFlights') },
         { key: 'hotels', label: t('nb.scopeHotels') },
