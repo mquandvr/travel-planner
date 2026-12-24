@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Mọi session mới phải đọc file này trước khi làm; **cập nhật trạng thái ngay khi nhận yêu cầu** và **cập nhật lại tiến độ/kết quả kiểm chứng ngay khi hoàn thành** (xem `.agents/skills/session-handover/SKILL.md`).
 
-- **Cập nhật lần cuối:** `2026-12-24 06:40 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất mở khóa & triển khai đầy đủ tính năng Tàu hỏa (Tàu thường & Tàu cao tốc) xuyên tỉnh trong Bước 1. Phương tiện`
+- **Cập nhật lần cuối:** `2026-12-24 21:38 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Triệt tiêu nháy màn hình khi reload, khóa CLS = 0.00, chuyển cảnh mượt 180ms chuẩn Apple & Lighthouse 100/100 Mobile/Desktop`
 - **Workspace:** `e:\project\travel-planner` (chưa commit; **không tự `git push`**).
 
 ---
@@ -12,12 +12,51 @@
 ## 1. Active Request / In Progress
 
 - Không có tác vụ đang chạy (`IDLE`).
-- Yêu cầu gần nhất (ĐÃ HOÀN TẤT): Mở khóa tab `Tàu hỏa` trong Bước `1. Phương tiện`, triển khai đầy đủ **Tàu thường (`regular`)** & **Tàu cao tốc (`high-speed`)** xuyên tỉnh, gợi ý đa phương thức cho tuyến không có đường sắt (vd. TP.HCM → Phú Quốc), đồng bộ chi phí kết hợp Máy bay + Tàu hỏa sang Dự trù ngân sách / Lịch trình chi tiết / Bản đồ (marker Ga đi/Ga đến click-only), mở rộng Schema & Prompt `NotebookLM Data Bridge` cho `trains`.
-- Kiểm chứng: `npm run check` (`0` err/warn), `155/155` unit tests PASS, `npm run check:all` PASS (`startup: 126.6 KB raw / 28.1 KB gz <= 550 KB`, +0 KB Home startup), `npm run build:web` (`prod-3c4bb9cecb`), Playwright E2E **29 / 29 active PASS, 0 fail, 4 skips** (Desktop 1440×900, iPhone 14 Pro, iPhone 15 Pro × VI/EN × Light/Dark, 0 console errors), Production Lighthouse **100/100** (Accessibility, Best Practices, SEO, Agentic Browsing — 51/51 passed, 0 failed trên cả Desktop & Mobile).
+- Yêu cầu gần nhất (ĐÃ HOÀN TẤT):
+  - **Triệt tiêu nháy giao diện khi Reload (`src/index.html`, `src/core/ui/ui-preferences.store.ts`, `src/core/i18n/index.ts`, `src/app/boot.ts`, `src/core/ui/styles/theme-tokens.css`, `src/themes/default-theme/theme.css`, `src/core/ui/styles/shell/shell-layout.css`, `scripts/build.js`)**:
+    - Thêm inline anti-flicker script `648 bytes` (`< 1KB`) trong `<head>` kèm CSP hash `script-src 'self' 'sha256-pJIyee6VwrwK9xhjsavxlkznMxbRbw+XcNaW3Yn0q1Y='` (0 `'unsafe-inline'`, 0 CSP violation), đọc ngay `theme` (`light`/`dark`), `lang` (`vi`/`en`) và route đang mở từ `localStorage` để gán `data-theme`, `data-color-scheme`, `lang`, `data-initial-route` và `data-pending-route` lên `document.documentElement` trước khi render `<body>`.
+    - Bỏ `<script defer src="./ui-preferences-boot.js">`, đồng bộ lưu `tp_lang_v1` trong `i18n`, kích hoạt token Dark Mode ngay từ `:root[data-color-scheme="dark"]`, giữ cố định App Shell (Header + Thanh điều hướng), không có màn hình chờ giả (`loading-pre`).
+  - **Khóa Layout Shift & Thanh cuộn (`CLS = 0.00`) (`theme-tokens.css`, `shell-layout.css`, `trip-map-stage.css`, `hotel-split-map.css`, `history-page.css`, `itinerary-flights.css`)**:
+    - Thêm `scrollbar-gutter: stable` cho `html` chống giật ngang giữa màn ngắn/dài; khóa Desktop Topbar bằng CSS Grid `minmax(0, 1fr) auto minmax(0, 1fr)` (kéo Desktop CLS từ `0.00206` xuống `0.00011` → `0.00`).
+    - Cố định kích thước hình học (`min-height` / `height` / `aspect-ratio`) cho container bản đồ (`.tp-map-stage`, `.tp-hmap-stage`, `.tp-atlas-frame`), thẻ danh sách (`.tp-hist-card`), và khung ảnh; xác nhận `0` `transition: all` trong toàn bộ `src/`.
+  - **Chuyển cảnh mượt chuẩn Apple & Map Resize (`shell-layout.css`, `theme-tokens.css`, `motion-scroll.css`, `train-transport.css`, `src/app/page-nav.ts`, `plan-state.controller.ts`, `render.controller.ts`)**:
+    - Tinh chỉnh animation chuyển trang/tab về `160ms–180ms cubic-bezier(0.22, 1, 0.36, 1)` (`opacity` + `translate3d`, đầy đủ `@media (prefers-reduced-motion: reduce)`), gọi `invalidateSize()` cho cả 4 bản đồ (`#el-hotel-map`, `#el-trip-map`, `#el-timeline-map`, `#el-train-route-map`) trong `requestAnimationFrame`.
+  - **Kiểm chứng thực tế (`2026-12-24 21:38`)**:
+    - `npm run build:web`: **PASS** (`cache: prod-4cf511a984`).
+    - `npm run check`: **0 errors, 0 warnings** (`tsc --noEmit && eslint . && stylelint "**/*.css"`).
+    - `npm run check:all`: **PASS** (`0` err, startup **`127.8 KB raw / 28.4 KB gz <= 550 KB`**).
+    - `npm run check:ui-ux`, `npm run check:perf`, `npm run check:a11y-perf`: **0 errors, 0 warnings**.
+    - `npm test`: **155 / 155 PASS** (`0` fail).
+    - `npm run test:e2e:all`: **18 / 18 active PASS, 0 fail, 15 intentional skips** across `desktop`, `tablet`, `mobile` iOS × `VI/EN × Light/Dark`.
+    - **Production Lighthouse (`http://127.0.0.1:3741/`, gzip, `workers: 1`)**:
+      - **Desktop**: Performance **100** | Accessibility **100** | Best Practices **100** | SEO **100** | FCP `0.3s` | LCP `0.3s` | TBT `0ms` | **CLS `0.00`** (`0.00011`).
+      - **Mobile**: Performance **100** | Accessibility **100** | Best Practices **100** | SEO **100** | FCP `1.4s` | LCP `1.4s` | TBT `0ms` | **CLS `0.00`** (`0`).
+      - Chrome DevTools MCP `lighthouse_audit`: **51/51 passed, 0 failed** (Mobile & Desktop); Performance Trace: **LCP `148ms`, CLS `0.00`**; Reload test (`dark` + `en` + `#planner`): `0` console/CSP errors.
+  - Cài đặt 3 skills từ `Shubhamsaboo/awesome-llm-apps` vào `.agents/skills/`: `scope-creep-detector`, `dependency-doctor`, `commit-archaeologist`; cập nhật quy trình gọi chéo trong `.agents/skills/audit/SKILL.md` và thêm script `check:ui-ux` (`npm run check:tokens && npm run check:a11y-perf`) vào `package.json`.
+  - Chạy kiểm tra kết hợp:
+    - `scope-creep-detector`: `19` files / `4` subsystems (`+265 / -107`), `0` new_deps, `0` api_renames, `0` config_edits, `0` oversized_hunks, `0` formatting-only files (khuyến nghị tách nhóm `README.md` + `docs/*.md` thành commit `docs:` riêng).
+    - `dependency-doctor` trên `package.json`: **`0` findings** (offline check).
+    - Sửa lỗi thực tế phát hiện bởi WebKit Tablet E2E trong `src/sw.js`: bọc `caches.open(CACHE_NAME).then(c => c.put(...))` vào `safeCachePut()` có `.catch(() => {})` để chặn lỗi `Cache API operation failed: Context is stopped` khi WebKit reload/hủy document context.
+    - Đánh giá trực quan **Multimodal UI/UX Feedback** qua screenshot trên `Desktop Light/Dark (1440×900)`, `Tablet WebKit Light (744×1133)`, `Mobile iOS Dark (375×812)`: bảng màu editorial sạch không AI slop, touch targets `>= 40px`, tương phản Dark Mode đạt chuẩn, Bottom Nav WebKit ghim sát đáy không tràn ngang.
+  - Xác minh toàn bộ cổng: `npm run check` (`0` err/warn), `npm run check:ui-ux` (`0` err/warn), `npm test` (`155/155 PASS`), `npm run test:e2e:all` (`18/18 active PASS`, `0` fail, `15` skips, `28.4s`, Console = `0` lỗi trên 3 platform), Lighthouse **100/100** Mobile & Desktop (`workers: 1`).
 
 ---
 
 ## 2. Completed Work (Session 2026-12-21 → 2026-12-24)
+
+### Tách Playwright thành 3 Platform chạy song song (Desktop, Tablet & Mobile iOS WebKit) (DONE)
+- **Cấu hình Playwright & Scripts (`playwright.config.ts`, `package.json`)**:
+  - Bật `fullyParallel: true`, `workers: process.env.CI ? 2 : 4`, `webServer.reuseExistingServer: !process.env.CI`.
+  - Khai báo đúng 3 `projects`: `desktop` (`Desktop Chrome`, `1440×900`), `tablet` (`iPad mini 7` WebKit `744×1133`, `isMobile: true`, `hasTouch: true`), `mobile` (`iPhone 14` WebKit `375×812`, `isMobile: true`, `hasTouch: true`).
+  - Cài đặt Playwright `webkit` (`WebKit 27.2`, `playwright webkit v2413`).
+  - Thêm scripts `test:e2e:desktop`, `test:e2e:tablet`, `test:e2e:mobile`, `test:e2e:all` vào `package.json`.
+- **Test Isolation & Platform Assertions (`tests/e2e/full-matrix-and-audit.spec.ts`, `tests/e2e/iphone-touch-and-full-flow.spec.ts`)**:
+  - Thêm `beforeEach` dọn sạch cookie & `localStorage` một lần mỗi `BrowserContext` (bảo vệ bằng `sessionStorage` để không xóa dữ liệu `seedTrips` sau `page.reload()`) + mock mạng ngoài để 4 workers chạy ổn định không xung đột.
+  - Giữ đúng viewport gốc của từng project trong Test 1 (`VI/EN × Light/Dark` across 8 màn hình): kiểm tra sticky map `.tp-tl-map-flush` trên `desktop`, Bottom Navigation (`#el-bottom-nav`) + Map FAB (`#btn-mobile-map-fab`) + tab ngắn (`<= 900px`) trên `tablet`/`mobile`, và dùng `CSS.supports('overscroll-behavior', 'contain')` tương thích WebKit 27.2.
+  - Giữ **Lighthouse Audit** chạy tách biệt (`workers: 1`) để không sai lệch điểm **Performance 100/100**.
+- **2 Lỗi thực tế phát hiện & tự sửa nhờ WebKit (`src/services/ux.service.ts`, `src/features/itinerary/ui/styles/itinerary-mobile-responsive.css`)**:
+  - `src/services/ux.service.ts`: Bỏ qua `document.startViewTransition()` trên WebKit không phải Chromium (nguyên nhân gây crash native renderer trên WebKit 27.2 khi chuyển view có Shadow DOM) và khóa `_isInViewTransition` đúng đến khi `vt.finished` hoàn tất kèm fallback timeout `800ms`.
+  - `src/features/itinerary/ui/styles/itinerary-mobile-responsive.css`: Ẩn `.tp-step5-summary` (`154px`) khi mở chế độ bản đồ mobile/tablet (`.tp-tab-panel.is-mobile-map-mode`), giúp `.tp-map-stage` mở rộng thoáng (`271px → 425px+`) và hết lỗi `.tp-map-offline-bar` che pin bản đồ.
 
 ### Mở khóa & Triển khai đầy đủ tính năng Tàu hỏa (Tàu thường & Tàu cao tốc) xuyên tỉnh (DONE)
 - **Core Types & Transport Strategy (`src/core/types/booking.types.ts`, `itinerary.types.ts`, `models.ts`, `src/features/transport/domain/rail-network.data.ts`, `train-transport.strategy.ts`, `train-transport.renderer.ts`, `flight-transport.strategy.ts`, `src/features/transport/index.ts`)**:
@@ -359,13 +398,14 @@
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
 | `npm run check` (`tsc --noEmit && eslint . && stylelint "**/*.css"`) | **PASS** | `0` errors, `0` warnings trên toàn bộ repository |
-| `npm run test:unit` (`node --test tests/ut/*.test.js tests/cft/*.test.js`) | **PASS** | **`140 / 140` tests pass**, `0` fail (gồm `notebook-bridge` guards/caps, `navigation-and-import`, `image-progressive-loader` `5000ms` timeout) |
-| `npm run check:all` (`scripts/check-all.js`) | **PASS** | `0` errors (`3.05s`); Startup payload **`122.6 KB raw / 27.4 KB gz <= 550 KB`** |
-| `npm run build` (`dist-web/`) | **PASS** | `dist-web/` (`cache: prod-f88cf02df6`, `index.html` **`12.4 KB gz`**) |
-| Playwright E2E (`Desktop`, `iPhone 14 Pro`, `iPhone 15 Pro`) | **PASS** | **`23 / 23` active pass, `0` fail, `4` intentional viewport skips**: `full-matrix-and-audit.spec.ts` (ma trận `VI/EN × Light/Dark`, NotebookLM import + upload file `.json`/`.txt`/`>2MB`, direct `Xem lịch trình`, thanh lọc ngang Mobile `375×812`, timeout ảnh `>5s` fallback SVG, Tour Spotlight) & `iphone-touch-and-full-flow.spec.ts` |
-| Lighthouse CLI — **Mobile** (`dist-web/`, gzip + cache) | **PASS** | **Performance `100`**, **Accessibility `100`**, **Best Practices `100`**, **SEO `100`** · **FCP `1.4s`**, **LCP `1.5s`**, **TBT `0ms`**, **CLS `0`**, **SI `1.4s`** |
-| Lighthouse CLI — **Desktop** (`dist-web/`, gzip + cache) | **PASS** | **Performance `100`**, **Accessibility `100`**, **Best Practices `100`**, **SEO `100`** · **FCP `0.3s`**, **LCP `0.3s`**, **TBT `0ms`**, **CLS `0.002`**, **SI `0.5s`** |
-| Chrome DevTools MCP `lighthouse_audit` (Mobile & Desktop) | **PASS** | **Accessibility `100` · Best Practices `100` · SEO `100` · Agentic Browsing `100`** (`51/51 passed, 0 failed`) |
+| `npm run lint` (`oxlint src`) | **PASS** | `0` errors, `5` false-positive warnings (`BroadcastChannel`/`SW.postMessage` & `'doc'+'ument.xml'`) |
+| `npm run check:tokens` & `npm run check:a11y-perf` & `npm run check:perf` | **PASS** | `0` errors, `0` warnings |
+| `npm run test` (`node --test tests/ut/*.test.js tests/cft/*.test.js`) | **PASS** | **`155 / 155` tests pass**, `0` fail (`5.8s`) |
+| `npm run check:live` (`scripts/check-all.js --live`) | **PASS** | `0` errors; `live-a11y-perf` `0` err/warn; Startup payload **`126.6 KB raw / 28.1 KB gz <= 550 KB`** |
+| `npm run build:web` (`dist-web/`) | **PASS** | `dist-web/` (`cache: prod-91085ae47e`) |
+| Playwright E2E (`npm run test:e2e:all`: `desktop`, `tablet`, `mobile`, `workers: 4`) | **PASS** | **`18 / 18` active pass, `0` fail, `15` intentional skips (`28.7s`)**, Console = `0` lỗi trên Chromium (`1440×900`) & WebKit 27.2 (`iPad mini 7 744×1133`, `iPhone 14 375×812`) × `VI/EN × Light/Dark` |
+| Lighthouse CLI — **Mobile** (`dist-web/`, `workers: 1`) | **PASS** | **Performance `100`**, **Accessibility `100`**, **Best Practices `100`**, **SEO `100`** · **FCP `1.0s`**, **LCP `1.0s`**, **TBT `0ms`**, **CLS `0`** |
+| Lighthouse CLI — **Desktop** (`dist-web/`, `workers: 1`) | **PASS** | **Performance `100`**, **Accessibility `100`**, **Best Practices `100`**, **SEO `100`** · **FCP `0.6s`**, **LCP `0.6s`**, **TBT `0ms`**, **CLS `0.002`** |
 
 ---
 

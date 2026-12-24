@@ -1,7 +1,7 @@
 # User Flows & Data Flows — Du Hí
 
 ## 1. App Boot & Sync Flow
-1. `boot()` in [src/main.ts](../src/main.ts) applies saved UI prefs (`theme`, `colorScheme`, `layout`, `density`) and language (`vi` / `en`), registers Service Worker, and attaches sliding gliders (`syncGliders`).
+1. `boot()` in [src/app/boot.ts](../src/app/boot.ts) (composition root [src/main.ts](../src/main.ts)) applies saved UI prefs (`theme`, `colorScheme`, `layout`, `density`) and language (`vi` / `en`), attaches sliding gliders (the Service Worker is registered separately by `sw-register.js`) (`syncGliders`).
 2. Loads local saved trips from `localStorage`. If empty, displays an ephemeral default trip (`isBootDefault = true`) **without** pushing it to Firebase (preventing fresh devices from overwriting cloud history).
 3. Asynchronously hydrates from IndexedDB (`loadTripsFromDb`) and pulls from Cloud DB (`pullTripsFromCloud`).
 4. Merges `tombstones` (`mergeDeletedTombstones`) and `trips` (`mergeTrips` keeping newest `updatedAt` and dropping tombstoned IDs), saves locally, and updates History + active Itinerary if needed.
@@ -32,3 +32,17 @@
 4. **Export & Tools**:
    - **Tạo Google Sheet**: Generates `.xlsx` (with `☐/☑` status validation) + copies TSV to clipboard + opens `sheets.new`.
    - **Sao chép Markdown**, **Xuất JSON**, **In / Lưu PDF**, and **Lịch sử** (search, open, reuse, delete with inline confirm + tombstone, JSON import/export, Firebase Cloud Sync).
+
+## 5. Transport Selection (Flights & Trains)
+1. Step 1 shows Flights and Trains (regular / high-speed) per leg; filters and sorting apply per mode.
+2. Outbound and return may use different modes (e.g. flight + train). Clicking a train card opens the station route map.
+3. The choice updates the detailed budget, total budget bar, and inserts station stops into Day 1 / last day. Routes without rail show multimodal hints or a flight suggestion. See [TRANSPORT.md](TRANSPORT.md).
+
+## 6. NotebookLM JSON Import
+Copy prompt → run in NotebookLM → upload `.json` (≤ 2 MB) → validate/sanitise/merge → open timeline directly (no `#planner` detour) → `<tp-import-progress>` hydrates images in the background. See [NOTEBOOK_BRIDGE.md](NOTEBOOK_BRIDGE.md).
+
+## 7. Opening a Saved Trip
+History card → `openSavedTimelineDirectly()` → `setPlan(plan, 'timeline')` (also for `mode: 'manual'` trips), skipping the pipeline status step.
+
+## 8. Mobile / Tablet Map Mode (`<= 900px`)
+Bottom nav (`#el-bottom-nav`) plus map FAB (`#btn-mobile-map-fab`). In map mode the Step-5 summary is hidden so the map stage expands and the offline bar never covers pins. Horizontal filter bars in steps 3–5 scroll with edge fade masks.

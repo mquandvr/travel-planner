@@ -12,7 +12,9 @@
 npm install
 npm run typecheck      # Kiểm tra TypeScript strict (0 lỗi)
 npm test               # Chạy toàn bộ unit & contract tests
-npm run check          # Chạy toàn bộ static check + perf + typecheck + test
+npm run check          # tsc + ESLint + Stylelint (0 lỗi)
+npm run check:all      # Pre-flight 15 bước (static, perf, oxlint, typecheck, test)
+npm run test:e2e:all    # Playwright E2E song song 3 platform (desktop, tablet, mobile iOS WebKit)
 npm run build:web      # Đóng gói production ra dist-web/
 npm run web            # Chạy dev server tại http://localhost:3730
 ```
@@ -40,15 +42,20 @@ travel-planner/
 │   ├── core/                         # Internal Micro-Framework (types, i18n, CoreElement, plugin registry, theme-tokens.css)
 │   ├── components/                   # Native Web Components đóng gói (<app-select>, <app-loading-stage>, ...)
 │   ├── services/                     # Lưu trữ IndexedDB, đồng bộ BroadcastChannel, UX & offline helpers
-│   ├── features/                     # Các Bounded Context theo DDD (domain / application / infrastructure / ui)
-│   │   ├── itinerary/                # Chuyến bay, khách sạn, bản đồ giá, tạo lịch trình theo ngày, ngân sách & cẩm nang
-│   │   ├── history/                  # Quản lý & đồng bộ lịch sử chuyến đi
-│   │   └── notifications/            # Hệ thống toast queue (<tp-toast>)
+│   ├── app/                          # Boot, page nav, planning pipeline, cloud sync
+│   ├── common/                       # Primitives dùng chung (storage, formatters, UI helpers)
+│   ├── features/                     # Bounded Context: trip-form, planner-pipeline, hotel, map, transport, itinerary, notebook-bridge, guide, trip-history, notifications
 │   └── themes/                       # Các chủ đề Plug-and-Play (Mặc định, Anime, Tối giản, ...)
 └── tests/
     ├── ut/                           # Unit tests theo từng module
-    └── cft/                          # Contract & architecture isolation tests
+    ├── cft/                          # Contract & architecture isolation tests
+    └── e2e/                          # Playwright E2E + Lighthouse (desktop Chrome 1440×900, iPad mini 7, iPhone 14)
 ```
+
+---
+
+## Tài liệu chi tiết
+[ARCHITECTURE](docs/ARCHITECTURE.md) · [SOURCE_MAP](docs/SOURCE_MAP.md) · [USER_FLOWS](docs/USER_FLOWS.md) · [DESIGN_SYSTEM](docs/DESIGN_SYSTEM.md) · [TESTING](docs/TESTING.md) · [TRANSPORT](docs/TRANSPORT.md) · [NOTEBOOK_BRIDGE](docs/NOTEBOOK_BRIDGE.md)
 
 ---
 
@@ -64,7 +71,7 @@ travel-planner/
 3. Viết unit test tương ứng trong `tests/ut/<feature>.test.js`.
 
 ### 3.2. Thêm Theme hoặc Event Plug-and-Play (Zero-Edit)
-1. Tạo thư mục `src/themes/<theme-id>/` (gồm `manifest.ts`, `theme.css`) hoặc `src/events/<event-id>/` (gồm `manifest.ts`, `styles.css`, `index.ts`).
+1. Tạo thư mục `src/themes/<theme-id>/` (gồm `manifest.ts`, `theme.css`) (hoặc `src/events/<event-id>/` nếu cần; hiện chưa có event nào).
 2. `scripts/plugin-discovery.js` tự động nhận diện qua `virtual:theme-manifests` / `virtual:event-manifests` mà không cần sửa file lõi.
 
 ### 3.3. Thông báo, Dark Mode & Accessibility
