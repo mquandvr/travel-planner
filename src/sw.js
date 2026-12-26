@@ -1,5 +1,6 @@
 const CACHE_VERSION = 'v2';
 const CACHE_NAME = `tp-offline-${CACHE_VERSION}-__TP_CACHE_VERSION__`;
+const CHUNK_MANIFEST = __TP_CHUNK_MANIFEST__;
 const PRESERVED_CACHES = new Set([
     'tp-offline-media-v1',
     'tp-map-tiles-v1'
@@ -12,8 +13,45 @@ const CORE_ASSETS = [
     './core/ui/styles/theme-tokens.css',
     './themes/default-theme/theme.css',
     './assets/logo.svg',
+    './assets/skeleton/skeleton-loading.lottie.json',
     './manifest.webmanifest'
 ];
+
+function extractChunkPrefix(pathname) {
+    const match = pathname.match(/\/chunks\/([a-z0-9._-]+)-[A-Z0-9]{6,12}\.js$/i);
+    return match ? match[1] : '';
+}
+
+function resolveManifestChunkUrl(url) {
+    const prefix = extractChunkPrefix(url.pathname);
+    if (!prefix || !CHUNK_MANIFEST || typeof CHUNK_MANIFEST !== 'object') return null;
+    const mapped = CHUNK_MANIFEST[prefix];
+    if (typeof mapped !== 'string' || !mapped) return null;
+    try {
+        return new URL(mapped, self.location.href || self.location.origin).href;
+    } catch {
+        return null;
+    }
+}
+
+async function matchChunkPrefixInCache(pathname) {
+    const prefix = extractChunkPrefix(pathname);
+    if (!prefix) return undefined;
+    try {
+        const cache = await caches.open(CACHE_NAME);
+        const keys = await cache.keys();
+        const targetSuffix = `/chunks/${prefix}-`;
+        for (const key of keys) {
+            const keyUrl = typeof key === 'string' ? key : key.url;
+            if (keyUrl.includes(targetSuffix) && keyUrl.endsWith('.js')) {
+                return await cache.match(key);
+            }
+        }
+    } catch {
+        return undefined;
+    }
+    return undefined;
+}
 
 function isFirebaseStorageImage(req, url) {
     if (url.hostname !== 'googleapis.com' && !url.hostname.endsWith('.googleapis.com')) return false;
@@ -85,8 +123,20 @@ function safeCachePut(req, res) {
 }
 
 async function matchCurrentCache(req) {
-    const cache = await caches.open(CACHE_NAME);
-    return cache.match(req, { ignoreSearch: true });
+    try {
+        const cache = await caches.open(CACHE_NAME);
+        return await cache.match(req, { ignoreSearch: true });
+    } catch {
+        return undefined;
+    }
+}
+
+async function safeCachesMatch(req) {
+    try {
+        return await caches.match(req);
+    } catch {
+        return undefined;
+    }
 }
 
 self.addEventListener('fetch', event => {
@@ -101,7 +151,7 @@ self.addEventListener('fetch', event => {
     // Cache-First for Firebase Storage images (googleapis.com) for instant loading
     if (isFirebaseStorageImage(req, url)) {
         event.respondWith(
-            caches.match(req).then(cached => cached || fetch(req).then(res => {
+            safeCachesMatch(req).then(cached => cached || fetch(req).then(res => {
                 if (res && (res.ok || res.type === 'opaque')) {
                     safeCachePut(req, res.clone());
                 }
@@ -116,7 +166,7 @@ self.addEventListener('fetch', event => {
     // Cache-First for local static images, fonts, and map tiles (never .html/.js/.css/.json)
     if (url.pathname.startsWith('/api/map-tile/') || /\.(png|jpe?g|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
         event.respondWith(
-            caches.match(req).then(cached => cached || fetch(req).then(res => {
+            safeCachesMatch(req).then(cached => cached || fetch(req).then(res => {
                 if (res && res.ok) {
                     safeCachePut(req, res.clone());
                 }
@@ -130,6 +180,7 @@ self.addEventListener('fetch', event => {
 
     // Network-First (cache: 'no-store') for source files (.html, .js, .css, .json)
     const networkFirstOpts = isSourceAsset(req, url) ? { cache: 'no-store' } : {};
+    const isDynamicChunk = /\/chunks\/[^/]+\.js$/i.test(url.pathname);
     event.respondWith((async () => {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
@@ -139,12 +190,34 @@ self.addEventListener('fetch', event => {
             if (timer) clearTimeout(timer);
             if (isCacheableSourceResponse(url, res)) {
                 safeCachePut(req, res.clone());
+                return res;
+            }
+            if (isDynamicChunk) {
+                const remappedUrl = resolveManifestChunkUrl(url);
+                if (remappedUrl && remappedUrl !== req.url) {
+                    const freshRes = await fetch(remappedUrl, { cache: 'no-store' }).catch(() => null);
+                    if (freshRes && isCacheableSourceResponse(new URL(remappedUrl), freshRes)) {
+                        safeCachePut(remappedUrl, freshRes.clone());
+                        return freshRes;
+                    }
+                }
+                const cachedPrefix = await matchChunkPrefixInCache(url.pathname);
+                if (cachedPrefix) return cachedPrefix;
             }
             return res;
         } catch {
             if (timer) clearTimeout(timer);
             const cached = await matchCurrentCache(req);
             if (cached) return cached;
+            if (isDynamicChunk) {
+                const remappedUrl = resolveManifestChunkUrl(url);
+                if (remappedUrl) {
+                    const cachedRemapped = await matchCurrentCache(remappedUrl);
+                    if (cachedRemapped) return cachedRemapped;
+                }
+                const cachedPrefix = await matchChunkPrefixInCache(url.pathname);
+                if (cachedPrefix) return cachedPrefix;
+            }
             if (req.mode === 'navigate') {
                 return (await matchCurrentCache('./index.html')) || new Response('', { status: 503 });
             }

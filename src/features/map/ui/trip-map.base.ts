@@ -7,7 +7,7 @@ import type { LatLngPoint } from '../domain/map-tile-bounds.helper';
 import { MAX_OFFLINE_OVERZOOM } from '../domain/map-smart-tiles.helper';
 import { attachMapOfflineListeners, createInitialOfflineUiState, inspectAreaCacheState } from './map-offline-ui.helper';
 import type { OfflineMapUiState } from './map-offline-ui.helper';
-import { closeOpenDirectionMenus, isLowBandwidthOrOffline, latLngToWorld } from './trip-map.renderer';
+import { closeOpenDirectionMenus, isLowBandwidthOrOffline } from './trip-map.renderer';
 import type { TripMapData } from './trip-map.renderer';
 
 export abstract class TripMapBase extends CoreElement {
@@ -26,9 +26,6 @@ export abstract class TripMapBase extends CoreElement {
     protected _hasDragMoved = false;
     protected _mapStyle: 'minimal' | 'streets' = 'streets';
     protected _popupPhotoIdx = 0;
-    protected _hoveredPlaceId: string | null = null;
-    protected _hoveredMeta: { time?: string; name?: string } | null = null;
-    protected _panTimer: number | null = null;
     protected handleDocumentPointerDown: ((e: PointerEvent) => void) | null = null;
     protected _resizeObserver: ResizeObserver | null = null;
     protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
@@ -40,7 +37,7 @@ export abstract class TripMapBase extends CoreElement {
     public connectedCallback(): void {
         super.connectedCallback();
         if (typeof ResizeObserver !== 'undefined' && !this._resizeObserver) {
-            this._resizeObserver = new ResizeObserver(() => this.invalidateSize());
+            this._resizeObserver = new ResizeObserver(() => this.invalidateSize({ pan: false }));
             this._resizeObserver.observe(this);
         }
         if (!this._detachEnvListeners) {
@@ -69,7 +66,8 @@ export abstract class TripMapBase extends CoreElement {
         }
     }
 
-    public invalidateSize(): void {
+    public invalidateSize(_options: { pan?: boolean } = { pan: false }): void {
+        if (this._isDragging) return;
         const prevW = this._width;
         const prevH = this._height;
         this.measureViewport();
@@ -83,16 +81,14 @@ export abstract class TripMapBase extends CoreElement {
             this._resizeObserver.disconnect();
             this._resizeObserver = null;
         }
-        if (this._panTimer !== null) {
-            window.clearTimeout(this._panTimer);
-            this._panTimer = null;
-        }
         if (this.handleDocumentPointerDown) {
             document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
             this.handleDocumentPointerDown = null;
         }
         this._eventsAbort?.abort();
         this._eventsAbort = null;
+        this._precacheAbort?.abort();
+        this._precacheAbort = null;
         this._detachEnvListeners?.();
         this._detachEnvListeners = null;
     }
@@ -176,65 +172,6 @@ export abstract class TripMapBase extends CoreElement {
         this._centerLng = target.lng;
         this._zoom = Math.max(14, this._zoom);
         this.renderView();
-    }
-
-    public setHoveredPlace(placeId: string | null, meta?: { time?: string; name?: string }): void {
-        this._hoveredPlaceId = placeId;
-        this._hoveredMeta = placeId ? (meta || null) : null;
-        const tipLabel = (btn: HTMLElement): string => {
-            const base = btn.dataset.pinName || '';
-            if (this._hoveredMeta?.time) return `${this._hoveredMeta.time} · ${this._hoveredMeta.name || base}`;
-            return this._hoveredMeta?.name || base;
-        };
-        this.querySelectorAll<HTMLElement>('[data-pin-id]').forEach(btn => {
-            const isHit = Boolean(placeId) && btn.dataset.pinId === placeId;
-            btn.classList.toggle('marker-hovered', isHit);
-            const tooltipElement = btn.querySelector<HTMLElement>('.tp-map-pin-tip');
-            if (tooltipElement) tooltipElement.textContent = isHit ? tipLabel(btn) : (btn.dataset.pinName || '');
-        });
-        if (placeId) {
-            const target = this._data.places.find(p => p.id === placeId)
-                || this._data.routes.flatMap(r => r.stops).find(s => s.id === placeId);
-            if (!target || !Number.isFinite(target.lat) || !Number.isFinite(target.lng)) return;
-            const z = Math.round(this._zoom);
-            const centerWorld = latLngToWorld(this._centerLat, this._centerLng, z);
-            const targetWorld = latLngToWorld(target.lat, target.lng, z);
-            const sx = Math.round(targetWorld.x - centerWorld.x + this._width / 2);
-            const sy = Math.round(targetWorld.y - centerWorld.y + this._height / 2);
-            const margin = 42;
-            if (sx < margin || sx > this._width - margin || sy < margin || sy > this._height - margin) {
-                this.panTo(target.lat, target.lng);
-            }
-        }
-    }
-
-    protected panTo(lat: number, lng: number): void {
-        if (this._panTimer !== null) {
-            window.clearTimeout(this._panTimer);
-            this._panTimer = null;
-        }
-        const z = Math.round(this._zoom);
-        const curWorld = latLngToWorld(this._centerLat, this._centerLng, z);
-        const nextWorld = latLngToWorld(lat, lng, z);
-        const dx = Math.round(curWorld.x - nextWorld.x);
-        const dy = Math.round(curWorld.y - nextWorld.y);
-        const isReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const commit = () => {
-            this._panTimer = null;
-            this._centerLat = lat;
-            this._centerLng = lng;
-            this.renderView();
-        };
-        if (isReducedMotion || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) {
-            commit();
-            return;
-        }
-        const layers = this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins');
-        layers.forEach(l => {
-            l.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
-            l.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-        });
-        this._panTimer = window.setTimeout(commit, 230);
     }
 
     protected template(): string { return this.buildMarkup(); }

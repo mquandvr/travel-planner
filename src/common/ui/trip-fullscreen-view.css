@@ -1,0 +1,187 @@
+/* Standardized Light-DOM <trip-fullscreen-view> for mobile (< 768px) full-screen views & desktop popovers/modals */
+
+trip-fullscreen-view { display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; }
+trip-fullscreen-view[mode="dialog"] { width: 100%; max-width: 100%; height: 100%; max-height: inherit; overflow: hidden; }
+
+trip-fullscreen-view[mode="popover"] > .tp-fs-header,
+trip-fullscreen-view[mode="popover"] > .tp-fs-footer,
+.tp-fs-mobile-back,
+.tp-cselect-fs-head { display: none; }
+trip-fullscreen-view[mode="popover"] > .tp-fs-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tp-fs-desktop-close { display: inline-flex; align-items: center; justify-content: center; }
+.tp-cselect-fs-opts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.tp-fs-back-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    min-width: 44px; min-height: 44px; padding: 0 12px 0 8px;
+    border-radius: var(--radius-full); border: 1px solid var(--surface-300);
+    background: var(--surface-100); color: var(--surface-900);
+    font-family: inherit; font-size: 0.86rem; font-weight: 700;
+    white-space: nowrap; cursor: pointer; flex-shrink: 0;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tp-fs-back-btn:hover { background: var(--brand-soft); border-color: var(--brand-500); color: var(--brand-700); }
+.tp-fs-back-btn:active { transform: scale(0.97); }
+.tp-fs-back-btn:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
+
+.tp-fs-title {
+    margin: 0; min-width: 0; flex: 1 1 auto; font-size: 1rem; font-weight: 700;
+    line-height: 1.25; color: var(--surface-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+html body[data-color-scheme="dark"] .tp-fs-back-btn {
+    background: var(--surface-200); border-color: var(--surface-300); color: var(--surface-900);
+}
+
+dialog.tp-budget-fs-dialog {
+    width: min(620px, calc(100vw - 24px)); max-height: 88vh; padding: 0;
+    border: 1px solid var(--surface-300); border-radius: var(--radius-lg);
+    background: var(--card-bg); color: var(--surface-900);
+    box-shadow: 0 24px 60px rgb(15 23 42 / 28%); overflow: hidden;
+}
+dialog.tp-budget-fs-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+.tp-budget-fs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--surface-200); background: var(--card-bg); flex-shrink: 0; }
+.tp-budget-fs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+@media (width <= 767px) {
+    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) {
+        overflow: hidden;
+    }
+
+    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) .tp-content-col {
+        z-index: 1700;
+        container-type: normal;
+    }
+
+    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) .tp-itinerary-sticky-header,
+    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) .tp-header,
+    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) #el-bottom-nav {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .tp-fs-mobile-back { display: inline-flex; align-items: center; gap: 4px; font-size: 0.86rem; font-weight: 700; white-space: nowrap; }
+    .tp-fs-desktop-close { display: none; }
+
+    .tp-fs-adaptive-close {
+        width: auto; min-width: 44px; min-height: 44px; height: 44px; padding: 0 12px 0 8px;
+        border-radius: var(--radius-full); border: 1px solid var(--surface-300);
+        background: var(--surface-100); color: var(--surface-900); order: -1;
+    }
+
+    html body[data-color-scheme="dark"] .tp-fs-adaptive-close {
+        background: var(--surface-200); border-color: var(--surface-300); color: var(--surface-900);
+    }
+
+    /* Full-screen Mobile Dialogs: NotebookLM, Add/Edit Place & Detailed Budget */
+    dialog.tp-nb-dialog,
+    dialog.tp-nb-dialog[open],
+    dialog.tp-add-dialog,
+    dialog.tp-add-dialog[open],
+    dialog.tp-budget-fs-dialog,
+    dialog.tp-budget-fs-dialog[open] {
+        position: fixed; inset: 0; width: 100%; max-width: 100vw;
+        height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+        margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; overflow: hidden;
+        animation: none;
+    }
+
+    dialog.tp-nb-dialog > trip-fullscreen-view.tp-nb-shell,
+    dialog.tp-add-dialog > trip-fullscreen-view.tp-add-fs-view,
+    dialog.tp-budget-fs-dialog > trip-fullscreen-view.tp-budget-fs-view,
+    dialog.tp-add-dialog .tp-add-form {
+        height: 100%; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    dialog.tp-nb-dialog .tp-nb-head,
+    dialog.tp-add-dialog .tp-add-head,
+    dialog.tp-budget-fs-dialog .tp-budget-fs-head {
+        flex-shrink: 0; align-items: center; justify-content: flex-start; gap: 10px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+        border-bottom: 1px solid var(--surface-200); background: var(--card-bg);
+    }
+
+    dialog.tp-nb-dialog .tp-nb-head-info { flex: 1 1 auto; min-width: 0; }
+
+    dialog.tp-nb-dialog .tp-nb-body,
+    dialog.tp-add-dialog .tp-add-body,
+    dialog.tp-budget-fs-dialog .tp-budget-fs-body {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+        padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+
+    dialog.tp-add-dialog .tp-add-foot { flex-shrink: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--card-bg); }
+    dialog.tp-add-dialog .tp-add-foot .btn { flex: 1 1 0; min-height: 44px; }
+
+    /* Full-screen Mobile Filter Popovers (<details class="tp-filter-pop">) */
+    details.tp-filter-pop[open] > trip-fullscreen-view.tp-filter-pop-body {
+        position: fixed; inset: 0; width: 100%; max-width: 100vw; min-width: 0;
+        height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+        transform: none; z-index: 1600; margin: 0; padding: 0; border: none; border-radius: 0;
+        background: var(--card-bg); color: var(--surface-900); box-shadow: none;
+        display: flex; flex-direction: column; gap: 0; overflow: hidden;
+    }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view > .tp-fs-header {
+        display: flex; align-items: center; gap: 10px; flex-shrink: 0; min-height: 56px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+        border-bottom: 1px solid var(--surface-200); background: var(--card-bg);
+    }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view > .tp-fs-body {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; gap: 14px;
+    }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view > .tp-fs-footer {
+        display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+        padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--surface-200); background: var(--card-bg);
+    }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-fs-done-btn { width: 100%; min-height: 44px; font-size: 0.92rem; font-weight: 700; }
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-list { max-height: none; gap: 8px; }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-check {
+        min-height: 44px; padding: 8px 10px; border-radius: var(--radius-sm);
+        border: 1px solid var(--surface-200); background: var(--surface-100); font-size: 0.9rem;
+    }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-presets .tp-cat-btn { width: 100%; min-height: 44px; height: auto; justify-content: center; font-size: 0.86rem; }
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-minmax { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; }
+
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-minmax input,
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-field input,
+    details.tp-filter-pop[open] > trip-fullscreen-view .tp-pop-field select { width: 100%; min-height: 44px; height: 44px; font-size: 0.9rem; }
+
+    /* Full-screen Mobile Custom Select Menus (Rating, Sort, Time, Cabin, Seat Class) */
+    .tp-cselect-wrap.is-open > .tp-cselect-menu {
+        position: fixed; inset: 0; width: 100%; max-width: 100vw;
+        height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+        z-index: 1650; margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none;
+        background: var(--card-bg); display: flex; flex-direction: column; overflow: hidden;
+        animation: none;
+    }
+
+    .tp-cselect-wrap.is-open > .tp-cselect-menu > .tp-cselect-fs-head {
+        display: flex; align-items: center; gap: 10px; flex-shrink: 0; min-height: 56px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+        border-bottom: 1px solid var(--surface-200); background: var(--card-bg);
+    }
+
+    .tp-cselect-wrap.is-open > .tp-cselect-menu > .tp-cselect-fs-opts {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+        padding: 12px 14px calc(20px + env(safe-area-inset-bottom, 0px)); gap: 6px;
+    }
+
+    .tp-cselect-wrap.is-open > .tp-cselect-menu .tp-cselect-opt {
+        min-height: 48px; padding: 10px 14px; font-size: 0.92rem;
+        border: 1px solid var(--surface-200); border-radius: var(--radius-sm);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tp-fs-back-btn { transition: none !important; }
+    .tp-fs-back-btn:active { transform: none !important; }
+}

@@ -2,7 +2,8 @@ import { lsGetJson, lsSetJson } from '../common';
 import { ThemeRegistry } from '../core';
 
 export interface IntentState {
-    lastPage: 'home' | 'planner' | 'timeline' | 'history';
+    lastPage: 'home' | 'planner' | 'timeline' | 'tools' | 'history';
+    lastStep?: 'form' | 'result';
     lastTripId?: string;
     lastDestination?: string;
     lastRoute?: string;
@@ -12,6 +13,7 @@ export interface IntentState {
 const INTENT_KEY = 'tp_intent_v1';
 let _wakeLock: WakeLockSentinel | null = null;
 let _isInViewTransition = false;
+let _isProgrammaticHashPush = false;
 
 export function prefersReducedMotion(): boolean {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -112,9 +114,10 @@ export function saveIntentState(partial: Partial<IntentState>): IntentState {
     const prev = loadIntentState();
     const next: IntentState = {
         lastPage: partial.lastPage || prev?.lastPage || 'planner',
-        lastTripId: partial.lastTripId ?? prev?.lastTripId,
-        lastDestination: partial.lastDestination ?? prev?.lastDestination,
-        lastRoute: partial.lastRoute ?? prev?.lastRoute,
+        lastStep: 'lastStep' in partial ? partial.lastStep : prev?.lastStep,
+        lastTripId: 'lastTripId' in partial ? partial.lastTripId : prev?.lastTripId,
+        lastDestination: 'lastDestination' in partial ? partial.lastDestination : prev?.lastDestination,
+        lastRoute: 'lastRoute' in partial ? partial.lastRoute : prev?.lastRoute,
         updatedAt: new Date().toISOString()
     };
     lsSetJson(INTENT_KEY, next);
@@ -133,6 +136,7 @@ export function initNavigationSync(onRoute: (hash: string) => void): () => void 
 
     if (nav && typeof nav.addEventListener === 'function') {
         const handleNavigate = (ev: { destination?: { url?: string } }) => {
+            if (_isProgrammaticHashPush) return;
             try {
                 const url = new URL(ev.destination?.url || window.location.href);
                 if (url.origin === window.location.origin) {
@@ -146,7 +150,10 @@ export function initNavigationSync(onRoute: (hash: string) => void): () => void 
         return () => nav.removeEventListener('navigate', handleNavigate);
     }
 
-    const handleHashChange = () => onRoute(window.location.hash || '#home');
+    const handleHashChange = () => {
+        if (_isProgrammaticHashPush) return;
+        onRoute(window.location.hash || '#home');
+    };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
 }
@@ -155,10 +162,13 @@ export function pushRouteHash(hash: string): void {
     if (typeof window === 'undefined') return;
     const normalized = hash.startsWith('#') ? hash : `#${hash}`;
     if (window.location.hash === normalized) return;
+    _isProgrammaticHashPush = true;
     try {
         window.history.pushState(null, '', normalized);
     } catch {
         window.location.hash = normalized;
+    } finally {
+        _isProgrammaticHashPush = false;
     }
 }
 

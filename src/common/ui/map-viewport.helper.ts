@@ -22,6 +22,7 @@ export interface MapPanGestureOptions {
     getPanLayers: () => HTMLElement[];
     thresholdPx?: number;
     shouldUseManhattanThreshold?: boolean;
+    signal?: AbortSignal;
     onStateChange: (dragging: boolean, moved: boolean) => void;
     onPanCommit: (dx: number, dy: number) => void;
     onTapWithoutMove?: (e: PointerEvent) => void;
@@ -29,27 +30,33 @@ export interface MapPanGestureOptions {
 
 export function bindMapPanGesture(stage: HTMLElement, opts: MapPanGestureOptions): void {
     const threshold = opts.thresholdPx ?? 3;
+    const listenerOpts = opts.signal ? { signal: opts.signal } : undefined;
     let isDragging = false;
     let hasMoved = false;
+    let activePointerId: number | null = null;
     let startX = 0;
     let startY = 0;
     let dragDx = 0;
     let dragDy = 0;
 
     stage.addEventListener('pointerdown', e => {
+        if (activePointerId !== null) return;
         if ((e.target as HTMLElement | null)?.closest(opts.ignoreSelector)) return;
         isDragging = true;
         hasMoved = false;
+        activePointerId = e.pointerId;
         startX = e.clientX;
         startY = e.clientY;
         dragDx = 0;
         dragDy = 0;
         opts.onStateChange(isDragging, hasMoved);
-        stage.setPointerCapture(e.pointerId);
-    });
+        if (typeof stage.setPointerCapture === 'function') {
+            try { stage.setPointerCapture(e.pointerId); } catch { /* synthetic/untracked pointer */ }
+        }
+    }, listenerOpts);
 
     stage.addEventListener('pointermove', e => {
-        if (!isDragging) return;
+        if (!isDragging || e.pointerId !== activePointerId) return;
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
         const isUnderThreshold = opts.shouldUseManhattanThreshold
@@ -63,18 +70,23 @@ export function bindMapPanGesture(stage: HTMLElement, opts: MapPanGestureOptions
         for (const layerElement of opts.getPanLayers()) {
             layerElement.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
         }
-    });
+    }, listenerOpts);
 
     stage.addEventListener('pointerup', e => {
+        if (!isDragging || e.pointerId !== activePointerId) return;
         const isPreviouslyDragging = isDragging;
         const hasMovedBefore = hasMoved;
         const finalDx = dragDx;
         const finalDy = dragDy;
         isDragging = false;
         hasMoved = false;
+        activePointerId = null;
         dragDx = 0;
         dragDy = 0;
         opts.onStateChange(isDragging, hasMoved);
+        for (const layerElement of opts.getPanLayers()) {
+            layerElement.style.transform = '';
+        }
         if (isPreviouslyDragging && hasMovedBefore) {
             opts.onPanCommit(finalDx, finalDy);
             return;
@@ -82,11 +94,13 @@ export function bindMapPanGesture(stage: HTMLElement, opts: MapPanGestureOptions
         if (isPreviouslyDragging && !hasMovedBefore) {
             opts.onTapWithoutMove?.(e);
         }
-    });
+    }, listenerOpts);
 
-    stage.addEventListener('pointercancel', () => {
+    stage.addEventListener('pointercancel', e => {
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
         isDragging = false;
         hasMoved = false;
+        activePointerId = null;
         dragDx = 0;
         dragDy = 0;
         opts.onStateChange(isDragging, hasMoved);
@@ -94,5 +108,5 @@ export function bindMapPanGesture(stage: HTMLElement, opts: MapPanGestureOptions
         for (const layerElement of opts.getPanLayers()) {
             layerElement.style.transform = '';
         }
-    });
+    }, listenerOpts);
 }

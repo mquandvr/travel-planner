@@ -1,39 +1,81 @@
-import { renderFilterChipGroup } from '../../../common';
+import { renderFilterChipGroup, renderFilterSummaryBar, renderFullscreenPopoverView } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
-import { renderNotebookTriggerButton } from '../../notebook-bridge';
 import { classifyHotelPropType, matchesQuickFlag } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 
-export function renderHotelToolbar(
-    state: HotelFilterState,
-    allHotels: HotelOption[],
-    visibleCount: number,
-    rooms: number,
-    isHotelsLoading: boolean,
-    shouldShowHotelMap: boolean
-): string {
+function buildHotelFilterSummary(state: HotelFilterState, visibleCount: number, totalCount: number): { text: string; count: number } {
+    const parts: string[] = [];
+    if (String(state.query || '').trim()) parts.push(`“${String(state.query).trim()}”`);
+    if (state.star && state.star !== 'all') parts.push(`${state.star}★`);
+    if (state.propType && state.propType !== 'all') parts.push(t(state.propType === 'hotels' ? 'hotel.typeHotels' : state.propType === 'homes' ? 'hotel.typeHomes' : 'hotel.typeHostels'));
+    if ((state.budgetPreset && state.budgetPreset !== 'all') || String(state.minPriceM || '').trim() || String(state.maxPriceM || '').trim()) parts.push(t('hotel.budgetLabel'));
+    if (state.minRating && state.minRating !== 'all') parts.push(`${state.minRating}+`);
+    if (state.bedType && state.bedType !== 'any') parts.push(t('hotel.lblRooms'));
+    const extraCount = (state.quickToggles?.length || 0) + (state.extraPerks?.length || 0) + (String(state.extraNotes || '').trim() ? 1 : 0);
+    if (extraCount > 0) parts.push(`${t('filter.badgeBtn')} +${extraCount}`);
+    const count = parts.length;
+    const base = count > 0 ? parts.join(' · ') : t('filter.summaryAll');
+    return { text: `${base} (${visibleCount}/${totalCount})`, count };
+}
+
+export interface RenderHotelToolbarOptions {
+    plan: TripPlan;
+    state: HotelFilterState;
+    allHotels: HotelOption[];
+    visibleCount: number;
+    rooms: number;
+    isHotelsLoading: boolean;
+    shouldShowHotelMap: boolean;
+}
+
+export function renderHotelToolbar(opts: RenderHotelToolbarOptions): string {
+    const { plan, state, allHotels, visibleCount, rooms, isHotelsLoading, shouldShowHotelMap } = opts;
     const budgetPreset = state.budgetPreset || 'all';
     const hasBudgetFilter = budgetPreset !== 'all' || Boolean(String(state.minPriceM || '').trim() || String(state.maxPriceM || '').trim());
     const minRating = state.minRating || 'all';
     const bedType = state.bedType || 'any';
+    const summary = buildHotelFilterSummary(state, visibleCount, allHotels.length);
     return `
         <div class="tp-hotels-toolbar tp-step-search-bar">
-            <label class="tp-filter-labeled is-search">
-                <span class="tp-filter-lbl">${escapeHtml(t('hotel.lblSearch'))}</span>
-                <input type="search" id="tp-hotel-search" class="tp-hotel-search"
-                    value="${escapeHtml(state.query || '')}"
-                    placeholder="${escapeHtml(t('hotel.searchCombinedPh'))}"
-                    aria-label="${escapeHtml(t('hotel.searchCombinedPh'))}">
-            </label>
+            ${renderFilterSummaryBar({
+                tabKey: 'hotels',
+                summaryText: summary.text,
+                activeCount: summary.count,
+                expandLabel: t('filter.expandBtn')
+            })}
+            <div class="tp-hotel-search-row">
+                <label class="tp-filter-labeled is-search">
+                    <span class="tp-filter-lbl">${escapeHtml(t('hotel.lblSearch'))}</span>
+                    <input type="search" id="tp-hotel-search" class="tp-hotel-search"
+                        value="${escapeHtml(state.query || '')}"
+                        placeholder="${escapeHtml(t('hotel.searchCombinedPh'))}"
+                        aria-label="${escapeHtml(t('hotel.searchCombinedPh'))}">
+                </label>
+                <div class="tp-step-search-action">
+                    <span class="tp-search-count tp-mono">${visibleCount}/${allHotels.length} ${escapeHtml(t('hotel.countLabel'))}</span>
+                    <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-hotels"${isHotelsLoading ? ' disabled' : ''}>
+                        ${escapeHtml(t(isHotelsLoading ? 'hotel.reloading' : 'hotel.btnSearch'))}
+                    </button>
+                    <button type="button" class="btn btn-sm tp-btn-toggle-hmap${shouldShowHotelMap ? ' tp-btn-gmaps' : ''}" id="btn-toggle-hotel-map">
+                        ${escapeHtml(t(shouldShowHotelMap ? 'hotel.btnHideMap' : 'hotel.btnShowMap'))}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="tp-hotel-filters">
             <div class="tp-hotels-head-right">
                 <div class="tp-filter-labeled">
                     <span class="tp-filter-lbl">${escapeHtml(t('hotel.lblBudget'))}</span>
-                    <details class="tp-filter-pop" id="tp-hotel-budget-pop">
-                        <summary class="tp-gf-select tp-pop-trigger${hasBudgetFilter ? ' is-active' : ''}">
-                            <span>${escapeHtml(t('hotel.budgetLabel'))} ▾</span>
-                        </summary>
-                        <div class="tp-filter-pop-body tp-pop-wide">
+                    ${renderFullscreenPopoverView({
+                        id: 'tp-hotel-budget-pop',
+                        triggerClass: `tp-gf-select tp-pop-trigger${hasBudgetFilter ? ' is-active' : ''}`,
+                        triggerHtml: `<span>${escapeHtml(t('hotel.budgetLabel'))} ▾</span>`,
+                        title: t('hotel.lblBudget'),
+                        backLabel: t('btn.back'),
+                        doneLabel: t('btn.applyFilter'),
+                        bodyClass: 'tp-pop-wide',
+                        bodyHtml: `
                             <div class="tp-pop-presets">
                                 ${([
                                     { id: 'all', label: t('hotel.budgetAll') },
@@ -51,9 +93,8 @@ export function renderHotelToolbar(
                                 <input type="text" inputmode="decimal" id="tp-hotel-min-m" value="${escapeHtml(state.minPriceM || '')}" placeholder="${escapeHtml(t('hotel.budgetMinPh'))}" aria-label="${escapeHtml(t('hotel.budgetMinPh'))}">
                                 <span>–</span>
                                 <input type="text" inputmode="decimal" id="tp-hotel-max-m" value="${escapeHtml(state.maxPriceM || '')}" placeholder="${escapeHtml(t('hotel.budgetMaxPh'))}" aria-label="${escapeHtml(t('hotel.budgetMaxPh'))}">
-                            </div>
-                        </div>
-                    </details>
+                            </div>`
+                    })}
                 </div>
 
                 <label class="tp-filter-labeled">
@@ -68,11 +109,15 @@ export function renderHotelToolbar(
 
                 <div class="tp-filter-labeled">
                     <span class="tp-filter-lbl">${escapeHtml(t('hotel.lblRooms'))}</span>
-                    <details class="tp-filter-pop" id="tp-hotel-room-pop">
-                        <summary class="tp-gf-select tp-pop-trigger${rooms > 1 || bedType !== 'any' ? ' is-active' : ''}">
-                            <span>${rooms} ${escapeHtml(currentLang() === 'en' ? (rooms > 1 ? 'rooms' : 'room') : 'phòng')} ▾</span>
-                        </summary>
-                        <div class="tp-filter-pop-body tp-pop-wide">
+                    ${renderFullscreenPopoverView({
+                        id: 'tp-hotel-room-pop',
+                        triggerClass: `tp-gf-select tp-pop-trigger${rooms > 1 || bedType !== 'any' ? ' is-active' : ''}`,
+                        triggerHtml: `<span>${rooms} ${escapeHtml(currentLang() === 'en' ? (rooms > 1 ? 'rooms' : 'room') : 'phòng')} ▾</span>`,
+                        title: t('hotel.lblRooms'),
+                        backLabel: t('btn.back'),
+                        doneLabel: t('btn.applyFilter'),
+                        bodyClass: 'tp-pop-wide',
+                        bodyHtml: `
                             <label class="tp-pop-field">
                                 <span>${escapeHtml(t('form.hotelRooms'))}</span>
                                 <input type="number" id="tp-hotel-rooms-input" min="1" max="10" value="${rooms}">
@@ -85,9 +130,8 @@ export function renderHotelToolbar(
                                     <option value="twin"${bedType === 'twin' ? ' selected' : ''}>${escapeHtml(t('hotel.bedTwin'))}</option>
                                     <option value="king_twin"${bedType === 'king_twin' ? ' selected' : ''}>${escapeHtml(t('hotel.bedKingTwin'))}</option>
                                 </select>
-                            </label>
-                        </div>
-                    </details>
+                            </label>`
+                    })}
                 </div>
 
                 <label class="tp-filter-labeled">
@@ -98,18 +142,8 @@ export function renderHotelToolbar(
                         <option value="ratingDesc"${state.sort === 'ratingDesc' ? ' selected' : ''}>${escapeHtml(t('hotel.sortRatingDesc'))}</option>
                     </select>
                 </label>
-
-                <div class="tp-step-search-action">
-                    <span class="tp-search-count tp-mono">${visibleCount}/${allHotels.length} ${escapeHtml(t('hotel.countLabel'))}</span>
-                    ${renderNotebookTriggerButton('hotels')}
-                    <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-hotels"${isHotelsLoading ? ' disabled' : ''}>
-                        ${escapeHtml(t(isHotelsLoading ? 'hotel.reloading' : 'hotel.btnSearch'))}
-                    </button>
-                    <button type="button" class="btn btn-sm${shouldShowHotelMap ? ' tp-btn-gmaps' : ''}" id="btn-toggle-hotel-map">
-                        ${escapeHtml(t(shouldShowHotelMap ? 'hotel.btnHideMap' : 'hotel.btnShowMap'))}
-                    </button>
-                </div>
             </div>
+            ${renderHotelFilterChips(plan, state, allHotels)}
         </div>
     `;
 }
@@ -148,61 +182,59 @@ export function renderHotelFilterChips(plan: TripPlan, state: HotelFilterState, 
         { id: 'gym_spa', key: 'form.perkGymSpa' }
     ];
     const extraCount = activeExtraPerks.size + (String(state.extraNotes || '').trim() ? 1 : 0);
-    return `
-        <div class="tp-hotel-filters">
-            ${renderFilterChipGroup({
-                items: [
-                    ...stars.map(s => ({
-                        key: `star-${s.key}`,
-                        label: s.label,
-                        count: s.count,
-                        dataAttr: 'data-hotel-star',
-                        value: s.key,
-                        active: state.star === s.key
-                    })),
-                    ...propTypes.map(pt => ({
-                        key: `type-${pt.key}`,
-                        label: pt.label,
-                        count: pt.count,
-                        dataAttr: 'data-hotel-type',
-                        value: pt.key,
-                        active: (state.propType || 'all') === pt.key
-                    })),
-                    ...quickChips.map(q => ({
-                        key: `quick-${q.key}`,
-                        label: q.label,
-                        count: q.count,
-                        dataAttr: 'data-hotel-quick-toggle',
-                        value: q.key,
-                        active: activeQuickToggles.has(q.key)
-                    }))
-                ],
-                ariaLabel: t('hotel.quickFilterAria'),
-                listClass: 'tp-cat-filters',
-                chipClass: 'tp-cat-btn',
-                trailingHtml: `
-                <details class="tp-filter-pop" id="tp-hotel-extra-pop">
-                    <summary class="tp-cat-btn tp-pop-trigger${extraCount > 0 ? ' is-active' : ''}">
-                        <span>${escapeHtml(t('hotel.extraPerksBtn'))}${extraCount > 0 ? ` (${extraCount})` : ' (+)'}</span>
-                    </summary>
-                    <div class="tp-filter-pop-body tp-pop-wide">
-                        <div class="tp-pop-list">
-                            ${extraPerkOptions.map(ep => `
-                                <label class="tp-pop-check">
-                                    <input type="checkbox" data-hotel-extra-chk="${ep.id}"${activeExtraPerks.has(ep.id) ? ' checked' : ''}>
-                                    <span>${escapeHtml(t(ep.key))}</span>
-                                </label>
-                            `).join('')}
-                        </div>
-                        <label class="tp-pop-field">
-                            <span>${escapeHtml(t('form.hotelAmenities'))}</span>
-                            <input type="text" id="tp-hotel-extra-notes"
-                                value="${escapeHtml(state.extraNotes ?? plan.request?.hotelAmenities ?? '')}"
-                                placeholder="${escapeHtml(t('hotel.extraNotesPh'))}">
+    return renderFilterChipGroup({
+        items: [
+            ...stars.map(s => ({
+                key: `star-${s.key}`,
+                label: s.label,
+                count: s.count,
+                dataAttr: 'data-hotel-star',
+                value: s.key,
+                isActive: state.star === s.key
+            })),
+            ...propTypes.map(pt => ({
+                key: `type-${pt.key}`,
+                label: pt.label,
+                count: pt.count,
+                dataAttr: 'data-hotel-type',
+                value: pt.key,
+                isActive: (state.propType || 'all') === pt.key
+            })),
+            ...quickChips.map(q => ({
+                key: `quick-${q.key}`,
+                label: q.label,
+                count: q.count,
+                dataAttr: 'data-hotel-quick-toggle',
+                value: q.key,
+                isActive: activeQuickToggles.has(q.key)
+            }))
+        ],
+        ariaLabel: t('hotel.quickFilterAria'),
+        listClass: 'tp-cat-filters',
+        chipClass: 'tp-cat-btn',
+        trailingHtml: renderFullscreenPopoverView({
+            id: 'tp-hotel-extra-pop',
+            triggerClass: `tp-cat-btn tp-pop-trigger${extraCount > 0 ? ' is-active' : ''}`,
+            triggerHtml: `<span>${escapeHtml(t('hotel.extraPerksBtn'))}${extraCount > 0 ? ` (${extraCount})` : ' (+)'}</span>`,
+            title: t('hotel.extraPerksBtn'),
+            backLabel: t('btn.back'),
+            doneLabel: t('btn.applyFilter'),
+            bodyClass: 'tp-pop-wide',
+            bodyHtml: `
+                <div class="tp-pop-list">
+                    ${extraPerkOptions.map(ep => `
+                        <label class="tp-pop-check">
+                            <input type="checkbox" data-hotel-extra-chk="${ep.id}"${activeExtraPerks.has(ep.id) ? ' checked' : ''}>
+                            <span>${escapeHtml(t(ep.key))}</span>
                         </label>
-                    </div>
-                </details>`
-            })}
-        </div>
-    `;
+                    `).join('')}
+                </div>
+                <label class="tp-pop-field">
+                    <span>${escapeHtml(t('form.hotelAmenities'))}</span>
+                    <input type="text" id="tp-hotel-extra-notes"
+                        value="${escapeHtml(state.extraNotes ?? plan.request?.hotelAmenities ?? '')}"
+                        placeholder="${escapeHtml(t('hotel.extraNotesPh'))}">
+                </label>`
+        })
+    });
 }

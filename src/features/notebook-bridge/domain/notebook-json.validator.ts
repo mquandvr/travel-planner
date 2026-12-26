@@ -1,4 +1,4 @@
-import type { FoodSubCategory, PlaySubCategory, TripCitation } from '../../../core';
+import { formatPlaceTitle, type FoodSubCategory, type PlaySubCategory, type TripCitation } from '../../../core';
 import {
     MAX_IMPORT_FLIGHTS, MAX_IMPORT_HOTELS, MAX_IMPORT_JSON_CHARS, MAX_IMPORT_PLACES, hasBinaryContent
 } from './notebook-import-guards.helper';
@@ -39,7 +39,8 @@ export function extractJsonText(raw: string): { jsonText: string; hasStrippedFen
 function sanitizeHotel(rawVal: unknown, idx: number): NotebookHotelRecord | null {
     const raw = asObject(rawVal);
     if (!raw) return null;
-    const name = toBilingualText(raw.name);
+    const rawName = toBilingualText(raw.name);
+    const name = { vi: formatPlaceTitle(rawName.vi), en: formatPlaceTitle(rawName.en) };
     if (!name.vi && !name.en) return null;
     const coords = parseCoords(raw);
     const media = parseImages(raw);
@@ -68,7 +69,8 @@ function sanitizeHotel(rawVal: unknown, idx: number): NotebookHotelRecord | null
 function sanitizePlace(rawVal: unknown, idx: number, defaultCategory: 'food' | 'play'): NotebookPlaceRecord | null {
     const raw = asObject(rawVal);
     if (!raw) return null;
-    const name = toBilingualText(raw.name);
+    const rawName = toBilingualText(raw.name);
+    const name = { vi: formatPlaceTitle(rawName.vi), en: formatPlaceTitle(rawName.en) };
     if (!name.vi && !name.en) return null;
     const rawCat = cleanText(raw.category).toLowerCase();
     const category: 'food' | 'play' = (rawCat === 'food' || rawCat === 'dining' || rawCat === 'restaurant' || rawCat === 'cafe')
@@ -184,7 +186,7 @@ export function validateAndSanitizeNotebookJson(rawInput: string, activeScope: N
         if (Array.isArray(root.returnTrains)) root.returnTrains.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'return', 'train'), i, 'return train'));
         if (Array.isArray(root.transports)) root.transports.forEach((v, i) => pushTransport(sanitizeTransportRecord(v, i, 'outbound', 'flight'), i, 'transport'));
         if (Array.isArray(root.hotels)) root.hotels.forEach((v, i) => pushHotel(sanitizeHotel(v, i), i));
-        const rawFoods = root.foods ?? root.dining;
+        const rawFoods = root.foods ?? root.food ?? root.dining;
         if (Array.isArray(rawFoods)) rawFoods.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'food'), bundle.foods, i, 'food'));
         const rawActs = root.activities ?? root.attractions;
         if (Array.isArray(rawActs)) rawActs.forEach((v, i) => pushPlace(sanitizePlace(v, i, 'play'), bundle.activities, i, 'activity'));

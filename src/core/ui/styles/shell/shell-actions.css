@@ -4,10 +4,50 @@ body[data-color-scheme="dark"] .tp-env-badge {
     border-color: #e07a4f;
 }
 
+.tp-env-short {
+    display: none;
+}
+
 @media (width <= 920px) {
+    .tp-brand-row,
+    .tp-brand,
+    .tp-brand-title-row {
+        gap: 6px;
+        flex-wrap: nowrap;
+    }
+
+    .tp-brand-title-row > *,
+    .tp-brand-actions {
+        flex-shrink: 0;
+    }
+
     .tp-env-badge {
         font-size: 9.5px;
         padding: 2px 6px;
+    }
+}
+
+@media (width <= 400px) {
+    .tp-env-full {
+        display: none;
+    }
+
+    .tp-env-short {
+        display: inline;
+    }
+
+    .tp-logo-mark svg {
+        width: 28px;
+        height: 28px;
+    }
+
+    .tp-brand h1 {
+        font-size: 1.06rem;
+    }
+
+    .tp-net-pill {
+        padding: 0 6px;
+        font-size: 0.66rem;
     }
 }
 

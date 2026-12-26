@@ -1,25 +1,36 @@
 import { bindDragScroll, bindPopoverDismiss, reapplyImagePreferences, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
-import { currentLang, isOfflineOrDataSaverMode, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage } from '../core';
+import { currentLang, isOfflineOrDataSaverMode, onLanguageChange, onNetworkConditionChange, setDataSaverPref, setLanguage, t } from '../core';
 import { applyUiPreferencesToDom, saveUiPreferences, type ImageQualityPreset, type ImageTimeoutMs, type ImportProgressDefaultMode } from '../core/ui/ui-preferences.store';
 import { showToast } from '../features/notifications';
-import { t } from '../core';
-import type { TripFormElement } from '../features/trip-form';
-import type { ItineraryViewElement, TripToolAction } from '../features/itinerary';
-import type { HistoryPageElement } from '../features/trip-history';
+import type { TripToolAction } from '../features/itinerary';
 import type { AppOfflineBanner } from '../components/app-offline-banner';
 import type { AppBottomNav } from '../components/app-bottom-nav';
 import type { AppBottomSheet } from '../components/app-bottom-sheet';
-import type { AppIntentPanel } from '../components/app-intent-panel';
-import type { AppScraperStage } from '../components/app-scraper-stage';
 import { broadcastSync } from '../services/db.service';
 import { toggleWakeLock } from '../services/ux.service';
 import { loadSavedTrips } from '../features/trip-history';
-import { IS_STATIC_MODE, S } from './app-state';
+import { IS_STATIC_MODE, S, syncServerHealth, syncTestEnvBadge, updateNetworkStatus, updatePrefButtons } from './app-state';
 import { autoPushCloud } from './cloud-sync';
 import { enhanceCustomSelects } from '../components/app-select';
-import { setVisiblePage, syncHistoryViews } from './page-nav';
-import { syncServerHealth, syncTestEnvBadge, updateNetworkStatus, updatePrefButtons } from './app-state';
+import {
+    getActiveItineraryView,
+    getPlannerItineraryView,
+    getTimelineItineraryView,
+    setVisiblePage,
+    syncToolsPageView
+} from './page-nav';
+import { syncActiveItineraryIds } from './pages/app-router.element';
+import type { PageTripsElement } from './pages/page-trips.element';
+import type { PagePlannerElement } from './pages/page-planner.element';
+import type { PageItineraryElement } from './pages/page-itinerary.element';
+import type { PageToolsElement } from './pages/page-tools.element';
 import { openUserGuideLazy, refreshGuideUiLanguage } from './guide-hint';
+
+type UiPrefValue<K> = K extends 'imageQuality'
+    ? ImageQualityPreset
+    : K extends 'imageTimeoutMs'
+        ? ImageTimeoutMs
+        : ImportProgressDefaultMode;
 
 function applyOfflineModeToggle(isNextActive: boolean): void {
     setDataSaverPref(isNextActive);
@@ -27,18 +38,21 @@ function applyOfflineModeToggle(isNextActive: boolean): void {
     window.dispatchEvent(new CustomEvent('tp:network-mode-change'));
     if (!isNextActive && S.isCloudDirty) autoPushCloud(false);
     showToast(t(isNextActive ? 'net.dataSaverTip' : 'net.online'), isNextActive ? 'info' : 'success');
-    const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-    itineraryEl?.refreshLanguage?.();
+    getPlannerItineraryView()?.refreshLanguage?.();
+    getTimelineItineraryView()?.refreshLanguage?.();
+    syncToolsPageView();
 }
 
 async function handleManualNetworkSync(): Promise<void> {
     if (isOfflineOrDataSaverMode()) {
         updateNetworkStatus();
+        syncToolsPageView();
         showToast(t('net.syncOfflineToast'), 'warn');
         return;
     }
     await syncServerHealth();
     if (S.isCloudDirty) autoPushCloud(false);
+    syncToolsPageView();
     showToast(t('net.syncDoneToast'), 'success');
 }
 
@@ -58,32 +72,30 @@ function updateMediaPreference<K extends 'imageQuality' | 'imageTimeoutMs' | 'im
     }
     broadcastSync('prefs-updated');
     updatePrefButtons();
+    syncToolsPageView();
     showToast(t(toastKey), 'info');
 }
 
-type UiPrefValue<K> = K extends 'imageQuality' ? ImageQualityPreset : K extends 'imageTimeoutMs' ? ImageTimeoutMs : ImportProgressDefaultMode;
-
-function openToolsSheet(): void {
-    const sheet = document.getElementById('el-bottom-sheet') as AppBottomSheet | null;
-    const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-    const tripCtx = typeof itineraryEl?.getTripToolsContext === 'function'
-        ? itineraryEl.getTripToolsContext()
-        : { hasTrip: false, routeLabel: '', isEditingTripBar: false };
-    sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE, tripCtx);
+function refreshToolsSurfaces(sheet: AppBottomSheet | null): void {
+    syncToolsPageView();
+    sheet?.refreshIfOpen?.();
 }
 
 export function installShellListeners(): void {
+    document.addEventListener('tp:view-rendered', () => {
+        syncActiveItineraryIds(S.activePage, true);
+    });
+
     document.addEventListener('app:nav', e => {
         const act = (e as CustomEvent<{ action?: string }>).detail?.action;
         if (act === 'home' || act === 'history') {
-            syncHistoryViews();
             setVisiblePage('home');
         } else if (act === 'planner') {
             setVisiblePage('planner');
         } else if (act === 'timeline') {
             setVisiblePage('timeline');
         } else if (act === 'tools') {
-            openToolsSheet();
+            setVisiblePage('tools');
         }
     });
 
@@ -96,48 +108,57 @@ export function installShellListeners(): void {
             saveUiPreferences(S.uiPrefs);
             broadcastSync('prefs-updated');
             updatePrefButtons();
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action === 'scheme') {
             S.uiPrefs = { ...S.uiPrefs, colorScheme: S.uiPrefs.colorScheme === 'dark' ? 'light' : 'dark' };
             applyUiPreferencesToDom(S.uiPrefs);
             saveUiPreferences(S.uiPrefs);
             broadcastSync('prefs-updated');
             updatePrefButtons();
-            (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage?.();
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
+            if (sheet?.shadowRoot?.querySelector('dialog')?.open) sheet.openSheet(S.uiPrefs, IS_STATIC_MODE);
         } else if (detail?.action === 'layout') {
             S.uiPrefs = { ...S.uiPrefs, layout: S.uiPrefs.layout === 'sidebar' ? 'topbar' : 'sidebar' };
             applyUiPreferencesToDom(S.uiPrefs);
             saveUiPreferences(S.uiPrefs);
             broadcastSync('prefs-updated');
             updatePrefButtons();
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action === 'lang') {
             setLanguage(currentLang() === 'vi' ? 'en' : 'vi');
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action === 'wakelock') {
-            void toggleWakeLock().then(() => sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE));
+            void toggleWakeLock().then(() => refreshToolsSurfaces(sheet));
         } else if (detail?.action === 'network-toggle') {
             applyOfflineModeToggle(!isOfflineOrDataSaverMode());
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action === 'network-sync') {
-            void handleManualNetworkSync().then(() => sheet?.refreshIfOpen?.());
+            void handleManualNetworkSync().then(() => refreshToolsSurfaces(sheet));
         } else if (detail?.action === 'image-quality' && detail.value) {
             const val = detail.value as ImageQualityPreset;
             updateMediaPreference('imageQuality', val, 'pref.imgQualitySaved');
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action === 'image-timeout' && detail.value) {
             const parsed = Number(detail.value);
             const val: ImageTimeoutMs = parsed === 3000 || parsed === 8000 ? parsed : 5000;
             updateMediaPreference('imageTimeoutMs', val, 'pref.imgTimeoutSaved');
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action === 'import-progress-default' && detail.value) {
             const val: ImportProgressDefaultMode = detail.value === 'auto_minimize' ? 'auto_minimize' : 'expanded';
             updateMediaPreference('importProgressDefault', val, 'pref.importProgSaved');
-            sheet?.openSheet(S.uiPrefs, IS_STATIC_MODE);
+            refreshToolsSurfaces(sheet);
         } else if (detail?.action?.startsWith('trip-')) {
-            const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
-            if (typeof itineraryEl?.runTripToolAction === 'function') {
-                void itineraryEl.runTripToolAction(detail.action as TripToolAction);
+            if (detail.action === 'trip-edit') {
+                setVisiblePage('planner');
+                const plannerEl = getPlannerItineraryView();
+                if (typeof plannerEl?.runTripToolAction === 'function') {
+                    void plannerEl.runTripToolAction(detail.action as TripToolAction);
+                }
+                return;
+            }
+            const activeItineraryEl = getActiveItineraryView();
+            if (typeof activeItineraryEl?.runTripToolAction === 'function') {
+                void activeItineraryEl.runTripToolAction(detail.action as TripToolAction);
             }
         }
     });
@@ -153,6 +174,7 @@ export function installShellListeners(): void {
 
     window.addEventListener('online', () => {
         updateNetworkStatus();
+        syncToolsPageView();
         void syncServerHealth();
         if (S.isCloudDirty) autoPushCloud(false);
     });
@@ -161,17 +183,18 @@ export function installShellListeners(): void {
     });
     window.addEventListener('offline', () => {
         updateNetworkStatus();
+        syncToolsPageView();
         showToast(t('net.offlineToast'), 'warn');
     });
     onNetworkConditionChange(() => {
         updateNetworkStatus();
+        syncToolsPageView();
     });
 
     bindPopoverDismiss(document, 'details.tp-pop-menu[open]');
     bindDragScroll(document);
 
     document.getElementById('btn-nav-home')?.addEventListener('click', () => {
-        syncHistoryViews();
         setVisiblePage('home');
     });
 
@@ -184,7 +207,7 @@ export function installShellListeners(): void {
     });
 
     document.getElementById('btn-nav-tools')?.addEventListener('click', () => {
-        openToolsSheet();
+        setVisiblePage('tools');
     });
 
     document.getElementById('btn-lang')?.addEventListener('click', () => {
@@ -202,7 +225,7 @@ export function installShellListeners(): void {
         saveUiPreferences(S.uiPrefs);
         broadcastSync('prefs-updated');
         updatePrefButtons();
-        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage?.();
+        syncToolsPageView();
     });
 
     onLanguageChange(() => {
@@ -211,13 +234,12 @@ export function installShellListeners(): void {
         updateNetworkStatus();
         syncTestEnvBadge();
         void syncServerHealth();
-        (document.getElementById('el-trip-form') as TripFormElement | null)?.refreshLanguage?.();
-        (document.getElementById('el-scraper') as AppScraperStage | null)?.refreshLanguage?.();
-        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.refreshLanguage?.();
-        (document.getElementById('el-history') as HistoryPageElement | null)?.refreshLanguage?.();
+        (document.getElementById('tp-page-history') as PageTripsElement | null)?.refreshLanguage?.();
+        (document.getElementById('tp-page-planner') as PagePlannerElement | null)?.refreshLanguage?.();
+        (document.getElementById('tp-page-itinerary') as PageItineraryElement | null)?.refreshLanguage?.();
+        (document.getElementById('tp-page-tools') as PageToolsElement | null)?.refreshLanguage?.();
         (document.getElementById('el-offline-banner') as AppOfflineBanner | null)?.refreshLanguage?.();
         (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.refreshLanguage?.();
-        (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.refreshLanguage?.();
         refreshGuideUiLanguage();
     });
 }

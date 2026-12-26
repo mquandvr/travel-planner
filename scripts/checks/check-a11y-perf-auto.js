@@ -60,17 +60,48 @@ function runStaticA11yPerf(targetDir = path.join(ROOT, 'src')) {
         }
     }
 
-    // Check CSS reduced-motion & font-display: swap
+    // Check CSS reduced-motion, font-display: swap & mobile oversized control warnings
     const cssFiles = walkFiles(targetDir, ['.css']);
     let hasReducedMotion = false;
     let hasFontFace = false;
     let hasFontSwap = false;
+    const chipSelRe = /\.(?:[a-z0-9_-]*(?:chip|pill|filter-chip|cat-btn|hours-chip|subcat)[a-z0-9_-]*)/i;
+    const ctaSelRe = /\.(?:[a-z0-9_-]*(?:btn|cta)[a-z0-9_-]*)/i;
+    const ignoredSelRe = /(?:fs-header|fs-footer|fs-back|cselect-option|thumb|stage|map|modal|dialog|textarea|header|bar|dock|nav|popover|list)/i;
     for (const abs of cssFiles) {
-        const clean = stripComments(fs.readFileSync(abs, 'utf-8'), true);
+        const rel = relPath(abs);
+        const raw = fs.readFileSync(abs, 'utf-8');
+        const clean = stripComments(raw, true);
         if (/prefers-reduced-motion\s*:\s*reduce/i.test(clean)) hasReducedMotion = true;
         if (/@font-face\b/i.test(clean)) {
             hasFontFace = true;
             if (/font-display\s*:\s*(swap|optional|fallback)/i.test(clean)) hasFontSwap = true;
+        }
+        // Scan CSS rules inside mobile breakpoints (max-width <= 900px or width <= 900px) for oversized chips/buttons
+        for (const media of clean.matchAll(/@media\s*[^{]*(?:max-width\s*:\s*|width\s*<=?\s*)(\d+)px[^{]*\{/gi)) {
+            if (Number(media[1]) > 900) continue;
+            let depth = 1;
+            let idx = media.index + media[0].length;
+            while (idx < clean.length && depth > 0) {
+                if (clean[idx] === '{') depth++;
+                else if (clean[idx] === '}') depth--;
+                idx++;
+            }
+            const block = clean.slice(media.index + media[0].length, idx - 1);
+            for (const rule of block.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+                const selector = rule[1].trim();
+                const decls = rule[2];
+                if (ignoredSelRe.test(selector)) continue;
+                const hMatch = /(?:^|;)\s*(?:min-)?height\s*:\s*(\d+(?:\.\d+)?)px/i.exec(decls);
+                if (!hMatch) continue;
+                const px = Number(hMatch[1]);
+                const line = lineNumberAt(raw, media.index + media[0].length + (rule.index || 0));
+                if (chipSelRe.test(selector) && px > 46) {
+                    findings.push({ severity: 'warn', rule: 'ui-mobile-oversized-chip', file: rel, line, message: `Mobile chip/filter "${selector}" is ${px}px tall (target 32–36px visual, <= 44px tap area).` });
+                } else if (ctaSelRe.test(selector) && px >= 56) {
+                    findings.push({ severity: 'warn', rule: 'ui-mobile-oversized-btn', file: rel, line, message: `Mobile button "${selector}" is ${px}px tall (target 38–42px visual, <= 48px max).` });
+                }
+            }
         }
     }
     if (!hasReducedMotion && cssFiles.length > 0) {

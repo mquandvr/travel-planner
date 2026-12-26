@@ -79,6 +79,9 @@ export interface DailyWeatherSummary {
     condition: string;
     icon: string;
     source: 'live' | 'historical' | 'seasonal';
+    windSpeedKmh?: number;
+    humidityPct?: number;
+    wmoCode?: number;
     hourly?: HourlyWeatherPoint[];
 }
 
@@ -87,6 +90,8 @@ export interface CityWeatherReport {
     currentTempC?: number;
     currentCondition?: string;
     currentIcon?: string;
+    currentHumidityPct?: number;
+    currentWindKmh?: number;
     historicalNote: string;
     avgMinC: number;
     avgMaxC: number;

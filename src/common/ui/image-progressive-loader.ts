@@ -1,12 +1,15 @@
+import { isOfflineOrDataSaverMode } from '../../core';
 import type { ImageQualityPreset } from '../../core/ui/ui-preferences.store';
 import {
     DETAIL_SLOT_SELECTOR, MEDIA_CONTAINER_SELECTOR,
     getFallbackImageDataUri, isAboveTheFoldLcpImage, isFallbackDataUri,
     resolveFallbackKind, shouldSkipProgressiveImage
 } from './image-fallback.helper';
+import { isContradictingImageUrlForPlace } from './place-image-relevance.helper';
 import {
     buildLqipImageUrl, isExternalHttpImageUrl, optimizeWebImageUrl, type ImageDisplaySlot
 } from './image-url-optimizer.helper';
+import { setHostSkeletonVisible } from './trip-skeleton-player';
 
 export { getFallbackImageDataUri };
 export const DEFAULT_IMAGE_LOAD_TIMEOUT_MS = 5000;
@@ -20,33 +23,15 @@ let isLoaderInitialized = false;
 let currentTimeoutMs = DEFAULT_IMAGE_LOAD_TIMEOUT_MS;
 let currentQualityPreset: ImageQualityPreset = 'balanced';
 
-export function resetProgressiveImageCache(): void {
-    LOADING_STARTED_AT.clear();
-    TIMED_OUT_IMAGE_URLS.clear();
-    FAILED_IMAGE_URLS.clear();
-}
-
-export function isFailedImageUrl(rawUrl: string): boolean {
-    return FAILED_IMAGE_URLS.has(String(rawUrl || '').trim());
-}
-
-export function setImageLoadTimeoutMs(timeoutMs: number): void {
-    currentTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_IMAGE_LOAD_TIMEOUT_MS;
-    resetProgressiveImageCache();
-}
-
-export function getImageLoadTimeoutMs(): number {
-    return currentTimeoutMs;
-}
-
-export function setImageQualityMode(quality: ImageQualityPreset): void {
-    currentQualityPreset = quality;
-    resetProgressiveImageCache();
-}
-
-export function getImageQualityMode(): ImageQualityPreset {
-    return currentQualityPreset;
-}
+export function resetProgressiveImageCache(): void { LOADING_STARTED_AT.clear(); TIMED_OUT_IMAGE_URLS.clear(); FAILED_IMAGE_URLS.clear(); }
+export function isFailedImageUrl(rawUrl: string): boolean { return FAILED_IMAGE_URLS.has(String(rawUrl || '').trim()); }
+export function markFailedImageUrl(rawUrl: string): void { const u = String(rawUrl || '').trim(); if (u && !isFallbackDataUri(u)) FAILED_IMAGE_URLS.add(u); }
+export function isTimedOutImageUrl(rawUrl: string): boolean { return TIMED_OUT_IMAGE_URLS.has(String(rawUrl || '').trim()); }
+export function markTimedOutImageUrl(rawUrl: string): void { const u = String(rawUrl || '').trim(); if (u && !isFallbackDataUri(u)) { TIMED_OUT_IMAGE_URLS.add(u); LOADING_STARTED_AT.delete(u); } }
+export function setImageLoadTimeoutMs(timeoutMs: number): void { currentTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_IMAGE_LOAD_TIMEOUT_MS; resetProgressiveImageCache(); }
+export function getImageLoadTimeoutMs(): number { return currentTimeoutMs; }
+export function setImageQualityMode(quality: ImageQualityPreset): void { currentQualityPreset = quality; resetProgressiveImageCache(); }
+export function getImageQualityMode(): ImageQualityPreset { return currentQualityPreset; }
 
 function resolveDisplaySlot(imageElement: HTMLImageElement): ImageDisplaySlot {
     if (imageElement.closest?.('.tp-gallery-stage, #tp-hotel-gallery-dialog')) return 'gallery';
@@ -55,28 +40,26 @@ function resolveDisplaySlot(imageElement: HTMLImageElement): ImageDisplaySlot {
 
 function clearImageTimeout(imageElement: HTMLImageElement): void {
     const existingTimer = IMAGE_TIMEOUT_MAP.get(imageElement);
-    if (existingTimer !== undefined) {
-        clearTimeout(existingTimer);
-        IMAGE_TIMEOUT_MAP.delete(imageElement);
-    }
+    if (existingTimer !== undefined) { clearTimeout(existingTimer); IMAGE_TIMEOUT_MAP.delete(imageElement); }
 }
 
 function findMediaHost(imageElement: HTMLImageElement): HTMLElement | null {
     const parent = imageElement.parentElement;
     if (!parent) return null;
-    if (parent.matches?.(MEDIA_CONTAINER_SELECTOR)) return parent;
-    if (parent.childElementCount === 1 && (parent.textContent || '').trim() === '') return parent;
-    return null;
+    if (parent.matches?.(MEDIA_CONTAINER_SELECTOR) || parent.classList?.contains('tp-img-skeleton')) return parent;
+    return parent.childElementCount === 1 && (parent.textContent || '').trim() === '' ? parent : null;
 }
 
 function clearLqipState(imageElement: HTMLImageElement, host?: HTMLElement | null): void {
     imageElement.classList.remove('has-lqip');
+    imageElement.setAttribute?.('aria-busy', 'false');
     imageElement.style?.removeProperty?.('--tp-lqip-url');
     const resolvedHost = host === undefined ? findMediaHost(imageElement) : host;
-    if (resolvedHost) {
-        resolvedHost.classList.remove('has-lqip', 'tp-img-skeleton');
-        resolvedHost.style?.removeProperty?.('--tp-lqip-url');
-    }
+    if (!resolvedHost) return;
+    resolvedHost.classList.remove('has-lqip', 'tp-img-skeleton');
+    resolvedHost.setAttribute?.('aria-busy', 'false');
+    resolvedHost.style?.removeProperty?.('--tp-lqip-url');
+    setHostSkeletonVisible(resolvedHost, false);
 }
 
 function applyLqipBackdrop(imageElement: HTMLImageElement, host: HTMLElement | null, origSrc: string): void {
@@ -101,19 +84,14 @@ function applyImageLoadingAttributes(imageElement: HTMLImageElement): boolean {
     if (!imageElement.hasAttribute('loading')) imageElement.loading = 'lazy';
     return false;
 }
-
 function markImageLoaded(imageElement: HTMLImageElement, isInstant = false): void {
     clearImageTimeout(imageElement);
     if (!imageElement.classList.contains('is-fallback')) {
         const rawSrc = (imageElement.getAttribute('src') || '').trim();
-        if (rawSrc) {
-            LOADING_STARTED_AT.delete(rawSrc);
-            TIMED_OUT_IMAGE_URLS.delete(rawSrc);
-        }
+        if (rawSrc) { LOADING_STARTED_AT.delete(rawSrc); TIMED_OUT_IMAGE_URLS.delete(rawSrc); }
     }
     imageElement.classList.add('is-loaded');
-    if (isInstant) imageElement.classList.add('is-instant');
-    else imageElement.classList.remove('is-instant');
+    if (isInstant) imageElement.classList.add('is-instant'); else imageElement.classList.remove('is-instant');
     imageElement.classList.remove('is-loading');
     clearLqipState(imageElement);
 }
@@ -178,14 +156,17 @@ function markImageLoading(imageElement: HTMLImageElement, isLcp: boolean): void 
 
     imageElement.classList.remove('is-loaded', 'is-fallback', 'is-instant');
     imageElement.classList.add('is-loading');
+    imageElement.setAttribute?.('aria-busy', 'true');
     const host = findMediaHost(imageElement);
     if (host) {
         imageElement.classList.remove('is-standalone');
         host.classList.add('tp-img-skeleton');
+        host.setAttribute?.('aria-busy', 'true');
+        setHostSkeletonVisible(host, true);
     } else {
         imageElement.classList.add('is-standalone');
     }
-    if (!isLcp && isExternalHttpImageUrl(origSrc)) {
+    if (!isLcp && isExternalHttpImageUrl(origSrc) && !isOfflineOrDataSaverMode()) {
         applyLqipBackdrop(imageElement, host, origSrc);
     }
 
@@ -212,7 +193,12 @@ export function enhanceImageElement(imageElement: HTMLImageElement): void {
     }
 
     const rawSrc = (imageElement.getAttribute('src') || '').trim();
-    if (!rawSrc) return;
+    if (!rawSrc) {
+        if (!imageElement.hasAttribute('data-tile-src') && !imageElement.hasAttribute('data-src')) {
+            applyImmediateFallback(imageElement, 'failed');
+        }
+        return;
+    }
     if (!isFallbackDataUri(rawSrc) && isExternalHttpImageUrl(rawSrc) && !imageElement.dataset.origSrc) {
         imageElement.dataset.origSrc = rawSrc;
     }
@@ -224,10 +210,9 @@ export function enhanceImageElement(imageElement: HTMLImageElement): void {
             return;
         }
         delete imageElement.dataset.progTextOnly;
-        if (FAILED_IMAGE_URLS.has(origSrc) || FAILED_IMAGE_URLS.has(rawSrc)) {
-            applyImmediateFallback(imageElement, 'failed');
-            return;
-        }
+        if (FAILED_IMAGE_URLS.has(origSrc) || FAILED_IMAGE_URLS.has(rawSrc)) { applyImmediateFallback(imageElement, 'failed'); return; }
+        const placeName = (imageElement.dataset.placeName || imageElement.getAttribute('alt') || '').trim();
+        if (placeName && isContradictingImageUrlForPlace(origSrc, { name: placeName, category: resolveFallbackKind(imageElement) === 'food' ? 'food' : 'play' })) { applyImmediateFallback(imageElement, 'failed'); return; }
         const optimized = optimizeWebImageUrl(origSrc, {
             quality: currentQualityPreset,
             slot: resolveDisplaySlot(imageElement),
@@ -243,10 +228,8 @@ export function enhanceImageElement(imageElement: HTMLImageElement): void {
         }
     }
 
-    // Check browser cache BEFORE starting any animation or shimmer to eliminate tab-switch flashes.
     if (imageElement.complete) {
-        if (imageElement.naturalWidth > 0) markImageLoaded(imageElement, true);
-        else handleImageError(imageElement);
+        if (imageElement.naturalWidth > 0) markImageLoaded(imageElement, true); else handleImageError(imageElement);
         return;
     }
     markImageLoading(imageElement, isLcp);
@@ -261,6 +244,9 @@ export function reapplyImagePreferences(root: ParentNode = typeof document !== '
         delete img.dataset.progTimedOut;
         delete img.dataset.progFailed;
         enhanceImageElement(img);
+    });
+    root.querySelectorAll<HTMLElement & { reloadFromPreferences?: () => void }>('trip-media-gallery').forEach(el => {
+        el.reloadFromPreferences?.();
     });
 }
 

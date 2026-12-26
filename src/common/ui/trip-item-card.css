@@ -1,0 +1,38 @@
+/* Standardized Light-DOM <trip-item-card> & <trip-filter-bar> layout and tabular-nums guards */
+
+trip-item-card {
+    display: contents;
+}
+
+trip-filter-bar {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+}
+
+trip-item-card .tp-price,
+trip-item-card .tp-place-price,
+trip-item-card .tp-gf-col-price,
+trip-item-card .tp-gf-col-price strong,
+trip-item-card .tp-hotel-compact-price strong,
+trip-item-card .tp-hotel-price-box .tp-price {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+trip-item-card .tp-verified-badge,
+trip-item-card .tp-open-badge,
+trip-item-card .tp-cat-pill,
+trip-item-card .tp-hotel-score-pill,
+trip-item-card .tp-train-type-badge {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+trip-item-card .tp-hotel-compact-foot,
+trip-item-card .tp-hotel-compact-head,
+trip-item-card .tp-place-row-top,
+trip-item-card .tp-gf-row-main {
+    min-width: 0;
+}

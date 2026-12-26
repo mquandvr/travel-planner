@@ -235,7 +235,7 @@ async function buildCityWeather(city, dates, isEn) {
     const fallback = buildSeasonalFallback(city, dates, coords, isEn);
 
     const [forecast, hist] = await Promise.all([
-        fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=16&timezone=auto`, 5500),
+        fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&current=temperature_2m,weather_code,relative_humidity_2m&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=16&timezone=auto`, 5500),
         fetchHistoricalMultiYear(coords, dates, isEn)
     ]);
 

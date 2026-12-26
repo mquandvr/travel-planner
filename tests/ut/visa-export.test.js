@@ -3,27 +3,20 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 const { buildDemoPlan, buildDemoResearch } = require('../../server/demo-data');
 
 function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
-const visaHelper = loadTs('src/features/itinerary/domain/visa-export.helper.ts');
-const docxWriter = loadTs('src/features/itinerary/domain/docx-writer.ts');
-const visaRenderer = loadTs('src/features/itinerary/ui/renderers/visa-print.renderer.ts');
+let visaHelper;
+let docxWriter;
+let visaRenderer;
+test.before(async () => {
+    visaHelper = await loadTs('src/features/itinerary/domain/visa-export.helper.ts');
+    docxWriter = await loadTs('src/features/itinerary/domain/docx-writer.ts');
+    visaRenderer = await loadTs('src/features/itinerary/ui/renderers/visa-print.renderer.ts');
+});
 
 function createShanghaiTripPlan() {
     const input = {

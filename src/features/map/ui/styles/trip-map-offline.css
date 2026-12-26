@@ -1,11 +1,11 @@
 .tp-map-offline-bar {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    z-index: 10;
+    top: 10px;
+    left: 10px;
+    z-index: 6;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     max-width: calc(100% - 76px);
     flex-wrap: wrap;
 }

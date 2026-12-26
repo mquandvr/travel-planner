@@ -34,7 +34,8 @@ function scanSourceContent(rel, raw, findings) {
 
     if (isTs) {
         const lines = raw.split(/\r?\n/).length;
-        if (lines > SRP_WARN_LINES && !rel.endsWith('template_data.js')) {
+        const isPureLocaleOrData = rel.endsWith('template_data.js') || rel.startsWith('src/core/i18n/locales/') || rel.endsWith('.data.ts');
+        if (lines > SRP_WARN_LINES && !isPureLocaleOrData) {
             add('warn', 'srp-file-size', `File has ${lines} lines (> ${SRP_WARN_LINES}); consider splitting by SRP.`);
         }
 
@@ -75,7 +76,8 @@ function scanSourceContent(rel, raw, findings) {
 
         // 5. DDD Boundary: pure domain models (excluding *.store.ts) must not touch DOM/window
         if (/^src\/features\/[^/]+\/domain\/(?!.*\.store\.ts$).+\.ts$/.test(rel)) {
-            for (const m of clean.matchAll(/\b(document|window)\.[a-zA-Z_]/g)) {
+            const noStrings = clean.replace(/(?:'(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"|`(?:\\.|[^`\\])*`)/g, (m) => m.replace(/[^\r\n]/g, ' '));
+            for (const m of noStrings.matchAll(/\b(document|window)\.[a-zA-Z_]/g)) {
                 add('error', 'ddd-pure-domain', `Pure domain file must not access ${m[0]}`, m.index);
             }
         }

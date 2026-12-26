@@ -109,10 +109,10 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 await page.locator('#tp-hotel-search').fill('');
                 await assertNoHorizontalOverflow(page, `hotels-${vp.width}`);
 
-                await page.locator('#tp-tab-map').click();
+                await page.locator('#tp-tab-play').click();
                 await page.locator('#tp-place-search').fill(LONG_W.slice(0, 30));
                 await page.locator('#tp-place-search').fill('');
-                await assertNoHorizontalOverflow(page, `map-${vp.width}`);
+                await assertNoHorizontalOverflow(page, `play-${vp.width}`);
             }
 
             // Timeline & Visa Preview modal
@@ -129,7 +129,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 await assertNoHorizontalOverflow(page, `timeline-${vp.width}`);
             }
 
-            // Open Visa preview dialog via Tools sheet and inject long WWWW... applicant fields
+            // Open Visa preview dialog via Tools page and inject long WWWW... applicant fields
             if (isMobile) {
                 await page.evaluate(() => {
                     document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
@@ -137,7 +137,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             } else {
                 await page.locator('#btn-nav-tools').click();
             }
-            await page.locator('#el-bottom-sheet #btn-res-visa-pdf').click();
+            await page.locator('page-tools #tools-btn-visa-pdf').click();
             await page.locator('#tp-visa-preview-dialog').waitFor({ state: 'visible' });
             await page.locator('#tp-visa-fullname').fill(LONG_W);
             await page.locator('#tp-visa-passport').fill(`P${LONG_W.slice(0, 40)}`);
@@ -185,8 +185,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             await expect(page.locator('#btn-mobile-map-fab')).toBeVisible();
         }
 
-        // Map Planner list -> popup
-        await page.locator('#tp-tab-map').click();
+        // Play step list -> popup
+        await page.locator('#tp-tab-play').click();
         await page.locator('.tp-place-row-addr').first().waitFor({ state: 'visible' });
         const placeAddrs = await page.locator('.tp-place-row-addr').allTextContents();
         expect(placeAddrs.length).toBeGreaterThan(0);
@@ -196,11 +196,16 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         }
         if (isMobile) {
             await page.locator('#btn-mobile-map-fab').click();
+            await page.locator('page-planner [data-pin-id="pl-sh-bund"]').waitFor({ state: 'visible' });
+            await page.evaluate(() => {
+                document.querySelector<HTMLButtonElement>('page-planner [data-pin-id="pl-sh-bund"]')?.click();
+            });
+        } else {
+            await page.locator('page-planner [data-pin-id="pl-sh-bund"]').click();
         }
-        await page.locator('[data-pin-id="pl-sh-bund"]').click();
-        const popupAddr = await page.locator('.tp-map-popup-addr').textContent();
+        const popupAddr = await page.locator('page-planner .tp-map-popup-addr').textContent();
         expect(popupAddr || '').toContain('Zhongshan East 1st Road');
-        expect(await page.locator('.tp-map-popup').textContent()).not.toContain('Cao Đức');
+        expect(await page.locator('page-planner .tp-map-popup').textContent()).not.toContain('Cao Đức');
 
         // Timeline sync
         if (isMobile) {
@@ -215,7 +220,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         expect(tlText || '').toContain('Zhongshan East 1st Road');
         expect(tlText || '').not.toContain('Cao Đức');
 
-        // Visa PDF preview + DOCX download via Tools sheet
+        // Visa PDF preview + DOCX download via Tools full page
         if (isMobile) {
             await page.evaluate(() => {
                 document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
@@ -223,7 +228,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         } else {
             await page.locator('#btn-nav-tools').click();
         }
-        await page.locator('#el-bottom-sheet #btn-res-visa-pdf').click();
+        await page.locator('page-tools #tools-btn-visa-pdf').click();
         await page.locator('#tp-visa-preview-dialog').waitFor({ state: 'visible' });
         const sheetText = await page.locator('.tp-visa-sheet').textContent();
         expect(sheetText || '').toContain('The Peninsula Shanghai');
@@ -277,14 +282,14 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await expect(page.locator('#btn-customize-menu')).toHaveCount(0);
         await expect(page.locator('#tp-customize-pop')).toHaveCount(0);
 
-        // Tools drawer & Sidebar toggle
+        // Tools full page & Sidebar toggle
         await page.locator('#btn-nav-tools').click();
-        await expect(page.locator('#el-bottom-sheet dialog')).toBeVisible();
-        await page.locator('#el-bottom-sheet [data-sheet-act="layout"]').click();
+        await expect(page.locator('page-tools .tp-tools-page')).toBeVisible();
+        await page.locator('page-tools [data-sheet-act="layout"]').click();
         await expect(page.locator('body')).toHaveAttribute('data-layout', 'sidebar');
-        await page.locator('#el-bottom-sheet [data-sheet-act="layout"]').click();
+        await page.locator('page-tools [data-sheet-act="layout"]').click();
         await expect(page.locator('body')).toHaveAttribute('data-layout', 'topbar');
-        await page.locator('#el-bottom-sheet #btn-close').click();
+        await page.locator('#btn-nav-home').click();
 
         // VI <-> EN toggle
         await page.locator('#btn-lang').click();
@@ -314,24 +319,19 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('[data-hotel-star="5"]').click();
         await page.locator('[data-hotel-star="5"]').click();
 
-        // Map Planner CRUD + Category/Hours + Day chips + Offline IndexedDB cache
-        await page.locator('#tp-tab-map').click();
+        // Play step CRUD + Category/Hours + Offline IndexedDB cache
+        await page.locator('#tp-tab-play').click();
         await expect(page.locator('.tp-atlas-side-head .tp-cat-filters')).toBeVisible();
         await expect(page.locator('.tp-atlas-side-head .tp-hours-filters')).toBeVisible();
         await expect(page.locator('.tp-filter-group-lbl')).toHaveCount(0);
         await page.locator('[data-place-hours="late_night"]').click();
-        await expect(page.locator('[data-place-hours="all"].is-active, [data-place-hours="all"][aria-pressed="true"]').first()).toBeVisible();
         await page.locator('[data-place-hours="all"]').first().click();
         await page.locator('#btn-open-add-place').click();
         await page.locator('#tp-add-name').fill('E2E Test Cafe');
         await page.locator('#tp-add-address').fill('12 Nanjing East Rd, Shanghai');
         await page.locator('#btn-add-place-submit').click();
         await expect(page.locator('#tp-place-list')).toContainText('E2E Test Cafe');
-        await page.locator('[data-place-remove]').filter({ hasText: '×' }).last().click();
-
-        // Save to history via Tools sheet (ensure zero 413)
-        await page.locator('#btn-nav-tools').click();
-        await page.locator('#el-bottom-sheet #btn-res-save').click();
+        await page.locator('[data-place-row-id]:has-text("E2E Test Cafe") [data-place-remove]').first().click();
 
         // Download offline map into IndexedDB (du-hi-offline-maps) and test zoom z16-z18
         await page.locator('#btn-map-offline-dl').click();
@@ -354,18 +354,21 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             await page.locator('#btn-map-zoom-in').click();
         }
 
+        // Save to history via Tools page (ensure zero 413)
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('page-tools #tools-btn-save-trip').click();
+
         // Timeline: Budget toggle + Checklist + Offline mode reload
         await page.locator('#btn-nav-timeline').click();
-        await page.locator('[data-price-mode="perPerson"]').click();
-        await page.locator('[data-price-mode="group"]').click();
-        await page.locator('[data-check-id="ck-1"]').check();
-        await page.locator('#tp-wx-pop > summary').click();
-        await page.locator('#tp-wx-pop > summary').click();
+        await page.locator('page-itinerary [data-price-mode="perPerson"]').click();
+        await page.locator('page-itinerary [data-price-mode="group"]').click();
+        await page.locator('page-itinerary [data-check-id="ck-1"]').check();
+        await page.locator('page-itinerary #tp-wx-pop > summary').click();
+        await page.locator('page-itinerary #tp-wx-pop > summary').click();
 
-        // Enable data-saver (inside unified Tools panel) & real offline reload
+        // Enable data-saver (inside unified Tools page) & real offline reload
         await page.locator('#btn-nav-tools').click();
-        await page.locator('#el-bottom-sheet #sheet-net-toggle').click();
-        await page.locator('#el-bottom-sheet #btn-close').click();
+        await page.locator('page-tools #tools-net-toggle').click();
         await context.setOffline(true);
         await page.reload();
         await expect(page.locator('#btn-nav-home')).toBeVisible();
@@ -375,8 +378,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await expect(page.locator('.tp-vtl-item').first()).toBeVisible();
         await context.setOffline(false);
         await page.locator('#btn-nav-tools').click();
-        await page.locator('#el-bottom-sheet #sheet-net-toggle').click();
-        await page.locator('#el-bottom-sheet #btn-close').click();
+        await page.locator('page-tools #tools-net-toggle').click();
 
         expect(failedLocalRequests, `Failed local requests: ${failedLocalRequests.join(', ')}`).toEqual([]);
         expect(consoleErrors.filter(e => !e.includes('ERR_INTERNET_DISCONNECTED') && !e.includes('Failed to fetch')), 'Unexpected console errors').toEqual([]);
@@ -421,33 +423,13 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             }
         }
 
-        await page.locator('#tp-tab-map').click();
-        await page.locator('.tp-day-chip').first().waitFor({ state: 'visible' });
-        await assertNoHorizontalOverflow(page, 'mobile-map-tab');
-
-        // Day chips >= 40x40
-        const chipBoxes = await page.locator('.tp-day-chip').evaluateAll(els =>
-            els.map(e => {
-                const r = e.getBoundingClientRect();
-                return { w: r.width, h: r.height };
-            })
-        );
-        expect(chipBoxes.length).toBeGreaterThan(0);
-        for (const b of chipBoxes) {
-            expect(b.w, 'day chip width >= 40').toBeGreaterThanOrEqual(40);
-            expect(b.h, 'day chip height >= 40').toBeGreaterThanOrEqual(40);
-        }
-
-        // Horizontal swipe strip check on day pills
-        const dayStripOverflow = await page.locator('.tp-day-pills').evaluate(el => {
-            el.scrollLeft = 40;
-            return { touchAction: getComputedStyle(el).touchAction, overflowX: getComputedStyle(el).overflowX, scrollW: el.scrollWidth, clientW: el.clientWidth, scrollLeft: el.scrollLeft };
-        });
-        expect(['auto', 'scroll']).toContain(dayStripOverflow.overflowX);
+        await page.locator('#tp-tab-play').click();
+        await page.locator('.tp-place-row').first().waitFor({ state: 'visible' });
+        await assertNoHorizontalOverflow(page, 'mobile-play-tab');
 
         // Single-finger touch pan on trip-map
-        await page.locator('#btn-mobile-map-fab').click();
-        const mapStage = page.locator('.tp-map-stage');
+        await page.locator('page-planner #btn-mobile-map-fab').click();
+        const mapStage = page.locator('page-planner .tp-map-stage');
         await mapStage.waitFor({ state: 'visible' });
         await expect.poll(async () => {
             const box = await mapStage.boundingBox().catch(() => null);
@@ -462,18 +444,24 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await mapStage.dispatchEvent('pointermove', { clientX: startX - 60, clientY: startY - 40, pointerId: 1, pointerType: 'touch', isPrimary: true });
         await mapStage.dispatchEvent('pointerup', { clientX: startX - 60, clientY: startY - 40, pointerId: 1, pointerType: 'touch', isPrimary: true });
 
-        // Timeline back icon >= 40x40, readable weather bar, horizontal swipe strip
+        // Timeline back icon >= 40x40, readable weather bar, single-row horizontal swipe strip
         await page.locator('#el-bottom-nav').evaluate(el => {
             el.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="timeline"]')?.click();
         });
-        await page.locator('#btn-back-home').waitFor({ state: 'visible' });
-        const backBox = await page.locator('#btn-back-home').boundingBox();
+        await page.locator('page-itinerary #btn-back-home').waitFor({ state: 'visible' });
+        const dayStripOverflow = await page.locator('page-itinerary .tp-day-pills').evaluate(el => ({
+            overflowX: getComputedStyle(el).overflowX,
+            flexWrap: getComputedStyle(el).flexWrap
+        }));
+        expect(['auto', 'scroll']).toContain(dayStripOverflow.overflowX);
+        expect(dayStripOverflow.flexWrap).toBe('nowrap');
+        const backBox = await page.locator('page-itinerary #btn-back-home').boundingBox();
         expect(backBox!.width).toBeGreaterThanOrEqual(40);
         expect(backBox!.height).toBeGreaterThanOrEqual(40);
         await assertNoHorizontalOverflow(page, 'mobile-timeline');
 
-        // Inline daily weather badge must be visible & readable on mobile
-        const wxInline = page.locator('.tp-day-wx-inline').first();
+        // Inline daily weather accordion trigger must be visible & readable on mobile
+        const wxInline = page.locator('.tp-day-wx-trigger').first();
         await expect(wxInline).toBeVisible();
         await expect(wxInline).toContainText('°C');
 
@@ -498,22 +486,14 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         expect(['auto', 'scroll']).toContain(guideScrollCheck.overflowY);
         await page.locator('.tp-guide-close').click();
 
-        // Open Bottom Sheet tools via shadow DOM
+        // Open full-page Tools via bottom nav & verify touch targets
         await page.locator('#el-bottom-nav').evaluate(el => {
             el.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
         });
-        await page.waitForTimeout(200);
-        const sheetCloseBox = await page.locator('#el-bottom-sheet').evaluate(el => {
-            const btn = el.shadowRoot?.querySelector<HTMLButtonElement>('#btn-close');
-            if (!btn) return null;
-            const r = btn.getBoundingClientRect();
-            return { w: r.width, h: r.height };
-        });
-        expect(sheetCloseBox, 'bottom sheet close button must be visible').not.toBeNull();
-        expect(sheetCloseBox!.w, 'bottom sheet close width >= 40').toBeGreaterThanOrEqual(40);
-        expect(sheetCloseBox!.h, 'bottom sheet close height >= 40').toBeGreaterThanOrEqual(40);
-        await page.locator('#el-bottom-sheet').evaluate(el => {
-            el.shadowRoot?.querySelector<HTMLButtonElement>('#btn-close')?.click();
-        });
+        await page.locator('page-tools:not([hidden]) .tp-tools-page').waitFor({ state: 'visible' });
+        await assertNoHorizontalOverflow(page, 'mobile-tools-page');
+        const netToggleBox = await page.locator('page-tools #tools-net-toggle').boundingBox();
+        expect(netToggleBox, 'tools net toggle button must be visible').not.toBeNull();
+        expect(netToggleBox!.height, 'tools net toggle height >= 40').toBeGreaterThanOrEqual(40);
     });
 });

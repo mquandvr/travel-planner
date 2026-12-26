@@ -1,0 +1,240 @@
+/* Weather Popover Chart, Packing Advice, Day Sáng/Chiều/Tối Accordion & Outdoor Activity Alerts */
+
+.tp-wx-mode-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    font-size: 0.69rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.tp-wx-mode-badge.is-live {
+    background: var(--brand-soft);
+    color: var(--brand-700);
+}
+
+.tp-wx-mode-badge.is-seasonal {
+    background: var(--accent-warm-soft);
+    color: var(--accent-warm);
+}
+
+.tp-wx-pop-meta {
+    font-size: 0.7rem;
+    color: var(--surface-500);
+}
+
+.tp-wx-chart-head {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--surface-600);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.tp-wx-pop-day {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+}
+
+.tp-wx-pop-day-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 8px;
+    min-width: 0;
+}
+
+.tp-wx-bar-track {
+    position: relative;
+    height: 5px;
+    border-radius: var(--radius-full);
+    background: var(--surface-200);
+    overflow: hidden;
+}
+
+.tp-wx-bar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: var(--radius-full);
+    background: linear-gradient(90deg, #38bdf8, #f59e0b);
+}
+
+.tp-wx-packing-box {
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-100);
+    border: 1px solid var(--surface-200);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tp-wx-packing-title {
+    font-size: 0.76rem;
+    color: var(--surface-900);
+}
+
+.tp-wx-packing-list {
+    margin: 0;
+    padding-left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.76rem;
+    line-height: 1.35;
+    color: var(--surface-700);
+}
+
+/* Per-day Weather Accordion (Morning / Afternoon / Evening) */
+.tp-day-wx-details {
+    display: inline-block;
+    max-width: 100%;
+}
+
+.tp-day-wx-trigger {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    border: 1px solid #7dd3fc;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-ios), background-color 140ms var(--ease-ios);
+}
+
+html body[data-color-scheme="dark"] .tp-day-wx-trigger {
+    border-color: rgb(56 189 248 / 38%);
+    background: rgb(14 165 233 / 16%);
+    color: #bae6fd;
+}
+
+.tp-day-wx-cond-line {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--surface-700);
+}
+
+.tp-day-wx-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.tp-day-wx-trigger:hover {
+    border-color: var(--brand-500);
+}
+
+.tp-day-wx-trigger:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+.tp-day-wx-trigger svg,
+.tp-day-wx-slot-temp svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.tp-day-wx-caret {
+    font-size: 0.68rem;
+    opacity: 0.75;
+    transition: transform 140ms ease;
+}
+
+.tp-day-wx-details[open] .tp-day-wx-caret {
+    transform: rotate(180deg);
+}
+
+.tp-day-wx-periods {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-100);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.tp-day-wx-slot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.tp-day-wx-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 5px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--card-bg);
+    border: 1px solid var(--surface-200);
+    text-align: center;
+}
+
+.tp-day-wx-slot-lbl {
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: var(--surface-600);
+}
+
+.tp-day-wx-slot-temp {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.78rem;
+    color: var(--surface-900);
+}
+
+.tp-day-wx-slot-rain {
+    font-size: 0.69rem;
+    color: var(--surface-500);
+}
+
+/* Outdoor Activity Weather Alert Badge */
+.tp-vtl-wx-alert {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    margin-top: 3px;
+    padding: 2px 7px;
+    border-radius: var(--radius-xs);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.tp-vtl-wx-alert.is-rain {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.tp-vtl-wx-alert.is-cold {
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+html body[data-color-scheme="dark"] .tp-vtl-wx-alert.is-rain {
+    background: rgb(14 165 233 / 20%);
+    color: #7dd3fc;
+}
+
+html body[data-color-scheme="dark"] .tp-vtl-wx-alert.is-cold {
+    background: rgb(99 102 241 / 22%);
+    color: #c7d2fe;
+}

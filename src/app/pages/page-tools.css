@@ -1,0 +1,204 @@
+app-router,
+page-trips,
+page-planner,
+page-itinerary,
+page-tools {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+page-trips,
+page-planner,
+page-itinerary,
+page-tools {
+    contain: layout style;
+}
+
+page-trips[hidden],
+page-planner[hidden],
+page-itinerary[hidden],
+page-tools[hidden] {
+    display: none !important;
+}
+
+@media (width <= 767px) {
+    page-planner:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open, dialog[open]),
+    page-itinerary:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open, dialog[open]) {
+        contain: none;
+    }
+}
+
+.tp-tools-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+}
+
+.tp-tools-page-head h2 {
+    margin: 2px 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.55rem;
+    line-height: 1.25;
+}
+
+.tp-tools-page-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+
+.tp-tools-slot {
+    display: contents;
+}
+
+.tp-tools-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+}
+
+.tp-tools-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tp-tools-card-head h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--surface-900);
+}
+
+.tp-tools-route-pill {
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    background: var(--brand-soft);
+    color: var(--brand-700);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tp-tools-sub-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--surface-600);
+}
+
+.tp-tools-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tp-tools-actions-grid .btn {
+    min-width: 0;
+    width: 100%;
+    min-height: 42px;
+    height: auto;
+    padding: 6px 10px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.25;
+}
+
+.tp-tools-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.tp-tools-chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--surface-300);
+    background: var(--surface-100);
+    color: var(--surface-700);
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.tp-tools-chip.is-active {
+    background: var(--brand-600);
+    border-color: var(--brand-600);
+    color: var(--on-brand, #fff);
+}
+
+.tp-tools-chip:focus-visible,
+.tp-tools-select:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+.tp-tools-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--surface-600);
+}
+
+.tp-tools-select {
+    height: 38px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-300);
+    background: var(--white);
+    color: var(--surface-900);
+    font-family: var(--font-sans);
+    font-size: 0.86rem;
+}
+
+html body[data-color-scheme="dark"] .tp-tools-chip {
+    background: #1b222c;
+    border-color: #2f3b4c;
+    color: #e2e8f0;
+}
+
+html body[data-color-scheme="dark"] .tp-tools-chip.is-active {
+    background: var(--brand-600);
+    border-color: var(--brand-600);
+    color: #fff;
+}
+
+html body[data-color-scheme="dark"] .tp-tools-select {
+    background: #151b23;
+    border-color: #2d3848;
+    color: #f1f5f9;
+}
+
+@media (width <= 820px) {
+    .tp-tools-page-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (width <= 420px) {
+    .tp-tools-actions-grid {
+        grid-template-columns: 1fr;
+    }
+}

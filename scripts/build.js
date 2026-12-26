@@ -225,9 +225,29 @@ async function buildAll() {
         if (fs.existsSync(srcFile)) fs.copyFileSync(srcFile, path.join(OUT, extraFile));
     }
 
+    const chunksDir = path.join(OUT, 'chunks');
+    const chunkManifest = {};
+    const chunkFiles = [];
+    if (fs.existsSync(chunksDir)) {
+        for (const name of fs.readdirSync(chunksDir).sort()) {
+            if (!name.endsWith('.js')) continue;
+            const relChunk = `./chunks/${name}`;
+            chunkFiles.push(relChunk);
+            const prefixMatch = name.match(/^([a-z0-9._-]+)-[A-Z0-9]{6,12}\.js$/i);
+            if (prefixMatch) {
+                chunkManifest[prefixMatch[1]] = relChunk;
+            }
+        }
+    }
+
     const swIn = path.join(SRC, 'sw.js');
     const swTemplate = fs.existsSync(swIn) ? fs.readFileSync(swIn, 'utf8') : '';
     const version = computeProdVersion(OUT, swTemplate);
+    fs.writeFileSync(
+        path.join(OUT, 'chunk-manifest.json'),
+        JSON.stringify({ version, chunks: chunkManifest, files: chunkFiles }, null, 2),
+        'utf8'
+    );
     const outHtmlPath = path.join(OUT, 'index.html');
     const tokensCss = fs.existsSync(path.join(OUT, 'core/ui/styles/theme-tokens.css')) ? fs.readFileSync(path.join(OUT, 'core/ui/styles/theme-tokens.css'), 'utf8') : '';
     const defaultThemeCss = fs.existsSync(path.join(OUT, 'themes/default-theme/theme.css')) ? fs.readFileSync(path.join(OUT, 'themes/default-theme/theme.css'), 'utf8') : '';
@@ -261,7 +281,7 @@ async function buildAll() {
     fs.writeFileSync(outHtmlPath, bustedHtml, 'utf8');
 
     if (swTemplate) {
-        const swRendered = renderServiceWorker(swTemplate, version, true);
+        const swRendered = renderServiceWorker(swTemplate, version, true, chunkManifest);
         if (swRendered.includes('__TP_CACHE_VERSION__')) {
             throw new Error('Rendered dist-web/sw.js still contains unresolved __TP_CACHE_VERSION__ token');
         }

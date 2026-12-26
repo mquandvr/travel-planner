@@ -1,4 +1,5 @@
-import { escapeHtml } from '../core';
+import { BACK_ARROW_ICON_SVG } from '../common';
+import { escapeHtml, t } from '../core';
 
 function closeAllSelectMenus(except?: HTMLElement): void {
     document.querySelectorAll<HTMLElement>('.tp-cselect-wrap.is-open').forEach(wrap => {
@@ -23,8 +24,11 @@ function bindGlobalClose(): void {
         }
     });
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') closeAllSelectMenus();
-    });
+        if (e.key !== 'Escape') return;
+        if (!document.querySelector('.tp-cselect-wrap.is-open')) return;
+        e.stopImmediatePropagation();
+        closeAllSelectMenus();
+    }, true);
 }
 
 function buildOptionsMarkup(selectEl: HTMLSelectElement): string {
@@ -34,14 +38,34 @@ function buildOptionsMarkup(selectEl: HTMLSelectElement): string {
     }).join('');
 }
 
+function buildMenuMarkup(selectEl: HTMLSelectElement, titleLabel: string): string {
+    const backLbl = t('btn.back');
+    const safeTitle = titleLabel || selectEl.getAttribute('aria-label') || '';
+    return `
+        <header class="tp-cselect-fs-head">
+            <button type="button" class="tp-fs-back-btn" data-cselect-close="1" aria-label="${escapeHtml(backLbl)}">${BACK_ARROW_ICON_SVG}<span>${escapeHtml(backLbl)}</span></button>
+            <h4 class="tp-fs-title">${escapeHtml(safeTitle)}</h4>
+        </header>
+        <div class="tp-cselect-fs-opts">${buildOptionsMarkup(selectEl)}</div>`;
+}
+
+function buildMenuSignature(selectEl: HTMLSelectElement, titleLabel: string): string {
+    const backLbl = t('btn.back');
+    const safeTitle = titleLabel || selectEl.getAttribute('aria-label') || '';
+    const opts = Array.from(selectEl.options).map(o => `${o.value}\u0001${o.textContent || ''}`).join('\u0002');
+    return `${backLbl}\u0003${safeTitle}\u0003${opts}`;
+}
+
 function syncTriggerLabel(selectEl: HTMLSelectElement, wrap: HTMLElement): void {
     const labelEl = wrap.querySelector<HTMLElement>('.tp-cselect-label');
     const selectedOption = selectEl.options[selectEl.selectedIndex];
-    if (labelEl) labelEl.textContent = selectedOption?.textContent || selectEl.value || '';
+    const nextLabel = selectedOption?.textContent || selectEl.value || '';
+    if (labelEl && labelEl.textContent !== nextLabel) labelEl.textContent = nextLabel;
     wrap.querySelectorAll<HTMLButtonElement>('.tp-cselect-opt').forEach(btn => {
         const isSel = btn.dataset.cval === selectEl.value;
         btn.classList.toggle('is-selected', isSel);
-        btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        const nextAria = isSel ? 'true' : 'false';
+        if (btn.getAttribute('aria-selected') !== nextAria) btn.setAttribute('aria-selected', nextAria);
     });
 }
 
@@ -57,13 +81,17 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
         if (selectEl.dataset.cselectBound === '1') {
             const wrapElement = selectEl.closest<HTMLElement>('.tp-cselect-wrap');
             if (wrapElement) {
-                const menuElement = wrapElement.querySelector<HTMLElement>('.tp-cselect-menu');
-                if (menuElement) {
-                    menuElement.innerHTML = buildOptionsMarkup(selectEl);
-                }
                 const triggerButton = wrapElement.querySelector<HTMLButtonElement>('.tp-cselect-trigger');
-                const freshAria = selectEl.getAttribute('aria-label');
-                if (triggerButton && freshAria) triggerButton.setAttribute('aria-label', freshAria);
+                const freshAria = selectEl.getAttribute('aria-label') || triggerButton?.getAttribute('aria-label') || '';
+                if (triggerButton && freshAria && triggerButton.getAttribute('aria-label') !== freshAria) {
+                    triggerButton.setAttribute('aria-label', freshAria);
+                }
+                const menuElement = wrapElement.querySelector<HTMLElement>('.tp-cselect-menu');
+                const nextSig = buildMenuSignature(selectEl, freshAria);
+                if (menuElement && menuElement.dataset.cselectSig !== nextSig) {
+                    menuElement.dataset.cselectSig = nextSig;
+                    menuElement.innerHTML = buildMenuMarkup(selectEl, freshAria);
+                }
                 syncTriggerLabel(selectEl, wrapElement);
             }
             return;
@@ -118,7 +146,9 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
         menuDiv.className = 'tp-cselect-menu';
         menuDiv.setAttribute('role', 'listbox');
         menuDiv.hidden = true;
-        menuDiv.innerHTML = buildOptionsMarkup(selectEl);
+        const initAria = triggerButton.getAttribute('aria-label') || '';
+        menuDiv.dataset.cselectSig = buildMenuSignature(selectEl, initAria);
+        menuDiv.innerHTML = buildMenuMarkup(selectEl, initAria);
 
         wrapDiv.append(triggerButton, menuDiv);
         syncTriggerLabel(selectEl, wrapDiv);
@@ -143,7 +173,13 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
         });
 
         menuDiv.addEventListener('click', e => {
-            const optBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('.tp-cselect-opt');
+            const target = e.target as HTMLElement | null;
+            if (target?.closest('[data-cselect-close]')) {
+                toggleMenu(false);
+                triggerButton.focus();
+                return;
+            }
+            const optBtn = target?.closest<HTMLButtonElement>('.tp-cselect-opt');
             if (!optBtn) return;
             const nextVal = optBtn.dataset.cval ?? '';
             if (selectEl.value !== nextVal) {

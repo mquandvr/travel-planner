@@ -12,6 +12,34 @@ const { handleApi, sendJson } = require('./server/api-router');
 loadEnv(__dirname);
 
 const SRC = path.join(__dirname, 'src');
+const DIST_WEB = path.join(__dirname, 'dist-web');
+
+function buildDevDefines() {
+    return {
+        __TP_STATIC_MODE__: 'false',
+        __TP_PROD_BUILD__: 'false',
+        __TP_CLOUD_PROXY_URL__: JSON.stringify(process.env.CLOUD_PROXY_URL || ''),
+        __TP_CLOUD_PROXY_URL_TEST__: JSON.stringify(process.env.CLOUD_PROXY_URL_TEST || ''),
+        __TP_CLOUD_SYNC_KEY__: JSON.stringify(process.env.CLOUD_SYNC_KEY || ''),
+        __TP_FIREBASE_CONFIG_PROD__: JSON.stringify(process.env.FIREBASE_CONFIG_PROD || ''),
+        __TP_FIREBASE_CONFIG_TEST__: JSON.stringify(process.env.FIREBASE_CONFIG_TEST || ''),
+        __TP_MAPILLARY_TOKEN__: JSON.stringify(process.env.VITE_MAPILLARY_TOKEN || '')
+    };
+}
+
+function resolveDistChunkFile(rel) {
+    const exact = path.resolve(DIST_WEB, rel);
+    if (exact.startsWith(DIST_WEB + path.sep) && fs.existsSync(exact) && fs.statSync(exact).isFile()) {
+        return exact;
+    }
+    const prefixMatch = rel.match(/^chunks\/([a-z0-9._-]+)-[A-Z0-9]{6,12}\.js$/i);
+    if (!prefixMatch) return null;
+    const chunksDir = path.join(DIST_WEB, 'chunks');
+    if (!fs.existsSync(chunksDir)) return null;
+    const prefix = `${prefixMatch[1]}-`;
+    const candidate = fs.readdirSync(chunksDir).find(name => name.startsWith(prefix) && name.endsWith('.js'));
+    return candidate ? path.join(chunksDir, candidate) : null;
+}
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -64,8 +92,48 @@ const server = http.createServer(async (req, res) => {
             'Content-Type': MIME['.js'],
             'Cache-Control': 'no-cache, no-store, must-revalidate'
         });
-        res.end(renderServiceWorker(swSrc, version, false));
+        res.end(renderServiceWorker(swSrc, version, false, { guide: './chunks/guide-dev.js' }));
         return;
+    }
+
+    if (rel === 'chunk-manifest.json') {
+        const version = computeDevVersion(SRC);
+        res.writeHead(200, {
+            'Content-Type': MIME['.json'],
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+        });
+        res.end(JSON.stringify({ version, chunks: { guide: './chunks/guide-dev.js' }, files: ['./chunks/guide-dev.js'] }));
+        return;
+    }
+
+    if (/^chunks\/guide-[^/]+\.js$/i.test(rel)) {
+        const builtGuide = await esbuild.build({
+            entryPoints: [path.join(SRC, 'features', 'guide', 'index.ts')],
+            bundle: true,
+            write: false,
+            format: 'esm',
+            target: 'es2021',
+            define: buildDevDefines(),
+            plugins: [createPluginDiscoveryPlugin(SRC)]
+        });
+        res.writeHead(200, {
+            'Content-Type': MIME['.js'],
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+        });
+        res.end(builtGuide.outputFiles[0].text);
+        return;
+    }
+
+    if (rel.startsWith('chunks/') && rel.endsWith('.js')) {
+        const distChunk = resolveDistChunkFile(rel);
+        if (distChunk) {
+            res.writeHead(200, {
+                'Content-Type': MIME['.js'],
+                'Cache-Control': 'no-cache'
+            });
+            fs.createReadStream(distChunk).pipe(res);
+            return;
+        }
     }
 
     if (rel === 'main.ts') {
@@ -75,16 +143,7 @@ const server = http.createServer(async (req, res) => {
             write: false,
             format: 'esm',
             target: 'es2021',
-            define: {
-                __TP_STATIC_MODE__: 'false',
-                __TP_PROD_BUILD__: 'false',
-                __TP_CLOUD_PROXY_URL__: JSON.stringify(process.env.CLOUD_PROXY_URL || ''),
-                __TP_CLOUD_PROXY_URL_TEST__: JSON.stringify(process.env.CLOUD_PROXY_URL_TEST || ''),
-                __TP_CLOUD_SYNC_KEY__: JSON.stringify(process.env.CLOUD_SYNC_KEY || ''),
-                __TP_FIREBASE_CONFIG_PROD__: JSON.stringify(process.env.FIREBASE_CONFIG_PROD || ''),
-                __TP_FIREBASE_CONFIG_TEST__: JSON.stringify(process.env.FIREBASE_CONFIG_TEST || ''),
-                __TP_MAPILLARY_TOKEN__: JSON.stringify(process.env.VITE_MAPILLARY_TOKEN || '')
-            },
+            define: buildDevDefines(),
             plugins: [createPluginDiscoveryPlugin(SRC)]
         });
         res.writeHead(200, {

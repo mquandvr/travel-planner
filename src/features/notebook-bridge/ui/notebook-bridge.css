@@ -1,112 +1,52 @@
 /* NotebookLM Data Bridge, Verified Badge & Step 3/4/5 Controls */
 
-.tp-nb-trigger-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-height: 28px;
-    padding: 3px 9px;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    flex-shrink: 0;
-    border-color: var(--surface-300);
-    background: var(--card-bg);
-    color: var(--surface-900);
-}
+.tp-nb-trigger-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; padding: 3px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; border-color: var(--surface-300); background: var(--card-bg); color: var(--surface-900); }
+.tp-nb-trigger-btn:hover { border-color: var(--brand-500); background: var(--brand-soft); color: var(--brand-700); }
 
-.tp-nb-trigger-btn:hover {
-    border-color: var(--brand-500);
-    background: var(--brand-soft);
-    color: var(--brand-700);
-}
+@media (pointer: coarse), (width <= 768px) { .tp-header-nb-btn { min-height: 44px; min-width: 44px; padding: 0 12px; } }
 
-.tp-verified-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 6px;
-    border-radius: var(--radius-full);
-    border: 1px solid #16a34a;
-    background: #dcfce7;
-    color: #166534;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.3;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-html body[data-color-scheme="dark"] .tp-verified-badge {
-    border-color: #34d399;
-    background: rgb(16 185 129 / 18%);
-    color: #6ee7b7;
-}
+.tp-verified-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--radius-full); border: 1px solid #16a34a; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; flex-shrink: 0; }
+html body[data-color-scheme="dark"] .tp-verified-badge { border-color: #34d399; background: rgb(16 185 129 / 18%); color: #6ee7b7; }
 
 .tp-nb-dialog {
     padding: 0;
+    box-sizing: border-box;
     border: 1px solid var(--surface-300);
     border-radius: var(--radius-lg);
     background: var(--card-bg);
     color: var(--surface-900);
     width: min(740px, calc(100vw - 24px));
+    max-width: calc(100vw - 16px);
     max-height: calc(100vh - 32px);
     box-shadow: 0 24px 60px rgb(0 0 0 / 32%);
     overflow: hidden;
 }
 
-.tp-nb-dialog::backdrop {
-    background: rgb(12 16 15 / 66%);
-}
+.tp-nb-dialog::backdrop { background: rgb(12 16 15 / 66%); }
 
 .tp-nb-shell {
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - 34px);
-}
-
-.tp-nb-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 14px 16px 10px;
-    border-bottom: 1px solid var(--surface-200);
-}
-
-.tp-nb-head-info {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+    width: 100%;
+    max-height: calc(100vh - 34px);
+    overflow: hidden;
 }
 
-.tp-nb-head h3 {
-    margin: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 1.02rem;
-    color: var(--surface-900);
-}
-
-.tp-nb-ctx-line {
-    margin: 0;
-    font-size: 0.78rem;
-    color: var(--surface-600);
-    overflow-wrap: anywhere;
-}
-
-.tp-nb-close-btn {
-    min-width: 36px;
-    min-height: 36px;
-    flex-shrink: 0;
-}
+.tp-nb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--surface-200); }
+.tp-nb-head-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tp-nb-head h3 { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 1.02rem; color: var(--surface-900); }
+.tp-nb-ctx-line { margin: 0; font-size: 0.78rem; color: var(--surface-600); overflow-wrap: anywhere; }
+.tp-nb-close-btn { min-width: 36px; min-height: 36px; flex-shrink: 0; }
 
 .tp-nb-scope-bar {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 8px 16px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     border-bottom: 1px solid var(--surface-200);
     background: var(--surface-100);
 }
@@ -148,6 +88,9 @@ html body[data-color-scheme="dark"] .tp-verified-badge {
     display: flex;
     gap: 4px;
     padding: 8px 16px 0;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     border-bottom: 1px solid var(--surface-200);
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -159,6 +102,7 @@ html body[data-color-scheme="dark"] .tp-verified-badge {
 .tp-nb-tabs::-webkit-scrollbar { display: none; }
 
 .tp-nb-tab {
+    flex-shrink: 0;
     border: 1px solid transparent;
     border-bottom: 2px solid transparent;
     background: transparent;
@@ -284,23 +228,17 @@ html body[data-color-scheme="dark"] .tp-step5-chip.is-ready { border-color: #34d
     box-shadow: var(--focus-ring);
 }
 
-@media (width <= 640px) {
-    .tp-nb-dialog {
-        width: 100vw;
-        max-width: 100vw;
-        max-height: 90vh;
-        max-height: 90dvh;
-        margin: auto 0 0;
-        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    }
-
-    .tp-nb-shell { max-height: 90vh; max-height: 90dvh; }
-    .tp-nb-scope-bar { padding: 8px 12px; }
-    .tp-nb-head { padding: 12px; }
-    .tp-nb-body { padding: 12px; }
+@media (width <= 767px) {
+    .tp-step5-summary { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px 8px; gap: 6px; }
+    .tp-step5-summary::-webkit-scrollbar, .tp-step5-chips::-webkit-scrollbar { display: none; }
+    .tp-step5-chips { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
+    .tp-step5-chip { min-height: 28px; padding: 2px 8px; font-size: 11.5px; }
+    .tp-nb-scope-bar { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 12px; }
+    .tp-nb-scope-pills { flex-wrap: wrap; overflow-x: visible; padding: 0; gap: 6px; cursor: default; }
+    .tp-nb-scope-pills .tp-cat-btn { height: auto; min-height: 38px; padding: 6px 10px; }
     .tp-nb-tabs { padding: 6px 12px 0; }
-    .tp-nb-tab { padding: 8px 10px; font-size: 0.8rem; }
-    .tp-nb-import-foot { flex-direction: column-reverse; }
-    .tp-nb-import-foot .btn { width: 100%; }
+    .tp-nb-tab { min-height: 44px; padding: 8px 10px; font-size: 0.82rem; }
+    .tp-nb-import-foot { position: sticky; bottom: 0; background: var(--card-bg); padding: 10px 0 calc(4px + env(safe-area-inset-bottom, 0px)); flex-direction: column-reverse; }
+    .tp-nb-import-foot .btn { width: 100%; min-height: 44px; }
     .tp-place-pick-btn { min-height: 36px; }
 }

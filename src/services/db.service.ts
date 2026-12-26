@@ -26,6 +26,7 @@ export function broadcastSync(type: 'trips-updated' | 'prefs-updated'): void {
     if (typeof BroadcastChannel === 'undefined') return;
     try {
         const ch = new BroadcastChannel(CHANNEL_NAME);
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel.postMessage does not accept targetOrigin
         ch.postMessage({ type, at: Date.now() });
         ch.close();
     } catch {

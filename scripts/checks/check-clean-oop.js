@@ -17,6 +17,76 @@ const { ROOT, walkFiles, relPath, stripComments, lineNumberAt, parseCliFlags, em
 
 const MAX_PARAMS = 6;
 
+function countTopLevelParams(paramList) {
+    let count = 0;
+    let depthParen = 0;
+    let depthBrace = 0;
+    let depthBracket = 0;
+    let depthAngle = 0;
+    let hasToken = false;
+    for (let i = 0; i < paramList.length; i++) {
+        const ch = paramList[i];
+        const prev = i > 0 ? paramList[i - 1] : '';
+        if (ch === '(') depthParen++;
+        else if (ch === ')') depthParen = Math.max(0, depthParen - 1);
+        else if (ch === '{') depthBrace++;
+        else if (ch === '}') depthBrace = Math.max(0, depthBrace - 1);
+        else if (ch === '[') depthBracket++;
+        else if (ch === ']') depthBracket = Math.max(0, depthBracket - 1);
+        else if (ch === '<') depthAngle++;
+        else if (ch === '>' && prev !== '=') depthAngle = Math.max(0, depthAngle - 1);
+        else if (ch === ',' && depthParen === 0 && depthBrace === 0 && depthBracket === 0 && depthAngle === 0) {
+            if (hasToken) count++;
+            hasToken = false;
+            continue;
+        }
+        if (!/\s/.test(ch)) hasToken = true;
+    }
+    if (hasToken) count++;
+    return count;
+}
+
+function countClassMethods(clean, bodyStart) {
+    let depth = 1;
+    let parenDepth = 0;
+    let i = bodyStart;
+    let methodCount = 0;
+    let memberPrefix = '';
+    while (i < clean.length && depth > 0) {
+        const ch = clean[i];
+        if (depth === 1) {
+            if (ch === '(') parenDepth++;
+            else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+            else if (ch === ';') {
+                memberPrefix = '';
+                i++;
+                continue;
+            }
+        }
+        if (ch === '{') {
+            if (depth === 1) {
+                const trimmed = memberPrefix.trim();
+                const isMethodBody = parenDepth === 0
+                    && /\)\s*(?::[^=]+)?$/.test(trimmed)
+                    && !/:\s*$/.test(trimmed)
+                    && !/=\s*$/.test(trimmed);
+                if (isMethodBody) {
+                    methodCount++;
+                    memberPrefix = '';
+                }
+            }
+            depth++;
+        } else if (ch === '}') {
+            depth--;
+            if (depth === 1 && !memberPrefix.trim()) memberPrefix = '';
+        } else if (depth === 1) {
+            memberPrefix += ch;
+        }
+        i++;
+    }
+    return { endIndex: i, methodCount };
+}
+
 function scanCleanOopContent(rel, raw, findings) {
     if (!rel.endsWith('.ts') || rel.endsWith('.d.ts')) return;
     const clean = stripComments(raw);
@@ -48,9 +118,9 @@ function scanCleanOopContent(rel, raw, findings) {
 
     // 3. Long parameter list (> 6 positional params -> Parameter Object pattern)
     for (const m of clean.matchAll(/\bfunction\s+([a-zA-Z0-9_$]+)\s*\(([^()]{1,400})\)/g)) {
-        const params = m[2].split(',').map((s) => s.trim()).filter(Boolean);
-        if (params.length > MAX_PARAMS) {
-            add('warn', 'clean-max-params', `Function \`${m[1]}\` has ${params.length} parameters (> ${MAX_PARAMS}); refactor to a Parameter Object.`, m.index);
+        const paramCount = countTopLevelParams(m[2]);
+        if (paramCount > MAX_PARAMS) {
+            add('warn', 'clean-max-params', `Function \`${m[1]}\` has ${paramCount} parameters (> ${MAX_PARAMS}); refactor to a Parameter Object.`, m.index);
         }
     }
 
@@ -79,23 +149,11 @@ function scanCleanOopContent(rel, raw, findings) {
     // 6. SRP: guard against God Classes (> 20 methods inside a single class body)
     const classMatches = [...clean.matchAll(/\bclass\s+([A-Z][a-zA-Z0-9_]*)[^{]*\{/g)];
     for (const cm of classMatches) {
-        let depth = 1;
-        let i = cm.index + cm[0].length;
-        let methodCount = 0;
-        const bodyStart = i;
-        while (i < clean.length && depth > 0) {
-            const ch = clean[i];
-            if (ch === '{') {
-                if (depth === 1) methodCount++;
-                depth++;
-            } else if (ch === '}') {
-                depth--;
-            }
-            i++;
-        }
-        const hasCtor = /\bconstructor\s*\(/.test(clean.slice(bodyStart, i));
+        const bodyStart = cm.index + cm[0].length;
+        const { endIndex, methodCount } = countClassMethods(clean, bodyStart);
+        const hasCtor = /\bconstructor\s*\(/.test(clean.slice(bodyStart, endIndex));
         const effectiveMethods = hasCtor ? Math.max(0, methodCount - 1) : methodCount;
-        if (i > bodyStart && effectiveMethods > 20) {
+        if (endIndex > bodyStart && effectiveMethods > 20) {
             add('warn', 'solid-srp-god-class', `Class \`${cm[1]}\` has ${effectiveMethods} methods (> 20); split responsibilities (SRP).`, cm.index);
         }
     }

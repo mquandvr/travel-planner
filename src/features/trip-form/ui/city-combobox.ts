@@ -1,82 +1,20 @@
-import { currentLang, escapeHtml, t } from '../../../core';
+import { currentLang } from '../../../core';
 import {
+    DEFAULT_DROPDOWN_LIMIT,
+    filterCitiesForDropdown,
     findCityEntry,
-    getCityCountry,
+    formatCityCodeBadge,
     getCityLabel,
-    searchCities,
     type CityEntry
 } from '../domain/city-catalog';
+import {
+    flattenGroupedCities,
+    renderCityCombobox,
+    renderCityDropdownMarkup,
+    type CityComboboxProps
+} from './city-combobox.renderer';
 
-export interface CityComboboxProps {
-    id: string;
-    name?: string;
-    label: string;
-    value: string;
-    placeholder: string;
-}
-
-export function renderCityCombobox(props: CityComboboxProps): string {
-    const matched = findCityEntry(props.value);
-    const codeBadge = matched ? matched.iata : '';
-    const listId = `${props.id}-listbox`;
-    const nameAttr = props.name ? ` name="${escapeHtml(props.name)}"` : '';
-
-    return `
-    <div class="tp-inline-field is-city tp-city-combo" data-city-combo="${escapeHtml(props.id)}">
-        <label for="${escapeHtml(props.id)}">${escapeHtml(props.label)}</label>
-        <div class="tp-city-input-wrap">
-            <input type="text" id="${escapeHtml(props.id)}"${nameAttr} class="tp-city-input"
-                value="${escapeHtml(props.value)}"
-                placeholder="${escapeHtml(props.placeholder)}"
-                autocomplete="off"
-                role="combobox"
-                aria-expanded="false"
-                aria-autocomplete="list"
-                aria-controls="${escapeHtml(listId)}"
-                required>
-            ${codeBadge ? `<span class="tp-city-iata tp-mono" data-city-iata>${escapeHtml(codeBadge)}</span>` : '<span class="tp-city-iata tp-mono" data-city-iata hidden></span>'}
-            <button type="button" class="tp-city-toggle" data-city-toggle tabindex="-1" aria-label="${escapeHtml(props.label)}">▾</button>
-        </div>
-        <div class="tp-city-dropdown" id="${escapeHtml(listId)}" role="listbox" aria-label="${escapeHtml(props.label)}" hidden></div>
-    </div>`;
-}
-
-function renderOptionsMarkup(items: CityEntry[], selectedValue: string, activeIndex: number): string {
-    const lang = currentLang();
-    if (items.length === 0) {
-        return `<div class="tp-city-empty">${escapeHtml(t('city.empty'))}</div>`;
-    }
-    const domestic = items.filter(c => c.group === 'domestic');
-    const intl = items.filter(c => c.group === 'intl');
-    let idx = 0;
-
-    const renderGroup = (title: string, list: CityEntry[]): string => {
-        if (list.length === 0) return '';
-        const rows = list.map(c => {
-            const label = getCityLabel(c, lang);
-            const country = getCityCountry(c, lang);
-            const isSelected = label.toLowerCase() === selectedValue.trim().toLowerCase();
-            const isActive = idx === activeIndex;
-            const curIdx = idx++;
-            return `
-            <button type="button" role="option"
-                class="tp-city-opt${isSelected ? ' is-selected' : ''}${isActive ? ' is-active' : ''}"
-                aria-selected="${isSelected ? 'true' : 'false'}"
-                data-city-opt="${escapeHtml(label)}"
-                data-city-code="${escapeHtml(c.iata)}"
-                data-city-idx="${curIdx}">
-                <span class="tp-city-opt-main">
-                    <strong>${escapeHtml(label)}</strong>
-                    <small>${escapeHtml(country)}</small>
-                </span>
-                <span class="tp-city-opt-code tp-mono">${escapeHtml(c.iata)}</span>
-            </button>`;
-        }).join('');
-        return `<div class="tp-city-group-label">${escapeHtml(title)}</div>${rows}`;
-    };
-
-    return `${renderGroup(t('city.groupDomestic'), domestic)}${renderGroup(t('city.groupIntl'), intl)}`;
-}
+export { renderCityCombobox, renderCityDropdownMarkup, type CityComboboxProps };
 
 export function bindCityComboboxes(root: HTMLElement): void {
     const combos = Array.from(root.querySelectorAll<HTMLElement>('[data-city-combo]'));
@@ -85,61 +23,64 @@ export function bindCityComboboxes(root: HTMLElement): void {
         combos.forEach(box => {
             if (box === except) return;
             const listElement = box.querySelector<HTMLElement>('.tp-city-dropdown');
-            const inputInput = box.querySelector<HTMLInputElement>('.tp-city-input');
+            const inputElement = box.querySelector<HTMLInputElement>('.tp-city-input');
             if (listElement) listElement.hidden = true;
-            inputInput?.setAttribute('aria-expanded', 'false');
+            inputElement?.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
         });
     };
 
     combos.forEach(box => {
-        const inputInput = box.querySelector<HTMLInputElement>('.tp-city-input');
+        const inputElement = box.querySelector<HTMLInputElement>('.tp-city-input');
         const listElement = box.querySelector<HTMLElement>('.tp-city-dropdown');
         const toggleBtn = box.querySelector<HTMLButtonElement>('[data-city-toggle]');
         const iataEl = box.querySelector<HTMLElement>('[data-city-iata]');
-        if (!inputInput || !listElement) return;
+        if (!inputElement || !listElement) return;
 
-        let lastValid = inputInput.value.trim();
+        let lastValid = inputElement.value.trim();
         let activeIdx = 0;
         let currentItems: CityEntry[] = [];
 
-        const updateBadge = (val: string) => {
+        const applyBadge = (code: string, isRoad: boolean) => {
             if (!iataEl) return;
-            const hit = findCityEntry(val);
-            if (hit) {
-                iataEl.textContent = hit.iata;
-                iataEl.hidden = false;
-            } else {
-                iataEl.textContent = '';
-                iataEl.hidden = true;
-            }
+            iataEl.textContent = code;
+            iataEl.hidden = !code;
+            iataEl.classList.toggle('is-road', isRoad);
         };
 
-        const selectEntry = (label: string, code: string) => {
-            const hasChanged = inputInput.value !== label;
-            inputInput.value = label;
+        const updateBadgeFromText = (val: string) => {
+            const hit = findCityEntry(val);
+            if (hit) applyBadge(formatCityCodeBadge(hit), !hit.hasAirport);
+            else applyBadge('', false);
+        };
+
+        const selectEntry = (label: string, code: string, isRoad: boolean) => {
+            const hasChanged = inputElement.value !== label;
+            inputElement.value = label;
             lastValid = label;
-            if (iataEl) {
-                iataEl.textContent = code;
-                iataEl.hidden = !code;
-            }
+            applyBadge(code, isRoad);
             listElement.hidden = true;
-            inputInput.setAttribute('aria-expanded', 'false');
+            inputElement.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
             if (hasChanged) {
-                inputInput.dispatchEvent(new Event('input', { bubbles: true }));
-                inputInput.dispatchEvent(new Event('change', { bubbles: true }));
+                inputElement.dispatchEvent(new Event('input', { bubbles: true }));
+                inputElement.dispatchEvent(new Event('change', { bubbles: true }));
             }
         };
 
         const renderList = (query: string) => {
-            currentItems = searchCities(query);
+            const result = filterCitiesForDropdown(query, DEFAULT_DROPDOWN_LIMIT);
+            currentItems = flattenGroupedCities(result.items);
             activeIdx = Math.min(activeIdx, Math.max(0, currentItems.length - 1));
-            listElement.innerHTML = renderOptionsMarkup(currentItems, lastValid, activeIdx);
+            listElement.innerHTML = renderCityDropdownMarkup(result, lastValid, activeIdx, currentLang());
             listElement.querySelectorAll<HTMLButtonElement>('[data-city-opt]').forEach(btn => {
                 btn.addEventListener('mousedown', e => {
                     e.preventDefault();
-                    selectEntry(btn.dataset.cityOpt || lastValid, btn.dataset.cityCode || '');
+                    selectEntry(
+                        btn.dataset.cityOpt || lastValid,
+                        btn.dataset.cityCode || '',
+                        btn.dataset.cityRoad === '1'
+                    );
                 });
             });
         };
@@ -147,37 +88,37 @@ export function bindCityComboboxes(root: HTMLElement): void {
         const openDropdown = (shouldShowAll: boolean) => {
             closeAll(box);
             activeIdx = 0;
-            renderList(shouldShowAll ? '' : inputInput.value);
+            renderList(shouldShowAll ? '' : inputElement.value);
             listElement.hidden = false;
-            inputInput.setAttribute('aria-expanded', 'true');
+            inputElement.setAttribute('aria-expanded', 'true');
             box.classList.add('is-open');
         };
 
-        inputInput.addEventListener('focus', () => {
-            inputInput.select();
+        inputElement.addEventListener('focus', () => {
+            inputElement.select();
             openDropdown(true);
         });
 
-        inputInput.addEventListener('click', () => {
+        inputElement.addEventListener('click', () => {
             if (listElement.hidden) openDropdown(true);
         });
 
-        inputInput.addEventListener('input', () => {
+        inputElement.addEventListener('input', () => {
             activeIdx = 0;
-            renderList(inputInput.value);
+            renderList(inputElement.value);
             if (listElement.hidden) {
                 closeAll(box);
                 listElement.hidden = false;
-                inputInput.setAttribute('aria-expanded', 'true');
+                inputElement.setAttribute('aria-expanded', 'true');
                 box.classList.add('is-open');
             }
-            updateBadge(inputInput.value);
+            updateBadgeFromText(inputElement.value);
         });
 
-        inputInput.addEventListener('keydown', e => {
+        inputElement.addEventListener('keydown', e => {
             if (e.key === 'Escape') {
-                inputInput.value = lastValid;
-                updateBadge(lastValid);
+                inputElement.value = lastValid;
+                updateBadgeFromText(lastValid);
                 closeAll();
                 return;
             }
@@ -186,7 +127,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
                 if (listElement.hidden) openDropdown(false);
                 else if (currentItems.length > 0) {
                     activeIdx = (activeIdx + 1) % currentItems.length;
-                    renderList(inputInput.value === lastValid ? '' : inputInput.value);
+                    renderList(inputElement.value === lastValid ? '' : inputElement.value);
                     listElement.querySelector<HTMLElement>('.tp-city-opt.is-active')?.scrollIntoView({ block: 'nearest' });
                 }
                 return;
@@ -195,7 +136,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
                 e.preventDefault();
                 if (!listElement.hidden && currentItems.length > 0) {
                     activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length;
-                    renderList(inputInput.value === lastValid ? '' : inputInput.value);
+                    renderList(inputElement.value === lastValid ? '' : inputElement.value);
                     listElement.querySelector<HTMLElement>('.tp-city-opt.is-active')?.scrollIntoView({ block: 'nearest' });
                 }
                 return;
@@ -203,23 +144,23 @@ export function bindCityComboboxes(root: HTMLElement): void {
             if (e.key === 'Enter' && !listElement.hidden && currentItems.length > 0) {
                 e.preventDefault();
                 const chosen = currentItems[activeIdx] || currentItems[0];
-                selectEntry(getCityLabel(chosen, currentLang()), chosen.iata);
+                selectEntry(getCityLabel(chosen, currentLang()), formatCityCodeBadge(chosen), !chosen.hasAirport);
             }
         });
 
-        inputInput.addEventListener('blur', () => {
+        inputElement.addEventListener('blur', () => {
             setTimeout(() => {
                 if (!box.contains(document.activeElement)) {
-                    const hit = findCityEntry(inputInput.value);
+                    const hit = findCityEntry(inputElement.value);
                     if (hit) {
-                        selectEntry(getCityLabel(hit, currentLang()), hit.iata);
-                    } else if (!inputInput.value.trim()) {
-                        selectEntry('', '');
+                        selectEntry(getCityLabel(hit, currentLang()), formatCityCodeBadge(hit), !hit.hasAirport);
+                    } else if (!inputElement.value.trim()) {
+                        selectEntry('', '', false);
                     } else {
-                        lastValid = inputInput.value.trim();
-                        updateBadge(lastValid);
+                        lastValid = inputElement.value.trim();
+                        updateBadgeFromText(lastValid);
                         listElement.hidden = true;
-                        inputInput.setAttribute('aria-expanded', 'false');
+                        inputElement.setAttribute('aria-expanded', 'false');
                         box.classList.remove('is-open');
                     }
                 }
@@ -229,7 +170,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
         toggleBtn?.addEventListener('mousedown', e => {
             e.preventDefault();
             if (listElement.hidden) {
-                inputInput.focus();
+                inputElement.focus();
                 openDropdown(true);
             } else {
                 closeAll();

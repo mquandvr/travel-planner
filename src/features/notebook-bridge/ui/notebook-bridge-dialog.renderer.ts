@@ -1,4 +1,4 @@
-import { renderCloseButton } from '../../../common';
+import { renderAdaptiveDialogCloseButton } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import { buildBilingualJsonPrompt, buildResearchPrompt, buildSampleJsonSchema } from '../domain/notebook-prompt.helper';
 import type { NotebookDetailLevel, NotebookModalViewState, NotebookScope, NotebookValidationReport } from '../domain/notebook-schema.types';
@@ -66,13 +66,13 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
 
     return `
     <dialog class="tp-nb-dialog" id="tp-notebook-bridge-dialog" aria-labelledby="tp-nb-dialog-title">
-        <div class="tp-nb-shell">
+        <trip-fullscreen-view class="tp-nb-shell" mode="dialog" title="${escapeHtml(t('nb.modalTitle'))}" back-label="${escapeHtml(t('btn.back'))}">
             <header class="tp-nb-head">
                 <div class="tp-nb-head-info">
                     <h3 id="tp-nb-dialog-title">${BOOK_ICON_SVG}<span>${escapeHtml(t('nb.modalTitle'))}</span></h3>
                     <p class="tp-nb-ctx-line tp-mono">${escapeHtml(state.context.origin)} → ${escapeHtml(state.context.destination)} · ${escapeHtml(state.context.departDate)} → ${escapeHtml(state.context.returnDate)} · ${totalGuests} ${escapeHtml(t('res.metaGuests'))}</p>
                 </div>
-                ${renderCloseButton({ id: 'btn-nb-close', ariaLabel: t('btn.close'), className: 'tp-nb-close-btn' })}
+                ${renderAdaptiveDialogCloseButton({ id: 'btn-nb-close', closeAriaLabel: t('btn.close'), backLabel: t('btn.back'), className: 'tp-nb-close-btn' })}
             </header>
 
             <div class="tp-nb-scope-bar" role="group" aria-label="${escapeHtml(t('nb.scopeAria'))}">
@@ -147,6 +147,6 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                     </footer>
                 </section>`}
             </div>
-        </div>
+        </trip-fullscreen-view>
     </dialog>`;
 }

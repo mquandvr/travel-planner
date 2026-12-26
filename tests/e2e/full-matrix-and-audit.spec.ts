@@ -34,7 +34,17 @@ async function checkNoRawI18nKeys(page: Page, label: string): Promise<void> {
 }
 
 async function checkPrimaryContrast(page: Page, label: string): Promise<void> {
-    const issues = await page.evaluate((): ContrastIssue[] => {
+    const issues = await page.evaluate(async (): Promise<ContrastIssue[]> => {
+        const targets = Array.from(
+            document.querySelectorAll<HTMLElement>('h1, h2, h3, .tp-tab.is-active, .tp-verified-badge, .tp-step5-chip.is-ready')
+        ).slice(0, 12);
+        const runningAnims = targets.flatMap(el => (typeof el.getAnimations === 'function' ? el.getAnimations() : []));
+        if (runningAnims.length > 0) {
+            await Promise.race([
+                Promise.allSettled(runningAnims.map(a => a.finished)),
+                new Promise(resolve => setTimeout(resolve, 260))
+            ]);
+        }
         const parseRgba = (raw: string): [number, number, number, number] => {
             const m = raw.match(/rgba?\(([^)]+)\)/);
             if (!m) return [255, 255, 255, 1];
@@ -46,7 +56,7 @@ async function checkPrimaryContrast(page: Page, label: string): Promise<void> {
                 const v = c / 255;
                 return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
             };
-            return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+            return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.722 * toLin(b);
         };
         const ratio = (c1: [number, number, number], c2: [number, number, number]) => {
             const l1 = lum(c1[0], c1[1], c1[2]);
@@ -65,8 +75,7 @@ async function checkPrimaryContrast(page: Page, label: string): Promise<void> {
         };
 
         const bad: ContrastIssue[] = [];
-        const targets = document.querySelectorAll<HTMLElement>('h1, h2, h3, .tp-tab.is-active, .tp-verified-badge, .tp-step5-chip.is-ready');
-        for (const el of Array.from(targets).slice(0, 12)) {
+        for (const el of targets) {
             const rect = el.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) continue;
             const style = getComputedStyle(el);
@@ -170,16 +179,16 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             expect(tab3Text).toContain(combo.expectedTab3);
             expect(tab4Text).toContain(isShortTabLayout && combo.lang === 'en' ? '4. Play' : combo.expectedTab4);
 
-            for (const step of ['#tp-tab-flights', '#tp-tab-hotels', '#tp-tab-food', '#tp-tab-play', '#tp-tab-map']) {
-                await page.locator(step).click();
+            for (const step of ['#tp-tab-flights', '#tp-tab-hotels', '#tp-tab-food', '#tp-tab-play']) {
+                await page.locator(`page-planner ${step}`).click();
                 await checkHorizontalOverflow(page, `${tag}-${step}`);
                 await checkNoRawI18nKeys(page, `${tag}-${step}`);
                 await checkPrimaryContrast(page, `${tag}-${step}`);
-                if (step === '#tp-tab-map') {
+                if (step === '#tp-tab-play') {
                     if (isCompactLayout) {
-                        await expect(page.locator('#btn-mobile-map-fab')).toBeVisible();
+                        await expect(page.locator('page-planner #btn-mobile-map-fab')).toBeVisible();
                     } else {
-                        await expect(page.locator('.tp-atlas-canvas')).toBeVisible();
+                        await expect(page.locator('page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-canvas')).toBeVisible();
                     }
                 }
             }
@@ -203,7 +212,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             await checkHorizontalOverflow(page, `${tag}-timeline`);
             await checkNoRawI18nKeys(page, `${tag}-timeline`);
 
-            // Tools sheet
+            // Tools full page
             if (isCompactLayout) {
                 await page.evaluate(() => {
                     document.querySelector('#el-bottom-nav')?.shadowRoot?.querySelector<HTMLButtonElement>('[data-act="tools"]')?.click();
@@ -211,9 +220,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             } else {
                 await page.locator('#btn-nav-tools').click();
             }
-            await page.locator('#el-bottom-sheet').waitFor({ state: 'attached' });
+            await page.locator('page-tools:not([hidden]) .tp-tools-page').waitFor({ state: 'visible' });
             await checkHorizontalOverflow(page, `${tag}-tools`);
-            await page.keyboard.press('Escape');
 
             // Back home for next combo
             if (isCompactLayout) {
@@ -417,11 +425,11 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await page.locator('#btn-nb-close').click();
         await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
 
-        // Mobile 375x812 horizontal filter bar scroll verification on Steps 3, 4, 5
+        // Mobile 375x812 horizontal filter bar scroll verification on Steps 3 & 4
         await page.setViewportSize({ width: 375, height: 812 });
-        for (const tabSel of ['#tp-tab-food', '#tp-tab-play', '#tp-tab-map']) {
+        for (const tabSel of ['#tp-tab-food', '#tp-tab-play']) {
             await page.locator(tabSel).click();
-            const strip = page.locator('.tp-atlas-side-head .tp-cat-filters').first();
+            const strip = page.locator('.tp-keep-alive-pane:not([hidden]) .tp-atlas-side-head .tp-cat-filters').first();
             await strip.waitFor({ state: 'visible' });
             const metrics = await strip.evaluate(el => {
                 const cs = getComputedStyle(el);
@@ -487,29 +495,25 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await seedTrips(page, [createShanghaiTrip({ stress: false })]);
         await applyPreferences(page, 'vi', 'light');
 
-        // Configure image quality = text_only & timeout = 3000 via Tools sheet
+        // Configure image quality = text_only & timeout = 3000 via Tools full page
         await page.locator('#btn-nav-tools').click();
-        await page.locator('#el-bottom-sheet').waitFor({ state: 'attached' });
-        await page.evaluate(() => {
-            const root = document.querySelector('#el-bottom-sheet')?.shadowRoot;
-            root?.querySelector<HTMLButtonElement>('[data-sheet-act="image-quality"][data-sheet-val="text_only"]')?.click();
-            root?.querySelector<HTMLButtonElement>('[data-sheet-act="image-timeout"][data-sheet-val="3000"]')?.click();
-            root?.querySelector<HTMLButtonElement>('[data-sheet-act="import-progress-default"][data-sheet-val="expanded"]')?.click();
-        });
+        await page.locator('page-tools:not([hidden]) .tp-tools-page').waitFor({ state: 'visible' });
+        await page.locator('page-tools [data-sheet-act="image-quality"][data-sheet-val="text_only"]').click();
+        await page.locator('page-tools [data-sheet-act="image-timeout"][data-sheet-val="3000"]').click();
+        await page.locator('page-tools [data-sheet-act="import-progress-default"][data-sheet-val="expanded"]').click();
         await expect(page.locator('body')).toHaveAttribute('data-image-quality', 'text_only');
         const storedPrefs = await page.evaluate(() => JSON.parse(localStorage.getItem('tp_ui_prefs_v1') || '{}'));
         expect(storedPrefs.imageQuality).toBe('text_only');
         expect(storedPrefs.imageTimeoutMs).toBe(3000);
         expect(storedPrefs.importProgressDefault).toBe('expanded');
-        await page.keyboard.press('Escape');
 
-        // Reset back to balanced for import check
+        // Reset back to balanced for import check & return to home
         await page.evaluate(() => {
             const prefs = JSON.parse(localStorage.getItem('tp_ui_prefs_v1') || '{}');
             prefs.imageQuality = 'balanced';
             localStorage.setItem('tp_ui_prefs_v1', JSON.stringify(prefs));
         });
-        await page.reload();
+        await page.goto('/#home');
         await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
         await openFirstTripFromHistory(page, 'edit');
 

@@ -1,27 +1,21 @@
-import { bindPopoverDismiss, lsGet } from '../../../common';
+import {
+    bindPopoverDismiss, lsGet, registerTripFilterBar, registerTripFullscreenView,
+    registerTripItemCard, registerTripMediaGallery, registerTripSkeletonPlayer
+} from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../core';
 import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
 import {
-    DEFAULT_TRAIN_FILTER,
-    type FlightFilterState,
-    type FlightLegTab,
-    type PriceDisplayMode,
-    type TrainFilterState,
-    type TransportModeId
+    DEFAULT_TRAIN_FILTER, type FlightFilterState, type FlightLegTab,
+    type PriceDisplayMode, type TrainFilterState, type TransportModeId
 } from '../../transport';
 import { type CalendarViewState } from '../../trip-form';
 import { type BudgetPanelSide, type TimelineMobilePane } from './renderers/itinerary-days.renderer';
 import { type PlaceFilter, type PlaceHoursFilter } from './renderers/itinerary-map-tab.renderer';
 import { type FoodSubFilter, type PlaySubFilter } from './renderers/place-category-picker.renderer';
 import type {
-    NotebookDetailLevel,
-    NotebookHydrationProgress,
-    NotebookImportMode,
-    NotebookModalTab,
-    NotebookProgressDefaultMode,
-    NotebookScope,
-    NotebookValidationReport
+    NotebookDetailLevel, NotebookHydrationProgress, NotebookImportMode,
+    NotebookModalTab, NotebookProgressDefaultMode, NotebookScope, NotebookValidationReport
 } from '../../notebook-bridge';
 import { syncGliders } from '../../../core/ui/glider.helper';
 import { localizePlanFromCatalog } from '../../../services/bilingual-catalog.service';
@@ -47,12 +41,11 @@ import { BindNotebookMethods } from './bindings/bind-notebook';
 import { registerLiveClock, type LiveClockElement } from './elements/live-clock';
 import { registerBudgetSummary } from './elements/budget-summary';
 import { registerMapPanel } from './elements/map-panel';
-import { registerFilterBar } from './elements/filter-bar';
-import { registerPlaceCard } from './elements/place-card';
 import { registerTripHeaderBar } from './elements/trip-header-bar';
 import { renderInlineWeatherBar } from './renderers/itinerary-weather.renderer';
-import { registerStepNavBar, type StepNavBarElement } from './elements/step-nav-bar';
+import { registerTripPlanTabs, type TripPlanTabsElement } from './elements/trip-plan-tabs';
 import { registerSelectionSummaryStrip } from './elements/selection-summary-strip';
+import { markTabsDirty, resetScopedAbort } from './controllers/keep-alive.helper';
 
 export type TabKey = 'flights' | 'hotels' | 'food' | 'play' | 'days' | 'map' | 'budget' | 'sources';
 
@@ -103,6 +96,7 @@ class ItineraryViewBase extends CoreElement {
     _placeSearch = '';
     _tlBudgetSide: BudgetPanelSide = ItineraryViewBase.loadBudgetSide();
     _isBudgetRailCollapsed: boolean = ItineraryViewBase.loadBudgetRailCollapsed();
+    _isBudgetDialogOpen = false;
     _tlMobilePane: TimelineMobilePane = 'schedule';
     _focusedPlaceId: string | null = null;
     _routes: OptimizedDayRoute[] = [];
@@ -141,30 +135,36 @@ class ItineraryViewBase extends CoreElement {
         return lsGet('tp_tl_budget_collapsed_v1') === '1';
     }
     _onlineSearchTimer: number | null = null;
-    _onlineSearchSeq = 0;
-    _onlineSearchCtrl: AbortController | null = null;
-    _areaSearchSeq = 0;
-    _areaSearchCtrl: AbortController | null = null;
-    _flightReloadCtrl: AbortController | null = null;
-    _hotelReloadCtrl: AbortController | null = null;
+    _onlineSearchSeq = 0; _onlineSearchCtrl: AbortController | null = null;
+    _areaSearchSeq = 0; _areaSearchCtrl: AbortController | null = null;
+    _flightReloadCtrl: AbortController | null = null; _hotelReloadCtrl: AbortController | null = null;
     _hotelCache = new HotelBoundsCache();
     _hotelMapView: { destinationKey: string; lat: number; lng: number; zoom: number; isAreaDirty: boolean } | null = null;
     _tripMapView: { destinationKey: string; lat: number; lng: number; zoom: number } | null = null;
     _hotelDestKey = '';
-    _detachPopoverDismiss: (() => void) | null = null;
-    _localClockTimer: number | null = null;
-    _eventsAbort: AbortController | null = null;
+    _detachPopoverDismiss: (() => void) | null = null; _localClockTimer: number | null = null;
+    _eventsAbort: AbortController | null = null; _shellAbort: AbortController | null = null;
+    _railAbort: AbortController | null = null; _dialogsAbort: AbortController | null = null;
+    _paneAborts: Map<TabKey, AbortController> = new Map();
+    _mountedTabs: Set<TabKey> = new Set(); _dirtyTabs: Set<TabKey> = new Set(); _collapsedFilterTabs: Set<TabKey> = new Set();
+    _mountedPlanId: string | null = null;
+    _activeBindRoot: ParentNode | null = null; _activeBindSignal: AbortSignal | null = null;
+    _lastDialogsHash = ''; _lastRailHash = '';
+
+    getBindRoot(this: ItineraryViewElement): ParentNode { return this._activeBindRoot ?? this; }
 
     getBindSignal(this: ItineraryViewElement): AbortSignal {
-        if (!this._eventsAbort) {
-            this._eventsAbort = new AbortController();
-        }
+        if (this._activeBindSignal) return this._activeBindSignal;
+        if (!this._eventsAbort) this._eventsAbort = new AbortController();
         return this._eventsAbort.signal;
     }
 
-    resetEventsAbort(this: ItineraryViewElement): void {
-        this._eventsAbort?.abort();
-        this._eventsAbort = new AbortController();
+    resetEventsAbort(this: ItineraryViewElement): void { this._eventsAbort = resetScopedAbort(this._eventsAbort); }
+
+    resetPaneAbort(this: ItineraryViewElement, tab: TabKey): AbortSignal {
+        const next = resetScopedAbort(this._paneAborts.get(tab) ?? null);
+        this._paneAborts.set(tab, next);
+        return next.signal;
     }
 
     public getTripToolsContext(this: ItineraryViewElement): ActiveTripToolsContext {
@@ -206,6 +206,9 @@ class ItineraryViewBase extends CoreElement {
                 itinerary: buildItineraryFromRoutes(this._plan, this._routes, lang)
             };
         }
+        markTabsDirty(this, 'all');
+        this._lastRailHash = '';
+        this._lastDialogsHash = '';
         this.renderView();
     }
 
@@ -214,18 +217,20 @@ class ItineraryViewBase extends CoreElement {
     }
 
     protected onMount(this: ItineraryViewElement): void {
-        this.bindEvents();
+        const viewScope = this.getAttribute('view-scope');
+        if (viewScope === 'timeline') { this._viewMode = 'timeline'; this._activeTab = 'days'; }
+        else if (viewScope === 'planner') { this._viewMode = 'workspace'; }
         if (this._plan) {
-            const stepNavBar = this.querySelector<StepNavBarElement>('step-nav-bar');
-            stepNavBar?.syncWeatherHtml?.(this._viewMode === 'timeline' ? renderInlineWeatherBar(this._plan, this._isWeatherLoading) : '');
+            this.renderView();
+            const planTabs = this.querySelector<TripPlanTabsElement>('trip-plan-tabs');
+            planTabs?.syncWeatherHtml?.(renderInlineWeatherBar(this._plan, this._isWeatherLoading));
+        } else {
+            this.bindShellEvents();
         }
-        this.syncMapElement();
         syncGliders(this);
         this.syncLocalClockDisplay();
         if (this._localClockTimer === null) {
-            this._localClockTimer = window.setInterval(() => {
-                this.syncLocalClockDisplay();
-            }, 30000);
+            this._localClockTimer = window.setInterval(() => this.syncLocalClockDisplay(), 30000);
         }
         if (!this._detachPopoverDismiss) {
             this._detachPopoverDismiss = bindPopoverDismiss(
@@ -237,18 +242,15 @@ class ItineraryViewBase extends CoreElement {
 
     public disconnectedCallback(this: ItineraryViewElement): void {
         this.abortPendingSearches();
-        this._eventsAbort?.abort();
-        this._eventsAbort = null;
-        if (this._hotelLazyObserver) {
-            this._hotelLazyObserver.disconnect();
-            this._hotelLazyObserver = null;
-        }
-        if (this._localClockTimer !== null) {
-            window.clearInterval(this._localClockTimer);
-            this._localClockTimer = null;
-        }
-        this._detachPopoverDismiss?.();
-        this._detachPopoverDismiss = null;
+        this._eventsAbort?.abort(); this._eventsAbort = null;
+        this._shellAbort?.abort(); this._shellAbort = null;
+        this._railAbort?.abort(); this._railAbort = null;
+        this._dialogsAbort?.abort(); this._dialogsAbort = null;
+        for (const ctrl of this._paneAborts.values()) ctrl.abort();
+        this._paneAborts.clear();
+        this._hotelLazyObserver?.disconnect(); this._hotelLazyObserver = null;
+        if (this._localClockTimer !== null) { window.clearInterval(this._localClockTimer); this._localClockTimer = null; }
+        this._detachPopoverDismiss?.(); this._detachPopoverDismiss = null;
     }
 }
 
@@ -273,13 +275,16 @@ function applyMixins(target: { prototype: object }, sources: Array<{ prototype: 
 applyMixins(ItineraryViewBase, [PlanStateMethods, SearchMethods, AsyncDataMethods, RenderMethods, MarkupMethods, CalendarMethods, TripMergeMethods, TripEditMethods, BindCoreMethods, BindFlightsMethods, BindHotelsMethods, BindHotelFiltersMethods, BindTimelineMethods, BindPlacesMethods, BindAddPlaceSearchMethods, BindAddPlaceMethods, BindNotebookMethods]);
 
 export function registerItineraryViewElement(): void {
+    registerTripFullscreenView();
+    registerTripItemCard();
+    registerTripFilterBar();
+    registerTripSkeletonPlayer();
+    registerTripMediaGallery();
     registerLiveClock();
     registerBudgetSummary();
     registerMapPanel();
-    registerFilterBar();
-    registerPlaceCard();
     registerTripHeaderBar();
-    registerStepNavBar();
+    registerTripPlanTabs();
     registerSelectionSummaryStrip();
     defineElement('tp-itinerary-view', ItineraryViewBase);
 }

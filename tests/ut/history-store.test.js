@@ -3,24 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const store = loadTs('src/features/trip-history/infrastructure/history.store.ts');
+let store;
+test.before(async () => {
+    store = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/trip-history/infrastructure/history.store.ts'));
+});
 
 function createMemoryStorage() {
     const map = new Map();

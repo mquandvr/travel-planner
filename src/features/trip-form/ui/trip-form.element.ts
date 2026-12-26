@@ -18,7 +18,7 @@ import {
 } from '../domain/trip-form.validator';
 import { bindCalendarPopover, renderCalendarPopover, type CalendarViewState } from './date-range-picker';
 import { bindCityComboboxes } from './city-combobox';
-import { findCityEntry } from '../domain/city-catalog';
+import { findCityEntry, formatCityCodeBadge } from '../domain/city-catalog';
 import { showToast } from '../../notifications';
 import { enhanceCustomSelects } from '../../../components/app-select';
 import {
@@ -142,8 +142,9 @@ export class TripFormElement extends CoreElement {
             const badgeElement = inputEl?.closest('[data-city-combo]')?.querySelector<HTMLElement>('[data-city-iata]');
             if (!badgeElement || !inputEl) return;
             const hit = findCityEntry(inputEl.value);
-            badgeElement.textContent = hit ? hit.iata : '';
+            badgeElement.textContent = hit ? formatCityCodeBadge(hit) : '';
             badgeElement.hidden = !hit;
+            badgeElement.classList.toggle('is-road', Boolean(hit && !hit.hasAirport));
         };
         const handleFormFieldChange = () => syncSubmitState();
         syncSubmitState();

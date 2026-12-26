@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from '../../../common';
-import { formatNominatimReverseAddress, formatOverpassAddress } from '../../../core';
+import { formatNominatimReverseAddress, formatOverpassAddress, formatPlaceTitle } from '../../../core';
 import type { HotelOption, LangCode, PlaceCategory } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
 import { stableHash } from '../../../services/place-image.helper';
@@ -127,7 +127,8 @@ export async function fetchHotelsInBounds(
 
     for (const el of source.elements) {
         const tags = el.tags || {};
-        const name = (isEn ? (tags['name:en'] || tags.name) : (tags['name:vi'] || tags.name || tags['name:en']))?.trim();
+        const rawName = (isEn ? (tags['name:en'] || tags.name) : (tags['name:vi'] || tags.name || tags['name:en']))?.trim();
+        const name = formatPlaceTitle(rawName);
         if (!name || name.length < 2) continue;
         const normName = name.toLowerCase();
         if (seen.has(normName)) continue;
@@ -254,7 +255,7 @@ export async function searchPlacesInCity(
         const isEn = lang === 'en';
         return (items || []).map((it, idx) => {
             const addr = it.address || {};
-            const name = (it.name || String(it.display_name || '').split(',')[0] || q).trim();
+            const name = formatPlaceTitle((it.name || String(it.display_name || '').split(',')[0] || q).trim());
             const cat = classifyNominatimCategory(it.class || '', it.type || '');
             const { address: fullAddr, area } = formatNominatimReverseAddress(addr, it.display_name, destination);
             const typeLabel = cat === 'food'

@@ -78,7 +78,7 @@ body[data-color-scheme="dark"] .tp-visa-scroll-area {
     color: #0f172a;
     border-radius: 4px;
     box-shadow: 0 8px 28px rgb(15 23 42 / 16%);
-    font-family: 'Noto Sans', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+    font-family: var(--font-sans);
     font-size: 9.5pt;
     line-height: 1.42;
     box-sizing: border-box;

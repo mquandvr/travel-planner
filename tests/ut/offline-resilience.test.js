@@ -3,28 +3,24 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const netMode = loadTs('src/core/network/network-mode.helper.ts');
-const offlinePkg = loadTs('src/services/offline-package.service.ts');
-const osmSvc = loadTs('src/features/itinerary/infrastructure/osm-destination.service.ts');
-const schematic = loadTs('src/features/map/ui/offline-schematic.renderer.ts');
-const mapLinks = loadTs('src/common/formatters/map-links.helper.ts');
+let netMode;
+let offlinePkg;
+let osmSvc;
+let schematic;
+let mapLinks;
+test.before(async () => {
+    const r = rel => loadTsModule(path.resolve(__dirname, '../..', rel));
+    [netMode, offlinePkg, osmSvc, schematic, mapLinks] = await Promise.all([
+        r('src/core/network/network-mode.helper.ts'),
+        r('src/services/offline-package.service.ts'),
+        r('src/features/itinerary/infrastructure/osm-destination.service.ts'),
+        r('src/features/map/ui/offline-schematic.renderer.ts'),
+        r('src/common/formatters/map-links.helper.ts')
+    ]);
+});
 
 function createMemStorage() {
     const map = new Map();

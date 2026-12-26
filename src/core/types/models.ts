@@ -6,7 +6,7 @@ export type * from './itinerary.types';
 
 export type LangCode = 'vi' | 'en';
 export type ToastType = 'success' | 'info' | 'warn' | 'error';
-export type AppPage = 'home' | 'planner' | 'timeline';
+export type AppPage = 'home' | 'planner' | 'timeline' | 'tools';
 export type PlannerStep = 'form' | 'pipeline' | 'result';
 
 export interface ThemeManifest {

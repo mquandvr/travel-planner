@@ -110,10 +110,9 @@ export function buildPlanItineraryFromNotebook(
         const dayTitle = tField(d.dayTitle || d.title, lang) || (lang === 'en' ? `Day ${dayNum}` : `Ngày ${dayNum}`);
         let dateStr = d.date || '';
         if (!dateStr && baseDate) {
-            const parsed = new Date(`${baseDate}T00:00:00`);
-            if (!Number.isNaN(parsed.getTime())) {
-                parsed.setDate(parsed.getDate() + (dayNum - 1));
-                dateStr = parsed.toISOString().slice(0, 10);
+            const parts = baseDate.split('-').map(Number);
+            if (parts.length === 3 && !parts.some(Number.isNaN)) {
+                dateStr = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (dayNum - 1))).toISOString().slice(0, 10);
             }
         }
 

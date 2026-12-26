@@ -43,22 +43,36 @@ export function resolveImageTargetWidth(quality: ImageQualityPreset, slot: Image
 
 export function resolvePreferredWikiThumbWidth(quality: ImageQualityPreset): number {
     if (quality === 'text_only') return 0;
-    if (quality === 'saver') return 320;
-    if (quality === 'hd') return 1024;
-    return 640;
+    if (quality === 'saver') return 330;
+    if (quality === 'hd') return 960;
+    return 500;
+}
+
+const WIKIMEDIA_VALID_STEPS = [20, 40, 60, 120, 250, 330, 500, 960, 1280] as const;
+
+function snapWikimediaStepWidth(targetWidth: number): number {
+    for (const step of WIKIMEDIA_VALID_STEPS) {
+        if (step >= targetWidth) return step;
+    }
+    return 1280;
 }
 
 function rewriteWikimediaUrl(parsed: URL, targetWidth: number): string {
+    if (parsed.hostname.toLowerCase() === 'thumb.wikimedia.org') {
+        parsed.hostname = 'upload.wikimedia.org';
+    }
+    const safeWikiWidth = snapWikimediaStepWidth(targetWidth);
     if (parsed.pathname.includes('/thumb/') && WIKIMEDIA_THUMB_WIDTH_RE.test(parsed.pathname)) {
-        // Safely adjust Wikimedia thumbnail width without appending an unsupported extension.
-        parsed.pathname = parsed.pathname.replace(WIKIMEDIA_THUMB_WIDTH_RE, `$1${targetWidth}px-$3`);
+        // Snap Wikimedia thumbnail widths to official Wikimedia CDN step buckets (250/330/500/960/1280px) to avoid HTTP 400.
+        parsed.pathname = parsed.pathname.replace(WIKIMEDIA_THUMB_WIDTH_RE, `$1${safeWikiWidth}px-$3`);
+        parsed.search = '';
         return parsed.toString();
     }
     if (parsed.searchParams.has('iiurlwidth')) {
-        parsed.searchParams.set('iiurlwidth', String(targetWidth));
+        parsed.searchParams.set('iiurlwidth', String(safeWikiWidth));
     }
     if (parsed.searchParams.has('pithumbsize')) {
-        parsed.searchParams.set('pithumbsize', String(targetWidth));
+        parsed.searchParams.set('pithumbsize', String(safeWikiWidth));
     }
     return parsed.toString();
 }
@@ -127,12 +141,15 @@ export function buildLqipImageUrl(rawUrl: string, width = 56): string | null {
     const path = parsed.pathname;
 
     if (host.includes('wikimedia.org') || host.includes('wikipedia.org')) {
+        if (host === 'thumb.wikimedia.org') parsed.hostname = 'upload.wikimedia.org';
+        const lqipWikiWidth = snapWikimediaStepWidth(safeWidth);
         if (path.includes('/thumb/') && WIKIMEDIA_THUMB_WIDTH_RE.test(path)) {
-            parsed.pathname = path.replace(WIKIMEDIA_THUMB_WIDTH_RE, `$1${safeWidth}px-$3`);
+            parsed.pathname = path.replace(WIKIMEDIA_THUMB_WIDTH_RE, `$1${lqipWikiWidth}px-$3`);
+            parsed.search = '';
             return parsed.toString();
         }
         if (parsed.searchParams.has('iiurlwidth') || parsed.searchParams.has('pithumbsize')) {
-            return rewriteWikimediaUrl(parsed, safeWidth);
+            return rewriteWikimediaUrl(parsed, lqipWikiWidth);
         }
         return null;
     }

@@ -1,6 +1,7 @@
 'use strict';
 
 const { TtlCache, fetchJsonSafe, runWithConcurrency } = require('./http.client');
+const { resolveGenericCenter } = require('../demo-places');
 
 const GEO_CACHE = new TtlCache(30 * 60 * 1000, 250);
 const WIKI_CACHE = new TtlCache(30 * 60 * 1000, 250);
@@ -41,6 +42,10 @@ function resolveCityCenter(dest, basePlaces) {
     const k = normCity(dest);
     for (const [name, coord] of Object.entries(CITY_CENTERS)) {
         if (k.includes(name)) return coord;
+    }
+    const [genLat, genLng] = resolveGenericCenter(dest);
+    if (Math.abs(genLat - 16.05) > 0.001 || Math.abs(genLng - 108.22) > 0.001) {
+        return { lat: genLat, lng: genLng };
     }
     const ref = (basePlaces || []).find(p => p.category === 'hotel') || (basePlaces || [])[0];
     if (ref && Number.isFinite(ref.lat) && Number.isFinite(ref.lng)) {

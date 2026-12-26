@@ -196,7 +196,7 @@ export function createShanghaiTrip(overrides: {
                 priceVnd: 250000,
                 priceNote: '250.000 ₫/người',
                 highlight: isStress ? LONG_MULTILANG : 'Tiểu long bao nổi tiếng gần Dự Viên.',
-                signatureItems: isStress ? [LONG_W] : ['Tiểu long bao cua', 'Súp gà'],
+                signatureItems: isStress ? [LONG_W] : ['Tiểu long bao cua (Crab Roe Xiaolongbao)', 'Steamed Soup Bun'],
                 imageUrl: 'http://127.0.0.1:3730/assets/logo.svg',
                 images: ['http://127.0.0.1:3730/assets/logo.svg'],
                 durationMin: 60
@@ -347,33 +347,47 @@ export function createShanghaiTrip(overrides: {
     };
 }
 
+const CORS_HEADERS = { 'access-control-allow-origin': '*' };
+
 export async function mockExternalNetwork(page: Page): Promise<void> {
     await page.route('https://tile.openstreetmap.org/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
     });
     await page.route('https://*.tile.openstreetmap.org/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
     });
     await page.route('https://*.basemaps.cartocdn.com/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
     });
     await page.route('https://upload.wikimedia.org/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
+    });
+    await page.route('https://thumb.wikimedia.org/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
+    });
+    await page.route('https://commons.wikimedia.org/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
+    });
+    await page.route('https://*.wikipedia.org/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
+    });
+    await page.route('https://www.wikidata.org/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
     });
     await page.route('https://nominatim.openstreetmap.org/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '[]' });
     });
     await page.route('https://overpass-api.de/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{"elements":[]}' });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{"elements":[]}' });
     });
     await page.route('https://du-hi-cloud-proxy.mquandvr.workers.dev/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
     });
     await page.route('https://*.firebaseio.com/**', async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
     });
     await page.route('**/api/weather**', async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
     });
 }
 

@@ -40,7 +40,7 @@ export class BindNotebookMethods {
         this._notebookValidation = this._notebookJsonText.trim()
             ? validateAndSanitizeNotebookJson(this._notebookJsonText, scope)
             : null;
-        this.renderView('#btn-nb-close');
+        this.renderView('#btn-nb-close', false, 'none');
     }
 
     closeNotebookModal(this: ItineraryViewElement): void {
@@ -49,7 +49,7 @@ export class BindNotebookMethods {
         const finishClose = () => {
             const dlg = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
             if (dlg?.open) dlg.close();
-            if (!this._isNotebookOpen) this.renderView();
+            if (!this._isNotebookOpen) this.renderView(undefined, false, 'none');
         };
         const dialogElement = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
         if (dialogElement?.open && !prefersReducedMotion()) {
@@ -87,25 +87,18 @@ export class BindNotebookMethods {
         await runNotebookBackgroundImport(this);
     }
 
-    bindNotebookBridge(this: ItineraryViewElement): void {
-        this.querySelectorAll<HTMLButtonElement>('[data-open-notebook]').forEach(btn => {
-            btn.addEventListener('click', e => {
-                e.stopPropagation();
-                const scope = (btn.dataset.openNotebook || 'all') as NotebookScope;
-                this.openNotebookModal(scope);
-            }, { signal: this.getBindSignal() });
-        });
-
-        this.querySelectorAll<HTMLButtonElement>('[data-step-subcat]').forEach(btn => {
+    bindPlacePickerControls(this: ItineraryViewElement): void {
+        const root = this.getBindRoot();
+        root.querySelectorAll<HTMLButtonElement>('[data-step-subcat]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const nextSub = btn.dataset.stepSubcat || 'all';
                 if (this._activeTab === 'food') this._foodSubFilter = nextSub as typeof this._foodSubFilter;
                 else if (this._activeTab === 'play') this._playSubFilter = nextSub as typeof this._playSubFilter;
-                this.renderView(`[data-step-subcat="${nextSub}"]`);
+                this.renderView(`[data-step-subcat="${nextSub}"]`, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-place-pick]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-place-pick]').forEach(btn => {
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (!this._plan) return;
@@ -124,59 +117,63 @@ export class BindNotebookMethods {
                 if (isNextSelected && id) void this.enrichPlaceAddress(id);
             }, { signal: this.getBindSignal() });
         });
+    }
 
-        const dialogElement = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
+    bindNotebookDialogEvents(this: ItineraryViewElement): void {
+        const root = this.getBindRoot();
+        const dialogElement = root.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
         if (!dialogElement) return;
 
         dialogElement.addEventListener('cancel', e => {
             e.preventDefault();
             this.closeNotebookModal();
         }, { signal: this.getBindSignal() });
+        dialogElement.addEventListener('tp:fs-close', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
         dialogElement.addEventListener('click', e => {
             if (e.target === dialogElement) this.closeNotebookModal();
         }, { signal: this.getBindSignal() });
-        this.querySelector('#btn-nb-close')?.addEventListener('click', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
-        this.querySelector('#btn-nb-cancel')?.addEventListener('click', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
+        root.querySelector('#btn-nb-close')?.addEventListener('click', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
+        root.querySelector('#btn-nb-cancel')?.addEventListener('click', () => this.closeNotebookModal(), { signal: this.getBindSignal() });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-nb-scope]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-nb-scope]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const nextScope = (btn.dataset.nbScope || 'all') as NotebookScope;
                 this._notebookScope = nextScope;
                 if (this._notebookJsonText.trim()) {
                     this._notebookValidation = validateAndSanitizeNotebookJson(this._notebookJsonText, nextScope);
                 }
-                this.renderView(`[data-nb-scope="${nextScope}"]`);
+                this.renderView(`[data-nb-scope="${nextScope}"]`, false, 'none');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-nb-detail]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-nb-detail]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const nextDetail = (btn.dataset.nbDetail || 'full') as NotebookDetailLevel;
                 this._notebookDetailLevel = nextDetail;
-                this.renderView(`[data-nb-detail="${nextDetail}"]`);
+                this.renderView(`[data-nb-detail="${nextDetail}"]`, false, 'none');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-nb-tab]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-nb-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const nextTab = (btn.dataset.nbTab || 'research') as NotebookModalTab;
                 this._notebookTab = nextTab;
-                this.renderView(`[data-nb-tab="${nextTab}"]`);
+                this.renderView(`[data-nb-tab="${nextTab}"]`, false, 'none');
             }, { signal: this.getBindSignal() });
         });
 
         const handleCopyPrompt = (builder: typeof buildResearchPrompt, key: string) => {
             void copyToClipboard(builder(this.getNotebookPromptContext()), { successMsg: t(key), errorMsg: t('toast.copyFailed') });
         };
-        this.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => handleCopyPrompt(buildResearchPrompt, 'nb.copiedPrompt1'), { signal: this.getBindSignal() });
-        this.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => handleCopyPrompt(buildBilingualJsonPrompt, 'nb.copiedPrompt2'), { signal: this.getBindSignal() });
-        this.querySelector('#btn-nb-toggle-sample')?.addEventListener('click', () => {
+        root.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => handleCopyPrompt(buildResearchPrompt, 'nb.copiedPrompt1'), { signal: this.getBindSignal() });
+        root.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => handleCopyPrompt(buildBilingualJsonPrompt, 'nb.copiedPrompt2'), { signal: this.getBindSignal() });
+        root.querySelector('#btn-nb-toggle-sample')?.addEventListener('click', () => {
             this._isNotebookSampleVisible = !this._isNotebookSampleVisible;
-            this.renderView('#btn-nb-toggle-sample');
+            this.renderView('#btn-nb-toggle-sample', false, 'none');
         }, { signal: this.getBindSignal() });
-        this.querySelector<HTMLTextAreaElement>('#tp-nb-json-input')?.addEventListener('input', e => this.updateNotebookJsonInput((e.target as HTMLTextAreaElement).value), { signal: this.getBindSignal() });
-        this.querySelector('#btn-nb-clear-json')?.addEventListener('click', () => this.updateNotebookJsonInput('', true), { signal: this.getBindSignal() });
-        this.querySelector('#btn-nb-paste-clipboard')?.addEventListener('click', async () => {
+        root.querySelector<HTMLTextAreaElement>('#tp-nb-json-input')?.addEventListener('input', e => this.updateNotebookJsonInput((e.target as HTMLTextAreaElement).value), { signal: this.getBindSignal() });
+        root.querySelector('#btn-nb-clear-json')?.addEventListener('click', () => this.updateNotebookJsonInput('', true), { signal: this.getBindSignal() });
+        root.querySelector('#btn-nb-paste-clipboard')?.addEventListener('click', async () => {
             try {
                 const text = await navigator.clipboard.readText();
                 if (!text?.trim()) { showToast(t('nb.toastClipboardEmpty'), 'warn'); return; }
@@ -184,7 +181,7 @@ export class BindNotebookMethods {
             } catch { showToast(t('nb.toastClipboardEmpty'), 'warn'); }
         }, { signal: this.getBindSignal() });
 
-        const fileInputElement = this.querySelector<HTMLInputElement>('#tp-nb-file-input');
+        const fileInputElement = root.querySelector<HTMLInputElement>('#tp-nb-file-input');
         const loadJsonFile = async (file: File | undefined) => {
             if (!file) return;
             const metaCheck = validateImportFileMeta(file);
@@ -198,12 +195,12 @@ export class BindNotebookMethods {
             finally { if (fileInputElement) fileInputElement.value = ''; }
         };
         fileInputElement?.addEventListener('change', e => void loadJsonFile((e.target as HTMLInputElement).files?.[0]), { signal: this.getBindSignal() });
-        const dropzoneElement = this.querySelector<HTMLElement>('#tp-nb-dropzone');
+        const dropzoneElement = root.querySelector<HTMLElement>('#tp-nb-dropzone');
         dropzoneElement?.addEventListener('dragover', e => { e.preventDefault(); dropzoneElement.classList.add('is-dragover'); }, { signal: this.getBindSignal() });
         dropzoneElement?.addEventListener('dragleave', () => dropzoneElement.classList.remove('is-dragover'), { signal: this.getBindSignal() });
         dropzoneElement?.addEventListener('drop', e => { e.preventDefault(); dropzoneElement.classList.remove('is-dragover'); void loadJsonFile(e.dataTransfer?.files?.[0]); }, { signal: this.getBindSignal() });
 
-        this.querySelectorAll<HTMLInputElement>('input[name="nb-import-mode"]').forEach(radio => {
+        root.querySelectorAll<HTMLInputElement>('input[name="nb-import-mode"]').forEach(radio => {
             radio.addEventListener('change', () => {
                 if (!radio.checked) return;
                 const val = radio.value;
@@ -211,7 +208,7 @@ export class BindNotebookMethods {
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLInputElement>('input[name="nb-prog-mode"]').forEach(radio => {
+        root.querySelectorAll<HTMLInputElement>('input[name="nb-prog-mode"]').forEach(radio => {
             radio.addEventListener('change', () => {
                 if (radio.checked) {
                     this._notebookProgressDefault = (radio.value === 'auto_minimize' ? 'auto_minimize' : 'expanded') as NotebookProgressDefaultMode;
@@ -219,15 +216,15 @@ export class BindNotebookMethods {
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelector('#btn-nb-import-apply')?.addEventListener('click', () => {
+        root.querySelector('#btn-nb-import-apply')?.addEventListener('click', () => {
             void this.applyNotebookImport();
         }, { signal: this.getBindSignal() });
 
-        this.querySelector('app-scraper-stage[cancel-event="tp:cancel-notebook-hydrate"]')?.addEventListener('tp:cancel-notebook-hydrate', () => {
+        root.querySelector('app-scraper-stage[cancel-event="tp:cancel-notebook-hydrate"]')?.addEventListener('tp:cancel-notebook-hydrate', () => {
             this._notebookHydrateCtrl?.abort();
             this._notebookHydrateCtrl = null;
             this._isNotebookHydrating = false;
-            this.renderView('#btn-nb-import-apply');
+            this.renderView('#btn-nb-import-apply', false, 'none');
         }, { signal: this.getBindSignal() });
     }
 }

@@ -10,46 +10,46 @@ import {
 } from '../../../transport';
 import { showToast } from '../../../notifications';
 import type { ItineraryViewElement } from '../itinerary-view.element';
-import type { TabKey } from '../itinerary-view.element';
 import { bindTrainInteractions, syncTrainStationPlace } from './bind-trains.helper';
 
 export class BindFlightsMethods {
     bindFlightFilters(this: ItineraryViewElement): void {
-        this.querySelectorAll<HTMLButtonElement>('[data-flight-sort]').forEach(btn => {
+        const root = this.getBindRoot();
+        root.querySelectorAll<HTMLButtonElement>('[data-flight-sort]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const sort = btn.dataset.flightSort as FlightSortMode;
                 if (!sort) return;
                 this._flightFilter = { ...this._flightFilter, sort };
                 this._flightPage = 1;
-                this.renderView(`[data-flight-sort="${sort}"]`);
+                this.renderView(`[data-flight-sort="${sort}"]`, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-flight-stops]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-flight-stops]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const stops = btn.dataset.flightStops as FlightStopsFilter;
                 if (!stops) return;
                 this._flightFilter = { ...this._flightFilter, stops };
                 this._flightPage = 1;
                 if (this._plan) {
-                    this.persistPlan({ ...this._plan, request: { ...this._plan.request, directOnly: stops === 'direct' } });
+                    this.persistPlan({ ...this._plan, request: { ...this._plan.request, directOnly: stops === 'direct' } }, ['flights']);
                 }
-                this.renderView(`[data-flight-stops="${stops}"]`);
+                this.renderView(`[data-flight-stops="${stops}"]`, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelector<HTMLSelectElement>('#tp-flight-time-select')?.addEventListener('change', e => {
+        root.querySelector<HTMLSelectElement>('#tp-flight-time-select')?.addEventListener('change', e => {
             const timeWindow = ((e.target as HTMLSelectElement).value || 'all') as FlightTimeFilter;
             this._flightFilter = { ...this._flightFilter, timeWindow };
             this._flightPage = 1;
             if (this._plan) {
                 const mapped = timeWindow === 'all' ? 'any' : timeWindow;
-                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightTime: mapped as TripPlan['request']['flightTime'] } });
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightTime: mapped as TripPlan['request']['flightTime'] } }, ['flights']);
             }
-            this.renderView('#tp-flight-time-select');
+            this.renderView('#tp-flight-time-select', false, 'active');
         }, { signal: this.getBindSignal() });
 
-        this.querySelectorAll<HTMLInputElement>('[data-flight-airline-chk]').forEach(chk => {
+        root.querySelectorAll<HTMLInputElement>('[data-flight-airline-chk]').forEach(chk => {
             chk.addEventListener('change', () => {
                 const airline = chk.dataset.flightAirlineChk || '';
                 if (!airline) return;
@@ -58,79 +58,70 @@ export class BindFlightsMethods {
                 else cur.delete(airline);
                 this._flightFilter = { ...this._flightFilter, airlines: [...cur] };
                 this._flightPage = 1;
-                this.renderView(`#tp-flight-airline-pop > summary`);
+                this.renderView(`#tp-flight-airline-pop > summary`, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelector('#btn-flight-airlines-clear')?.addEventListener('click', () => {
+        root.querySelector('#btn-flight-airlines-clear')?.addEventListener('click', () => {
             this._flightFilter = { ...this._flightFilter, airlines: [] };
             this._flightPage = 1;
-            this.renderView('#tp-flight-airline-pop > summary');
+            this.renderView('#tp-flight-airline-pop > summary', false, 'active');
         }, { signal: this.getBindSignal() });
 
-        this.querySelector<HTMLInputElement>('#tp-flight-checked-bag')?.addEventListener('change', e => {
+        root.querySelector<HTMLInputElement>('#tp-flight-checked-bag')?.addEventListener('change', e => {
             this._flightFilter = { ...this._flightFilter, hasCheckedBag: Boolean((e.target as HTMLInputElement).checked) };
             this._flightPage = 1;
-            this.renderView('#tp-flight-checked-bag');
+            this.renderView('#tp-flight-checked-bag', false, 'active');
         }, { signal: this.getBindSignal() });
 
-        this.querySelector<HTMLInputElement>('#tp-flight-notes-input')?.addEventListener('change', e => {
+        root.querySelector<HTMLInputElement>('#tp-flight-notes-input')?.addEventListener('change', e => {
             const notes = (e.target as HTMLInputElement).value.trim();
             this._flightFilter = { ...this._flightFilter, flightNotes: notes };
             if (this._plan) {
-                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightNotes: notes } });
+                this.persistPlan({ ...this._plan, request: { ...this._plan.request, flightNotes: notes } }, ['flights']);
             }
-            const sumSpan = this.querySelector('#tp-flight-more-pop > summary span');
+            const sumSpan = root.querySelector('#tp-flight-more-pop > summary span');
             if (sumSpan) {
                 const cnt = (this._flightFilter.hasCheckedBag ? 1 : 0) + (notes ? 1 : 0);
                 sumSpan.textContent = cnt > 0 ? `${t('flight.moreBtn')} (${cnt})` : t('flight.moreBtn');
             }
         }, { signal: this.getBindSignal() });
 
-        this.querySelector('#btn-flight-reset-filter')?.addEventListener('click', () => {
+        root.querySelector('#btn-flight-reset-filter')?.addEventListener('click', () => {
             this._flightFilter = { sort: 'best', stops: 'all', airlines: [], timeWindow: 'all', hasCheckedBag: false, flightNotes: '' };
             this._flightPage = 1;
             if (this._plan) {
                 this.persistPlan({
                     ...this._plan,
                     request: { ...this._plan.request, directOnly: false, flightTime: 'any', flightNotes: '' }
-                });
+                }, ['flights']);
             }
-            this.renderView();
+            this.renderView(undefined, false, 'active');
         }, { signal: this.getBindSignal() });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-expand-flight-id]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-expand-flight-id]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.expandFlightId || null;
                 this._expandedFlightId = this._expandedFlightId === id ? null : id;
-                this.renderView(`[data-expand-flight-id="${id}"]`);
+                this.renderView(`[data-expand-flight-id="${id}"]`, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-flight-page]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-flight-page]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const next = Number(btn.dataset.flightPage || 1);
                 if (!Number.isFinite(next) || next < 1) return;
                 this._flightPage = next;
-                this.renderView('#tp-flights-title');
+                this.renderView('#tp-flights-title', false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
         bindTrainInteractions(this);
     }
 
-    bindSelection(this: ItineraryViewElement): void {
-        this.querySelectorAll<HTMLButtonElement>('[data-next-tab]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const next = btn.dataset.nextTab as TabKey | undefined;
-                if (!next) return;
-                this._activeTab = next;
-                this.renderView(`#tp-tab-${next}`, true);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }, { signal: this.getBindSignal() });
-        });
-
-        this.querySelectorAll<HTMLButtonElement>('[data-select-flight-id]').forEach(btn => {
+    bindFlightSelection(this: ItineraryViewElement): void {
+        const root = this.getBindRoot();
+        root.querySelectorAll<HTMLButtonElement>('[data-select-flight-id]').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (!this._plan) return;
                 const flightId = btn.dataset.selectFlightId;
@@ -185,8 +176,11 @@ export class BindFlightsMethods {
                 }
             }, { signal: this.getBindSignal() });
         });
+    }
 
-        this.querySelectorAll<HTMLButtonElement>('[data-select-hotel-id]').forEach(btn => {
+    bindHotelSelection(this: ItineraryViewElement): void {
+        const root = this.getBindRoot();
+        root.querySelectorAll<HTMLButtonElement>('[data-select-hotel-id]').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (!this._plan) return;
                 const hotelId = btn.dataset.selectHotelId;

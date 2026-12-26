@@ -40,8 +40,10 @@ export function renderTrainCard(
 
     return `
     <li class="tp-gf-row is-train${isHsr ? ' is-hsr' : ' is-regular'}${ctx.isSelected ? ' is-selected' : ''}${ctx.isMapFocused ? ' is-map-focused' : ''}${isExpanded ? ' is-expanded' : ''}"
+        data-train-id="${escapeHtml(item.id)}"
         data-train-card-id="${escapeHtml(item.id)}"
         data-train-leg="${legAttr}">
+        <trip-item-card kind="train" data-item-id="${escapeHtml(item.id)}" selected="${ctx.isSelected ? 'true' : 'false'}" focused="${ctx.isMapFocused ? 'true' : 'false'}" expanded="${isExpanded ? 'true' : 'false'}">
         <div class="tp-gf-row-main tp-train-row-main" data-train-focus-id="${escapeHtml(item.id)}" role="button" tabindex="0"
             aria-label="${escapeHtml(`${code} ${depStation} → ${arrStation} (${item.departureTime} - ${item.arrivalTime})`)}">
             <span class="tp-gf-badge-icon tp-train-code-badge tp-mono${isHsr ? ' is-hsr' : ''}" aria-hidden="true">${escapeHtml(code)}</span>
@@ -115,5 +117,6 @@ export function renderTrainCard(
                 </div>
             </div>
         ` : ''}
+        </trip-item-card>
     </li>`;
 }

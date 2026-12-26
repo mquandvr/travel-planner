@@ -3,24 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const helper = loadTs('src/features/itinerary/domain/custom-place.helper.ts');
+let helper;
+test.before(async () => {
+    helper = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/custom-place.helper.ts'));
+});
 
 test('validateCustomPlace rejects empty name and accepts valid input', () => {
     assert.equal(helper.validateCustomPlace({ name: '   ' }).isValid, false);

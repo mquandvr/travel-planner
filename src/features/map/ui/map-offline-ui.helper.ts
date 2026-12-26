@@ -69,7 +69,7 @@ function renderDownloadProgressPill(state: OfflineMapUiState): string {
                     <div class="tp-map-dl-fill" style="width:${pct}%"></div>
                 </div>
             </div>
-            ${renderCloseButton({ id: 'btn-map-offline-cancel', ariaLabel: t('map.offlineCancelAria'), className: 'tp-map-dl-cancel', isCompact: true })}
+            ${renderCloseButton({ id: 'btn-map-offline-cancel', ariaLabel: t('map.offlineCancelAria'), className: 'tp-map-dl-cancel', isCompact: true, dataAttrs: { 'data-canonical-id': 'btn-map-offline-cancel' } })}
         </div>`;
 }
 
@@ -97,11 +97,11 @@ export function renderOfflineMapToolbar(
                     <span>${escapeHtml(badgeText)}</span>
                 </span>
                 ${isBrowserCurrentlyOnline ? `
-                    <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineUpdateTip'))}">
+                    <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" data-canonical-id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineUpdateTip'))}">
                         ${DOWNLOAD_ICON_SVG}
                         <span>${escapeHtml(t('map.offlineRefreshBtn'))}</span>
                     </button>` : ''}
-                <button type="button" class="tp-map-offline-btn is-danger" id="btn-map-offline-clear" aria-label="${escapeHtml(t('map.offlineClearBtn'))}">
+                <button type="button" class="tp-map-offline-btn is-danger" id="btn-map-offline-clear" data-canonical-id="btn-map-offline-clear" aria-label="${escapeHtml(t('map.offlineClearBtn'))}">
                     <span>${escapeHtml(t('map.offlineClearBtn'))}</span>
                 </button>
             </div>`;
@@ -111,7 +111,7 @@ export function renderOfflineMapToolbar(
     const estSuffix = estimatedTiles > 0 ? ` (~${estimatedTiles} ${t('map.offlineTilesUnit')})` : '';
     return `
         <div class="tp-map-offline-bar">
-            <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineDownloadBtn'))}">
+            <button type="button" class="tp-map-offline-btn" id="btn-map-offline-dl" data-canonical-id="btn-map-offline-dl" title="${escapeHtml(t('map.offlineDownloadBtn'))}">
                 ${DOWNLOAD_ICON_SVG}
                 <span>${escapeHtml(`${t('map.offlineDownloadBtn')}${estSuffix}`)}</span>
             </button>
@@ -125,7 +125,7 @@ export function renderOfflineReminderBar(state: OfflineMapUiState, isBrowserCurr
             ${state.isDownloading
                 ? renderDownloadProgressPill(state)
                 : isBrowserCurrentlyOnline
-                    ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
+                    ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl" data-canonical-id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
                     : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
         </div>`;
 }
@@ -139,7 +139,7 @@ export function renderOfflineEmptyState(state: OfflineMapUiState, isBrowserCurre
             ${state.isDownloading
                 ? renderDownloadProgressPill(state)
                 : isBrowserCurrentlyOnline
-                    ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
+                    ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl" data-canonical-id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
                     : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
         </div>`;
 }

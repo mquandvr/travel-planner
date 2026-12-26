@@ -69,38 +69,59 @@
     z-index: 70;
 }
 
+.tp-mobile-map-dock,
 .tp-mobile-map-fab {
     display: none;
 }
 
-@media (width <= 820px) {
+@media (width <= 900px) {
+    .tp-mobile-map-dock {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 2px 0;
+        flex-shrink: 0;
+    }
+
+    .tp-mobile-map-dock[hidden],
+    .tp-mobile-map-fab[hidden] {
+        display: none !important;
+    }
+
     .tp-mobile-map-fab {
-        position: fixed;
-        left: 50%;
-        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-        transform: translateX(-50%);
-        z-index: 65;
+        position: static;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-height: 42px;
-        padding: 0 18px;
+        min-height: 40px;
+        padding: 0 14px;
         border-radius: var(--radius-full);
-        border: 1px solid rgb(255 255 255 / 24%);
+        border: 1px solid var(--surface-300);
         background: var(--surface-900);
         color: #fff;
         font-family: inherit;
-        font-size: 0.84rem;
+        font-size: 0.82rem;
         font-weight: 700;
+        white-space: nowrap;
         cursor: pointer;
-        box-shadow: 0 10px 24px rgb(15 23 42 / 34%);
+        box-shadow: 0 2px 8px rgb(15 23 42 / 16%);
+    }
+
+    .tp-mobile-map-fab:focus-visible {
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        box-shadow: var(--focus-ring);
     }
 
     html body[data-color-scheme="dark"] .tp-mobile-map-fab {
         background: var(--brand-600);
         color: #fff;
         border-color: rgb(255 255 255 / 18%);
+    }
+
+    .tp-result-shell:not(:has(.tp-tab-panel.is-mobile-map-mode)) {
+        padding-bottom: calc(var(--bottom-nav-height, 56px) + 28px + env(safe-area-inset-bottom, 0px));
     }
 }
 
@@ -121,7 +142,6 @@
         overflow-wrap: anywhere;
     }
 
-    .tp-tabs,
     .tp-day-pills,
     .tp-hotel-filters {
         flex-wrap: nowrap;
@@ -137,6 +157,7 @@
         padding-bottom: 2px;
     }
 
+    .tp-tabs,
     .tp-tabs.has-inline-wx {
         flex-wrap: wrap;
         overflow-x: visible;
@@ -199,10 +220,8 @@
     }
 
     .tp-price-mode-btn,
-    .tp-cat-btn,
-    .tp-btn-edit-trip,
-    #btn-search-hotels {
-        min-height: 40px;
+    .tp-btn-edit-trip {
+        min-height: 34px;
     }
 
     .tp-atlas-sidebar {
@@ -212,13 +231,15 @@
         max-height: none;
     }
 
-    .tp-add-dialog {
-        margin: auto auto 0;
-        width: 100vw;
-        max-width: 100vw;
-        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-        padding-bottom: env(safe-area-inset-bottom, 0);
-    }
+    .tp-atlas-side-head { padding: 4px 8px; gap: 2px; }
+    .tp-atlas-side-title-row { flex-wrap: nowrap; gap: 6px; }
+    .tp-atlas-side-head h3 { font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tp-atlas-side-head .tp-cat-filters { padding: 0 16px 2px 0; gap: 4px; }
+    .tp-atlas-side-head .tp-cat-btn { min-height: 22px; padding: 2px 8px; font-size: 11.5px; }
+    .tp-place-search { height: 28px; }
+    .tp-mobile-map-dock { padding: 0; }
+    .tp-mobile-map-fab { min-height: 30px; height: 30px; padding: 0 12px; font-size: 0.78rem; }
+    .tp-atlas-workspace { gap: 8px; }
 }
 
 /* === Phase 5: Timezone Clock, Opening Hours Chips, Detailed Budget & 3-Col Read-only Timeline === */

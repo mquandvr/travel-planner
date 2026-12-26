@@ -4,25 +4,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const esbuild = require('esbuild');
 const { buildDemoHotels } = require('../../server/demo-hotels');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const hotelsUi = loadTs('src/features/hotel/ui/hotel-list.renderer.ts');
+let hotelsUi;
+test.before(async () => {
+    hotelsUi = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/hotel/ui/hotel-list.renderer.ts'));
+});
 
 test('buildDemoHotels returns 12 Trip.com-style options with no fake local hotel assets, amenities, breakdown, and reviews', () => {
     const hotels = buildDemoHotels({

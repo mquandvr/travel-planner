@@ -3,28 +3,24 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const addrHelper = loadTs('src/core/i18n/address.helper.ts');
-const revSvc = loadTs('src/features/itinerary/infrastructure/osm-reverse-geocode.service.ts');
-const dynGen = loadTs('src/services/bilingual-dynamic.generator.ts');
-const reconcileMerge = loadTs('src/services/place-reconcile.merge.helper.ts');
-const mapRenderer = loadTs('src/features/map/ui/trip-map.renderer.ts');
+let addrHelper;
+let revSvc;
+let dynGen;
+let reconcileMerge;
+let mapRenderer;
+test.before(async () => {
+    const r = rel => loadTsModule(path.resolve(__dirname, '../..', rel));
+    [addrHelper, revSvc, dynGen, reconcileMerge, mapRenderer] = await Promise.all([
+        r('src/core/i18n/address.helper.ts'),
+        r('src/features/itinerary/infrastructure/osm-reverse-geocode.service.ts'),
+        r('src/services/bilingual-dynamic.generator.ts'),
+        r('src/services/place-reconcile.merge.helper.ts'),
+        r('src/features/map/ui/trip-map.renderer.ts')
+    ]);
+});
 const demoPlaces = require('../../server/demo-places');
 
 function jsonRes(body, ok = true, status = 200) {

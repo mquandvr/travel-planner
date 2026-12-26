@@ -1,0 +1,43 @@
+{
+  "v": "5.9.6",
+  "fr": 60,
+  "ip": 0,
+  "op": 84,
+  "w": 320,
+  "h": 180,
+  "nm": "du-hi-skeleton-shimmer",
+  "meta": {
+    "source": "https://lottiefiles.com/free-animations/skeleton-loading",
+    "license": "Lottie Simple License",
+    "offline": true
+  },
+  "layers": [
+    {
+      "ty": 4,
+      "nm": "card-base",
+      "ks": { "o": { "a": 0, "k": 100 } },
+      "shapes": [
+        { "ty": "rc", "p": { "k": [160, 90] }, "s": { "k": [320, 180] }, "r": { "k": 10 } }
+      ]
+    },
+    {
+      "ty": 4,
+      "nm": "shimmer-sweep",
+      "ks": {
+        "o": { "a": 1, "k": [{ "t": 0, "s": [35] }, { "t": 42, "s": [80] }, { "t": 84, "s": [35] }] },
+        "p": { "a": 1, "k": [{ "t": 0, "s": [-160, 90] }, { "t": 84, "s": [480, 90] }] }
+      },
+      "shapes": [
+        { "ty": "rc", "p": { "k": [0, 0] }, "s": { "k": [180, 180] }, "r": { "k": 0 } }
+      ]
+    },
+    {
+      "ty": 4,
+      "nm": "media-badge",
+      "ks": { "o": { "a": 0, "k": 42 } },
+      "shapes": [
+        { "ty": "rc", "p": { "k": [64, 152] }, "s": { "k": [96, 14] }, "r": { "k": 7 } }
+      ]
+    }
+  ]
+}

@@ -1,27 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const esbuild = require('esbuild');
 const path = require('node:path');
-const vm = require('node:vm');
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-function loadTs(relPath) {
-    const abs = path.resolve(__dirname, '../..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        platform: 'node',
-        format: 'cjs',
-        write: false
-    });
-    const code = out.outputFiles[0].text;
-    const mod = { exports: {} };
-    vm.runInNewContext(code, { module: mod, exports: mod.exports, require, console, Intl, Date, Math, Object, Array, Number, String, Boolean, RegExp, Map, Set });
-    return mod.exports;
-}
+let tzHelper;
+let budgetHelper;
+let mediaHelper;
 
-const tzHelper = loadTs('src/features/itinerary/domain/timezone-hours.helper.ts');
-const budgetHelper = loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
-const mediaHelper = loadTs('src/features/itinerary/domain/place-media.helper.ts');
+test.before(async () => {
+    tzHelper = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/timezone-hours.helper.ts'));
+    budgetHelper = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/budget-detail.helper.ts'));
+    mediaHelper = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/place-media.helper.ts'));
+});
 
 test('getDestinationTimeZone maps VN, CN, JP, KR, TH, SG cities correctly', () => {
     assert.equal(tzHelper.getDestinationTimeZone('TP.HCM'), 'Asia/Ho_Chi_Minh');

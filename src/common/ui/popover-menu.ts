@@ -40,10 +40,13 @@ export function bindPopoverDismiss(
         if (e.key !== 'Escape') return;
         const openPops = root.querySelectorAll<HTMLDetailsElement>(selector);
         if (openPops.length === 0) return;
+        let lastClosed: HTMLDetailsElement | null = null;
         openPops.forEach(pop => {
+            if (pop.querySelector('.tp-cselect-wrap.is-open')) return;
             pop.open = false;
+            lastClosed = pop;
         });
-        const lastSummary = openPops[openPops.length - 1].querySelector<HTMLElement>('summary');
+        const lastSummary = (lastClosed as HTMLDetailsElement | null)?.querySelector<HTMLElement>('summary');
         lastSummary?.focus();
     };
     doc.addEventListener('click', handleDocumentClick);

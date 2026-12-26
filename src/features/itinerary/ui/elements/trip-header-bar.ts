@@ -2,11 +2,14 @@ import { morphElementFromHtml } from '../../../../common';
 import { BaseElement, defineElement } from '../../../../core';
 import type { LiveClockElement } from './live-clock';
 
+const BOOK_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+
 export class TripHeaderBarElement extends BaseElement {
     static readonly observedAttributes = [
         'origin', 'destination', 'dates', 'days', 'days-label',
         'guests', 'guests-label', 'price-mode', 'editing',
-        'back-label', 'group-label', 'per-person-label', 'price-mode-aria'
+        'back-label', 'group-label', 'per-person-label', 'price-mode-aria',
+        'nb-scope', 'nb-label', 'nb-aria'
     ];
 
     protected override onMount(): void {
@@ -39,6 +42,10 @@ export class TripHeaderBarElement extends BaseElement {
                     </div>
                 </div>
                 <div class="tp-trip-summary-right">
+                    <button type="button" class="btn btn-sm tp-nb-trigger-btn tp-header-nb-btn" id="btn-header-notebook" data-open-notebook="all">
+                        ${BOOK_ICON_SVG}
+                        <span data-bind="nb-label"></span>
+                    </button>
                     <div class="tp-price-mode-toggle is-display-bar" role="group" data-bind="price-mode-group">
                         <button type="button" class="tp-price-mode-btn" data-price-mode="group"></button>
                         <button type="button" class="tp-price-mode-btn" data-price-mode="perPerson"></button>
@@ -64,17 +71,31 @@ export class TripHeaderBarElement extends BaseElement {
         const groupLabel = this.getAttribute('group-label') || '';
         const perPersonLabel = this.getAttribute('per-person-label') || '';
         const priceModeAria = this.getAttribute('price-mode-aria') || '';
+        const nbScope = this.getAttribute('nb-scope') || 'all';
+        const nbLabel = this.getAttribute('nb-label') || '';
+        const nbAria = this.getAttribute('nb-aria') || nbLabel;
 
         const barEl = this.querySelector<HTMLElement>('.tp-trip-sticky-bar');
         barEl?.classList.toggle('is-editing', isEditing);
 
-        const backBtn = this.querySelector<HTMLButtonElement>('#btn-back-home');
+        const nbBtn = this.querySelector<HTMLButtonElement>('.tp-header-nb-btn');
+        if (nbBtn) {
+            this.toggleAttr(nbBtn, 'data-open-notebook', true, nbScope);
+            if (nbAria) {
+                this.toggleAttr(nbBtn, 'aria-label', true, nbAria);
+                this.toggleAttr(nbBtn, 'title', true, nbAria);
+            }
+            const nbLabelEl = nbBtn.querySelector<HTMLElement>('[data-bind="nb-label"]');
+            if (nbLabelEl && nbLabel) this.patchText(nbLabelEl, nbLabel);
+        }
+
+        const backBtn = this.querySelector<HTMLButtonElement>('.tp-back-icon-btn');
         if (backBtn && backLabel) {
             this.toggleAttr(backBtn, 'aria-label', true, backLabel);
             this.toggleAttr(backBtn, 'title', true, backLabel);
         }
 
-        const headlineEl = this.querySelector<HTMLElement>('#tp-res-headline');
+        const headlineEl = this.querySelector<HTMLElement>('.tp-trip-summary-text > h2');
         if (headlineEl && (origin || destination)) {
             this.patchText(headlineEl, `${origin} → ${destination}`);
         }

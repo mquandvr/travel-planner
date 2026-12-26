@@ -1,4 +1,4 @@
-import { bindDragScroll, CLOSE_ICON_SVG } from '../common';
+import { BACK_ARROW_ICON_SVG, bindDragScroll, CLOSE_ICON_SVG } from '../common';
 import { currentLang, escapeHtml, getNetworkModeReason, t } from '../core';
 import type { UiPreferences } from '../core/ui/ui-preferences.store';
 import { hapticTap, isWakeLockActive, isWakeLockSupported, listRegisteredThemes, prefersReducedMotion } from '../services/ux.service';
@@ -154,11 +154,11 @@ export class AppBottomSheet extends HTMLElement {
         return `
             <section class="prefs-card" aria-label="${escapeHtml(t('pref.imgQuality'))}">
                 <span class="trip-section-label">${escapeHtml(t('pref.imgQuality'))}</span>
-                <div class="chip-row">${renderChips('image-quality', qualities, this._prefs.imageQuality)}</div>
+                <div class="chip-row is-quality-grid">${renderChips('image-quality', qualities, this._prefs.imageQuality)}</div>
                 <span class="trip-section-label">${escapeHtml(t('pref.imgTimeout'))}</span>
                 <div class="chip-row">${renderChips('image-timeout', timeouts, this._prefs.imageTimeoutMs)}</div>
                 <span class="trip-section-label">${escapeHtml(t('pref.importProgDefault'))}</span>
-                <div class="chip-row">${renderChips('import-progress-default', progModes, this._prefs.importProgressDefault)}</div>
+                <div class="chip-row is-two-col">${renderChips('import-progress-default', progModes, this._prefs.importProgressDefault)}</div>
             </section>
         `;
     }
@@ -178,7 +178,10 @@ export class AppBottomSheet extends HTMLElement {
                 <div class="handle-wrap" id="sheet-handle" aria-hidden="true"><span class="handle"></span></div>
                 <header class="head">
                     <h3 id="sheet-title">${escapeHtml(t('ux.sheetTitle'))}</h3>
-                    <button type="button" class="btn-close" id="btn-close" aria-label="${escapeHtml(t('btn.close'))}" title="${escapeHtml(t('btn.close'))}">${CLOSE_ICON_SVG}</button>
+                    <button type="button" class="btn-close" id="btn-close" aria-label="${escapeHtml(t('btn.close'))}" title="${escapeHtml(t('btn.close'))}">
+                        <span class="btn-close-mobile" aria-hidden="true">${BACK_ARROW_ICON_SVG}<span>${escapeHtml(t('btn.back'))}</span></span>
+                        <span class="btn-close-desktop" aria-hidden="true">${CLOSE_ICON_SVG}</span>
+                    </button>
                 </header>
                 <div class="body">
                     ${this.renderTripToolsCardHtml()}

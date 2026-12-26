@@ -31,6 +31,28 @@ function notify(message: string | undefined, level: ToastLevel, override?: Commo
     fn?.(message, level);
 }
 
+function tryExecCommandCopy(value: string): boolean {
+    if (typeof document === 'undefined' || !document.body || typeof document.execCommand !== 'function') return false;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange?.(0, value.length);
+    let isCopied = false;
+    try {
+        isCopied = document.execCommand('copy');
+    } catch {
+        isCopied = false;
+    } finally {
+        ta.remove();
+        prevFocus?.focus?.({ preventScroll: true });
+    }
+    return isCopied;
+}
+
 export async function copyToClipboard(
     text: string,
     opts: CopyToClipboardOptions = {}
@@ -44,6 +66,10 @@ export async function copyToClipboard(
             notify(opts.successMsg, 'success', opts.onNotify);
             return true;
         } catch {
+            if (tryExecCommandCopy(value)) {
+                notify(opts.successMsg, 'success', opts.onNotify);
+                return true;
+            }
             if (opts.shouldFallbackToTextToast) {
                 notify(value, 'info', opts.onNotify);
             } else {
@@ -51,6 +77,10 @@ export async function copyToClipboard(
             }
             return false;
         }
+    }
+    if (tryExecCommandCopy(value)) {
+        notify(opts.successMsg, 'success', opts.onNotify);
+        return true;
     }
     if (opts.shouldFallbackToTextToast) {
         notify(value, 'info', opts.onNotify);

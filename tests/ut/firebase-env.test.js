@@ -3,25 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
 function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
-test('firebase-env detects test environment on localhost, 127.0.0.1, preview domains, and ?env=test', () => {
-    const envMod = loadTs('src/services/firebase-env.ts');
+test('firebase-env detects test environment on localhost, 127.0.0.1, preview domains, and ?env=test', async () => {
+    const envMod = await loadTs('src/services/firebase-env.ts');
 
     assert.equal(envMod.detectAppEnv({ hostname: 'localhost', search: '' }), 'test');
     assert.equal(envMod.detectAppEnv({ hostname: '127.0.0.1', search: '' }), 'test');
@@ -42,8 +30,8 @@ test('firebase-env detects test environment on localhost, 127.0.0.1, preview dom
     );
 });
 
-test('firebase-env uses production ONLY on mquandvr.github.io and disables ?env=test there', () => {
-    const envMod = loadTs('src/services/firebase-env.ts');
+test('firebase-env uses production ONLY on mquandvr.github.io and disables ?env=test there', async () => {
+    const envMod = await loadTs('src/services/firebase-env.ts');
 
     assert.equal(envMod.detectAppEnv({ hostname: 'mquandvr.github.io', search: '' }), 'production');
     // ?env=test MUST be disabled on live production domain
@@ -65,7 +53,7 @@ test('firebase-env uses production ONLY on mquandvr.github.io and disables ?env=
 });
 
 test('initFirebaseApp configures persistentLocalCache immediately after initializeApp', async () => {
-    const envMod = loadTs('src/services/firebase-env.ts');
+    const envMod = await loadTs('src/services/firebase-env.ts');
     envMod.resetFirebaseInitForTests();
 
     const callOrder = [];
@@ -105,8 +93,8 @@ test('initFirebaseApp configures persistentLocalCache immediately after initiali
     ]);
 });
 
-test('firebase-env reuses prod config when test overrides are absent while preserving test_ prefix', () => {
-    const envMod = loadTs('src/services/firebase-env.ts');
+test('firebase-env reuses prod config when test overrides are absent while preserving test_ prefix', async () => {
+    const envMod = await loadTs('src/services/firebase-env.ts');
     assert.equal(envMod.hasDedicatedTestFirebaseConfig({}, envMod.firebaseConfigProd), false);
     assert.equal(
         envMod.hasDedicatedTestFirebaseConfig(
@@ -122,7 +110,7 @@ test('firebase-env reuses prod config when test overrides are absent while prese
 });
 
 test('initFirebaseApp wraps enablePersistence errors safely in try/catch and logs diagnostics', async () => {
-    const envMod = loadTs('src/services/firebase-env.ts');
+    const envMod = await loadTs('src/services/firebase-env.ts');
     envMod.resetFirebaseInitForTests();
 
     const origErr = console.error;
@@ -154,8 +142,8 @@ test('initFirebaseApp wraps enablePersistence errors safely in try/catch and log
     }
 });
 
-test('cloud-db normalizeCloudEndpoint prefixes test_trips in test env and trips in production', () => {
-    const cloud = loadTs('src/services/cloud-db.service.ts');
+test('cloud-db normalizeCloudEndpoint prefixes test_trips in test env and trips in production', async () => {
+    const cloud = await loadTs('src/services/cloud-db.service.ts');
 
     assert.equal(
         cloud.normalizeCloudEndpoint('https://du-hi-cloud-proxy.mquandvr.workers.dev', 'test_trips'),

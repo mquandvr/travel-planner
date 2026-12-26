@@ -4,7 +4,7 @@ export interface MorphOptions {
 }
 
 const KEY_ATTRIBUTES = [
-    'data-item-id', 'data-place-row-id', 'data-hotel-card-id', 'data-flight-id',
+    'data-item-id', 'data-keep-alive-tab', 'data-place-row-id', 'data-hotel-card-id', 'data-flight-id',
     'data-train-id', 'data-tl-place-id', 'data-tile-key', 'data-pin-id', 'data-hmap-pin',
     'data-tab', 'data-day-filter', 'data-map-day', 'data-place-cat', 'data-step-subcat',
     'data-place-hours', 'data-price-mode', 'data-transport-mode', 'data-flight-leg', 'id'
@@ -18,7 +18,7 @@ const DEFAULT_PRESERVED_CLASSES = new Set([
 
 const SKIP_CHILDREN_TAGS = new Set([
     'TP-TRIP-MAP', 'TP-HOTEL-MAP', 'APP-SCRAPER-STAGE', 'APP-LOADING-STAGE',
-    'TRIP-HEADER-BAR', 'STEP-NAV-BAR', 'SELECTION-SUMMARY-STRIP', 'BUDGET-SUMMARY', 'LIVE-CLOCK'
+    'TRIP-HEADER-BAR', 'TRIP-PLAN-TABS', 'SELECTION-SUMMARY-STRIP', 'BUDGET-SUMMARY', 'LIVE-CLOCK'
 ]);
 
 function getNodeKey(node: Node): string | null {
@@ -117,8 +117,10 @@ function syncAttributes(existing: Element, next: Element, extraPreserved?: Set<s
             existing.disabled = next.hasAttribute('disabled');
         }
     } else if (existing instanceof HTMLTextAreaElement && next instanceof HTMLTextAreaElement) {
-        if (!isFocusedInput && existing.value !== (next.textContent ?? '')) {
-            existing.value = next.textContent ?? '';
+        const nextVal = next.textContent ?? '';
+        if (!isFocusedInput) {
+            if (existing.textContent !== nextVal) existing.textContent = nextVal;
+            if (existing.value !== nextVal) existing.value = nextVal;
         }
         if (existing.disabled !== next.hasAttribute('disabled')) {
             existing.disabled = next.hasAttribute('disabled');

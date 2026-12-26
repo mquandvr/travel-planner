@@ -46,6 +46,12 @@ function isValidTripPlan(raw: unknown): raw is TripPlan {
         && Array.isArray(obj.itinerary);
 }
 
+function sanitizeSafeHref(raw: unknown): string {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    return /^https?:\/\/.+/i.test(trimmed) ? trimmed : '';
+}
+
 function normalizeImageList(rawImageUrl: unknown, rawImages: unknown, rawImageUrls: unknown): string[] {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -113,22 +119,60 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
     const skippedCount = candidates.length - capped.length;
     const validTrips = capped.map(trip => ({
         ...trip,
-        flights: Array.isArray(trip.flights) ? trip.flights.slice(0, MAX_IMPORT_FLIGHTS) : [],
-        returnFlights: Array.isArray(trip.returnFlights) ? trip.returnFlights.slice(0, MAX_IMPORT_FLIGHTS) : undefined,
+        flights: Array.isArray(trip.flights)
+            ? trip.flights.slice(0, MAX_IMPORT_FLIGHTS).map(fl => ({ ...fl, bookingUrl: sanitizeSafeHref(fl.bookingUrl) }))
+            : [],
+        returnFlights: Array.isArray(trip.returnFlights)
+            ? trip.returnFlights.slice(0, MAX_IMPORT_FLIGHTS).map(fl => ({ ...fl, bookingUrl: sanitizeSafeHref(fl.bookingUrl) }))
+            : undefined,
+        trains: Array.isArray(trip.trains)
+            ? trip.trains.slice(0, MAX_IMPORT_FLIGHTS).map(tr => ({ ...tr, bookingUrl: sanitizeSafeHref(tr.bookingUrl) }))
+            : undefined,
+        returnTrains: Array.isArray(trip.returnTrains)
+            ? trip.returnTrains.slice(0, MAX_IMPORT_FLIGHTS).map(tr => ({ ...tr, bookingUrl: sanitizeSafeHref(tr.bookingUrl) }))
+            : undefined,
         hotels: Array.isArray(trip.hotels)
             ? trip.hotels.slice(0, MAX_IMPORT_HOTELS).map(hotel => {
                 const imgs = normalizeImageList(hotel.imageUrl, hotel.images, (hotel as { imageUrls?: unknown }).imageUrls);
-                return imgs.length > 0 ? { ...hotel, imageUrl: imgs[0], images: imgs } : hotel;
+                const safeBooking = sanitizeSafeHref(hotel.bookingUrl);
+                const safeTripCom = sanitizeSafeHref(hotel.tripComUrl) || undefined;
+                return {
+                    ...hotel,
+                    bookingUrl: safeBooking,
+                    ...(safeTripCom ? { tripComUrl: safeTripCom } : { tripComUrl: undefined }),
+                    ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
+                };
             })
             : [],
         places: Array.isArray(trip.places)
             ? trip.places.slice(0, MAX_IMPORT_PLACES).map(place => {
                 const imgs = normalizeImageList(place.imageUrl, place.images, (place as { imageUrls?: unknown }).imageUrls);
-                return imgs.length > 0 ? { ...place, imageUrl: imgs[0], images: imgs } : place;
+                const safeSource = sanitizeSafeHref(place.sourceLink) || undefined;
+                return {
+                    ...place,
+                    sourceLink: safeSource,
+                    ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
+                };
             })
             : [],
+        itinerary: trip.itinerary.map(day => ({
+            ...day,
+            blocks: Array.isArray(day.blocks)
+                ? day.blocks.map(blk => {
+                    const imgs = normalizeImageList(blk.imageUrl, blk.images, undefined);
+                    const safeSource = sanitizeSafeHref(blk.sourceLink) || undefined;
+                    return {
+                        ...blk,
+                        sourceLink: safeSource,
+                        ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
+                    };
+                })
+                : []
+        })),
         checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
-        sources: Array.isArray(trip.sources) ? trip.sources : []
+        sources: Array.isArray(trip.sources)
+            ? trip.sources.map(src => ({ ...src, url: sanitizeSafeHref(src.url) || '#' }))
+            : []
     }));
 
     if (validTrips.length === 0) {

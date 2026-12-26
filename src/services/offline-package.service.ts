@@ -50,6 +50,32 @@ const MEDIA_CACHE_NAME = 'tp-offline-media-v1';
 
 const memoryStore = new Map<string, OfflinePackageRecord>();
 const blobUrlCache = new Map<string, string>();
+const reverseBlobUrlMap = new Map<string, string>();
+
+export function restoreCanonicalUrlsFromOfflineBlobs(plan: TripPlan): TripPlan {
+    if (reverseBlobUrlMap.size === 0) return plan;
+    const restore = (url?: string): string | undefined => {
+        if (!url || !url.startsWith('blob:')) return url;
+        return reverseBlobUrlMap.get(url) ?? url;
+    };
+    const restoreItem = <T extends { imageUrl?: string; images?: string[] }>(item: T): T => {
+        const nextUrl = restore(item.imageUrl);
+        const nextImgs = Array.isArray(item.images) ? item.images.map(u => restore(u) || u) : item.images;
+        if (nextUrl === item.imageUrl && (!nextImgs || nextImgs.every((u, i) => u === item.images?.[i]))) {
+            return item;
+        }
+        return { ...item, imageUrl: nextUrl, images: nextImgs };
+    };
+    return {
+        ...plan,
+        hotels: (plan.hotels || []).map(restoreItem),
+        places: (plan.places || []).map(restoreItem),
+        itinerary: (plan.itinerary || []).map(day => ({
+            ...day,
+            blocks: (day.blocks || []).map(restoreItem)
+        }))
+    };
+}
 
 function openOfflineDb(): Promise<IDBDatabase | null> {
     return openIndexedDb(OFFLINE_DB_NAME, OFFLINE_DB_VERSION, db => {
@@ -237,12 +263,21 @@ export async function hydratePlanFromOfflinePackage(plan: TripPlan): Promise<Tri
         if (blob) {
             const cacheKey = `${plan.id}|${remoteUrl}`;
             const existing = blobUrlCache.get(cacheKey);
-            if (existing) return existing;
+            if (existing) {
+                reverseBlobUrlMap.set(existing, remoteUrl);
+                return existing;
+            }
             const objUrl = URL.createObjectURL(blob);
             blobUrlCache.set(cacheKey, objUrl);
+            reverseBlobUrlMap.set(objUrl, remoteUrl);
             return objUrl;
         }
-        return (await getCachedImageBlobUrl(remoteUrl)) || remoteUrl;
+        const cachedBlobUrl = await getCachedImageBlobUrl(remoteUrl);
+        if (cachedBlobUrl) {
+            reverseBlobUrlMap.set(cachedBlobUrl, remoteUrl);
+            return cachedBlobUrl;
+        }
+        return remoteUrl;
     };
     const mapMedia = async <T extends { imageUrl?: string; images?: string[] }>(item: T): Promise<T> => ({
         ...item,
@@ -257,4 +292,21 @@ export async function hydratePlanFromOfflinePackage(plan: TripPlan): Promise<Tri
     return { ...plan, hotels, places, itinerary };
 }
 
-export function clearOfflinePackageMemoryCache(): void { memoryStore.clear(); blobUrlCache.clear(); }
+export async function deleteTripOfflinePackage(tripId: string): Promise<void> {
+    if (!tripId) return;
+    memoryStore.delete(tripId);
+    const prefix = `${tripId}|`;
+    for (const [key, url] of blobUrlCache.entries()) {
+        if (!key.startsWith(prefix)) continue;
+        try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+        blobUrlCache.delete(key);
+        reverseBlobUrlMap.delete(url);
+    }
+    const db = await openOfflineDb();
+    if (!db) return;
+    await runIndexedDbWrite(db, STORE_PACKAGES, tx => {
+        tx.objectStore(STORE_PACKAGES).delete(tripId);
+    });
+}
+
+export function clearOfflinePackageMemoryCache(): void { memoryStore.clear(); blobUrlCache.clear(); reverseBlobUrlMap.clear(); }

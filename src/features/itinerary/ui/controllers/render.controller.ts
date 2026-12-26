@@ -1,141 +1,199 @@
 import { morphElementFromHtml } from '../../../../common';
-import { filterAndSortHotels } from '../../../hotel';
+import { filterAndSortHotels, HotelMapElement } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
 import { TripMapElement } from '../../../map';
-import { HotelMapElement } from '../../../hotel';
-import { runViewTransition } from '../../../../services/ux.service';
 import { enhanceCustomSelects } from '../../../../components/app-select';
 import { syncGliders } from '../../../../core/ui/glider.helper';
 import { renderInlineWeatherBar } from '../renderers/itinerary-weather.renderer';
-import type { StepNavBarElement } from '../elements/step-nav-bar';
-import type { ItineraryViewElement } from '../itinerary-view.element';
+import type { TripPlanTabsElement } from '../elements/trip-plan-tabs';
+import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
+import {
+    activateKeepAlivePane, markTabsDirty, resetKeepAliveState, resolveEffectiveTab,
+    syncActivePaneIds, syncShellChrome
+} from './keep-alive.helper';
+import { syncCollapsedFilterClass } from '../bindings/filter-collapse.helper';
+import { logPerfPatch, logTabSwitch } from '../../../../services/test-telemetry.service';
+
+export type DirtyTabScope = 'all' | 'active' | 'none' | TabKey[];
 
 export class RenderMethods {
-    renderView(this: ItineraryViewElement, focusSelector?: string, shouldSkipScrollRestore = false): void {
-        const applyDom = () => {
-            const prevWinX = window.scrollX;
-            const prevWinY = window.scrollY;
-            const prevListScroll = this.querySelector<HTMLElement>('#tp-place-list')?.scrollTop ?? 0;
-            const prevHotelListScroll = this.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
-            const prevTabsScroll = this.querySelector<HTMLElement>('.tp-tabs')?.scrollLeft ?? 0;
-            const prevDayPillsScroll = this.querySelector<HTMLElement>('.tp-day-pills')?.scrollLeft ?? 0;
-            const prevCatFiltersScroll = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-cat-filters')?.scrollLeft ?? 0;
-            const prevHoursFiltersScroll = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-hours-filters')?.scrollLeft ?? 0;
+    switchTab(this: ItineraryViewElement, nextTab: TabKey, shouldScrollTop = false): void {
+        if (!this._plan) return;
+        const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        this._activeTab = nextTab;
+        this._focusedPlaceId = null;
+        this._tripMapView = null;
+        this._isMobileMapMode = false;
+        this.renderView(`#tp-tab-${nextTab}`, shouldScrollTop, 'none');
+        const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+        logTabSwitch(this._viewMode, nextTab, elapsed);
+        if (shouldScrollTop) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    renderView(
+        this: ItineraryViewElement,
+        focusSelector?: string,
+        shouldSkipScrollRestore = false,
+        dirtyScope: DirtyTabScope = 'all'
+    ): void {
+        if (!this._plan) {
+            resetKeepAliveState(this);
+            morphElementFromHtml(this, this.buildMarkup());
+            this.bindShellEvents();
+            return;
+        }
+
+        const effectiveTab = resolveEffectiveTab(this);
+        const prevWinX = window.scrollX;
+        const prevWinY = window.scrollY;
+        const existingShell = this.querySelector<HTMLElement>('.tp-result-shell:not(.tp-empty-timeline-shell)');
+        const isFreshShell = !existingShell || this._mountedPlanId !== this._plan.id;
+
+        if (isFreshShell) {
+            resetKeepAliveState(this);
+            morphElementFromHtml(this, this.buildMarkup());
+            this._mountedPlanId = this._plan.id;
+            this.bindShellEvents();
+            const heroEl = this.querySelector<HTMLElement>('.tp-hero-card');
+            if (heroEl) enhanceCustomSelects(heroEl);
+        } else if (dirtyScope !== 'none') {
+            markTabsDirty(this, dirtyScope, effectiveTab);
+        }
+
+        const tabPanelEl = this.querySelector<HTMLElement>('.tp-tab-panel');
+        if (!tabPanelEl) return;
+
+        const isPaneMounted = this._mountedTabs.has(effectiveTab);
+        const shouldMorphPane = !isPaneMounted || this._dirtyTabs.has(effectiveTab);
+
+        if (shouldMorphPane) {
             const activeElId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
             const focusedTextId = ['#tp-place-search', '#tp-hotel-search', '#tp-hotel-min-m', '#tp-hotel-max-m'].includes(`#${activeElId}`)
                 ? activeElId
                 : '';
-            const curHotelMap = this.querySelector<HotelMapElement>('#el-hotel-map');
-            if (curHotelMap && this._hotelDestKey) {
-                const vp = curHotelMap.getViewportState();
-                if (vp.lat !== 0 || vp.lng !== 0) {
-                    this._hotelMapView = {
-                        destinationKey: this._hotelDestKey,
-                        lat: vp.lat,
-                        lng: vp.lng,
-                        zoom: vp.zoom,
-                        isAreaDirty: vp.isAreaDirty
-                    };
-                }
-            }
-            const curTripMap = this.querySelector<TripMapElement>('#el-trip-map');
-            if (curTripMap && (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play')) {
-                const vp = curTripMap.getViewportState();
-                if (vp.lat !== 0 || vp.lng !== 0) {
-                    this._tripMapView = vp;
-                }
-            }
-            const openPopIds = Array.from(this.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]'))
+            const curPane = tabPanelEl.querySelector<HTMLElement>(`:scope > .tp-keep-alive-pane[data-keep-alive-tab="${effectiveTab}"]`);
+            const prevListScroll = curPane?.querySelector<HTMLElement>('[data-canonical-id="tp-place-list"], #tp-place-list')?.scrollTop ?? 0;
+            const prevHotelListScroll = curPane?.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
+            const openPopIds = Array.from(curPane?.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]') ?? [])
                 .map(el => el.id)
                 .filter(Boolean);
-            const prevTab = this.querySelector<HTMLElement>('.tp-tab-panel')?.getAttribute('aria-labelledby') || '';
-            morphElementFromHtml(this, this.buildMarkup());
-            if (this._plan) {
-                const stepNavBar = this.querySelector<StepNavBarElement>('step-nav-bar');
-                if (stepNavBar && typeof stepNavBar.syncWeatherHtml === 'function') {
-                    stepNavBar.syncWeatherHtml(this._viewMode === 'timeline' ? renderInlineWeatherBar(this._plan, this._isWeatherLoading) : '');
+
+            this.captureActiveMapViewports();
+            syncShellChrome(this, effectiveTab);
+            const activePane = activateKeepAlivePane(tabPanelEl, effectiveTab);
+            if (activePane) {
+                morphElementFromHtml(activePane, this.buildTabPanelHtml(effectiveTab));
+                this._mountedTabs.add(effectiveTab);
+                this._dirtyTabs.delete(effectiveTab);
+                syncActivePaneIds(tabPanelEl, effectiveTab);
+                for (const popId of openPopIds) {
+                    const popEl = activePane.querySelector<HTMLDetailsElement>(`#${popId}`);
+                    if (popEl) popEl.open = true;
                 }
+                this.bindPaneEvents(effectiveTab, activePane);
+                syncCollapsedFilterClass(this, effectiveTab, activePane);
+                enhanceCustomSelects(activePane);
+                const nextList = activePane.querySelector<HTMLElement>('#tp-place-list');
+                if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+                const nextHotelList = activePane.querySelector<HTMLElement>('.tp-hotels-list-col');
+                if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
             }
-            for (const popId of openPopIds) {
-                const popEl = this.querySelector<HTMLDetailsElement>(`#${popId}`);
-                if (popEl) popEl.open = true;
-            }
-            const nextPanel = this.querySelector<HTMLElement>('.tp-tab-panel');
-            const nextTab = nextPanel?.getAttribute('aria-labelledby') || '';
-            if (nextPanel && prevTab && nextTab && prevTab !== nextTab) {
-                nextPanel.classList.remove('is-tab-entering');
-                void nextPanel.offsetWidth;
-                nextPanel.classList.add('is-tab-entering');
-            }
-            this.resetEventsAbort();
-            this.bindEvents();
-            enhanceCustomSelects(this);
             this.syncMapElement();
             this.syncHotelMapElement();
-            this.syncGalleryDialog();
-            syncGliders(this);
-            const nextList = this.querySelector<HTMLElement>('#tp-place-list');
-            if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
-            const nextHotelList = this.querySelector<HTMLElement>('.tp-hotels-list-col');
-            if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
-            const nextTabsElement = this.querySelector<HTMLElement>('.tp-tabs');
-            if (nextTabsElement) {
-                nextTabsElement.scrollLeft = prevTabsScroll;
-                const activeTabEl = nextTabsElement.querySelector<HTMLElement>('.tp-tab.is-active');
-                if (activeTabEl) {
-                    const tabLeft = activeTabEl.offsetLeft;
-                    const tabRight = tabLeft + activeTabEl.offsetWidth;
-                    if (tabLeft < nextTabsElement.scrollLeft) {
-                        nextTabsElement.scrollLeft = Math.max(0, tabLeft - 12);
-                    } else if (tabRight > nextTabsElement.scrollLeft + nextTabsElement.clientWidth) {
-                        nextTabsElement.scrollLeft = tabRight - nextTabsElement.clientWidth + 12;
-                    }
-                }
-            }
-            const nextDayPillsElement = this.querySelector<HTMLElement>('.tp-day-pills');
-            if (nextDayPillsElement && prevDayPillsScroll > 0) {
-                nextDayPillsElement.scrollLeft = prevDayPillsScroll;
-            }
-            const nextCatFiltersElement = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-cat-filters');
-            if (nextCatFiltersElement) {
-                nextCatFiltersElement.scrollLeft = prevCatFiltersScroll;
-                const activeChip = nextCatFiltersElement.querySelector<HTMLElement>('.tp-cat-btn.is-active');
-                if (activeChip) {
-                    const chipLeft = activeChip.offsetLeft;
-                    const chipRight = chipLeft + activeChip.offsetWidth;
-                    if (chipLeft < nextCatFiltersElement.scrollLeft) {
-                        nextCatFiltersElement.scrollLeft = Math.max(0, chipLeft - 12);
-                    } else if (chipRight > nextCatFiltersElement.scrollLeft + nextCatFiltersElement.clientWidth - 20) {
-                        nextCatFiltersElement.scrollLeft = chipRight - nextCatFiltersElement.clientWidth + 28;
-                    }
-                }
-            }
-            const nextHoursFiltersElement = this.querySelector<HTMLElement>('.tp-atlas-side-head .tp-hours-filters');
-            if (nextHoursFiltersElement && prevHoursFiltersScroll > 0) {
-                nextHoursFiltersElement.scrollLeft = prevHoursFiltersScroll;
-            }
             if (focusedTextId) {
-                const inputInput = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
-                if (inputInput) {
-                    inputInput.focus({ preventScroll: true });
-                    if (inputInput.type === 'text' || inputInput.type === 'search') {
-                        inputInput.setSelectionRange(inputInput.value.length, inputInput.value.length);
+                const inputEl = this.querySelector<HTMLInputElement>(`#${focusedTextId}`);
+                if (inputEl) {
+                    inputEl.focus({ preventScroll: true });
+                    if (inputEl.type === 'text' || inputEl.type === 'search') {
+                        inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
                     }
                 }
             } else if (focusSelector) {
+                const targetEl = this.querySelector<HTMLElement>(focusSelector);
+                const focusEl = targetEl?.tagName === 'SELECT'
+                    ? (targetEl.closest('.tp-cselect-wrap')?.querySelector<HTMLElement>('.tp-cselect-trigger') ?? targetEl)
+                    : targetEl;
+                focusEl?.focus({ preventScroll: true });
+            }
+        } else {
+            // Fast Keep-Alive Path: pure attribute toggle (0 DOM childList mutations)
+            syncShellChrome(this, effectiveTab);
+            const activePane = activateKeepAlivePane(tabPanelEl, effectiveTab);
+            syncCollapsedFilterClass(this, effectiveTab, activePane);
+            this.invalidateVisibleMaps();
+            if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
             }
-            if (!shouldSkipScrollRestore) {
-                window.scrollTo(prevWinX, prevWinY);
-                requestAnimationFrame(() => {
-                    window.scrollTo(prevWinX, prevWinY);
-                });
+        }
+
+        const planTabs = this.querySelector<TripPlanTabsElement>('trip-plan-tabs');
+        planTabs?.syncWeatherHtml?.(renderInlineWeatherBar(this._plan, this._isWeatherLoading));
+        this.syncBudgetRail(effectiveTab);
+        this.syncDialogsHost(effectiveTab);
+        syncGliders(this);
+        this.dispatchEvent(new CustomEvent('tp:view-rendered', { bubbles: true, detail: { scope: this._viewMode, tab: effectiveTab } }));
+        logPerfPatch(`itinerary:${this._viewMode}:${effectiveTab}`, 0, { isMorph: shouldMorphPane });
+
+        if (!shouldSkipScrollRestore && !this.closest('[hidden]')) {
+            window.scrollTo(prevWinX, prevWinY);
+            requestAnimationFrame(() => { if (!this.closest('[hidden]')) window.scrollTo(prevWinX, prevWinY); });
+        }
+    }
+
+    captureActiveMapViewports(this: ItineraryViewElement): void {
+        const curHotelMap = this.querySelector<HotelMapElement>('#el-hotel-map');
+        if (curHotelMap && this._hotelDestKey && this._activeTab === 'hotels') {
+            const vp = curHotelMap.getViewportState();
+            if (vp.lat !== 0 || vp.lng !== 0) {
+                this._hotelMapView = {
+                    destinationKey: this._hotelDestKey,
+                    lat: vp.lat,
+                    lng: vp.lng,
+                    zoom: vp.zoom,
+                    isAreaDirty: vp.isAreaDirty
+                };
             }
-        };
-        if (focusSelector?.startsWith('#tp-tab-') || focusSelector === '[data-tab]') {
-            runViewTransition(applyDom);
-        } else {
-            applyDom();
+        }
+        const curTripMap = this.querySelector<TripMapElement>('#el-trip-map');
+        if (curTripMap && (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play')) {
+            const vp = curTripMap.getViewportState();
+            if (vp.lat !== 0 || vp.lng !== 0) {
+                this._tripMapView = vp;
+            }
+        }
+    }
+
+    syncBudgetRail(this: ItineraryViewElement, effectiveTab: TabKey): void {
+        const railEl = this.querySelector<HTMLElement>('.tp-budget-rail');
+        if (!railEl) return;
+        const shouldHide = effectiveTab === 'budget' || this._isBudgetRailCollapsed;
+        railEl.hidden = shouldHide;
+        if (shouldHide) return;
+        const nextHtml = this.buildBudgetRailHtml(effectiveTab);
+        if (this._lastRailHash !== nextHtml) {
+            this._lastRailHash = nextHtml;
+            morphElementFromHtml(railEl, nextHtml);
+            this.bindBudgetRailEvents(railEl);
+        }
+    }
+
+    syncDialogsHost(this: ItineraryViewElement, effectiveTab: TabKey): void {
+        const hostEl = this.querySelector<HTMLElement>('.tp-dialogs-host, #tp-dialogs-host');
+        if (!hostEl) return;
+        const hasOpenDialog = Boolean(this._galleryHotelId || this._isAddPlaceOpen || this._isNotebookOpen || this._isBudgetDialogOpen);
+        const nextHtml = hasOpenDialog ? this.buildDialogsHtml(effectiveTab) : '';
+        if (this._lastDialogsHash !== nextHtml) {
+            this._lastDialogsHash = nextHtml;
+            morphElementFromHtml(hostEl, nextHtml);
+            if (hasOpenDialog) {
+                enhanceCustomSelects(hostEl);
+                this.bindDialogsEvents(hostEl);
+                this.syncGalleryDialog();
+            }
+        } else if (hasOpenDialog) {
+            this.syncGalleryDialog();
         }
     }
 
@@ -154,13 +212,7 @@ export class RenderMethods {
         mapEl.setHotels(visible, this._focusedHotelId, !preservedView, divisor, destCtx, preservedView);
         if (!preservedView) {
             const vp = mapEl.getViewportState();
-            this._hotelMapView = {
-                destinationKey: destCtx.key,
-                lat: vp.lat,
-                lng: vp.lng,
-                zoom: vp.zoom,
-                isAreaDirty: false
-            };
+            this._hotelMapView = { destinationKey: destCtx.key, lat: vp.lat, lng: vp.lng, zoom: vp.zoom, isAreaDirty: false };
             const stageElement = mapEl.querySelector<HTMLElement>('.tp-hmap-stage');
             if (this._hotelCache.getActiveBounds() === null && stageElement && stageElement.getBoundingClientRect().width > 120) {
                 const initBounds = mapEl.getBounds();
@@ -172,18 +224,10 @@ export class RenderMethods {
     }
 
     syncGalleryDialog(this: ItineraryViewElement): void {
-        const dialogElement = this.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
-        if (dialogElement && !dialogElement.open) {
-            dialogElement.showModal();
-        }
-        const addPlaceDialogElement = this.querySelector<HTMLDialogElement>('#tp-add-place-dialog');
-        if (addPlaceDialogElement && !addPlaceDialogElement.open) {
-            addPlaceDialogElement.showModal();
-        }
-        const notebookDialogElement = this.querySelector<HTMLDialogElement>('#tp-notebook-bridge-dialog');
-        if (notebookDialogElement && !notebookDialogElement.open) {
-            notebookDialogElement.showModal();
-        }
+        (['#tp-hotel-gallery-dialog', '#tp-add-place-dialog', '#tp-notebook-bridge-dialog', '#tp-budget-fs-dialog'] as const).forEach(sel => {
+            const dlg = this.querySelector<HTMLDialogElement>(sel);
+            if (dlg && !dlg.open) dlg.showModal();
+        });
     }
 
     syncMapElement(this: ItineraryViewElement): void {
@@ -196,15 +240,9 @@ export class RenderMethods {
             const mapData = tr ? buildTrainStationMapData(tr, this._plan) : null;
             if (!tr || !mapData) return;
             trainMap.setMapData({
-                tripId: this._plan.id,
-                places: mapData.places,
-                routes: mapData.routes,
-                activeDay: 1,
-                focusedPlaceId: mapData.focusedPlaceId,
-                destinationKey: `train-${tr.id}`,
-                destinationCity: this._plan.request.destination,
-                destLat: mapData.destLat,
-                destLng: mapData.destLng
+                tripId: this._plan.id, places: mapData.places, routes: mapData.routes, activeDay: 1,
+                focusedPlaceId: mapData.focusedPlaceId, destinationKey: `train-${tr.id}`,
+                destinationCity: this._plan.request.destination, destLat: mapData.destLat, destLng: mapData.destLng
             }, true);
             requestAnimationFrame(() => trainMap.invalidateSize());
             return;
@@ -212,23 +250,16 @@ export class RenderMethods {
         if (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play') {
             const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
             if (!mapEl) return;
-            const preservedTripView = (this._tripMapView && this._tripMapView.destinationKey === destCtx.key)
-                ? this._tripMapView
-                : null;
+            const preservedTripView = (this._tripMapView && this._tripMapView.destinationKey === destCtx.key) ? this._tripMapView : null;
             const mapPlaces = (this._activeTab === 'food' || this._activeTab === 'play')
                 ? this.getPlaces().filter(p => p.category === this._activeTab)
                 : this.getPlaces();
             const mapRoutes = this._activeTab === 'map' ? this._routes : [];
             mapEl.setMapData({
-                tripId: this._plan?.id,
-                places: mapPlaces,
-                routes: mapRoutes,
-                activeDay: this._activeTab === 'map' ? this._mapDay : 0,
-                focusedPlaceId: this._focusedPlaceId,
-                destinationKey: destCtx.key,
-                destinationCity: this._plan?.request.destination || '',
-                destLat: destCtx.lat,
-                destLng: destCtx.lng
+                tripId: this._plan?.id, places: mapPlaces, routes: mapRoutes,
+                activeDay: this._activeTab === 'map' ? this._mapDay : 0, focusedPlaceId: this._focusedPlaceId,
+                destinationKey: destCtx.key, destinationCity: this._plan?.request.destination || '',
+                destLat: destCtx.lat, destLng: destCtx.lng
             }, !this._focusedPlaceId && !preservedTripView, preservedTripView);
             requestAnimationFrame(() => mapEl.invalidateSize());
             return;
@@ -246,42 +277,19 @@ export class RenderMethods {
                     if (seenIds.has(id)) return;
                     seenIds.add(id);
                     extraPlaces.push({
-                        id,
-                        name: b.place,
-                        category: b.category || 'play',
-                        address: b.address || this._plan?.request.destination || '',
-                        area: this._plan?.request.destination || '',
-                        lat: b.lat,
-                        lng: b.lng,
-                        priceVnd: b.estimatedCostVnd || 0,
-                        priceNote: b.costNote || '',
-                        highlight: b.dishOrActivity || b.detail || '',
-                        openHours: b.openHours,
-                        signatureItems: b.signatureItems,
-                        imageUrl: b.imageUrl,
-                        images: b.images,
-                        sourceLink: b.sourceLink,
-                        dataOrigin: b.dataOrigin,
-                        verifiedSource: b.verifiedSource,
-                        transportHint: b.transport || '',
-                        durationMin: b.durationMin || 60,
-                        recommendedPeriod: 'morning',
-                        selected: true,
-                        day: day.day,
-                        days: [day.day]
+                        id, name: b.place, category: b.category || 'play', address: b.address || this._plan?.request.destination || '',
+                        area: this._plan?.request.destination || '', lat: b.lat, lng: b.lng, priceVnd: b.estimatedCostVnd || 0,
+                        priceNote: b.costNote || '', highlight: b.dishOrActivity || b.detail || '', openHours: b.openHours,
+                        signatureItems: b.signatureItems, imageUrl: b.imageUrl, images: b.images, sourceLink: b.sourceLink,
+                        dataOrigin: b.dataOrigin, verifiedSource: b.verifiedSource, transportHint: b.transport || '',
+                        durationMin: b.durationMin || 60, recommendedPeriod: 'morning', selected: true, day: day.day, days: [day.day]
                     });
                 });
             }
             tlMap.setMapData({
-                tripId: this._plan?.id,
-                places: extraPlaces,
-                routes: this._routes,
-                activeDay: this._activeDay,
-                focusedPlaceId: this._tlFocusedPlaceId,
-                destinationKey: destCtx.key,
-                destinationCity: this._plan?.request.destination || '',
-                destLat: destCtx.lat,
-                destLng: destCtx.lng
+                tripId: this._plan?.id, places: extraPlaces, routes: this._routes, activeDay: this._activeDay,
+                focusedPlaceId: this._tlFocusedPlaceId, destinationKey: destCtx.key,
+                destinationCity: this._plan?.request.destination || '', destLat: destCtx.lat, destLng: destCtx.lng
             }, !this._tlFocusedPlaceId);
             requestAnimationFrame(() => tlMap.invalidateSize());
         }

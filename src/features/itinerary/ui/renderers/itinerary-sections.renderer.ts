@@ -1,20 +1,22 @@
-import { formatVnd } from '../../../../common';
+import { formatVnd, renderAdaptiveDialogCloseButton } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../../core';
 import type { PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+import { buildWeatherPackingAdvice } from '../../domain/weather-advisory.helper';
 
 export type BudgetPanelSide = 'left' | 'right';
 
 const PANEL_CLOSE_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
 
-export function renderChecklistCard(plan: TripPlan, opts: { isCompact?: boolean } = {}): string {
+export function renderChecklistCard(plan: TripPlan, opts: { isCompact?: boolean; titleId?: string } = {}): string {
     const items = Array.isArray(plan.checklist) ? plan.checklist : [];
     const doneCount = items.filter(i => i.done).length;
+    const titleId = opts.titleId || (opts.isCompact ? 'tp-checklist-rail-title' : 'tp-checklist-title');
     return `
-    <section class="tp-option-card tp-checklist-card${opts.isCompact ? ' is-compact' : ''}" aria-labelledby="tp-checklist-title">
+    <section class="tp-option-card tp-checklist-card${opts.isCompact ? ' is-compact' : ''}" aria-labelledby="${titleId}">
         <div class="tp-budget-card-head">
-            <h3 id="tp-checklist-title">${escapeHtml(t('res.checklistTitle'))}</h3>
+            <h3 id="${titleId}">${escapeHtml(t('res.checklistTitle'))}</h3>
             <span class="tp-checklist-count tp-mono">${doneCount}/${items.length}</span>
         </div>
         <ul class="tp-checklist">
@@ -36,6 +38,28 @@ export function renderBudgetChecklistRail(
     priceMode: PriceDisplayMode = 'group'
 ): string {
     return `${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: true, hasSideToggle: true, hasCollapseToggle: true })}${renderChecklistCard(plan, { isCompact: true })}`;
+}
+
+export function renderBudgetFullscreenDialog(
+    isOpen: boolean,
+    plan: TripPlan,
+    routes: OptimizedDayRoute[] = [],
+    priceMode: PriceDisplayMode = 'group'
+): string {
+    if (!isOpen) return '';
+    return `
+    <dialog class="tp-budget-fs-dialog" id="tp-budget-fs-dialog" aria-labelledby="tp-budget-fs-title">
+        <trip-fullscreen-view class="tp-budget-fs-view" mode="dialog" title="${escapeHtml(t('tl.budgetPanelTitle'))}" back-label="${escapeHtml(t('btn.back'))}">
+            <header class="tp-budget-fs-head">
+                <h3 class="tp-fs-title" id="tp-budget-fs-title">${escapeHtml(t('tl.budgetPanelTitle'))}</h3>
+                ${renderAdaptiveDialogCloseButton({ id: 'btn-budget-fs-close', closeAriaLabel: t('btn.close'), backLabel: t('btn.back') })}
+            </header>
+            <div class="tp-budget-fs-body">
+                ${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: false, hasSideToggle: false, hasCollapseToggle: false })}
+                ${renderChecklistCard(plan, { isCompact: false, titleId: 'tp-checklist-fs-title' })}
+            </div>
+        </trip-fullscreen-view>
+    </dialog>`;
 }
 
 export function renderBudgetBreakdownCard(
@@ -108,6 +132,20 @@ function sanitizeHttpUrl(raw: string): string {
 
 export function renderSourcesTab(plan: TripPlan): string {
     const guide = plan.guide;
+    const lang = currentLang();
+    const fallbackWxGuideHtml = !guide && plan.weather ? (() => {
+        const destWx = plan.weather.destination;
+        const tips = buildWeatherPackingAdvice(destWx, lang);
+        const summary = `${destWx.city}: ${destWx.avgMinC}–${destWx.avgMaxC}°C${destWx.rainyDaysHint ? ` · ${destWx.rainyDaysHint}` : ''}`;
+        return `
+        <section class="tp-option-card" aria-labelledby="tp-guide-clothes-title">
+            <h3 id="tp-guide-clothes-title">${escapeHtml(t('guide.clothesTitle'))}</h3>
+            <p class="tp-guide-weather">${escapeHtml(summary)}</p>
+            <ul class="tp-guide-list">
+                ${tips.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+            </ul>
+        </section>`;
+    })() : '';
     const guideHtml = guide ? `
         <div class="tp-guide-grid">
             <section class="tp-option-card" aria-labelledby="tp-guide-clothes-title">
@@ -161,7 +199,7 @@ export function renderSourcesTab(plan: TripPlan): string {
 
     return `
     <div class="tp-tab-stack">
-        ${guideHtml}
+        ${guideHtml || fallbackWxGuideHtml}
         <section class="tp-option-card" aria-labelledby="tp-sources-title">
             <h3 id="tp-sources-title">${escapeHtml(t('res.sourcesTitle'))}</h3>
             <ul class="tp-source-list">

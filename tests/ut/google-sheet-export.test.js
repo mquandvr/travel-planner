@@ -3,25 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 const { buildDemoPlan, buildDemoResearch } = require('../../server/demo-data');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const gsheet = loadTs('src/features/itinerary/domain/itinerary-export.ts');
+let gsheet;
+test.before(async () => {
+    gsheet = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/itinerary-export.ts'));
+});
 
 test('buildGoogleSheetXlsx creates valid 6-sheet OOXML .xlsx with SUM/SUMIF formulas and boolean check cells', () => {
     const input = {

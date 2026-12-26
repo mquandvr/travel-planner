@@ -1,4 +1,7 @@
-import { initProgressiveImageLoader, reapplyImagePreferences, registerCommonNotifier, setImageLoadTimeoutMs, setImageQualityMode } from '../common';
+import {
+    initProgressiveImageLoader, reapplyImagePreferences, registerCommonNotifier,
+    registerTripMediaGallery, registerTripSkeletonPlayer, setImageLoadTimeoutMs, setImageQualityMode
+} from '../common';
 import { applyLanguage, currentLang, registerAppShell } from '../core';
 import { showToast } from '../features/notifications';
 import { applyUiPreferencesToDom, loadUiPreferences } from '../core/ui/ui-preferences.store';
@@ -8,10 +11,16 @@ import { attachAutoHideScrollbars } from '../core/ui/scrollbar.helper';
 import { loadTripsFromDb, requestPersistentStorage, subscribeSync } from '../services/db.service';
 import { isCloudDbConfigured, pullTripsFromCloud } from '../services/cloud-db.service';
 import { initFirebaseApp } from '../services/firebase-env';
-import { initNavigationSync } from '../services/ux.service';
+import { initTestTelemetry } from '../services/test-telemetry.service';
+import { initNavigationSync, loadIntentState } from '../services/ux.service';
 import { loadDeletedTombstones, loadSavedTrips, mergeDeletedTombstones, mergeTrips, saveAllTrips } from '../features/trip-history';
 import { S } from './app-state';
-import { setVisiblePage, syncHistoryViews } from './page-nav';
+import { restoreSavedTripForMode, setVisiblePage, syncHistoryViews, syncToolsPageView } from './page-nav';
+import { registerAppRouter } from './pages/app-router.element';
+import { registerPageTrips } from './pages/page-trips.element';
+import { registerPagePlanner } from './pages/page-planner.element';
+import { registerPageItinerary } from './pages/page-itinerary.element';
+import { registerPageTools } from './pages/page-tools.element';
 import { syncServerHealth, syncTestEnvBadge, updateNetworkStatus, updatePrefButtons } from './app-state';
 import { installShellListeners } from './boot-shell';
 import { installTripEvents } from './boot-trip-events';
@@ -19,7 +28,15 @@ import { maybeShowFirstVisitGuideHint } from './guide-hint';
 import { attachBilingualAssertIfTest } from './lazy-itinerary';
 
 export function boot(): void {
+    initTestTelemetry();
     registerAppShell();
+    registerAppRouter();
+    registerPageTrips();
+    registerPagePlanner();
+    registerPageItinerary();
+    registerPageTools();
+    registerTripSkeletonPlayer();
+    registerTripMediaGallery();
     registerCommonNotifier(showToast);
     S.uiPrefs = loadUiPreferences();
     setImageQualityMode(S.uiPrefs.imageQuality);
@@ -38,15 +55,26 @@ export function boot(): void {
     window.addEventListener('resize', () => syncGliders(document), { passive: true });
 
     const initialHash = typeof location !== 'undefined' ? location.hash : '';
-    if (initialHash === '#planner') setVisiblePage('planner', false);
-    else if (initialHash === '#timeline') setVisiblePage('timeline', false);
-    else setVisiblePage('home', false);
+    const initialIntent = loadIntentState();
+    if (initialHash === '#planner') {
+        const shouldRestorePlanner = initialIntent?.lastStep === 'result' && Boolean(initialIntent?.lastTripId);
+        setVisiblePage('planner', false);
+        if (shouldRestorePlanner) void restoreSavedTripForMode('workspace');
+    } else if (initialHash === '#timeline') {
+        setVisiblePage('timeline', false);
+    } else if (initialHash === '#tools') {
+        setVisiblePage('tools', false);
+    } else {
+        setVisiblePage('home', false);
+    }
+    syncToolsPageView();
     document.documentElement.dataset.appReady = '1';
     delete document.documentElement.dataset.pendingRoute;
 
     initNavigationSync(hash => {
         if (hash === '#planner') setVisiblePage('planner', false);
         else if (hash === '#timeline') setVisiblePage('timeline', false);
+        else if (hash === '#tools') setVisiblePage('tools', false);
         else setVisiblePage('home', false);
     });
 
@@ -107,6 +135,7 @@ export function boot(): void {
             applyUiPreferencesToDom(S.uiPrefs);
             reapplyImagePreferences(document);
             updatePrefButtons();
+            syncToolsPageView();
         }
     });
 

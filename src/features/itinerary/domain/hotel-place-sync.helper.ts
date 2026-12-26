@@ -7,7 +7,9 @@ function normalizeName(name: string): string {
 export function syncHotelSelectionFromPlaces(
     hotels: HotelOption[],
     toggledPlace: TripPlace,
-    isNextSelected: boolean
+    isNextSelected: boolean,
+    nights = 1,
+    rooms = 1
 ): HotelOption[] {
     if (toggledPlace.category !== 'hotel') return hotels;
 
@@ -33,6 +35,8 @@ export function syncHotelSelectionFromPlaces(
     if (!isNextSelected) return hotels;
 
     const nightlyVnd = Number.isFinite(toggledPlace.priceVnd) ? Math.max(0, Math.round(toggledPlace.priceVnd)) : 0;
+    const stayNights = Math.max(1, Math.round(nights || 1));
+    const stayRooms = Math.max(1, Math.round(rooms || 1));
     const added: HotelOption = {
         id: `ht-${toggledPlace.id}`,
         name: toggledPlace.name,
@@ -41,7 +45,7 @@ export function syncHotelSelectionFromPlaces(
         area: toggledPlace.area || '',
         address: toggledPlace.address || toggledPlace.area || '',
         estimatedNightlyVnd: nightlyVnd,
-        totalEstimatedVnd: nightlyVnd,
+        totalEstimatedVnd: nightlyVnd * stayNights * stayRooms,
         highlights: [],
         badge: '',
         bookingUrl: '#',

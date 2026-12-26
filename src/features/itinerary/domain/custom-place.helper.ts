@@ -118,8 +118,7 @@ export function createCustomHotelOption(
 ): HotelOption {
     const isEn = lang === 'en';
     const nights = Math.max(1, (plan.request.days || 3) - 1);
-    const guests = Math.max(1, (plan.request.adults || 2) + (plan.request.children || 0));
-    const rooms = Math.max(1, Math.ceil(guests / 2));
+    const rooms = Math.max(1, Number(plan.request.hotelRooms || 1));
     const nightly = place.priceVnd > 0 ? place.priceVnd : 1500000;
     const hasBidet = input.hasBidet !== false;
 
@@ -159,6 +158,6 @@ export function createCustomHotelOption(
         badge: isEn ? 'Added by you' : 'Bạn tự thêm',
         reason: place.highlight,
         bookingUrl: `https://www.trip.com/hotels/list?keyword=${encodeURIComponent(place.name)}`,
-        selected: false
+        selected: Boolean(place.selected)
     };
 }

@@ -1,4 +1,4 @@
-import { currentLang, t } from '../../../../core';
+import { currentLang, FAIL_FAST_TIMEOUT_MS, fetchWithFailFastTimeout, isOfflineOrDataSaverMode, t } from '../../../../core';
 import type { HotelOption, TripPlan } from '../../../../core';
 import { ensureDefaultTransportsRegistered, searchTrains, TransportRegistry } from '../../../transport';
 import { showToast } from '../../../notifications';
@@ -7,6 +7,7 @@ import {
     mapHotelRecordToOption,
     syncDynamicBilingualCatalog
 } from '../../../../services/bilingual-catalog.service';
+import { focusResultsRegion, isMobileFilterViewport, resolvePaneElement } from '../bindings/filter-collapse.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class SearchMethods {
@@ -16,7 +17,7 @@ export class SearchMethods {
         const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
         const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
         const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || isProdBuild || !isLocal;
-        if (!isStatic && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        if (!isStatic && !isOfflineOrDataSaverMode()) {
             await this.reloadFlights();
             return;
         }
@@ -52,7 +53,9 @@ export class SearchMethods {
             showToast(`${t('flight.reloadedToast')} (${nextOut.length})`, 'success');
         } finally {
             this._isFlightsLoading = false;
-            this.renderView('#btn-search-flights');
+            const isCollapsed = isMobileFilterViewport() && this._collapsedFilterTabs.has('flights');
+            this.renderView(isCollapsed ? undefined : '#btn-search-flights', isCollapsed);
+            if (isCollapsed) focusResultsRegion(resolvePaneElement(this, 'flights'));
         }
     }
 
@@ -85,7 +88,9 @@ export class SearchMethods {
             showToast(`${t('train.reloadedToast')} (${nextOut.length})`, 'success');
         } finally {
             this._isFlightsLoading = false;
-            this.renderView('#btn-search-trains');
+            const isCollapsed = isMobileFilterViewport() && this._collapsedFilterTabs.has('flights');
+            this.renderView(isCollapsed ? undefined : '#btn-search-trains', isCollapsed);
+            if (isCollapsed) focusResultsRegion(resolvePaneElement(this, 'flights'));
         }
     }
 
@@ -94,7 +99,7 @@ export class SearchMethods {
         const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
         const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
         const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || isProdBuild || !isLocal;
-        if (!isStatic && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        if (!isStatic && !isOfflineOrDataSaverMode()) {
             await this.reloadHotels();
             return;
         }
@@ -128,7 +133,11 @@ export class SearchMethods {
             if (this._plan && this._plan.id === startPlanId) showToast(t('hotel.reloadFailed'), 'error');
         } finally {
             this._isHotelsLoading = false;
-            if (this._plan && this._plan.id === startPlanId) this.renderView('#btn-search-hotels');
+            if (this._plan && this._plan.id === startPlanId) {
+                const isCollapsed = isMobileFilterViewport() && this._collapsedFilterTabs.has('hotels');
+                this.renderView(isCollapsed ? undefined : '#btn-search-hotels', isCollapsed);
+                if (isCollapsed) focusResultsRegion(resolvePaneElement(this, 'hotels'));
+            }
         }
     }
 
@@ -154,16 +163,18 @@ export class SearchMethods {
                 lang: currentLang(),
                 refresh: '1'
             });
-            const res = await fetch(`/api/flights?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined);
+            const res = await fetchWithFailFastTimeout(`/api/flights?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : {}, FAIL_FAST_TIMEOUT_MS);
             const data = await res.json() as { ok?: boolean; flights?: TripPlan['flights']; returnFlights?: TripPlan['returnFlights'] };
             if (ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
             if (!res.ok || !data?.ok || !Array.isArray(data.flights) || data.flights.length === 0) {
                 throw new Error('FLIGHT_RELOAD_FAILED');
             }
             this._flightPage = 1;
-            const nextFlights = data.flights.map(f => ({ ...f, selected: false }));
+            const prevOutId = this._plan.flights.find(f => f.selected)?.id;
+            const prevRetId = (this._plan.returnFlights || []).find(f => f.selected)?.id;
+            const nextFlights = data.flights.map(f => ({ ...f, selected: Boolean(prevOutId && f.id === prevOutId) }));
             const nextReturn = Array.isArray(data.returnFlights) && data.returnFlights.length > 0
-                ? data.returnFlights.map(f => ({ ...f, selected: false }))
+                ? data.returnFlights.map(f => ({ ...f, selected: Boolean(prevRetId && f.id === prevRetId) }))
                 : this._plan.returnFlights;
             const nextPlan = this.recalcFlightHotelBudget({
                 ...this._plan,
@@ -179,7 +190,11 @@ export class SearchMethods {
         } finally {
             if (this._flightReloadCtrl === ctrl) this._flightReloadCtrl = null;
             this._isFlightsLoading = false;
-            if (this._plan && this._plan.id === startPlanId) this.renderView('#btn-search-flights');
+            if (this._plan && this._plan.id === startPlanId) {
+                const isCollapsed = isMobileFilterViewport() && this._collapsedFilterTabs.has('flights');
+                this.renderView(isCollapsed ? undefined : '#btn-search-flights', isCollapsed);
+                if (isCollapsed) focusResultsRegion(resolvePaneElement(this, 'flights'));
+            }
         }
     }
 
@@ -203,7 +218,7 @@ export class SearchMethods {
                 lang: currentLang(),
                 refresh: '1'
             });
-            const res = await fetch(`/api/hotels?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined);
+            const res = await fetchWithFailFastTimeout(`/api/hotels?${qs.toString()}`, ctrl ? { signal: ctrl.signal } : {}, FAIL_FAST_TIMEOUT_MS);
             const data = await res.json() as { ok?: boolean; hotels?: HotelOption[] };
             if (ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
             if (!res.ok || !data?.ok || !Array.isArray(data.hotels) || data.hotels.length === 0) {
@@ -233,7 +248,11 @@ export class SearchMethods {
         } finally {
             if (this._hotelReloadCtrl === ctrl) this._hotelReloadCtrl = null;
             this._isHotelsLoading = false;
-            if (this._plan && this._plan.id === startPlanId) this.renderView('#btn-search-hotels');
+            if (this._plan && this._plan.id === startPlanId) {
+                const isCollapsed = isMobileFilterViewport() && this._collapsedFilterTabs.has('hotels');
+                this.renderView(isCollapsed ? undefined : '#btn-search-hotels', isCollapsed);
+                if (isCollapsed) focusResultsRegion(resolvePaneElement(this, 'hotels'));
+            }
         }
     }
 }

@@ -3,6 +3,7 @@ import { escapeHtml, t } from '../../../../core';
 import { renderAddPlaceDialog } from '../renderers/add-place-dialog.renderer';
 import {
     renderBudgetChecklistRail,
+    renderBudgetFullscreenDialog,
     renderBudgetTab,
     renderDaysTab,
     renderFlightsStep,
@@ -10,18 +11,123 @@ import {
     renderMissingPrereqNote,
     renderSourcesTab
 } from '../renderers/itinerary-days.renderer';
-import { renderCalendarPopover } from '../../../trip-form';
-import { renderCityCombobox } from '../../../trip-form';
-import { formatDisplayDate } from '../../../trip-form';
+import { renderCalendarPopover, renderCityCombobox, formatDisplayDate } from '../../../trip-form';
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
 import { renderHotelGalleryDialog } from '../../../hotel';
 import { renderMapPlannerTab } from '../renderers/itinerary-map-tab.renderer';
 import { renderPlaceCategoryPickerTab } from '../renderers/place-category-picker.renderer';
 import { renderNotebookBridgeDialog } from '../../../notebook-bridge';
-import type { ItineraryViewElement } from '../itinerary-view.element';
-import type { TabKey } from '../itinerary-view.element';
+import {
+    buildKeepAliveContainersHtml,
+    resolveEffectiveTab,
+    resolveHeaderNotebookScope,
+    shouldShowMobileMapControl
+} from './keep-alive.helper';
+import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
+
+const MAP_ICON_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>';
 
 export class MarkupMethods {
+    buildTabPanelHtml(this: ItineraryViewElement, effectiveTab: TabKey): string {
+        const plan = this._plan;
+        if (!plan) return '';
+        if (effectiveTab === 'days') {
+            return renderDaysTab(plan, this._activeDay, this._tlFocusedPlaceId, {
+                routes: this._routes,
+                priceMode: this._priceMode,
+                mobilePane: this._tlMobilePane === 'map' ? 'map' : 'schedule'
+            });
+        }
+        if (effectiveTab === 'food' || effectiveTab === 'play') {
+            return renderPlaceCategoryPickerTab(plan, this.getPlaces(), effectiveTab, {
+                subFilter: effectiveTab === 'food' ? this._foodSubFilter : this._playSubFilter,
+                focusedPlaceId: this._focusedPlaceId,
+                searchQuery: this._placeSearch,
+                hoursFilter: this._placeHoursFilter
+            });
+        }
+        if (effectiveTab === 'map') {
+            return `${renderMissingPrereqNote(plan, 'map')}${renderMapPlannerTab(plan, this.getPlaces(), this._routes, {
+                activeDay: this._mapDay,
+                activeCategory: this._activeCategory,
+                focusedPlaceId: this._focusedPlaceId,
+                searchQuery: this._placeSearch,
+                hoursFilter: this._placeHoursFilter
+            })}`;
+        }
+        if (effectiveTab === 'budget') {
+            return renderBudgetTab(plan, this._priceMode, this._routes);
+        }
+        if (effectiveTab === 'sources') {
+            return renderSourcesTab(plan);
+        }
+        const stayOpts = {
+            flightFilter: this._flightFilter,
+            trainFilter: this._trainFilter,
+            activeTransportMode: this._activeTransportMode,
+            focusedTrainId: this._focusedTrainId,
+            expandedFlightId: this._expandedFlightId,
+            flightPage: this._flightPage,
+            isFlightsLoading: this._isFlightsLoading,
+            hotelFilter: this._hotelFilter,
+            activePhotoByHotel: this._activePhotoByHotel,
+            hotelPage: this._hotelPage,
+            isHotelsLoading: this._isHotelsLoading,
+            focusedHotelId: this._focusedHotelId,
+            shouldShowHotelMap: this._shouldShowHotelMap,
+            priceMode: this._priceMode,
+            activeFlightLeg: this._activeFlightLeg,
+            regionHotels: this._hotelCache.getHotelsInActiveBounds(),
+            outOfBoundsSelected: this._hotelCache.getSelectedOutsideActiveBounds()
+        };
+        return effectiveTab === 'flights'
+            ? renderFlightsStep(plan, stayOpts)
+            : renderHotelsStep(plan, stayOpts);
+    }
+
+    buildBudgetRailHtml(this: ItineraryViewElement, effectiveTab: TabKey): string {
+        if (!this._plan || effectiveTab === 'budget' || this._isBudgetRailCollapsed) return '';
+        return renderBudgetChecklistRail(this._plan, this._routes, this._priceMode);
+    }
+
+    buildDialogsHtml(this: ItineraryViewElement, effectiveTab: TabKey): string {
+        const plan = this._plan;
+        if (!plan) return '';
+        const galleryHtml = renderHotelGalleryDialog(
+            this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null,
+            this._galleryIdx
+        );
+        const defaultAddCat = effectiveTab === 'play'
+            ? 'play'
+            : effectiveTab === 'food'
+                ? 'food'
+                : (this._activeCategory === 'all' || this._activeCategory === 'selected' ? 'food' : this._activeCategory);
+        const addPlaceHtml = renderAddPlaceDialog(
+            this._isAddPlaceOpen,
+            defaultAddCat,
+            plan.request.days,
+            this._mapDay > 0 ? this._mapDay : 1,
+            this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null,
+            plan.request.destination
+        );
+        const notebookHtml = renderNotebookBridgeDialog({
+            isOpen: this._isNotebookOpen,
+            scope: this._notebookScope,
+            detailLevel: this._notebookDetailLevel,
+            activeTab: this._notebookTab,
+            importMode: this._notebookImportMode,
+            progressDefault: this._notebookProgressDefault,
+            isSampleVisible: this._isNotebookSampleVisible,
+            isHydrating: this._isNotebookHydrating,
+            rawJsonText: this._notebookJsonText,
+            validation: this._notebookValidation,
+            progress: this._notebookProgress,
+            context: this.getNotebookPromptContext()
+        });
+        const budgetDialogHtml = renderBudgetFullscreenDialog(this._isBudgetDialogOpen, plan, this._routes, this._priceMode);
+        return `${galleryHtml}${addPlaceHtml}${notebookHtml}${budgetDialogHtml}`;
+    }
+
     buildMarkup(this: ItineraryViewElement): string {
         const plan = this._plan;
         if (!plan) {
@@ -43,9 +149,7 @@ export class MarkupMethods {
 
         const totalGuests = plan.request.adults + plan.request.children;
         const isTimelineView = this._viewMode === 'timeline';
-        const effectiveTab: TabKey = isTimelineView
-            ? (this._activeTab === 'budget' || this._activeTab === 'sources' ? this._activeTab : 'days')
-            : (this._activeTab === 'days' ? 'flights' : this._activeTab);
+        const effectiveTab: TabKey = resolveEffectiveTab(this);
         const tabLabels = {
             flights: { full: t('res.tabFlights'), short: t('res.tabFlightsShort') },
             hotels: { full: t('res.tabHotels'), short: t('res.tabHotelsShort') },
@@ -65,58 +169,11 @@ export class MarkupMethods {
         const hotelSummaryText = `🏨 ${chosenHotel ? chosenHotel.name : t('step5.hotelMissing')}`;
         const foodSummaryText = `🍜 ${pickedFoodCount} ${t('step5.foodsUnit')}`;
         const playSummaryText = `📍 ${pickedPlayCount} ${t('step5.activitiesUnit')}`;
-
-        const stayOpts = {
-            flightFilter: this._flightFilter,
-            trainFilter: this._trainFilter,
-            activeTransportMode: this._activeTransportMode,
-            focusedTrainId: this._focusedTrainId,
-            expandedFlightId: this._expandedFlightId,
-            flightPage: this._flightPage,
-            isFlightsLoading: this._isFlightsLoading,
-            hotelFilter: this._hotelFilter,
-            activePhotoByHotel: this._activePhotoByHotel,
-            hotelPage: this._hotelPage,
-            isHotelsLoading: this._isHotelsLoading,
-            focusedHotelId: this._focusedHotelId,
-            shouldShowHotelMap: this._shouldShowHotelMap,
-            priceMode: this._priceMode,
-            activeFlightLeg: this._activeFlightLeg,
-            regionHotels: this._hotelCache.getHotelsInActiveBounds(),
-            outOfBoundsSelected: this._hotelCache.getSelectedOutsideActiveBounds()
-        };
-
-        const panelHtml = effectiveTab === 'days'
-            ? renderDaysTab(plan, this._activeDay, this._tlFocusedPlaceId, {
-                routes: this._routes,
-                priceMode: this._priceMode,
-                mobilePane: this._tlMobilePane === 'map' ? 'map' : 'schedule'
-            })
-            : (effectiveTab === 'food' || effectiveTab === 'play')
-                ? renderPlaceCategoryPickerTab(plan, this.getPlaces(), effectiveTab, {
-                    subFilter: effectiveTab === 'food' ? this._foodSubFilter : this._playSubFilter,
-                    focusedPlaceId: this._focusedPlaceId,
-                    searchQuery: this._placeSearch,
-                    hoursFilter: this._placeHoursFilter
-                })
-                : effectiveTab === 'map'
-                    ? `${renderMissingPrereqNote(plan, 'map')}${renderMapPlannerTab(plan, this.getPlaces(), this._routes, { activeDay: this._mapDay, activeCategory: this._activeCategory, focusedPlaceId: this._focusedPlaceId, searchQuery: this._placeSearch, hoursFilter: this._placeHoursFilter })}`
-                    : effectiveTab === 'flights'
-                        ? renderFlightsStep(plan, stayOpts)
-                        : effectiveTab === 'hotels'
-                            ? renderHotelsStep(plan, stayOpts)
-                            : effectiveTab === 'budget'
-                                ? renderBudgetTab(plan, this._priceMode, this._routes)
-                                : renderSourcesTab(plan);
-
         const shownBudgetVnd = this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
         const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
-        const shouldShowMobileMapFab = !isTimelineView && (
-            effectiveTab === 'food'
-            || effectiveTab === 'play'
-            || effectiveTab === 'map'
-            || (effectiveTab === 'hotels' && this._shouldShowHotelMap)
-        );
+        const headerNbScope = resolveHeaderNotebookScope(effectiveTab);
+        const shouldShowMobileMapFab = shouldShowMobileMapControl(this, effectiveTab);
+
         return `
         <section class="tp-result-shell${isTimelineView ? ' is-timeline-view' : ''}" aria-labelledby="tp-res-headline">
             <div class="tp-itinerary-sticky-header">
@@ -133,10 +190,13 @@ export class MarkupMethods {
                     back-label="${escapeHtml(t('res.btnBackHome'))}"
                     group-label="${escapeHtml(t('price.modeGroup'))}"
                     per-person-label="${escapeHtml(t('price.modePerPerson'))}"
-                    price-mode-aria="${escapeHtml(t('price.modeAria'))}">
+                    price-mode-aria="${escapeHtml(t('price.modeAria'))}"
+                    nb-scope="${headerNbScope}"
+                    nb-label="${escapeHtml(t('nb.triggerBtn'))}"
+                    nb-aria="${escapeHtml(t('nb.modalTitle'))}">
                 </trip-header-bar>
 
-                <step-nav-bar
+                <trip-plan-tabs
                     view-mode="${isTimelineView ? 'timeline' : 'workspace'}"
                     active-tab="${escapeHtml(effectiveTab)}"
                     labels-json="${escapeHtml(JSON.stringify(tabLabels))}"
@@ -144,9 +204,9 @@ export class MarkupMethods {
                     scroll-next-aria="${escapeHtml(t('res.scrollTabsNext'))}"
                     budget-amount="${escapeHtml(formatVnd(shownBudgetVnd))}"
                     budget-label="${escapeHtml(t('res.tabBudget'))}"
-                    budget-open="${!this._isBudgetRailCollapsed ? 'true' : 'false'}"
+                    budget-open="${(typeof window !== 'undefined' && window.innerWidth < 1280) ? (this._isBudgetDialogOpen ? 'true' : 'false') : (!this._isBudgetRailCollapsed ? 'true' : 'false')}"
                     budget-tooltip="${escapeHtml(t(this._isBudgetRailCollapsed ? 'tl.expandBudget' : 'tl.collapseBudget'))}">
-                </step-nav-bar>
+                </trip-plan-tabs>
             </div>
 
             <selection-summary-strip${effectiveTab === 'map' ? '' : ' hidden'}
@@ -158,33 +218,25 @@ export class MarkupMethods {
                 food-text="${escapeHtml(foodSummaryText)}"
                 food-ready="${pickedFoodCount > 0 ? 'true' : 'false'}"
                 play-text="${escapeHtml(playSummaryText)}"
-                play-ready="${pickedPlayCount > 0 ? 'true' : 'false'}"
-                nb-label="${escapeHtml(t('nb.triggerBtn'))}"
-                nb-aria="${escapeHtml(t('nb.modalTitle'))}">
+                play-ready="${pickedPlayCount > 0 ? 'true' : 'false'}">
             </selection-summary-strip>
+
+            <div class="tp-mobile-map-dock"${shouldShowMobileMapFab ? '' : ' hidden'}>
+                <button type="button" class="tp-mobile-map-fab" id="btn-mobile-map-fab" aria-pressed="${this._isMobileMapMode ? 'true' : 'false'}"${shouldShowMobileMapFab ? '' : ' hidden'}>
+                    ${MAP_ICON_SVG}<span data-bind="fab-label">${escapeHtml(t(this._isMobileMapMode ? 'mob.fabList' : 'mob.fabMap'))}</span>
+                </button>
+            </div>
 
             <header class="tp-hero-card is-compact"${this._isEditingTripBar ? '' : ' hidden'}>
                 <form class="tp-inline-trip-bar" id="tp-inline-trip-form" novalidate>
-                    ${renderCityCombobox({
-                        id: 'tp-inline-origin',
-                        label: t('form.origin'),
-                        value: plan.request.origin,
-                        placeholder: t('form.originPh')
-                    })}
+                    ${renderCityCombobox({ id: 'tp-inline-origin', label: t('form.origin'), value: plan.request.origin, placeholder: t('form.originPh') })}
                     <button type="button" class="btn btn-sm tp-city-swap-btn" id="btn-inline-swap-city" aria-label="${escapeHtml(t('city.swapAria'))}" title="${escapeHtml(t('city.swapAria'))}">⇄</button>
-                    ${renderCityCombobox({
-                        id: 'tp-inline-dest',
-                        label: t('form.destination'),
-                        value: plan.request.destination,
-                        placeholder: t('form.destinationPh')
-                    })}
+                    ${renderCityCombobox({ id: 'tp-inline-dest', label: t('form.destination'), value: plan.request.destination, placeholder: t('form.destinationPh') })}
                     <div class="tp-inline-field is-date">
                         <label for="tp-inline-depart-display">${escapeHtml(t('wx.departLabel'))}</label>
                         <div class="tp-date-input-wrap tp-inline-date-wrap">
                             <input type="hidden" id="tp-inline-depart" value="${escapeHtml(plan.request.departDate)}">
-                            <input type="text" id="tp-inline-depart-display" inputmode="none" readonly autocomplete="off"
-                                value="${escapeHtml(formatDisplayDate(plan.request.departDate))}" placeholder="dd/MM/yyyy"
-                                aria-label="${escapeHtml(t('wx.departLabel'))} (dd/MM/yyyy)">
+                            <input type="text" id="tp-inline-depart-display" inputmode="none" readonly autocomplete="off" value="${escapeHtml(formatDisplayDate(plan.request.departDate))}" placeholder="dd/MM/yyyy" aria-label="${escapeHtml(t('wx.departLabel'))} (dd/MM/yyyy)">
                             <button type="button" class="tp-date-trigger" data-inline-cal="depart" aria-label="${escapeHtml(t('form.calOpenDepart'))}">📅</button>
                         </div>
                     </div>
@@ -192,24 +244,13 @@ export class MarkupMethods {
                         <label for="tp-inline-return-display">${escapeHtml(t('wx.returnLabel'))}</label>
                         <div class="tp-date-input-wrap tp-inline-date-wrap">
                             <input type="hidden" id="tp-inline-return" value="${escapeHtml(plan.request.returnDate)}">
-                            <input type="text" id="tp-inline-return-display" inputmode="none" readonly autocomplete="off"
-                                value="${escapeHtml(formatDisplayDate(plan.request.returnDate))}" placeholder="dd/MM/yyyy"
-                                aria-label="${escapeHtml(t('wx.returnLabel'))} (dd/MM/yyyy)">
+                            <input type="text" id="tp-inline-return-display" inputmode="none" readonly autocomplete="off" value="${escapeHtml(formatDisplayDate(plan.request.returnDate))}" placeholder="dd/MM/yyyy" aria-label="${escapeHtml(t('wx.returnLabel'))} (dd/MM/yyyy)">
                             <button type="button" class="tp-date-trigger" data-inline-cal="return" aria-label="${escapeHtml(t('form.calOpenReturn'))}">📅</button>
                         </div>
                     </div>
-                    <label class="tp-inline-field is-num">
-                        <span>${escapeHtml(t('res.inlineDays'))}</span>
-                        <input type="text" id="tp-inline-days-display" class="tp-days-readonly" readonly tabindex="-1" value="${plan.request.days}">
-                    </label>
-                    <label class="tp-inline-field is-num">
-                        <span>${escapeHtml(t('form.adults'))}</span>
-                        <input type="number" id="tp-inline-adults" min="1" max="12" value="${plan.request.adults}">
-                    </label>
-                    <label class="tp-inline-field is-num">
-                        <span>${escapeHtml(t('form.children'))}</span>
-                        <input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}">
-                    </label>
+                    <label class="tp-inline-field is-num"><span>${escapeHtml(t('res.inlineDays'))}</span><input type="text" id="tp-inline-days-display" class="tp-days-readonly" readonly tabindex="-1" value="${plan.request.days}"></label>
+                    <label class="tp-inline-field is-num"><span>${escapeHtml(t('form.adults'))}</span><input type="number" id="tp-inline-adults" min="1" max="12" value="${plan.request.adults}"></label>
+                    <label class="tp-inline-field is-num"><span>${escapeHtml(t('form.children'))}</span><input type="number" id="tp-inline-children" min="0" max="8" value="${plan.request.children}"></label>
                     <button type="submit" class="btn btn-sm btn-accent" id="btn-inline-trip-apply">${escapeHtml(t('res.inlineApply'))}</button>
                 </form>
                 <div id="tp-inline-cal-host">${renderCalendarPopover(this._inlineCal, plan.request.departDate, plan.request.returnDate)}</div>
@@ -217,43 +258,11 @@ export class MarkupMethods {
 
             <div class="tp-workspace-layout is-rail-${this._tlBudgetSide}${this._isBudgetRailCollapsed && effectiveTab !== 'budget' ? ' is-rail-collapsed' : ''}${effectiveTab === 'budget' ? ' is-budget-tab' : ''}">
                 <div class="tp-tab-panel${this._isMobileMapMode && shouldShowMobileMapFab ? ' is-mobile-map-mode' : ''}" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${effectiveTab}">
-                    ${panelHtml}
+                    ${buildKeepAliveContainersHtml(this._viewMode)}
                 </div>
-                ${effectiveTab !== 'budget' && !this._isBudgetRailCollapsed ? `
-                <aside class="tp-budget-rail" aria-label="${escapeHtml(t('rail.title'))}">
-                    ${renderBudgetChecklistRail(plan, this._routes, this._priceMode)}
-                </aside>` : ''}
+                <aside class="tp-budget-rail" id="tp-budget-rail" aria-label="${escapeHtml(t('rail.title'))}"${effectiveTab === 'budget' || this._isBudgetRailCollapsed ? ' hidden' : ''}></aside>
             </div>
-            ${shouldShowMobileMapFab ? `
-                <button type="button" class="tp-mobile-map-fab" id="btn-mobile-map-fab" aria-pressed="${this._isMobileMapMode ? 'true' : 'false'}">
-                    ${escapeHtml(t(this._isMobileMapMode ? 'mob.fabList' : 'mob.fabMap'))}
-                </button>` : ''}
-            ${renderHotelGalleryDialog(
-                this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null,
-                this._galleryIdx
-            )}
-            ${renderAddPlaceDialog(
-                this._isAddPlaceOpen,
-                effectiveTab === 'play' ? 'play' : effectiveTab === 'food' ? 'food' : (this._activeCategory === 'all' || this._activeCategory === 'selected' ? 'food' : this._activeCategory),
-                plan.request.days,
-                this._mapDay > 0 ? this._mapDay : 1,
-                this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null,
-                plan.request.destination
-            )}
-            ${renderNotebookBridgeDialog({
-                isOpen: this._isNotebookOpen,
-                scope: this._notebookScope,
-                detailLevel: this._notebookDetailLevel,
-                activeTab: this._notebookTab,
-                importMode: this._notebookImportMode,
-                progressDefault: this._notebookProgressDefault,
-                isSampleVisible: this._isNotebookSampleVisible,
-                isHydrating: this._isNotebookHydrating,
-                rawJsonText: this._notebookJsonText,
-                validation: this._notebookValidation,
-                progress: this._notebookProgress,
-                context: this.getNotebookPromptContext()
-            })}
+            <div class="tp-dialogs-host" id="tp-dialogs-host"></div>
         </section>`;
     }
 }

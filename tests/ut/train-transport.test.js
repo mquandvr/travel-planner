@@ -3,24 +3,30 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    new Function('exports', 'require', 'module', out.outputFiles[0].text)(mod.exports, require, mod);
-    return mod.exports;
-}
+let rail;
+let strategy;
+let helper;
+let factory;
+let validator;
+let budgetMod;
+let valMod;
+let promptMod;
+
+test.before(async () => {
+    const load = rel => loadTsModule(path.resolve(__dirname, '../..', rel));
+    rail = await load('src/features/transport/domain/rail-network.data.ts');
+    strategy = await load('src/features/transport/domain/train-transport.strategy.ts');
+    helper = await load('src/features/transport/ui/trains.helper.ts');
+    factory = await load('src/features/itinerary/domain/plan.factory.ts');
+    validator = await load('src/features/trip-form/domain/trip-form.validator.ts');
+    budgetMod = await load('src/features/itinerary/domain/budget-detail.helper.ts');
+    valMod = await load('src/features/notebook-bridge/domain/notebook-json.validator.ts');
+    promptMod = await load('src/features/notebook-bridge/domain/notebook-prompt.helper.ts');
+});
 
 test('rail connectivity detects VN North-South, intl HSR corridors, and island multimodal fallback', () => {
-    const rail = loadTs('src/features/transport/domain/rail-network.data.ts');
 
     const vnConn = rail.checkRailRouteConnectivity('TP. Hồ Chí Minh', 'Đà Nẵng', 'vi');
     assert.equal(vnConn.hasDirectRail, true);
@@ -39,8 +45,6 @@ test('rail connectivity detects VN North-South, intl HSR corridors, and island m
 });
 
 test('filterAndSortTrains filters regular vs high-speed, seat class, time window, and sorts fastest/cheapest', () => {
-    const strategy = loadTs('src/features/transport/domain/train-transport.strategy.ts');
-    const helper = loadTs('src/features/transport/ui/trains.helper.ts');
 
     const res = strategy.searchTrains({
         origin: 'TP. Hồ Chí Minh',
@@ -77,9 +81,6 @@ test('filterAndSortTrains filters regular vs high-speed, seat class, time window
 });
 
 test('buildDetailedBudgetBreakdown computes mixed round-trip (outbound flight + return train)', () => {
-    const factory = loadTs('src/features/itinerary/domain/plan.factory.ts');
-    const validator = loadTs('src/features/trip-form/domain/trip-form.validator.ts');
-    const budgetMod = loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
 
     const req = {
         ...validator.createDefaultTripRequest('vi'),
@@ -106,8 +107,6 @@ test('buildDetailedBudgetBreakdown computes mixed round-trip (outbound flight + 
 });
 
 test('NotebookLM validator and prompts support bilingual regular & high-speed trains JSON', () => {
-    const valMod = loadTs('src/features/notebook-bridge/domain/notebook-json.validator.ts');
-    const promptMod = loadTs('src/features/notebook-bridge/domain/notebook-prompt.helper.ts');
 
     const sampleJson = JSON.stringify({
         trains: [

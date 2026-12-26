@@ -9,7 +9,7 @@ import { findDuplicateTrip, saveTripPlan } from '../features/trip-history';
 import { isLocalApiHost, S } from './app-state';
 import { autoPushCloud } from './cloud-sync';
 import { createServerlessPlanLazy, ensureItineraryReady, syncDynamicBilingualLazy } from './lazy-itinerary';
-import { setPlannerStep, setVisiblePage, syncHistoryViews } from './page-nav';
+import { setPlannerStep, setVisiblePage, syncHistoryViews, syncItineraryPageFromPlan, syncToolsPageView } from './page-nav';
 
 export async function showBodyLoadingTransition(
     routeLabel: string,
@@ -95,17 +95,21 @@ export async function runPlanningPipeline(req: TripRequest, isBootDefault = fals
             });
         }
         syncHistoryViews();
-        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(staticPlan);
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(staticPlan, 'workspace');
+        syncItineraryPageFromPlan(staticPlan);
         setVisiblePage('planner');
         setPlannerStep('result');
+        syncToolsPageView();
         if (!isBootDefault) showToast(t('scrape.successToast'), 'success');
         return;
     }
 
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     if (isOffline) {
+        const itineraryEl = document.getElementById('el-itinerary') as ItineraryViewElement | null;
+        const hasPlan = typeof itineraryEl?.hasPlan === 'function' ? itineraryEl.hasPlan() : false;
         setVisiblePage('planner');
-        setPlannerStep('result');
+        setPlannerStep(hasPlan ? 'result' : 'form');
         showToast(t('scrape.errOffline'), 'error');
         return;
     }
@@ -191,9 +195,11 @@ export async function runPlanningPipeline(req: TripRequest, isBootDefault = fals
         }
         void syncDynamicBilingualLazy(plan).catch(() => undefined);
         syncHistoryViews();
-        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(plan);
+        (document.getElementById('el-itinerary') as ItineraryViewElement | null)?.setPlan(plan, 'workspace');
+        syncItineraryPageFromPlan(plan);
 
         setPlannerStep('result');
+        syncToolsPageView();
         if (!isBootDefault) showToast(t('scrape.successToast'), 'success');
     } catch (err) {
         window.clearTimeout(tickTimer);

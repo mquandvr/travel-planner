@@ -1,3 +1,4 @@
+import type { AppPage } from '../core';
 import { escapeHtml, t } from '../core';
 import { hapticTap } from '../services/ux.service';
 
@@ -5,6 +6,10 @@ const NAV_SHEET = new CSSStyleSheet();
 NAV_SHEET.replaceSync(`
 :host {
     display: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100vw;
+    overflow: hidden;
 }
 @media (max-width: 920px) {
     :host {
@@ -21,7 +26,11 @@ NAV_SHEET.replaceSync(`
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
     gap: 0.15rem;
-    padding: 0.2rem 0.35rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 0.2rem max(0.35rem, env(safe-area-inset-right, 0px)) calc(0.25rem + env(safe-area-inset-bottom, 0px)) max(0.35rem, env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--surface-200, #e2ddd3);
     background: var(--card-bg, #ffffff);
     box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.08);
@@ -34,8 +43,13 @@ NAV_SHEET.replaceSync(`
 }
 .nav-btn {
     position: relative;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
     min-height: 2.8rem;
-    padding: 0.2rem 0.2rem;
+    padding: 0.2rem 0.15rem;
     border: none;
     border-radius: var(--radius-sm, 0.5rem);
     background: transparent;
@@ -52,6 +66,15 @@ NAV_SHEET.replaceSync(`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: color 120ms ease, background-color 120ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-label {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
 }
 :host-context(body[data-color-scheme="dark"]) .nav-btn {
     color: #9aa7b8;
@@ -99,6 +122,7 @@ NAV_SHEET.replaceSync(`
     justify-content: center;
     width: 1.25rem;
     height: 1.25rem;
+    flex-shrink: 0;
 }
 .icon-wrap svg {
     width: 18px;
@@ -120,6 +144,10 @@ NAV_SHEET.replaceSync(`
     line-height: 1rem;
     text-align: center;
     box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+}
+.badge[hidden] {
+    display: none;
 }
 :host-context(body[data-color-scheme="dark"]) .badge {
     background: #2563eb;
@@ -129,8 +157,9 @@ NAV_SHEET.replaceSync(`
 
 export class AppBottomNav extends HTMLElement {
     private _internals: ElementInternals | null = null;
-    private _active: 'home' | 'planner' | 'timeline' = 'home';
+    private _active: AppPage = 'home';
     private _count = 0;
+    private _isStructureReady = false;
 
     constructor() {
         super();
@@ -143,50 +172,50 @@ export class AppBottomNav extends HTMLElement {
         }
     }
 
-    public setState(active: 'home' | 'planner' | 'timeline', count: number): void {
+    public setState(active: AppPage, count: number): void {
         this._active = active;
         this._count = count;
-        this.render();
+        this.syncDisplay();
     }
 
     public refreshLanguage(): void {
         if (this._internals) this._internals.ariaLabel = t('nav.mainAria');
-        this.render();
+        this.syncDisplay();
     }
 
     public connectedCallback(): void {
-        this.render();
+        this.syncDisplay();
     }
 
-    private render(): void {
-        if (!this.shadowRoot) return;
-        const badgeHtml = this._count > 0 ? `<span class="badge">${this._count}</span>` : '';
+    private ensureStructure(): void {
+        if (!this.shadowRoot || this._isStructureReady) return;
+        this._isStructureReady = true;
         this.shadowRoot.innerHTML = `
             <div class="bar">
-                <button type="button" class="nav-btn${this._active === 'home' ? ' is-active' : ''}" data-act="home" aria-current="${this._active === 'home' ? 'page' : 'false'}">
+                <button type="button" class="nav-btn" data-act="home" aria-current="false">
                     <span class="icon-wrap" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
-                        ${badgeHtml}
+                        <span class="badge" data-bind="home-badge" hidden></span>
                     </span>
-                    <span>${escapeHtml(t('nav.homeShort'))}</span>
+                    <span class="nav-label" data-bind="lbl-home">${escapeHtml(t('nav.homeShort'))}</span>
                 </button>
-                <button type="button" class="nav-btn${this._active === 'planner' ? ' is-active' : ''}" data-act="planner" aria-current="${this._active === 'planner' ? 'page' : 'false'}">
+                <button type="button" class="nav-btn" data-act="planner" aria-current="false">
                     <span class="icon-wrap" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg>
                     </span>
-                    <span>${escapeHtml(t('nav.planner'))}</span>
+                    <span class="nav-label" data-bind="lbl-planner">${escapeHtml(t('nav.planner'))}</span>
                 </button>
-                <button type="button" class="nav-btn${this._active === 'timeline' ? ' is-active' : ''}" data-act="timeline" aria-current="${this._active === 'timeline' ? 'page' : 'false'}">
+                <button type="button" class="nav-btn" data-act="timeline" aria-current="false">
                     <span class="icon-wrap" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4M8 18h8"/></svg>
                     </span>
-                    <span>${escapeHtml(t('nav.timelineShort'))}</span>
+                    <span class="nav-label" data-bind="lbl-timeline">${escapeHtml(t('nav.timelineShort'))}</span>
                 </button>
                 <button type="button" class="nav-btn" data-act="tools">
                     <span class="icon-wrap" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     </span>
-                    <span>${escapeHtml(t('ux.toolsBtn'))}</span>
+                    <span class="nav-label" data-bind="lbl-tools">${escapeHtml(t('ux.toolsBtn'))}</span>
                 </button>
             </div>
         `;
@@ -199,6 +228,33 @@ export class AppBottomNav extends HTMLElement {
                     detail: { action: btn.dataset.act }
                 }));
             });
+        });
+    }
+
+    private syncDisplay(): void {
+        if (!this.shadowRoot) return;
+        this.ensureStructure();
+        const setLabel = (key: string, value: string) => {
+            const el = this.shadowRoot?.querySelector<HTMLElement>(`[data-bind="${key}"]`);
+            if (el && el.textContent !== value) el.textContent = value;
+        };
+        setLabel('lbl-home', t('nav.homeShort'));
+        setLabel('lbl-planner', t('nav.planner'));
+        setLabel('lbl-timeline', t('nav.timelineShort'));
+        setLabel('lbl-tools', t('ux.toolsBtn'));
+
+        const badge = this.shadowRoot.querySelector<HTMLElement>('[data-bind="home-badge"]');
+        if (badge) {
+            badge.hidden = this._count <= 0;
+            const nextTxt = String(this._count);
+            if (badge.textContent !== nextTxt) badge.textContent = nextTxt;
+        }
+        (['home', 'planner', 'timeline', 'tools'] as const).forEach(act => {
+            const btn = this.shadowRoot?.querySelector<HTMLButtonElement>(`[data-act="${act}"]`);
+            if (!btn) return;
+            const isAct = this._active === act;
+            btn.classList.toggle('is-active', isAct);
+            btn.setAttribute('aria-current', isAct ? 'page' : 'false');
         });
     }
 }

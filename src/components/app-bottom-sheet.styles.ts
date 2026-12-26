@@ -48,6 +48,8 @@ dialog.is-closing::backdrop {
     from { opacity: 1; }
     to { opacity: 0; }
 }
+.btn-close-mobile { display: none; }
+.btn-close-desktop { display: inline-flex; align-items: center; justify-content: center; }
 @media (min-width: 921px) {
     dialog {
         margin: auto;
@@ -231,14 +233,11 @@ select, .btn {
     :host-context(body[data-color-scheme="dark"]) .btn-close { color: #cbd5e1; }
     :host-context(body[data-color-scheme="dark"]) .btn-close:hover { background: rgba(255, 255, 255, 0.12); color: #f8fafc; }
     @media (pointer: coarse), (max-width: 900px) { .btn-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; } }
-    .prefs-card { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.75rem 0.85rem; border-radius: var(--radius-md, 0.75rem); border: 1px solid var(--surface-200, #e5e1d8); background: var(--surface-100, #f5f3ee); }
-    .chip-row { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; gap: 0.35rem; padding: 2px 16px 4px 2px; cursor: grab; min-width: 0; max-width: 100%; }
-    .chip-row.is-dragging { cursor: grabbing; user-select: none; }
-    .chip-row.has-scroll-right { -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%); }
-    .chip-row.has-scroll-left { -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%); mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 100%); }
-    .chip-row.has-scroll-left.has-scroll-right { -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 22px), transparent 100%); }
-    .chip-row::-webkit-scrollbar { display: none; }
-    .chip-btn { flex-shrink: 0; white-space: nowrap; min-height: 2.15rem; padding: 0 0.65rem; border-radius: 9999px; border: 1px solid var(--surface-300, #d6d0c4); background: var(--white, #ffffff); color: var(--surface-900, #181816); font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-color 120ms ease; }
+    .prefs-card { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.75rem 0.85rem; border-radius: var(--radius-md, 0.75rem); border: 1px solid var(--surface-200, #e5e1d8); background: var(--surface-100, #f5f3ee); min-width: 0; }
+    .chip-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; min-width: 0; max-width: 100%; }
+    .chip-row.is-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chip-row.is-quality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chip-btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-width: 0; white-space: normal; text-align: center; line-height: 1.25; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-sm, 0.5rem); border: 1px solid var(--surface-300, #d6d0c4); background: var(--white, #ffffff); color: var(--surface-900, #181816); font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, border-color 120ms ease; }
     .chip-btn:active { transform: scale(0.97); }
     .chip-btn.is-active { background: var(--brand-600, #0f5f58); border-color: var(--brand-600, #0f5f58); color: var(--on-brand, #ffffff); }
     :host-context(body[data-color-scheme="dark"]) .chip-btn { background: var(--surface-200, #1e2926); border-color: var(--surface-300, #2e3d38); color: var(--surface-900, #f1f5f3); }
@@ -254,6 +253,21 @@ select:focus-visible, .btn:focus-visible {
 }
 .btn:active:not(:disabled) {
     transform: scale(0.97);
+}
+@media (max-width: 767px) {
+    dialog, dialog[open], dialog.is-closing {
+        position: fixed; inset: 0; margin: 0; width: 100%; max-width: 100vw;
+        height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+        border: none; border-radius: 0; box-shadow: none; animation: none;
+    }
+    .handle-wrap { display: none; }
+    .head { justify-content: flex-start; gap: 10px; padding: calc(0.65rem + env(safe-area-inset-top, 0px)) 0.9rem 0.65rem; }
+    .head h3 { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .btn-close { order: -1; width: auto; min-width: 44px; height: 44px; min-height: 44px; padding: 0 12px 0 8px; border: 1px solid var(--surface-300, #d6d0c4); background: var(--surface-100, #f5f3ee); color: var(--surface-900, #181816); }
+    :host-context(body[data-color-scheme="dark"]) .btn-close { background: #1e293b; border-color: #334155; color: #f8fafc; }
+    .btn-close-mobile { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+    .btn-close-desktop { display: none; }
+    .body { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0.9rem 0.95rem calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
     dialog[open],

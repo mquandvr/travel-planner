@@ -1,6 +1,7 @@
 'use strict';
 
 const { isShanghaiDestination, buildShanghaiHotels } = require('./shanghai-data');
+const { resolveGenericCenter } = require('./demo-places');
 
 function normalizeKey(str) {
     return String(str || '')
@@ -503,18 +504,23 @@ function buildDemoHotels(input, nights, rooms) {
         return list.slice(0, 5);
     };
 
-    const mapped = specs.map((h) => {
+    const [centerLat, centerLng] = resolveGenericCenter(dest);
+    const mapped = specs.map((h, idx) => {
         const extraRoom = h.stars === '5★'
             ? (isEn ? ['Bathrobes', 'Bathtub', 'Espresso machine'] : ['Áo choàng tắm', 'Bồn tắm nằm', 'Máy pha cà phê'])
             : h.stars === '4★'
                 ? (isEn ? ['Bathrobes', 'Work desk', 'Balcony'] : ['Áo choàng tắm', 'Bàn làm việc', 'Ban công riêng'])
                 : (isEn ? ['Fresh towels', 'Work desk'] : ['Khăn tắm mới mỗi ngày', 'Bàn làm việc']);
+        const lat = Math.round((centerLat + ((idx % 5) - 2) * 0.008) * 10000) / 10000;
+        const lng = Math.round((centerLng + ((idx % 4) - 1.5) * 0.009) * 10000) / 10000;
         return {
             id: h.id,
             name: h.name,
             stars: h.stars,
             area: h.area,
             address: h.address,
+            lat,
+            lng,
             distanceNote: h.distanceNote,
             rating: h.rating,
             ratingLabel: h.ratingLabel,

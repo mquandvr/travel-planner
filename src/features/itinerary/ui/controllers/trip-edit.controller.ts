@@ -75,7 +75,7 @@ export class TripEditMethods {
         const sameCity = (a: string, b: string): boolean => {
             const ca = findCityEntry(a);
             const cb = findCityEntry(b);
-            if (ca && cb) return ca.iata === cb.iata;
+            if (ca && cb) return ca.vi === cb.vi;
             return a.trim().toLowerCase() === b.trim().toLowerCase();
         };
 
@@ -94,10 +94,7 @@ export class TripEditMethods {
             lang: currentLang()
         };
 
-        const hasDatesChanged = departInput !== this._plan.request.departDate
-            || returnInput !== this._plan.request.returnDate;
-
-        if (hasRouteChanged || hasDatesChanged) {
+        if (hasRouteChanged) {
             this.dispatchEvent(new CustomEvent('tp:submit-trip', { bubbles: true, detail: nextRequest }));
             return true;
         }
@@ -115,6 +112,14 @@ export class TripEditMethods {
         const nextReturnFlights = (this._plan.returnFlights || []).map(f => ({
             ...f,
             estimatedPriceVnd: Math.round(f.estimatedPriceVnd * guestRatio)
+        }));
+        const nextTrains = (this._plan.trains || []).map(tr => ({
+            ...tr,
+            estimatedPriceVnd: Math.round(tr.estimatedPriceVnd * guestRatio)
+        }));
+        const nextReturnTrains = (this._plan.returnTrains || []).map(tr => ({
+            ...tr,
+            estimatedPriceVnd: Math.round(tr.estimatedPriceVnd * guestRatio)
         }));
         const rooms = Math.max(1, Number(this._plan.request.hotelRooms || 1));
         const nextHotels = this._plan.hotels.map(h => ({
@@ -165,6 +170,8 @@ export class TripEditMethods {
             request: nextRequest,
             flights: nextFlights,
             returnFlights: nextReturnFlights,
+            trains: nextTrains,
+            returnTrains: nextReturnTrains,
             hotels: nextHotels,
             places: updatedPlaces,
             budget: { ...this._plan.budget, items: scaledBudgetItems }

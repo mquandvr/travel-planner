@@ -99,6 +99,12 @@
     min-width: 0;
 }
 
+@media (width <= 1180px) {
+    .tp-tabs-scroll-wrap.has-overflow-right::after { height: 32px; bottom: auto; }
+    .tp-tabs-scroll-wrap.has-overflow-right .tp-tabs-scroll-hint { top: 15px; transform: translateY(-50%); }
+    .tp-tabs-scroll-wrap.has-overflow-right .tp-tabs-left-track { padding-right: 30px; }
+}
+
 @media (width <= 900px) {
     .tp-tab-lbl-full {
         display: none;
@@ -106,10 +112,6 @@
 
     .tp-tab-lbl-short {
         display: inline;
-    }
-
-    .tp-tabs-scroll-wrap.has-overflow-right .tp-tabs {
-        padding-right: 30px;
     }
 
     /* Native Window Scroll on Mobile Lists (No Nested Scroll Traps) */
@@ -134,48 +136,16 @@
         touch-action: pan-y;
     }
 
-    /* Readable Flight Cards & 2-Col Compact Flight Filters on Narrow Mobile */
-    .tp-flight-search-bar {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-        padding: 8px;
-    }
-
-    .tp-flight-search-bar .tp-filter-labeled.is-chips { grid-column: 1 / -1; }
-
-    .tp-flight-search-bar .tp-filter-labeled.is-chips .tp-cat-filters {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-        gap: 5px;
-    }
-
-    .tp-flight-search-bar .tp-filter-labeled.is-chips .tp-cat-filters::-webkit-scrollbar { display: none; }
-
-    .tp-flight-search-bar .tp-filter-labeled:not(.is-chips),
-    .tp-flight-search-bar .tp-filter-pop,
-    .tp-flight-search-bar .tp-cselect-wrap,
-    .tp-flight-search-bar .tp-gf-select,
-    .tp-flight-search-bar .tp-cselect-trigger { width: 100%; }
-
-    .tp-flight-search-bar .tp-gf-select,
-    .tp-flight-search-bar .tp-cselect-trigger,
-    .tp-flight-search-bar .tp-cat-btn {
-        font-size: 12px !important;
-        padding: 6px 10px;
-        min-height: 32px;
-        height: 32px;
-    }
-
-    .tp-flight-search-bar .tp-step-search-action {
-        grid-column: 1 / -1;
-        width: 100%;
-        margin-left: 0;
-        justify-content: space-between;
-        height: auto;
-        padding-top: 2px;
-    }
+    /* Compact Single-Row Horizontal Flight Filters on Narrow Mobile */
+    .tp-flight-search-bar { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 8px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+    .tp-flight-filter-row { display: flex; flex-wrap: nowrap; align-items: center; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y; overscroll-behavior-x: contain; gap: 5px; }
+    .tp-flight-filter-row::-webkit-scrollbar { display: none; }
+    .tp-flight-filter-row > .tp-filter-labeled { flex: 0 0 auto; width: auto; }
+    .tp-flight-filter-row .tp-filter-labeled.is-chips > trip-filter-bar { display: contents; }
+    .tp-flight-filter-row .tp-cat-filters { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
+    .tp-flight-filter-row .tp-filter-pop, .tp-flight-filter-row .tp-cselect-wrap, .tp-flight-filter-row .tp-gf-select, .tp-flight-filter-row .tp-cselect-trigger { width: auto; min-width: 0; max-width: none; flex-shrink: 0; }
+    .tp-flight-search-bar .tp-gf-select, .tp-flight-search-bar .tp-cselect-trigger, .tp-flight-search-bar .tp-cat-btn { font-size: 12px !important; padding: 0 9px; min-height: 30px; height: 30px; white-space: nowrap; }
+    .tp-flight-search-bar .tp-step-search-action { width: 100%; margin-left: 0; justify-content: space-between; height: 30px; padding-top: 0; }
 
     .tp-gf-col-time span,
     .tp-gf-col-dur span {
@@ -220,18 +190,14 @@
         display: none;
     }
 
-    .tp-mobile-map-fab {
-        bottom: calc(var(--bottom-nav-height, 54px) + 12px);
-    }
-
     /* Full Remaining Height Mobile Map (100dvh - Bottom Nav) */
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) {
         overflow: hidden;
         height: 100vh;
         height: 100dvh;
     }
 
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-shell {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-shell {
         display: flex;
         flex-direction: column;
         height: calc(100vh - var(--bottom-nav-height, 54px));
@@ -239,11 +205,11 @@
         overflow: hidden;
     }
 
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-header {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-header {
         flex-shrink: 0;
     }
 
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-content-col {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-content-col {
         flex: 1 1 0;
         min-height: 0;
         display: flex;
@@ -252,27 +218,30 @@
         overflow: hidden;
     }
 
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) #tp-main-content,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) #tp-page-planner,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) #tp-step-result,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) tp-itinerary-view,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-result-shell,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-workspace-layout,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tab-panel,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tab-stack,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-group,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-results-region,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-workspace,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-frame,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-canvas,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hotels-split.has-map,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hotels-map-col,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hmap-shell,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) tp-hotel-map,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-map-flush,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) tp-trip-map,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-map-card {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) #tp-main-content,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) app-router,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) #tp-page-planner,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) #tp-page-itinerary,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) #tp-step-result,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) tp-itinerary-view,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-result-shell,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-workspace-layout,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tab-panel,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-keep-alive-pane:not([hidden]),
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tab-stack,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-group,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-results-region,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-atlas-workspace,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-atlas-frame,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-atlas-canvas,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-hotels-split.has-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-hotels-map-col,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-hmap-shell,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) tp-hotel-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-map-flush,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) tp-trip-map,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-map-card {
         flex: 1 1 0;
         min-height: 0;
         display: flex;
@@ -280,19 +249,20 @@
         height: 100%;
     }
 
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-itinerary-sticky-header,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-trip-sticky-bar,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tabs-scroll-wrap,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-day-pills,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-mobile-switcher,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-atlas-bar {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-itinerary-sticky-header,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-mobile-map-dock,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-trip-sticky-bar,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tabs-scroll-wrap,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-day-pills,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-mobile-switcher,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-atlas-bar {
         flex-shrink: 0;
     }
 
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush .tp-map-stage,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-map-stage,
-    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-tl-main-pair.is-mob-map) .tp-hmap-stage {
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush .tp-map-stage,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-map-stage,
+    body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-hmap-stage {
         flex: 1 1 0;
         min-height: 0;
         height: 100%;

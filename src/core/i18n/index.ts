@@ -73,6 +73,12 @@ export {
     formatNominatimReverseAddress,
     type FormattedOsmAddress
 } from './address.helper';
+export {
+    formatPlaceTitle,
+    inferDestinationCountry,
+    formatHotelFallbackAddress,
+    type HotelAddressFallbackInput
+} from './place-title.helper';
 
 export function applyLanguage(lang: LangCode = _lang): void {
     _lang = lang;

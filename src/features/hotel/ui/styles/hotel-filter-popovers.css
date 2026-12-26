@@ -25,10 +25,12 @@
     min-width: 260px;
 }
 
-#tp-hotel-extra-pop .tp-filter-pop-body,
-#tp-flight-more-pop .tp-filter-pop-body {
-    right: 0;
-    left: auto;
+@media (width >= 768px) {
+    #tp-hotel-extra-pop .tp-filter-pop-body,
+    #tp-flight-more-pop .tp-filter-pop-body {
+        right: 0;
+        left: auto;
+    }
 }
 
 .tp-pop-list {
@@ -121,7 +123,6 @@ html body[data-color-scheme="dark"] .tp-pop-trigger.is-active {
     .tp-hotel-search {
         max-width: none;
         width: 100%;
-        min-height: 44px;
     }
 
     .tp-hotels-split.has-map .tp-hotel-card {

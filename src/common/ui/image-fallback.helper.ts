@@ -1,22 +1,69 @@
+/* Placeholder icon by Mikolaj Dobrucki (Ikonate) - MIT License - svgrepo.com/svg/347901/placeholder */
+
 export type FallbackImageKind = 'hotel' | 'food' | 'play' | 'flight' | 'place';
+export type MediaTopic = 'hotel' | 'food' | 'attraction' | 'transport';
 
-const toSvgDataUri = (inner: string): string =>
-    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" fill="none"><rect width="160" height="100" rx="8" fill="#e2e8f0"/>${inner}</svg>`)}`;
+/**
+ * Base vector path from Ikonate Placeholder (MIT License - svgrepo.com/svg/347901/placeholder)
+ * viewBox 0 0 24 24: framed square with diagonal cross lines.
+ */
+export const IKONATE_PLACEHOLDER_PATH = 'M3 3h18v18H3V3zm0 0l18 18m0-18L3 21';
 
-export const PLACE_FALLBACK_DATA_URI = toSvgDataUri(
-    '<path d="M80 26c-9.94 0-18 8.06-18 18 0 13.5 18 30 18 30s18-16.5 18-30c0-9.94-8.06-18-18-18zm0 24.5a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13z" fill="#64748b"/>'
+export const PLACEHOLDER_SVG_SPRITE = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><defs><symbol id="tp-ikonate-placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 21L3 3M21 3L3 21"/></symbol></defs></svg>`;
+
+const toIkonateTopicSvgDataUri = (from: string, to: string, stroke: string, accent: string, emblem: string): string =>
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">`
+        + `<defs><linearGradient id="bg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">`
+        + `<stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>`
+        + `<rect width="320" height="180" fill="url(#bg)"/>`
+        + `<g transform="translate(116 46) scale(3.6667)" stroke="${stroke}" stroke-opacity="0.22" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`
+        + `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 21L3 3M21 3L3 21"/></g>`
+        + `<circle cx="160" cy="90" r="30" fill="${accent}" fill-opacity="0.16" stroke="${stroke}" stroke-opacity="0.45" stroke-width="1.8"/>`
+        + `${emblem}</svg>`
+    )}`;
+
+export const HOTEL_FALLBACK_DATA_URI = toIkonateTopicSvgDataUri(
+    '#dbeafe',
+    '#ccfbf1',
+    '#0f766e',
+    '#0f766e',
+    '<path d="M144 103V78a2 2 0 0 1 2-2h28a2 2 0 0 1 2 2v25M140 103h40M150 83h5v5h-5zm15 0h5v5h-5zm-15 9h5v5h-5zm15 0h5v5h-5zm-8 5h6v6h-6z" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#ffffff" fill-opacity="0.78"/>'
 );
-export const HOTEL_FALLBACK_DATA_URI = toSvgDataUri(
-    '<path d="M52 58a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm56-16H68v20H40V32h-6v42h6v-8h72v8h6V48a10 10 0 0 0-10-10z" fill="#64748b"/>'
+
+export const FOOD_FALLBACK_DATA_URI = toIkonateTopicSvgDataUri(
+    '#fef3c7',
+    '#ffedd5',
+    '#c2410c',
+    '#ea580c',
+    '<path d="M142 91h36c0 10-8 16-18 16s-18-6-18-16Z" fill="#ea580c" fill-opacity="0.24" stroke="#c2410c" stroke-width="2" stroke-linejoin="round"/>'
+    + '<path d="M152 75c-2 3 2 5 0 9M160 73c-2 3 2 6 0 10M168 75c-2 3 2 5 0 9M168 89l12-8" stroke="#c2410c" stroke-width="2" stroke-linecap="round"/>'
 );
-export const FOOD_FALLBACK_DATA_URI = toSvgDataUri(
-    '<path d="M58 26v24c0 5.5 4 10 9.2 10.8V74h5.6V60.8C78 60 82 55.5 82 50V26h-4.5v20h-4V26H69v20h-4V26h-7zm38 0c-6 0-11 7.2-11 16 0 7.1 3.3 13 8 15v17h6V26h-3z" fill="#64748b"/>'
+
+export const PLAY_FALLBACK_DATA_URI = toIkonateTopicSvgDataUri(
+    '#e0f2fe',
+    '#d1fae5',
+    '#0369a1',
+    '#0284c7',
+    '<path d="M160 72c-8 0-14 6-14 14 0 10 14 23 14 23s14-13 14-23c0-8-6-14-14-14Z" fill="#0284c7" fill-opacity="0.22" stroke="#0369a1" stroke-width="2" stroke-linejoin="round"/>'
+    + '<circle cx="160" cy="86" r="4.5" fill="#0369a1"/>'
 );
-export const PLAY_FALLBACK_DATA_URI = toSvgDataUri(
-    '<path d="M80 26l6.8 14.8 16.2 1.8-12 11 3.4 16L80 61.6 65.6 69.6l3.4-16-12-11 16.2-1.8L80 26z" fill="#64748b"/>'
+
+export const FLIGHT_FALLBACK_DATA_URI = toIkonateTopicSvgDataUri(
+    '#e2e8f0',
+    '#dbeafe',
+    '#1d4ed8',
+    '#2563eb',
+    '<path d="M175 94v-4l-11-6v-9a3 3 0 1 0-6 0v9l-11 6v4l11-3v7l-4 3v3l7-2 7 2v-3l-4-3v-7l11 3Z" fill="#1d4ed8" fill-opacity="0.72"/>'
 );
-export const FLIGHT_FALLBACK_DATA_URI = toSvgDataUri(
-    '<path d="M108 54v-5.5L88 37V26.5c0-2.5-2-4.5-4.5-4.5S79 24 79 26.5V37L59 48.5V54l20-6v11l-5 3.5V67l9.5-2.8L93 67v-4.5L88 59V48l20 6z" fill="#64748b"/>'
+
+export const PLACE_FALLBACK_DATA_URI = toIkonateTopicSvgDataUri(
+    '#e2e8f0',
+    '#e0f2fe',
+    '#475569',
+    '#0284c7',
+    '<path d="M160 73c-7.5 0-13.5 6-13.5 13.5 0 9.5 13.5 22 13.5 22s13.5-12.5 13.5-22C173.5 79 167.5 73 160 73Z" fill="#475569" fill-opacity="0.2" stroke="#475569" stroke-width="2"/>'
+    + '<circle cx="160" cy="86.5" r="4" fill="#475569"/>'
 );
 
 const FALLBACK_URIS: Record<FallbackImageKind, string> = {
@@ -27,12 +74,31 @@ const FALLBACK_URIS: Record<FallbackImageKind, string> = {
     place: PLACE_FALLBACK_DATA_URI
 };
 
+const TOPIC_URIS: Record<MediaTopic, string> = {
+    hotel: HOTEL_FALLBACK_DATA_URI,
+    food: FOOD_FALLBACK_DATA_URI,
+    attraction: PLAY_FALLBACK_DATA_URI,
+    transport: FLIGHT_FALLBACK_DATA_URI
+};
+
 const ALL_FALLBACK_SET = new Set<string>(Object.values(FALLBACK_URIS));
 
-export const MEDIA_CONTAINER_SELECTOR = '.tp-map-popup-cover, .tp-hotel-media, .tp-popup-thumb, .tp-gallery-stage, .tp-gallery-thumb, .tp-trip-cover, .tp-history-cover, .tp-image-frame';
-export const DETAIL_SLOT_SELECTOR = '.tp-map-popup-cover, .tp-gallery-stage, .tp-hotel-gallery, #tp-hotel-gallery-dialog';
+export const MEDIA_CONTAINER_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-mg-thumb, .tp-hotel-media, .tp-popup-thumb, .tp-gallery-stage, .tp-gallery-thumb, .tp-trip-cover, .tp-history-cover, .tp-image-frame';
+export const DETAIL_SLOT_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, trip-media-gallery, .tp-gallery-stage, .tp-hotel-gallery, #tp-hotel-gallery-dialog';
 const MAP_TILE_SKIP_SELECTOR = '.leaflet-tile-pane, .leaflet-map-pane, .maplibregl-canvas-container';
-const NON_LCP_LIST_SELECTOR = '.tp-map-popup-cover, .tp-popup-thumb, .tp-gallery-stage, .tp-place-list, #tp-place-list, .tp-vtl-list';
+const NON_LCP_LIST_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-popup-thumb, .tp-gallery-stage, .tp-place-list, #tp-place-list, .tp-vtl-list';
+
+export function normalizeMediaTopic(raw?: string | null): MediaTopic {
+    const val = String(raw || '').trim().toLowerCase();
+    if (val === 'hotel' || val === 'stay' || val === 'resort' || val === 'homestay') return 'hotel';
+    if (val === 'food' || val === 'dining' || val === 'restaurant' || val === 'cafe') return 'food';
+    if (val === 'transport' || val === 'flight' || val === 'train' || val === 'airport' || val === 'station' || val === 'bus') return 'transport';
+    return 'attraction';
+}
+
+export function getTopicPlaceholderDataUri(topic: MediaTopic = 'attraction'): string {
+    return TOPIC_URIS[topic] || PLAY_FALLBACK_DATA_URI;
+}
 
 export function getFallbackImageDataUri(kind: FallbackImageKind = 'place'): string {
     return FALLBACK_URIS[kind] || PLACE_FALLBACK_DATA_URI;
@@ -44,11 +110,11 @@ export function isFallbackDataUri(rawSrc: string): boolean {
 }
 
 export function resolveFallbackKind(imageElement: HTMLImageElement): FallbackImageKind {
-    const rawCat = String(imageElement.dataset?.placeCat || imageElement.dataset?.category || '').toLowerCase();
+    const rawCat = String(imageElement.dataset?.topic || imageElement.dataset?.placeCat || imageElement.dataset?.category || '').toLowerCase();
     if (rawCat === 'hotel' || rawCat === 'stay') return 'hotel';
     if (rawCat === 'food' || rawCat === 'dining' || rawCat === 'restaurant' || rawCat === 'cafe') return 'food';
     if (rawCat === 'play' || rawCat === 'attraction' || rawCat === 'activity') return 'play';
-    if (rawCat === 'flight' || rawCat === 'transport') return 'flight';
+    if (rawCat === 'flight' || rawCat === 'transport' || rawCat === 'train' || rawCat === 'airport' || rawCat === 'station') return 'flight';
 
     if (imageElement.closest?.('.tp-hotel-card, .tp-hmap-popup, .tp-hotel-media, #tp-hotel-gallery-dialog')) return 'hotel';
     if (imageElement.closest?.('.tp-flight-card, .tp-flight-row, .tp-flights-list')) return 'flight';
@@ -56,7 +122,7 @@ export function resolveFallbackKind(imageElement: HTMLImageElement): FallbackIma
     if (imageElement.closest?.('[data-place-cat="play"], .tp-play-list')) return 'play';
 
     const hint = `${imageElement.className || ''} ${imageElement.alt || ''}`.toLowerCase();
-    if (/flight|chuyến bay|airport|sân bay|airline|máy bay/.test(hint)) return 'flight';
+    if (/flight|chuyến bay|airport|sân bay|airline|máy bay|train|ga tàu|station/.test(hint)) return 'flight';
     if (/hotel|khách sạn|resort|homestay|stay/.test(hint)) return 'hotel';
     if (/food|quán|món|nhà hàng|cà phê|cafe|bún|phở|bánh|restaurant|dining|noodle/.test(hint)) return 'food';
     if (/play|vui chơi|tham quan|bảo tàng|công viên|museum|park|temple|bridge|beach/.test(hint)) return 'play';

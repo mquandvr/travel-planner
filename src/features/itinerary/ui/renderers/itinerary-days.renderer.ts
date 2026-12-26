@@ -4,12 +4,14 @@ import type { OptimizedDayRoute, TripPlan } from '../../../../core';
 import { buildCopyAddressText, renderDirectionsGroup } from '../../../map';
 import { type PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
-import { findDayWeather } from '../../infrastructure/weather.api';
+import { buildPeriodSummarySlots, getOutdoorActivityWeatherAlert } from '../../domain/weather-advisory.helper';
+import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
+import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
 import { dayColorFor } from './itinerary-map-tab.renderer';
 
 export {
-    renderChecklistCard, renderBudgetChecklistRail, renderBudgetBreakdownCard,
+    renderChecklistCard, renderBudgetChecklistRail, renderBudgetFullscreenDialog, renderBudgetBreakdownCard,
     renderBudgetTab, renderSourcesTab, type BudgetPanelSide
 } from './itinerary-sections.renderer';
 
@@ -51,6 +53,7 @@ export function renderDaysTab(
     const priceMode = opts.priceMode || 'group';
     const mobilePane = opts.mobilePane === 'map' ? 'map' : 'schedule';
     const destCity = plan.request.destination;
+    const destTz = getDestinationTimeZone(destCity);
     const budgetReport = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
     const placeById = new Map((plan.places || []).map(p => [p.id, p]));
     const placeByName = new Map((plan.places || []).map(p => [p.name.trim().toLowerCase(), p]));
@@ -63,6 +66,7 @@ export function renderDaysTab(
 
     return `
     <div class="tp-tab-stack tp-tl-readonly-wrap">
+        <trip-filter-bar active-value="${activeDay}">
         <div class="tp-day-pills tp-tl-day-strip" role="group" aria-label="${escapeHtml(t('res.tabDays'))}">
             ${plan.itinerary.map(d => {
                 const dc = dayColorFor(d.day);
@@ -81,6 +85,7 @@ export function renderDaysTab(
                 <span class="tp-day-pill-sub tp-mono">${plan.itinerary.length} ${escapeHtml(t('res.metaDays'))}</span>
             </button>
         </div>
+        </trip-filter-bar>
 
         <div class="tp-tl-mobile-switcher" role="tablist" aria-label="${escapeHtml(t('res.tabDays'))}">
             <button type="button" role="tab" class="tp-tl-mob-tab${mobilePane === 'schedule' ? ' is-active' : ''}" aria-selected="${mobilePane === 'schedule' ? 'true' : 'false'}" data-tl-pane="schedule">${escapeHtml(t('tl.viewScheduleTab'))}</button>
@@ -98,6 +103,10 @@ export function renderDaysTab(
                         ? formatShortClock(day.blocks[day.blocks.length - 1].time)
                         : '';
                     const timeSpan = firstTime && lastTime ? `${firstTime} – ${lastTime}` : firstTime;
+                    const periodSlots = dayWx ? buildPeriodSummarySlots(dayWx, lang) : [];
+                    const dayWxMeta: string[] = [];
+                    if (dayWx && typeof dayWx.humidityPct === 'number') dayWxMeta.push(`${t('wx.humidity')} ${dayWx.humidityPct}%`);
+                    if (dayWx && typeof dayWx.windSpeedKmh === 'number') dayWxMeta.push(`${t('wx.wind')} ${dayWx.windSpeedKmh} km/h`);
                     return `
                     <article class="tp-day-card has-day-color" style="--day-color:${dc};">
                         <header class="tp-day-head">
@@ -105,7 +114,29 @@ export function renderDaysTab(
                                 <h3>${escapeHtml(day.title)}</h3>
                                 <div class="tp-day-submeta tp-mono">
                                     <span>${day.blocks.length} ${escapeHtml(t('tl.activitiesUnit'))}${timeSpan ? ` · ${escapeHtml(timeSpan)}` : ''}</span>
-                                    ${dayWx ? `<span class="tp-day-wx-inline" title="${escapeHtml(dayWx.condition)}">· ${renderSafeWeatherIcon(dayWx.icon)} <span>${dayWx.minC}–${dayWx.maxC}°C</span></span>` : ''}
+                                    ${dayWx ? `
+                                        <details class="tp-day-wx-details">
+                                            <summary class="tp-day-wx-trigger tp-day-wx-inline" title="${escapeHtml(t('wx.dayDetailHint'))}">
+                                                ${renderSafeWeatherIcon(dayWx.icon)}
+                                                <span>${dayWx.minC}–${dayWx.maxC}°C</span>
+                                                <span aria-hidden="true">·</span>
+                                                <span>${dayWx.rainProb}%</span>
+                                                <span class="tp-day-wx-caret" aria-hidden="true">▾</span>
+                                            </summary>
+                                            <div class="tp-day-wx-periods" role="region" aria-label="${escapeHtml(day.title)}">
+                                                <div class="tp-day-wx-cond-line">${escapeHtml(dayWx.condition)}${dayWxMeta.length > 0 ? ` · ${escapeHtml(dayWxMeta.join(' · '))}` : ''}</div>
+                                                <div class="tp-day-wx-slot-grid">
+                                                    ${periodSlots.map(slot => `
+                                                        <div class="tp-day-wx-slot">
+                                                            <span class="tp-day-wx-slot-lbl">${escapeHtml(slot.label)}</span>
+                                                            <span class="tp-day-wx-slot-temp">${renderSafeWeatherIcon(slot.icon)} <strong>${slot.tempC}°C</strong></span>
+                                                            <span class="tp-day-wx-slot-rain">${escapeHtml(t('wx.rainShort'))} ${slot.rainProb}%</span>
+                                                        </div>
+                                                    `).join('')}
+                                                </div>
+                                            </div>
+                                        </details>
+                                    ` : ''}
                                 </div>
                             </div>
                             ${dCost > 0 ? `
@@ -126,9 +157,15 @@ export function renderDaysTab(
                                 const bufferLabel = typeof b.bufferMin === 'number' && b.bufferMin > 0 ? `+${b.bufferMin} ${t('tl.bufferUnit')}` : '';
                                 const startClock = formatShortClock(b.startTime || b.time);
                                 const endClock = b.endTime ? formatShortClock(b.endTime) : '';
-                                const timeLabel = endClock ? `${startClock}<span class="tp-vtl-end-time">${escapeHtml(endClock)}</span>` : escapeHtml(startClock);
+                                const timeLabel = endClock ? `${escapeHtml(startClock)}<span class="tp-vtl-end-time">${escapeHtml(endClock)}</span>` : escapeHtml(startClock);
                                 const stopImage = b.imageUrl || b.images?.[0] || linkedPlace?.imageUrl || linkedPlace?.images?.[0] || '';
-                                const stopSourceLink = b.sourceLink || linkedPlace?.sourceLink || '';
+                                const rawSourceLink = b.sourceLink || linkedPlace?.sourceLink || '';
+                                const stopSourceLink = /^https?:\/\/.+/i.test(rawSourceLink.trim()) ? rawSourceLink.trim() : '';
+                                const openHoursRaw = b.openHours || linkedPlace?.openHours;
+                                const schedHoursStatus = openHoursRaw ? checkOpeningStatus(openHoursRaw, destTz, b.startTime || b.time, lang) : null;
+                                const hoursWarnBadge = schedHoursStatus?.code === 'closed' && schedHoursStatus.warningBadge ? schedHoursStatus.warningBadge : '';
+                                const hrWx = findHourlyWeather(dayWx, b.startTime || b.time);
+                                const wxAlert = getOutdoorActivityWeatherAlert({ place: b.place, category: b.category || linkedPlace?.category }, hrWx, dayWx, lang);
                                 const compactCost = typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0
                                     ? formatCompactVnd(b.estimatedCostVnd, lang)
                                     : (b.costNote && !/chưa có giá|chưa nêu|tùy món/i.test(b.costNote) ? b.costNote : '');
@@ -163,6 +200,8 @@ export function renderDaysTab(
                                                         ${(durationLabel || bufferLabel) && compactCost ? `<span class="tp-dot-sep" aria-hidden="true">·</span>` : ''}
                                                         ${compactCost ? `<span class="tp-vtl-cost tp-mono">${escapeHtml(compactCost)}</span>` : ''}
                                                     </div>` : ''}
+                                                ${hoursWarnBadge ? `<div class="tp-vtl-hours-warn" role="note">⚠ ${escapeHtml(hoursWarnBadge)}</div>` : ''}
+                                                ${wxAlert ? `<div class="tp-vtl-wx-alert is-${wxAlert.level}" role="note">${wxAlert.level === 'rain' ? '☂' : '❄'} ${escapeHtml(wxAlert.text)}</div>` : ''}
                                                 <div class="tp-vtl-foot-row">
                                                     <div class="tp-vtl-addr-wrap">
                                                         <span class="tp-vtl-addr-inline" title="${escapeHtml(addrText)}">${PIN_ICON_SVG}<span>${escapeHtml(addrText)}</span></span>

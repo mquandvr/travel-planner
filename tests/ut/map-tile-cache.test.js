@@ -3,27 +3,23 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+let boundsHelper;
+let smartTiles;
+let tileCache;
+let offlineUi;
 
-const boundsHelper = loadTs('src/features/map/domain/map-tile-bounds.helper.ts');
-const smartTiles = loadTs('src/features/map/domain/map-smart-tiles.helper.ts');
-const tileCache = loadTs('src/features/map/infrastructure/map-tile-cache.service.ts');
-const offlineUi = loadTs('src/features/map/ui/map-offline-ui.helper.ts');
+test.before(async () => {
+    boundsHelper = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/map/domain/map-tile-bounds.helper.ts'));
+    smartTiles = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/map/domain/map-smart-tiles.helper.ts'));
+    tileCache = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/map/infrastructure/map-tile-cache.service.ts'));
+    offlineUi = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/map/ui/map-offline-ui.helper.ts'));
+});
+
+test.afterEach(async () => {
+    await tileCache.clearMapTileCache();
+});
 
 test('computePaddedBounds adds ~1.5 km margin and enumerateTilesForBounds caps at 200 tiles', () => {
     const points = [

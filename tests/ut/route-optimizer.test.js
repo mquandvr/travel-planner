@@ -3,25 +3,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 const { buildDemoPlan, buildDemoResearch } = require('../../server/demo-data');
 
 function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
-const optimizer = loadTs('src/features/itinerary/domain/route-optimizer.ts');
+let optimizer;
+test.before(async () => {
+    optimizer = await loadTs('src/features/itinerary/domain/route-optimizer.ts');
+});
 
 test('demo plan generates rich places (airport, hotel, food, play) and detailed itinerary blocks', () => {
     const input = {

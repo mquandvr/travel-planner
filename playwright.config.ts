@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const iPadMini7Device = {
+const iPadTabletDevice = {
     ...devices['iPad Mini'],
     browserName: 'webkit' as const,
-    viewport: { width: 744, height: 1133 },
+    viewport: { width: 834, height: 1194 },
     isMobile: true,
     hasTouch: true
 };
@@ -39,7 +39,7 @@ export default defineConfig({
         },
         {
             name: 'tablet',
-            use: iPadMini7Device
+            use: iPadTabletDevice
         },
         {
             name: 'mobile',

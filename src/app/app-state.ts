@@ -19,6 +19,7 @@ export const S: {
     activePage: AppPage;
     activeStep: PlannerStep;
     runToken: number;
+    savedTripCount: number;
     uiPrefs: UiPreferences;
     cloudSyncTimer: number | null;
     isCloudDirty: boolean;
@@ -26,6 +27,7 @@ export const S: {
     activePage: 'home',
     activeStep: 'result',
     runToken: 0,
+    savedTripCount: 0,
     uiPrefs: loadUiPreferences(),
     cloudSyncTimer: null,
     isCloudDirty: false
@@ -95,7 +97,7 @@ export function syncTestEnvBadge(): void {
     badgeElement.setAttribute('aria-live', 'polite');
     badgeElement.setAttribute('aria-label', t('env.testBadgeAria'));
     badgeElement.setAttribute('title', t('env.testBadgeTitle'));
-    badgeElement.textContent = '[TEST ENV]';
+    badgeElement.innerHTML = '<span class="tp-env-full">[TEST ENV]</span><span class="tp-env-short" aria-hidden="true">TEST</span>';
     if (!existingElement) {
         const brandRow = document.querySelector('.tp-brand-title-row');
         (brandRow || document.body).appendChild(badgeElement);

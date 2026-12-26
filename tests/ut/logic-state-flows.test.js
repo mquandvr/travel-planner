@@ -1,30 +1,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
 function loadTs(relPath) {
-    const out = esbuild.buildSync({
-        entryPoints: [path.join(ROOT, relPath)],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node',
-        target: 'es2021',
-        logLevel: 'silent'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('require', 'module', 'exports', out.outputFiles[0].text);
-    fn(require, mod, mod.exports);
-    return mod.exports;
+    return loadTsModule(path.join(ROOT, relPath));
 }
 
-test('E2E logic: trip creation -> place selection -> route optimization -> VI/EN itinerary rebuild', () => {
-    const { createServerlessTripPlan } = loadTs('src/features/itinerary/domain/plan.factory.ts');
-    const { optimizeTripRoutes, buildItineraryFromRoutes } = loadTs('src/features/itinerary/domain/route-optimizer.ts');
-    const { buildDetailedBudgetBreakdown } = loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
+test('E2E logic: trip creation -> place selection -> route optimization -> VI/EN itinerary rebuild', async () => {
+    const { createServerlessTripPlan } = await loadTs('src/features/itinerary/domain/plan.factory.ts');
+    const { optimizeTripRoutes, buildItineraryFromRoutes } = await loadTs('src/features/itinerary/domain/route-optimizer.ts');
+    const { buildDetailedBudgetBreakdown } = await loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
 
     const req = {
         origin: 'TP. Hồ Chí Minh',
@@ -69,8 +57,8 @@ test('E2E logic: trip creation -> place selection -> route optimization -> VI/EN
     assert.equal(budget.displayedSecondaryVnd, Math.round(budget.displayedTotalVnd / 2));
 });
 
-test('PlanStateMethods.clearPlan resets transient search, filters, focus, and gallery state', () => {
-    const { PlanStateMethods } = loadTs('src/features/itinerary/ui/controllers/plan-state.controller.ts');
+test('PlanStateMethods.clearPlan resets transient search, filters, focus, and gallery state', async () => {
+    const { PlanStateMethods } = await loadTs('src/features/itinerary/ui/controllers/plan-state.controller.ts');
     let renderCount = 0;
     const fakeHost = {
         _plan: { id: 'trip-1' },
@@ -132,11 +120,11 @@ test('PlanStateMethods.clearPlan resets transient search, filters, focus, and ga
     assert.equal(renderCount, 1);
 });
 
-test('Header budget total matches Budget sidebar breakdown to the exact VND', () => {
-    const { createServerlessTripPlan } = loadTs('src/features/itinerary/domain/plan.factory.ts');
-    const { optimizeTripRoutes } = loadTs('src/features/itinerary/domain/route-optimizer.ts');
-    const { buildDetailedBudgetBreakdown } = loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
-    const { TripMergeMethods } = loadTs('src/features/itinerary/ui/controllers/trip-merge.controller.ts');
+test('Header budget total matches Budget sidebar breakdown to the exact VND', async () => {
+    const { createServerlessTripPlan } = await loadTs('src/features/itinerary/domain/plan.factory.ts');
+    const { optimizeTripRoutes } = await loadTs('src/features/itinerary/domain/route-optimizer.ts');
+    const { buildDetailedBudgetBreakdown } = await loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
+    const { TripMergeMethods } = await loadTs('src/features/itinerary/ui/controllers/trip-merge.controller.ts');
 
     const plan = createServerlessTripPlan({
         origin: 'Ho Chi Minh City',
@@ -172,10 +160,10 @@ test('Header budget total matches Budget sidebar breakdown to the exact VND', ()
     assert.ok(detailed.sections.some(sec => sec.id === 'hotels' && sec.lines.some(l => l.detail && l.detail.includes('1 room'))));
 });
 
-test('PlanStateMethods.setPlan reconciles zeroed budget immediately with active routes and places', () => {
-    const { createServerlessTripPlan } = loadTs('src/features/itinerary/domain/plan.factory.ts');
-    const { PlanStateMethods } = loadTs('src/features/itinerary/ui/controllers/plan-state.controller.ts');
-    const { TripMergeMethods } = loadTs('src/features/itinerary/ui/controllers/trip-merge.controller.ts');
+test('PlanStateMethods.setPlan reconciles zeroed budget immediately with active routes and places', async () => {
+    const { createServerlessTripPlan } = await loadTs('src/features/itinerary/domain/plan.factory.ts');
+    const { PlanStateMethods } = await loadTs('src/features/itinerary/ui/controllers/plan-state.controller.ts');
+    const { TripMergeMethods } = await loadTs('src/features/itinerary/ui/controllers/trip-merge.controller.ts');
 
     const plan = createServerlessTripPlan({
         origin: 'TP. Hồ Chí Minh',
@@ -231,8 +219,8 @@ test('PlanStateMethods.setPlan reconciles zeroed budget immediately with active 
     assert.equal(fakeHost._tlMobilePane, 'schedule');
 });
 
-test('runViewTransition guards against nested startViewTransition calls', () => {
-    const { runViewTransition } = loadTs('src/services/ux.service.ts');
+test('runViewTransition guards against nested startViewTransition calls', async () => {
+    const { runViewTransition } = await loadTs('src/services/ux.service.ts');
     let vtCalls = 0;
     let innerRan = false;
     const prevDoc = global.document;

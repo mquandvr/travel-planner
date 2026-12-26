@@ -3,17 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({ entryPoints: [abs], bundle: true, write: false, format: 'cjs', platform: 'node' });
-    const mod = { exports: {} };
-    new Function('exports', 'require', 'module', out.outputFiles[0].text)(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const src = loadTs('src/features/hotel/infrastructure/hotel-area-source.helper.ts');
+let src;
+test.before(async () => {
+    src = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/hotel/infrastructure/hotel-area-source.helper.ts'));
+});
 const BOUNDS = { south: 35.65, west: 139.68, north: 35.72, east: 139.78 };
 
 function reply(status, body, contentType = 'application/json') {

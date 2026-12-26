@@ -45,7 +45,7 @@ export function buildDetailedBudgetBreakdown(
     const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
     const totalDays = Math.max(1, Number(plan.request.days || plan.itinerary.length || 1));
     const nights = Math.max(1, totalDays - 1);
-    const rooms = Math.max(1, Number(plan.request.hotelRooms || Math.ceil(guests / 2)));
+    const rooms = Math.max(1, Number(plan.request.hotelRooms || 1));
 
     const scale = (vnd: number): number => {
         const safe = Math.max(0, Number(vnd) || 0);
@@ -163,7 +163,8 @@ export function buildDetailedBudgetBreakdown(
         for (const day of plan.itinerary || []) {
             for (const b of day.blocks || []) {
                 if (b.category !== category) continue;
-                const amt = Math.max(0, Number(b.estimatedCostVnd || 0));
+                const unit = Math.max(0, Number(b.estimatedCostVnd || 0));
+                const amt = unit * guests;
                 if (category === 'food') rawFoodTotal += amt;
                 else rawPlayTotal += amt;
                 dayTotals[day.day] = (dayTotals[day.day] || 0) + amt;

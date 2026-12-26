@@ -1,48 +1,69 @@
 import type { LangCode } from '../../../core';
+import { buildDomesticCityCatalog } from './city-domestic.data';
+import { buildIntlCityCatalog } from './city-intl.data';
+
+export type CityRegion = 'domestic' | 'east-asia' | 'southeast-asia' | 'global';
 
 export interface CityEntry {
     iata: string;
+    altIatas: string[];
     vi: string;
     en: string;
     countryVi: string;
     countryEn: string;
+    airportVi: string;
+    airportEn: string;
     group: 'domestic' | 'intl';
+    region: CityRegion;
     lat: number;
     lng: number;
     aliases: string[];
+    hasAirport: boolean;
+    nearestAirportIata?: string;
 }
 
-export const CITY_CATALOG: CityEntry[] = [
-    { iata: 'SGN', vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 10.7769, lng: 106.7009, aliases: ['sai gon', 'hcm', 'tphcm', 'saigon', 'tan son nhat'] },
-    { iata: 'HAN', vi: 'Hà Nội', en: 'Hanoi', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 21.0285, lng: 105.8542, aliases: ['ha noi', 'hanoi', 'noi bai'] },
-    { iata: 'DAD', vi: 'Đà Nẵng', en: 'Da Nang', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 16.0544, lng: 108.2222, aliases: ['da nang', 'danang'] },
-    { iata: 'PQC', vi: 'Phú Quốc', en: 'Phu Quoc', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 10.227, lng: 103.9672, aliases: ['phu quoc'] },
-    { iata: 'CXR', vi: 'Nha Trang', en: 'Nha Trang', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 12.2388, lng: 109.1967, aliases: ['nha trang', 'cam ranh'] },
-    { iata: 'DLI', vi: 'Đà Lạt', en: 'Da Lat', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 11.9404, lng: 108.4583, aliases: ['da lat', 'dalat', 'lien khuong'] },
-    { iata: 'HUI', vi: 'Huế', en: 'Hue', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 16.4637, lng: 107.5909, aliases: ['hue', 'phu bai'] },
-    { iata: 'UIH', vi: 'Quy Nhơn', en: 'Quy Nhon', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 13.782, lng: 109.2197, aliases: ['quy nhon', 'phu cat'] },
-    { iata: 'VCA', vi: 'Cần Thơ', en: 'Can Tho', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 10.0452, lng: 105.7469, aliases: ['can tho'] },
-    { iata: 'HPH', vi: 'Hải Phòng', en: 'Hai Phong', countryVi: 'Việt Nam', countryEn: 'Vietnam', group: 'domestic', lat: 20.8449, lng: 106.6881, aliases: ['hai phong', 'cat bi'] },
+export interface CityDropdownResult {
+    items: CityEntry[];
+    totalMatches: number;
+    hasMore: boolean;
+}
 
-    { iata: 'PVG', vi: 'Thượng Hải', en: 'Shanghai', countryVi: 'Trung Quốc', countryEn: 'China', group: 'intl', lat: 31.2304, lng: 121.4737, aliases: ['thuong hai', 'shanghai', 'sha', 'pudong'] },
-    { iata: 'PEK', vi: 'Bắc Kinh', en: 'Beijing', countryVi: 'Trung Quốc', countryEn: 'China', group: 'intl', lat: 39.9042, lng: 116.4074, aliases: ['bac kinh', 'beijing', 'pkx'] },
-    { iata: 'CAN', vi: 'Quảng Châu', en: 'Guangzhou', countryVi: 'Trung Quốc', countryEn: 'China', group: 'intl', lat: 23.1291, lng: 113.2644, aliases: ['quang chau', 'guangzhou'] },
-    { iata: 'TFU', vi: 'Thành Đô', en: 'Chengdu', countryVi: 'Trung Quốc', countryEn: 'China', group: 'intl', lat: 30.5728, lng: 104.0668, aliases: ['thanh do', 'chengdu'] },
-    { iata: 'HKG', vi: 'Hồng Kông', en: 'Hong Kong', countryVi: 'Trung Quốc', countryEn: 'Hong Kong', group: 'intl', lat: 22.3193, lng: 114.1694, aliases: ['hong kong', 'hongkong'] },
-    { iata: 'TPE', vi: 'Đài Bắc', en: 'Taipei', countryVi: 'Đài Loan', countryEn: 'Taiwan', group: 'intl', lat: 25.033, lng: 121.5654, aliases: ['dai bac', 'dai loan', 'taipei', 'taiwan'] },
-    { iata: 'NRT', vi: 'Tokyo', en: 'Tokyo', countryVi: 'Nhật Bản', countryEn: 'Japan', group: 'intl', lat: 35.6762, lng: 139.6503, aliases: ['tokyo', 'nhat ban', 'japan', 'narita', 'hnd', 'haneda'] },
-    { iata: 'KIX', vi: 'Osaka', en: 'Osaka', countryVi: 'Nhật Bản', countryEn: 'Japan', group: 'intl', lat: 34.6937, lng: 135.5023, aliases: ['osaka', 'kansai'] },
-    { iata: 'ICN', vi: 'Seoul', en: 'Seoul', countryVi: 'Hàn Quốc', countryEn: 'South Korea', group: 'intl', lat: 37.5665, lng: 126.978, aliases: ['seoul', 'han quoc', 'korea', 'incheon'] },
-    { iata: 'PUS', vi: 'Busan', en: 'Busan', countryVi: 'Hàn Quốc', countryEn: 'South Korea', group: 'intl', lat: 35.1796, lng: 129.0756, aliases: ['busan'] },
-    { iata: 'BKK', vi: 'Bangkok', en: 'Bangkok', countryVi: 'Thái Lan', countryEn: 'Thailand', group: 'intl', lat: 13.7563, lng: 100.5018, aliases: ['bangkok', 'thai lan', 'thailand', 'dmk'] },
-    { iata: 'HKT', vi: 'Phuket', en: 'Phuket', countryVi: 'Thái Lan', countryEn: 'Thailand', group: 'intl', lat: 7.8804, lng: 98.3923, aliases: ['phuket'] },
-    { iata: 'CNX', vi: 'Chiang Mai', en: 'Chiang Mai', countryVi: 'Thái Lan', countryEn: 'Thailand', group: 'intl', lat: 18.7883, lng: 98.9853, aliases: ['chiang mai'] },
-    { iata: 'SIN', vi: 'Singapore', en: 'Singapore', countryVi: 'Singapore', countryEn: 'Singapore', group: 'intl', lat: 1.3521, lng: 103.8198, aliases: ['singapore', 'changi'] },
-    { iata: 'KUL', vi: 'Kuala Lumpur', en: 'Kuala Lumpur', countryVi: 'Malaysia', countryEn: 'Malaysia', group: 'intl', lat: 3.139, lng: 101.6869, aliases: ['kuala lumpur', 'malaysia'] },
-    { iata: 'DPS', vi: 'Bali', en: 'Bali', countryVi: 'Indonesia', countryEn: 'Indonesia', group: 'intl', lat: -8.4095, lng: 115.1889, aliases: ['bali', 'denpasar', 'indonesia'] },
-    { iata: 'SYD', vi: 'Sydney', en: 'Sydney', countryVi: 'Úc', countryEn: 'Australia', group: 'intl', lat: -33.8688, lng: 151.2093, aliases: ['sydney', 'uc', 'australia'] },
-    { iata: 'CDG', vi: 'Paris', en: 'Paris', countryVi: 'Pháp', countryEn: 'France', group: 'intl', lat: 48.8566, lng: 2.3522, aliases: ['paris', 'phap', 'france'] }
+export interface TransportModeSuggestion {
+    primaryMode: 'flight' | 'train' | 'road';
+    hasDirectAirport: boolean;
+    nearestOriginIata: string;
+    nearestDestIata: string;
+    noteVi: string;
+    noteEn: string;
+}
+
+export const CITY_REGION_ORDER: readonly CityRegion[] = [
+    'domestic',
+    'east-asia',
+    'southeast-asia',
+    'global'
 ];
+
+export const DEFAULT_DROPDOWN_LIMIT = 36;
+
+export const CITY_CATALOG: CityEntry[] = [
+    ...buildDomesticCityCatalog(),
+    ...buildIntlCityCatalog()
+];
+
+interface IndexedCity {
+    entry: CityEntry;
+    order: number;
+    codes: string[];
+    viNorm: string;
+    enNorm: string;
+    countryViNorm: string;
+    countryEnNorm: string;
+    airportViNorm: string;
+    airportEnNorm: string;
+    aliasesNorm: string[];
+    combinedNorm: string;
+}
 
 export function normalizeCityText(str: string): string {
     return String(str || '')
@@ -50,8 +71,45 @@ export function normalizeCityText(str: string): string {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/đ/g, 'd')
+        .replace(/\s+/g, ' ')
         .trim();
 }
+
+const CITY_INDEX: readonly IndexedCity[] = CITY_CATALOG.map((entry, order) => {
+    const codes = entry.hasAirport
+        ? [entry.iata, ...entry.altIatas].map(c => c.toLowerCase())
+        : [];
+    const viNorm = normalizeCityText(entry.vi);
+    const enNorm = normalizeCityText(entry.en);
+    const countryViNorm = normalizeCityText(entry.countryVi);
+    const countryEnNorm = normalizeCityText(entry.countryEn);
+    const airportViNorm = normalizeCityText(entry.airportVi);
+    const airportEnNorm = normalizeCityText(entry.airportEn);
+    const aliasesNorm = entry.aliases.map(normalizeCityText);
+    const combinedNorm = [
+        ...codes,
+        viNorm,
+        enNorm,
+        countryViNorm,
+        countryEnNorm,
+        airportViNorm,
+        airportEnNorm,
+        ...aliasesNorm
+    ].filter(Boolean).join(' ');
+    return {
+        entry,
+        order,
+        codes,
+        viNorm,
+        enNorm,
+        countryViNorm,
+        countryEnNorm,
+        airportViNorm,
+        airportEnNorm,
+        aliasesNorm,
+        combinedNorm
+    };
+});
 
 export function getCityLabel(entry: CityEntry, lang: LangCode): string {
     return lang === 'en' ? entry.en : entry.vi;
@@ -61,34 +119,95 @@ export function getCityCountry(entry: CityEntry, lang: LangCode): string {
     return lang === 'en' ? entry.countryEn : entry.countryVi;
 }
 
-export function searchCities(query: string): CityEntry[] {
-    const q = normalizeCityText(query);
-    if (!q) return CITY_CATALOG;
-    return CITY_CATALOG.filter(c => {
-        if (c.iata.toLowerCase().includes(q)) return true;
-        if (normalizeCityText(c.vi).includes(q)) return true;
-        if (normalizeCityText(c.en).includes(q)) return true;
-        if (normalizeCityText(c.countryVi).includes(q)) return true;
-        if (normalizeCityText(c.countryEn).includes(q)) return true;
-        return c.aliases.some(a => normalizeCityText(a).includes(q));
+export function getCityAirport(entry: CityEntry, lang: LangCode): string {
+    return lang === 'en' ? entry.airportEn : entry.airportVi;
+}
+
+export function formatCityCodeBadge(entry: CityEntry): string {
+    if (!entry.hasAirport) return `~${entry.iata}`;
+    return entry.altIatas.length > 0 ? `${entry.iata}/${entry.altIatas[0]}` : entry.iata;
+}
+
+function scoreCityMatch(item: IndexedCity, q: string, tokens: string[]): number {
+    if (item.codes.includes(q)) return item.codes[0] === q ? 1000 : 960;
+    if (item.viNorm === q || item.enNorm === q) return 920;
+    if (item.aliasesNorm.includes(q)) return 860;
+    if (item.codes.some(code => code.startsWith(q))) return 820;
+    if (item.viNorm.startsWith(q) || item.enNorm.startsWith(q)) return 760;
+    if (item.airportViNorm.includes(q) || item.airportEnNorm.includes(q)) return 680;
+    if (item.viNorm.includes(q) || item.enNorm.includes(q) || item.aliasesNorm.some(a => a.includes(q))) return 620;
+    if (item.countryViNorm.includes(q) || item.countryEnNorm.includes(q)) return 520;
+    if (tokens.length > 1 && tokens.every(tok => item.combinedNorm.includes(tok))) return 460;
+    return 0;
+}
+
+function buildBalancedDefaultCities(limit: number): CityEntry[] {
+    if (limit >= CITY_CATALOG.length) return CITY_CATALOG;
+    const regionPools = CITY_REGION_ORDER.map(region => CITY_CATALOG.filter(c => c.region === region));
+    const quotas = [
+        Math.round(limit * 0.45),
+        Math.round(limit * 0.22),
+        Math.round(limit * 0.17),
+        Math.max(1, limit - Math.round(limit * 0.45) - Math.round(limit * 0.22) - Math.round(limit * 0.17))
+    ];
+    const picked: CityEntry[] = [];
+    regionPools.forEach((pool, idx) => {
+        picked.push(...pool.slice(0, quotas[idx]));
     });
+    return picked.slice(0, limit);
+}
+
+export function searchCities(query: string, limit?: number): CityEntry[] {
+    const q = normalizeCityText(query);
+    if (!q) return typeof limit === 'number' ? buildBalancedDefaultCities(limit) : CITY_CATALOG;
+    const tokens = q.split(' ');
+    const scored: { entry: CityEntry; score: number; order: number }[] = [];
+    for (const item of CITY_INDEX) {
+        const score = scoreCityMatch(item, q, tokens);
+        if (score > 0) scored.push({ entry: item.entry, score, order: item.order });
+    }
+    scored.sort((a, b) => (b.score - a.score) || (a.order - b.order));
+    const entries = scored.map(s => s.entry);
+    return typeof limit === 'number' ? entries.slice(0, limit) : entries;
+}
+
+export function filterCitiesForDropdown(query: string, limit = DEFAULT_DROPDOWN_LIMIT): CityDropdownResult {
+    const q = normalizeCityText(query);
+    if (!q) {
+        const items = buildBalancedDefaultCities(limit);
+        return {
+            items,
+            totalMatches: CITY_CATALOG.length,
+            hasMore: items.length < CITY_CATALOG.length
+        };
+    }
+    const matched = searchCities(q);
+    return {
+        items: matched.slice(0, limit),
+        totalMatches: matched.length,
+        hasMore: matched.length > limit
+    };
 }
 
 export function findCityEntry(value: string): CityEntry | null {
     const q = normalizeCityText(value);
     if (!q) return null;
-    const exact = CITY_CATALOG.find(c =>
-        normalizeCityText(c.vi) === q
-        || normalizeCityText(c.en) === q
-        || c.iata.toLowerCase() === q
-        || c.aliases.some(a => normalizeCityText(a) === q)
+    const exact = CITY_INDEX.find(item =>
+        item.viNorm === q
+        || item.enNorm === q
+        || item.codes.includes(q)
+        || item.aliasesNorm.includes(q)
     );
-    if (exact) return exact;
-    return CITY_CATALOG.find(c =>
-        normalizeCityText(c.vi).includes(q)
-        || normalizeCityText(c.en).includes(q)
-        || c.aliases.some(a => normalizeCityText(a).includes(q))
-    ) || null;
+    if (exact) return exact.entry;
+    if (q.length < 2) return null;
+    const partial = CITY_INDEX.find(item =>
+        item.viNorm.includes(q)
+        || item.enNorm.includes(q)
+        || item.airportViNorm.includes(q)
+        || item.airportEnNorm.includes(q)
+        || item.aliasesNorm.some(a => a.includes(q))
+    );
+    return partial ? partial.entry : null;
 }
 
 export function resolveValidCity(rawValue: string, fallback: string, lang: LangCode): string {
@@ -96,4 +215,39 @@ export function resolveValidCity(rawValue: string, fallback: string, lang: LangC
     if (hit) return getCityLabel(hit, lang);
     const trimmed = String(rawValue || '').trim();
     return trimmed.length >= 2 ? trimmed : fallback;
+}
+
+const RAIL_FRIENDLY_NO_AIRPORT_NAMES = new Set(['sa pa', 'ninh binh', 'hoi an', 'mui ne (phan thiet)']);
+
+export function suggestTransportForRoute(origin: string, destination: string): TransportModeSuggestion {
+    const origEntry = findCityEntry(origin);
+    const destEntry = findCityEntry(destination);
+    const hasOriginAirport = origEntry ? origEntry.hasAirport : true;
+    const hasDestAirport = destEntry ? destEntry.hasAirport : true;
+    const nearestOriginIata = origEntry?.nearestAirportIata || origEntry?.iata || '';
+    const nearestDestIata = destEntry?.nearestAirportIata || destEntry?.iata || '';
+
+    if (hasOriginAirport && hasDestAirport) {
+        return {
+            primaryMode: 'flight',
+            hasDirectAirport: true,
+            nearestOriginIata,
+            nearestDestIata,
+            noteVi: 'Có sân bay trực tiếp, hỗ trợ máy bay hoặc tàu hỏa.',
+            noteEn: 'Direct airport available; flights or rail supported.'
+        };
+    }
+
+    const noAirportEntry = !hasDestAirport ? destEntry! : origEntry!;
+    const normName = normalizeCityText(noAirportEntry.en);
+    const primaryMode = RAIL_FRIENDLY_NO_AIRPORT_NAMES.has(normName) ? 'train' : 'road';
+    const hubCode = noAirportEntry.iata;
+    return {
+        primaryMode,
+        hasDirectAirport: false,
+        nearestOriginIata,
+        nearestDestIata,
+        noteVi: `${noAirportEntry.vi} chưa có sân bay trực tiếp. Gợi ý tàu hỏa/xe khách hoặc bay tới sân bay gần nhất (${hubCode}) rồi trung chuyển.`,
+        noteEn: `${noAirportEntry.en} has no direct airport. Suggested: train/coach or fly to nearest airport (${hubCode}) and transfer.`
+    };
 }

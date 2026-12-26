@@ -1,0 +1,248 @@
+/* Compact Filter Bar, Progressive Disclosure Single-Row Chips, Auto-Collapse Summary & Step 5 Slim Bar */
+
+.tp-filter-summary-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 2px 4px;
+}
+
+.tp-filter-summary-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--surface-700);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tp-btn-expand-filter {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    white-space: nowrap;
+    border-color: var(--brand-500);
+    background: var(--brand-soft);
+    color: var(--brand-700);
+}
+
+.tp-filter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--brand-600);
+    color: var(--on-brand);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.tp-place-search-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.tp-place-search-row .tp-place-search {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tp-btn-place-search {
+    flex-shrink: 0;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+}
+
+.tp-atlas-filter-body {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    width: 100%;
+}
+
+.tp-single-chip-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+}
+
+.tp-hotel-search-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.tp-flight-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.tp-results-region,
+#tp-place-list {
+    scroll-margin-top: 156px;
+}
+
+.tp-results-region:focus-visible,
+#tp-place-list:focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+html body[data-color-scheme="dark"] .tp-filter-summary-text {
+    color: #cbd5e1;
+}
+
+html body[data-color-scheme="dark"] .tp-btn-expand-filter {
+    background: rgb(56 189 248 / 16%);
+    border-color: rgb(56 189 248 / 45%);
+    color: #bae6fd;
+}
+
+@media (width <= 767px) {
+    /* Single horizontal scrollable chip strip on Food, Play & Itinerary */
+    .tp-single-chip-row {
+        flex-flow: row nowrap;
+        align-items: center;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        overflow-x: auto;
+        scrollbar-width: none;
+        touch-action: pan-x pan-y;
+        overscroll-behavior-x: contain;
+        gap: 6px;
+        padding: 2px 0;
+    }
+
+    .tp-single-chip-row::-webkit-scrollbar {
+        display: none;
+    }
+
+    .tp-single-chip-row > trip-filter-bar {
+        display: contents;
+    }
+
+    .tp-single-chip-row .tp-cat-filters,
+    .tp-single-chip-row .tp-hours-filters {
+        display: flex;
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+        overflow: visible;
+        padding: 0;
+        gap: 5px;
+    }
+
+    .tp-single-chip-row .tp-hours-filters {
+        padding-left: 6px;
+        border-left: 1px solid var(--surface-300);
+    }
+
+    /* Apple-compact visual heights (30-34px) with >= 44px vertical touch hit-area */
+    .tp-single-chip-row .tp-cat-btn,
+    .tp-single-chip-row .tp-hours-chip,
+    .tp-hotel-filters .tp-cat-btn,
+    .tp-flight-filter-row .tp-cat-btn,
+    .tp-btn-expand-filter,
+    .tp-btn-place-search {
+        position: relative;
+        height: 30px;
+        min-height: 30px;
+        padding: 0 9px;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
+    .tp-single-chip-row .tp-cat-btn::after,
+    .tp-single-chip-row .tp-hours-chip::after,
+    .tp-hotel-filters .tp-cat-btn::after,
+    .tp-flight-filter-row .tp-cat-btn::after,
+    .tp-btn-expand-filter::after,
+    .tp-btn-place-search::after,
+    .tp-atlas-bar-right .btn::after {
+        content: "";
+        position: absolute;
+        inset: -7px -2px;
+    }
+
+    .tp-atlas-side-title-row {
+        gap: 4px;
+    }
+
+    .tp-btn-add-place {
+        height: 28px;
+        min-height: 28px;
+        padding: 0 8px;
+        font-size: 11.5px;
+    }
+
+    .tp-place-search-row .tp-place-search {
+        height: 30px;
+        font-size: 12.5px;
+    }
+
+    /* Post-search / Post-apply Auto-Collapse to crisp 1-line summary bar */
+    .tp-keep-alive-pane.is-filter-collapsed .tp-filter-summary-bar {
+        display: flex;
+    }
+
+    .tp-keep-alive-pane.is-filter-collapsed .tp-hotel-search-row,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-hotel-filters,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-flight-filter-row,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-flight-search-bar > .tp-step-search-action,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-atlas-filter-body {
+        display: none;
+    }
+
+    .tp-keep-alive-pane.is-filter-collapsed .tp-hotels-toolbar,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-flight-search-bar,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-atlas-side-head {
+        padding: 4px 8px;
+        margin-bottom: 4px;
+        gap: 0;
+    }
+
+    /* Ensure open fullscreen popovers/selects inside horizontal strips are never clipped */
+    .tp-hotel-filters:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open),
+    .tp-flight-filter-row:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open) {
+        overflow: visible;
+    }
+}

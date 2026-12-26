@@ -34,7 +34,12 @@ function collectDefinedIds(files) {
 function runDomContractsCheck(targetDir = path.join(ROOT, 'src')) {
     const findings = [];
     const files = walkFiles(targetDir, ['.ts', '.js', '.html']);
-    const definedIds = collectDefinedIds(files);
+    const idSources = [...files];
+    const buildScriptPath = path.join(ROOT, 'scripts', 'build.js');
+    if (path.resolve(targetDir) === path.join(ROOT, 'src') && fs.existsSync(buildScriptPath)) {
+        idSources.push(buildScriptPath);
+    }
+    const definedIds = collectDefinedIds(idSources);
 
     let totalLookups = 0;
     const seenMissing = new Set();

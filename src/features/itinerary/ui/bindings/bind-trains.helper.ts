@@ -79,54 +79,55 @@ export function syncTrainStationPlace(plan: TripPlan, places: TripPlace[]): Trip
 }
 
 export function bindTrainInteractions(view: ItineraryViewElement): void {
-    view.querySelectorAll<HTMLButtonElement>('[data-train-type]').forEach(btn => {
+    const root = view.getBindRoot();
+    root.querySelectorAll<HTMLButtonElement>('[data-train-type]').forEach(btn => {
         btn.addEventListener('click', () => {
             const trainType = btn.dataset.trainType as TrainTypeFilter | undefined;
             if (!trainType) return;
             view._trainFilter = { ...view._trainFilter, trainType };
-            view.renderView(`[data-train-type="${trainType}"]`);
+            view.renderView(`[data-train-type="${trainType}"]`, false, 'active');
         }, { signal: view.getBindSignal() });
     });
 
-    view.querySelector<HTMLSelectElement>('#tp-train-seat-select')?.addEventListener('change', e => {
+    root.querySelector<HTMLSelectElement>('#tp-train-seat-select')?.addEventListener('change', e => {
         const seatClass = ((e.target as HTMLSelectElement).value || 'all') as TrainSeatClassFilter;
         view._trainFilter = { ...view._trainFilter, seatClass };
-        view.renderView('#tp-train-seat-select');
+        view.renderView('#tp-train-seat-select', false, 'active');
     }, { signal: view.getBindSignal() });
 
-    view.querySelector<HTMLSelectElement>('#tp-train-time-select')?.addEventListener('change', e => {
+    root.querySelector<HTMLSelectElement>('#tp-train-time-select')?.addEventListener('change', e => {
         const timeWindow = ((e.target as HTMLSelectElement).value || 'all') as TrainTimeFilter;
         view._trainFilter = { ...view._trainFilter, timeWindow };
-        view.renderView('#tp-train-time-select');
+        view.renderView('#tp-train-time-select', false, 'active');
     }, { signal: view.getBindSignal() });
 
-    view.querySelectorAll<HTMLButtonElement>('[data-train-sort]').forEach(btn => {
+    root.querySelectorAll<HTMLButtonElement>('[data-train-sort]').forEach(btn => {
         btn.addEventListener('click', () => {
             const sort = btn.dataset.trainSort as TrainSortMode | undefined;
             if (!sort) return;
             view._trainFilter = { ...view._trainFilter, sort };
-            view.renderView(`[data-train-sort="${sort}"]`);
+            view.renderView(`[data-train-sort="${sort}"]`, false, 'active');
         }, { signal: view.getBindSignal() });
     });
 
-    view.querySelector('#btn-train-reset-filter')?.addEventListener('click', () => {
+    root.querySelector('#btn-train-reset-filter')?.addEventListener('click', () => {
         view._trainFilter = { ...DEFAULT_TRAIN_FILTER };
-        view.renderView();
+        view.renderView(undefined, false, 'active');
     }, { signal: view.getBindSignal() });
 
-    view.querySelector('#btn-close-train-map')?.addEventListener('click', () => {
+    root.querySelector('#btn-close-train-map')?.addEventListener('click', () => {
         view._focusedTrainId = null;
-        view.renderView();
+        view.renderView(undefined, false, 'active');
     }, { signal: view.getBindSignal() });
 
-    view.querySelectorAll<HTMLElement>('[data-train-focus-id]').forEach(el => {
+    root.querySelectorAll<HTMLElement>('[data-train-focus-id]').forEach(el => {
         const handleFocus = (e: Event) => {
             const target = e.target as HTMLElement | null;
             if (target?.closest('button[data-select-train-id], button[data-expand-flight-id], a')) return;
             const id = el.dataset.trainFocusId || null;
             if (!id) return;
             view._focusedTrainId = id;
-            view.renderView();
+            view.renderView(undefined, false, 'active');
             view.querySelector('#tp-train-map-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         };
         el.addEventListener('click', handleFocus, { signal: view.getBindSignal() });
@@ -140,7 +141,7 @@ export function bindTrainInteractions(view: ItineraryViewElement): void {
         }
     });
 
-    view.querySelectorAll<HTMLButtonElement>('[data-select-train-id]').forEach(btn => {
+    root.querySelectorAll<HTMLButtonElement>('[data-select-train-id]').forEach(btn => {
         btn.addEventListener('click', e => {
             e.stopPropagation();
             if (!view._plan) return;

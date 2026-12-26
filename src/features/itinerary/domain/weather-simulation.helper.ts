@@ -11,7 +11,7 @@ function hashSeed(input: string): number {
     return Math.abs(h);
 }
 
-function enumerateIsoDates(startIso: string, endIso: string, maxDays = 12): string[] {
+function enumerateIsoDates(startIso: string, endIso: string, maxDays = 14): string[] {
     const out: string[] = [];
     const s = new Date(`${startIso}T00:00:00Z`);
     const e = new Date(`${endIso}T00:00:00Z`);
@@ -31,13 +31,15 @@ function buildCitySimulatedWeather(
     lat: number,
     lang: LangCode
 ): CityWeatherReport {
-        const isEn = lang === 'en';
-    const month = Number((dates[0] || '').split('-')[1]) || 6;
+    const isEn = lang === 'en';
+    const rawMonth = Number((dates[0] || '').split('-')[1]) || 6;
+    const isSouthern = Number.isFinite(lat) && lat < 0;
+    const seasonMonth = isSouthern ? ((rawMonth + 5) % 12) + 1 : rawMonth;
     const absLat = Math.abs(lat || 16);
     const isTropical = absLat < 22;
     const isSubarctic = absLat >= 45;
-    const isWinter = month <= 2 || month >= 11;
-    const isSpringAutumn = (month >= 3 && month <= 5) || (month >= 9 && month <= 10);
+    const isWinter = seasonMonth <= 2 || seasonMonth >= 11;
+    const isSpringAutumn = (seasonMonth >= 3 && seasonMonth <= 5) || (seasonMonth >= 9 && seasonMonth <= 10);
 
     const baseMin = isTropical
         ? (isWinter ? 21 : 25)
@@ -51,7 +53,7 @@ function buildCitySimulatedWeather(
             ? 2
             : (isWinter ? 13 : isSpringAutumn ? 23 : 31);
 
-    const baseRain = isTropical && month >= 9 && month <= 11 ? 42 : isWinter && !isTropical ? 26 : 22;
+    const baseRain = isTropical && seasonMonth >= 9 && seasonMonth <= 11 ? 42 : isWinter && !isTropical ? 26 : 22;
 
     const allPatterns = isEn ? WEATHER_PATTERNS_EN : WEATHER_PATTERNS_VI;
     const avgTemp = (baseMin + baseMax) / 2;
@@ -74,12 +76,16 @@ function buildCitySimulatedWeather(
         const minC = Math.round(baseMin + pat.tempDelta + wave);
         const maxC = Math.max(minC + 4, Math.round(baseMax + pat.tempDelta + (wave === -1 ? 0 : wave)));
         const rainProb = Math.max(5, Math.min(85, baseRain + pat.rainDelta + ((seed >> 5) % 11) - 5));
+        const windSpeedKmh = Math.max(6, Math.min(28, 10 + (seed % 14) + (pat.rainDelta > 10 ? 4 : 0)));
+        const humidityPct = Math.max(42, Math.min(92, (isTropical ? 68 : 56) + Math.round(pat.rainDelta * 0.4) + ((seed >> 2) % 9) - 4));
 
         return {
             date,
             minC,
             maxC,
             rainProb,
+            windSpeedKmh,
+            humidityPct,
             condition: pat.condition,
             icon: pat.icon,
             source: 'seasonal',
@@ -106,9 +112,11 @@ function buildCitySimulatedWeather(
         currentTempC: first ? Math.round((first.minC + first.maxC) / 2) : Math.round((baseMin + baseMax) / 2),
         currentCondition: first?.condition || patterns[0].condition,
         currentIcon: first?.icon || 'partlyCloudy',
+        currentHumidityPct: first?.humidityPct ?? 65,
+        currentWindKmh: first?.windSpeedKmh ?? 12,
         historicalNote: isEn
-            ? `Seasonal pattern for month ${month}: ${avgMinC}–${avgMaxC}°C with natural day-to-day shifts.`
-            : `Khí hậu tháng ${month} đặc trưng: ${avgMinC}–${avgMaxC}°C, thay đổi tự nhiên theo từng ngày.`,
+            ? `Seasonal pattern for month ${rawMonth}: ${avgMinC}–${avgMaxC}°C with natural day-to-day shifts.`
+            : `Khí hậu tháng ${rawMonth} đặc trưng: ${avgMinC}–${avgMaxC}°C, thay đổi tự nhiên theo từng ngày.`,
         avgMinC,
         avgMaxC,
         rainyDaysHint: rainyCount > 0
@@ -130,7 +138,7 @@ export interface WeatherSimulationParams {
 
 export function generateSimulatedTripWeather(params: WeatherSimulationParams): TripWeatherData {
     const { origin, destination, departDate, returnDate, destLat, originLat, lang } = params;
-    const dates = enumerateIsoDates(departDate, returnDate, 12);
+    const dates = enumerateIsoDates(departDate, returnDate, 14);
     return {
         updatedAt: new Date().toISOString(),
         mode: 'seasonal',
@@ -186,6 +194,8 @@ function varyFlatCityReport(report: CityWeatherReport, dates: string[], lang: La
             minC,
             maxC,
             rainProb,
+            windSpeedKmh: report.days[idx]?.windSpeedKmh ?? Math.max(6, Math.min(28, 10 + (seed % 14))),
+            humidityPct: report.days[idx]?.humidityPct ?? Math.max(45, Math.min(90, 62 + Math.round(pat.rainDelta * 0.4))),
             condition: pat.condition,
             icon: pat.icon,
             source: report.days[idx]?.source || 'seasonal',
@@ -217,7 +227,7 @@ export function ensureVariedTripWeather(
     params: WeatherSimulationParams
 ): { weather: TripWeatherData; hasChanged: boolean } {
     const { departDate, returnDate, lang } = params;
-    const dates = enumerateIsoDates(departDate, returnDate, 10);
+    const dates = enumerateIsoDates(departDate, returnDate, 14);
     if (!weather || !weather.destination || !Array.isArray(weather.destination.days) || weather.destination.days.length < dates.length) {
         return {
             weather: generateSimulatedTripWeather(params),

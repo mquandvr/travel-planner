@@ -18,6 +18,7 @@ export { TILE_SIZE, latLngToWorld, worldToLatLng };
 
 export interface MapDestinationContext {
     key: string;
+    city?: string;
     lat: number;
     lng: number;
 }
@@ -42,6 +43,7 @@ export abstract class HotelMapBase extends CoreElement {
     protected _centerLat = 0;
     protected _centerLng = 0;
     protected _destinationKey = '';
+    protected _destinationCity = '';
     protected _destLat: number | null = null;
     protected _destLng: number | null = null;
     protected _width = 560;
@@ -63,7 +65,7 @@ export abstract class HotelMapBase extends CoreElement {
     public override connectedCallback(): void {
         super.connectedCallback();
         if (typeof ResizeObserver !== 'undefined' && !this._resizeObs) {
-            this._resizeObs = new ResizeObserver(() => this.invalidateSize());
+            this._resizeObs = new ResizeObserver(() => this.invalidateSize({ pan: false }));
             this._resizeObs.observe(this);
         }
         if (!this._detachEnvListeners) {
@@ -82,6 +84,8 @@ export abstract class HotelMapBase extends CoreElement {
         }
         this._eventsAbort?.abort();
         this._eventsAbort = null;
+        this._precacheAbort?.abort();
+        this._precacheAbort = null;
         this._detachEnvListeners?.();
         this._detachEnvListeners = null;
     }
@@ -122,7 +126,8 @@ export abstract class HotelMapBase extends CoreElement {
         this._zoom = zoom;
     }
 
-    public invalidateSize(): void {
+    public invalidateSize(_options: { pan?: boolean } = { pan: false }): void {
+        if (this._isDragging) return;
         const prevW = this._width;
         const prevH = this._height;
         this.measureViewport();
@@ -168,6 +173,7 @@ export abstract class HotelMapBase extends CoreElement {
             && Number.isFinite(preservedView.zoom)
         ) {
             if (destContext?.key) this._destinationKey = destContext.key;
+            if (destContext?.city) this._destinationCity = destContext.city;
             if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
                 this._destLat = destContext.lat;
                 this._destLng = destContext.lng;
@@ -190,6 +196,7 @@ export abstract class HotelMapBase extends CoreElement {
             this._destLng = destContext.lng;
             if (hasDestinationChanged) {
                 this._destinationKey = destContext.key;
+                if (destContext.city) this._destinationCity = destContext.city;
                 this._hotels = [];
                 this._focusedId = null;
                 this._hasFitted = false;
@@ -229,14 +236,6 @@ export abstract class HotelMapBase extends CoreElement {
         this._centerLng = hit.lng!;
         this._zoom = Math.max(13, this._zoom);
         this.renderView();
-    }
-
-    public setHoveredHotel(hotelId: string | null): void {
-        this.querySelectorAll<HTMLElement>('[data-hmap-pin]').forEach(btn => {
-            const isMatched = Boolean(hotelId) && btn.dataset.hmapPin === hotelId;
-            btn.classList.toggle('is-hovered', isMatched);
-            btn.closest<HTMLElement>('.tp-hmap-pin')?.classList.toggle('is-hovered', isMatched);
-        });
     }
 
     protected template(): string {

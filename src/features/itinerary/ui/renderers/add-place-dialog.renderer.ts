@@ -1,4 +1,4 @@
-import { renderCloseButton } from '../../../../common';
+import { renderAdaptiveDialogCloseButton } from '../../../../common';
 import { escapeHtml, t } from '../../../../core';
 import type { PlaceCategory, TripPlace } from '../../../../core';
 import { getPlaceCategoryIcon, isValidImageUrl } from '../../domain/place-media.helper';
@@ -24,10 +24,11 @@ export function renderAddPlaceDialog(
 
     return `
     <dialog class="tp-add-dialog" id="tp-add-place-dialog" aria-labelledby="tp-add-place-title">
+        <trip-fullscreen-view class="tp-add-fs-view" mode="dialog" title="${escapeHtml(t(isEdit ? 'map.editTitle' : 'map.addTitle'))}" back-label="${escapeHtml(t('btn.back'))}">
         <form class="tp-add-form" id="tp-add-place-form" novalidate>
             <header class="tp-add-head">
                 <h3 id="tp-add-place-title">${escapeHtml(t(isEdit ? 'map.editTitle' : 'map.addTitle'))}</h3>
-                ${renderCloseButton({ id: 'btn-add-place-close', ariaLabel: t('btn.close') })}
+                ${renderAdaptiveDialogCloseButton({ id: 'btn-add-place-close', closeAriaLabel: t('btn.close'), backLabel: t('btn.back') })}
             </header>
 
             <div class="tp-add-body">
@@ -156,5 +157,6 @@ export function renderAddPlaceDialog(
                 <button type="submit" class="btn btn-accent" id="btn-add-place-submit">${escapeHtml(t(isEdit ? 'map.editSubmit' : 'map.addSubmit'))}</button>
             </footer>
         </form>
+        </trip-fullscreen-view>
     </dialog>`;
 }

@@ -8,30 +8,33 @@ interface TabLabelEntry {
 }
 
 const WORKSPACE_TAB_KEYS = ['flights', 'hotels', 'food', 'play', 'map'] as const;
-const TIMELINE_TAB_KEYS = ['days'] as const;
-const TOOL_TAB_KEYS = ['budget', 'sources'] as const;
+const WORKSPACE_TOOL_KEYS = ['sources'] as const;
+const TIMELINE_TAB_KEYS = ['days', 'budget', 'sources'] as const;
 
 function buildTabButtonHtml(key: string, extraCls: string): string {
     return `<button type="button" role="tab" id="tp-tab-${key}" class="tp-tab${extraCls}" aria-selected="false" aria-controls="tp-tabpanel" data-tab="${key}"><span class="tp-tab-lbl-full"></span><span class="tp-tab-lbl-short"></span></button>`;
 }
 
-export class StepNavBarElement extends BaseElement {
+export class TripPlanTabsElement extends BaseElement {
     static readonly observedAttributes = [
         'view-mode', 'active-tab', 'labels-json', 'nav-aria', 'scroll-next-aria',
         'budget-amount', 'budget-label', 'budget-open', 'budget-tooltip'
     ];
 
     private _lastWeatherHtml = '';
+    private _lastCenteredTab = '';
 
     protected override onMount(): void {
         this.ensureStructure();
         this.syncDisplay();
         const scrollEl = this.querySelector<HTMLElement>('.tp-tabs');
+        const trackEl = this.querySelector<HTMLElement>('.tp-tabs-left-track');
         this.listen(scrollEl, 'scroll', () => this.syncOverflow(), { passive: true });
+        this.listen(trackEl, 'scroll', () => this.syncOverflow(), { passive: true });
         this.listen(window, 'resize', () => this.syncOverflow(), { passive: true });
-        const nextBtn = this.querySelector<HTMLButtonElement>('#btn-tabs-scroll-next');
+        const nextBtn = this.querySelector<HTMLButtonElement>('.tp-tabs-scroll-hint');
         this.listen(nextBtn, 'click', () => {
-            scrollEl?.scrollBy({ left: 140, behavior: 'smooth' });
+            this.getScrollTarget()?.scrollBy({ left: 140, behavior: 'smooth' });
         });
     }
 
@@ -39,18 +42,28 @@ export class StepNavBarElement extends BaseElement {
         if (this.isMounted) this.syncDisplay();
     }
 
+    private getScrollTarget(): HTMLElement | null {
+        const trackEl = this.querySelector<HTMLElement>('.tp-tabs-left-track');
+        if (trackEl && trackEl.scrollWidth > trackEl.clientWidth + 4) return trackEl;
+        return this.querySelector<HTMLElement>('.tp-tabs');
+    }
+
     private ensureStructure(): void {
         if (this.querySelector('.tp-tabs-scroll-wrap')) return;
+        const isTimeline = this.getAttribute('view-mode') === 'timeline';
+        const keys = isTimeline ? TIMELINE_TAB_KEYS : WORKSPACE_TAB_KEYS;
+        const cls = isTimeline ? ' tp-tab-tl' : ' tp-tab-ws';
         morphElementFromHtml(this, `
         <div class="tp-tabs-scroll-wrap">
             <div class="tp-tabs">
-                <div class="tp-tabs-group tp-tabs-group-main" role="tablist">
-                    ${WORKSPACE_TAB_KEYS.map(key => buildTabButtonHtml(key, ' tp-tab-ws')).join('')}
-                    ${TIMELINE_TAB_KEYS.map(key => buildTabButtonHtml(key, ' tp-tab-tl')).join('')}
-                </div>
-                <span class="tp-tabs-divider" aria-hidden="true"></span>
-                <div class="tp-tabs-tools" role="tablist">
-                    ${TOOL_TAB_KEYS.map(key => buildTabButtonHtml(key, key === 'budget' ? ' is-tool tp-tab-budget-mobile-only' : ' is-tool')).join('')}
+                <div class="tp-tabs-left-track">
+                    <div class="tp-tabs-group tp-tabs-group-main" role="tablist">
+                        ${keys.map(key => buildTabButtonHtml(key, cls)).join('')}
+                    </div>
+                    <span class="tp-tabs-divider" aria-hidden="true"${isTimeline ? ' hidden' : ''}></span>
+                    <div class="tp-tabs-tools" role="tablist"${isTimeline ? ' hidden' : ''}>
+                        ${isTimeline ? '' : WORKSPACE_TOOL_KEYS.map(key => buildTabButtonHtml(key, ' is-tool tp-tab-ws')).join('')}
+                    </div>
                 </div>
                 <div class="tp-tabs-right-cluster">
                     <div class="tp-inline-wx-slot" data-bind="inline-wx" hidden></div>
@@ -69,22 +82,52 @@ export class StepNavBarElement extends BaseElement {
 
     public syncOverflow(): void {
         const wrapEl = this.querySelector<HTMLElement>('.tp-tabs-scroll-wrap');
-        const scrollEl = this.querySelector<HTMLElement>('.tp-tabs');
+        const scrollEl = this.getScrollTarget();
         if (!wrapEl || !scrollEl) return;
         const hasMoreRight = scrollEl.scrollLeft + scrollEl.clientWidth < scrollEl.scrollWidth - 4;
         wrapEl.classList.toggle('has-overflow-right', hasMoreRight);
+    }
+
+    public centerActiveTab(isImmediate = false): void {
+        const scrollEl = this.getScrollTarget();
+        const activeBtn = this.querySelector<HTMLButtonElement>('button[data-tab].is-active:not([hidden])');
+        if (!scrollEl || !activeBtn) return;
+        if (scrollEl.scrollWidth <= scrollEl.clientWidth + 4) return;
+        const isReduced = typeof window !== 'undefined'
+            && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+        const scrollRect = scrollEl.getBoundingClientRect();
+        const btnRect = activeBtn.getBoundingClientRect();
+        const targetLeft = Math.max(
+            0,
+            Math.min(
+                scrollEl.scrollWidth - scrollEl.clientWidth,
+                scrollEl.scrollLeft + (btnRect.left - scrollRect.left) - (scrollEl.clientWidth - btnRect.width) / 2
+            )
+        );
+        scrollEl.scrollTo({
+            left: Math.round(targetLeft),
+            behavior: isImmediate || isReduced ? 'auto' : 'smooth'
+        });
     }
 
     public syncWeatherHtml(html: string): void {
         this.ensureStructure();
         const slotEl = this.querySelector<HTMLElement>('[data-bind="inline-wx"]');
         if (!slotEl) return;
-        const isTimeline = this.getAttribute('view-mode') === 'timeline';
-        slotEl.hidden = !isTimeline;
-        if (!isTimeline) return;
+        const hasContent = Boolean(html.trim());
+        slotEl.hidden = !hasContent;
+        if (!hasContent) return;
         if (this._lastWeatherHtml !== html) {
             this._lastWeatherHtml = html;
             morphElementFromHtml(slotEl, html);
+            if (this.closest('[hidden]')) {
+                const suffix = this.getAttribute('view-mode') === 'timeline' ? 'timeline' : 'planner';
+                slotEl.querySelectorAll<HTMLElement>('[id]').forEach(el => {
+                    if (!el.id || el.id.endsWith(`--bg-${suffix}`)) return;
+                    el.dataset.pageCanonId = el.id;
+                    el.id = `${el.id}--bg-${suffix}`;
+                });
+            }
         }
     }
 
@@ -96,20 +139,39 @@ export class StepNavBarElement extends BaseElement {
         const navAria = this.getAttribute('nav-aria') || '';
         const scrollNextAria = this.getAttribute('scroll-next-aria') || '';
 
+        const mainGroup = this.querySelector<HTMLElement>('.tp-tabs-group-main');
+        const expectedKeys: readonly string[] = isTimeline ? TIMELINE_TAB_KEYS : WORKSPACE_TAB_KEYS;
+        const currentKeys = Array.from(this.querySelectorAll<HTMLButtonElement>('.tp-tabs-group-main > button[data-tab]'))
+            .map(b => b.dataset.tab || '');
+        if (mainGroup && currentKeys.join(',') !== expectedKeys.join(',')) {
+            const cls = isTimeline ? ' tp-tab-tl' : ' tp-tab-ws';
+            morphElementFromHtml(mainGroup, expectedKeys.map(key => buildTabButtonHtml(key, cls)).join(''));
+        }
+
+        const dividerEl = this.querySelector<HTMLElement>('.tp-tabs-divider');
+        if (dividerEl) dividerEl.hidden = isTimeline;
+        const toolsGroup = this.querySelector<HTMLElement>('.tp-tabs-tools');
+        if (toolsGroup) {
+            toolsGroup.hidden = isTimeline;
+            const expectedToolKeys: readonly string[] = isTimeline ? [] : WORKSPACE_TOOL_KEYS;
+            const curToolKeys = Array.from(toolsGroup.querySelectorAll<HTMLButtonElement>(':scope > button[data-tab]'))
+                .map(b => b.dataset.tab || '');
+            if (curToolKeys.join(',') !== expectedToolKeys.join(',')) {
+                morphElementFromHtml(toolsGroup, expectedToolKeys.map(key => buildTabButtonHtml(key, ' is-tool tp-tab-ws')).join(''));
+            }
+        }
+
         const tabsContainer = this.querySelector<HTMLElement>('.tp-tabs');
         tabsContainer?.classList.toggle('has-inline-wx', isTimeline);
 
         this.querySelectorAll<HTMLElement>('[role="tablist"]').forEach(list => {
             if (navAria) this.toggleAttr(list, 'aria-label', true, navAria);
         });
-        const nextBtn = this.querySelector<HTMLButtonElement>('#btn-tabs-scroll-next');
+        const nextBtn = this.querySelector<HTMLButtonElement>('.tp-tabs-scroll-hint');
         if (nextBtn && scrollNextAria) this.toggleAttr(nextBtn, 'aria-label', true, scrollNextAria);
 
-        const dividerEl = this.querySelector<HTMLElement>('.tp-tabs-divider');
-        if (dividerEl) dividerEl.hidden = isTimeline;
-
         const wxSlot = this.querySelector<HTMLElement>('[data-bind="inline-wx"]');
-        if (wxSlot) wxSlot.hidden = !isTimeline;
+        if (wxSlot) wxSlot.hidden = !this._lastWeatherHtml;
 
         let labels: Record<string, TabLabelEntry> = {};
         try {
@@ -119,10 +181,6 @@ export class StepNavBarElement extends BaseElement {
 
         this.querySelectorAll<HTMLButtonElement>('button[data-tab]').forEach(btn => {
             const key = btn.dataset.tab || '';
-            const isWs = btn.classList.contains('tp-tab-ws');
-            const isTl = btn.classList.contains('tp-tab-tl');
-            btn.hidden = (isWs && isTimeline) || (isTl && !isTimeline);
-
             const isActive = key === activeTab;
             btn.classList.toggle('is-active', isActive);
             this.toggleAttr(btn, 'aria-selected', true, isActive ? 'true' : 'false');
@@ -150,10 +208,18 @@ export class StepNavBarElement extends BaseElement {
             budgetEl.setAttribute('tooltip', this.getAttribute('budget-tooltip') || '');
             if (typeof budgetEl.syncDisplay === 'function') budgetEl.syncDisplay();
         }
-        requestAnimationFrame(() => this.syncOverflow());
+
+        const tabKeyStamp = `${viewMode}:${activeTab}`;
+        const hasTabChanged = this._lastCenteredTab !== tabKeyStamp;
+        const isFirstCenter = !this._lastCenteredTab;
+        this._lastCenteredTab = tabKeyStamp;
+        requestAnimationFrame(() => {
+            this.syncOverflow();
+            if (hasTabChanged) this.centerActiveTab(isFirstCenter);
+        });
     }
 }
 
-export function registerStepNavBar(): void {
-    defineElement('step-nav-bar', StepNavBarElement);
+export function registerTripPlanTabs(): void {
+    defineElement('trip-plan-tabs', TripPlanTabsElement);
 }

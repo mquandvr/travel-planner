@@ -1,21 +1,29 @@
 import {
+    formatHotelFallbackAddress,
     formatNominatimReverseAddress,
     formatOverpassAddress,
+    formatPlaceTitle,
     hasStreetAddress,
+    inferDestinationCountry,
     isSyntheticZoneLabel,
     sanitizeAddressText,
     sanitizeAreaText,
-    type FormattedOsmAddress
+    type FormattedOsmAddress,
+    type HotelAddressFallbackInput
 } from '../../core';
 
 export {
+    formatHotelFallbackAddress,
     formatNominatimReverseAddress,
     formatOverpassAddress,
+    formatPlaceTitle,
     hasStreetAddress,
+    inferDestinationCountry,
     isSyntheticZoneLabel,
     sanitizeAddressText,
     sanitizeAreaText,
-    type FormattedOsmAddress
+    type FormattedOsmAddress,
+    type HotelAddressFallbackInput
 };
 
 export interface FullAddressInput {

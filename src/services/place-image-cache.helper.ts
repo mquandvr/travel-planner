@@ -11,6 +11,7 @@ import { FAIL_FAST_TIMEOUT_MS } from '../core';
 
 export type PlaceImageSource =
     | 'osm-tag'
+    | 'wikidata-entity'
     | 'wikimedia-geosearch'
     | 'wikimedia-commons'
     | 'wikipedia-en'
@@ -26,11 +27,11 @@ export interface CachedPlaceImageEntry {
     source: PlaceImageSource;
 }
 
-const IMAGE_CACHE_KEY = 'tp_place_image_cache_v4';
+const IMAGE_CACHE_KEY = 'tp_place_image_cache_v5';
 const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_ENTRIES = 200;
 
-const IDB_NAME = 'travel-planner-image-cache-v3';
+const IDB_NAME = 'travel-planner-image-cache-v4';
 const IDB_VERSION = 1;
 const STORE_URLS = 'urls';
 const STORE_BLOBS = 'blobs';

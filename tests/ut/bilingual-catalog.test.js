@@ -4,23 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
 const ROOT = path.join(__dirname, '..', '..');
 
 function loadTs(relPath) {
-    const abs = path.join(ROOT, relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
 function installMockLocalStorage() {
@@ -43,8 +31,8 @@ test('no static bilingual-catalog.json exists in src/data', () => {
     assert.equal(fs.existsSync(path.join(ROOT, 'src', 'data', 'bilingual-catalog.json')), false);
 });
 
-test('tField and tFieldList handle vi/en lookup, fallback, blank strings, and plain strings', () => {
-    const helper = loadTs('src/core/i18n/bilingual.helper.ts');
+test('tField and tFieldList handle vi/en lookup, fallback, blank strings, and plain strings', async () => {
+    const helper = await loadTs('src/core/i18n/bilingual.helper.ts');
 
     assert.equal(helper.tField({ vi: 'Cầu Rồng', en: 'Dragon Bridge' }, 'vi'), 'Cầu Rồng');
     assert.equal(helper.tField({ vi: 'Cầu Rồng', en: 'Dragon Bridge' }, 'en'), 'Dragon Bridge');
@@ -64,8 +52,8 @@ test('tField and tFieldList handle vi/en lookup, fallback, blank strings, and pl
     );
 });
 
-test('matchesBilingualQuery performs diacritic-insensitive cross-language search', () => {
-    const helper = loadTs('src/core/i18n/bilingual.helper.ts');
+test('matchesBilingualQuery performs diacritic-insensitive cross-language search', async () => {
+    const helper = await loadTs('src/core/i18n/bilingual.helper.ts');
 
     const fields = [
         { vi: 'Bánh Tráng Cuốn Thịt Heo Trần', en: 'Tran Pork Rice Paper Rolls' },
@@ -82,9 +70,9 @@ test('matchesBilingualQuery performs diacritic-insensitive cross-language search
 test('syncDynamicBilingualCatalog creates 4 separate DB regions >= 20 items each and refreshes updatedAt on upsert without duplicates', async () => {
     const mock = installMockLocalStorage();
     try {
-        const svc = loadTs('src/services/bilingual-catalog.service.ts');
-        const assertMod = loadTs('src/services/bilingual-assert.ts');
-        const storeMod = loadTs('src/services/bilingual-store.service.ts');
+        const svc = await loadTs('src/services/bilingual-catalog.service.ts');
+        const assertMod = await loadTs('src/services/bilingual-assert.ts');
+        const storeMod = await loadTs('src/services/bilingual-store.service.ts');
         await storeMod.clearAllBilingualRegions();
         svc.clearBilingualCatalogCache();
 
@@ -132,8 +120,8 @@ test('syncDynamicBilingualCatalog creates 4 separate DB regions >= 20 items each
 test('runDynamicBilingualAssertions detects missing translations and duplicate IDs', async () => {
     const mock = installMockLocalStorage();
     try {
-        const svc = loadTs('src/services/bilingual-catalog.service.ts');
-        const assertMod = loadTs('src/services/bilingual-assert.ts');
+        const svc = await loadTs('src/services/bilingual-catalog.service.ts');
+        const assertMod = await loadTs('src/services/bilingual-assert.ts');
         svc.clearBilingualCatalogCache();
 
         const valid = await svc.syncDynamicBilingualCatalog('Hà Nội', '2026-12-20T03:00:00.000Z');

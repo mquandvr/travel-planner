@@ -185,7 +185,7 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
     justify-content: center;
     gap: 2px;
     padding: 10px 14px;
-    max-height: 54px;
+    min-height: 48px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-200);
     background: var(--card-bg);
@@ -212,7 +212,14 @@ html body[data-color-scheme="dark"] .tp-hotel-policies {
 
 @media (width <= 560px) {
     .tp-gf-leg-tabs {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+
+    .tp-gf-leg-tab {
+        padding: 5px 8px;
+        min-height: 40px;
     }
 }
 

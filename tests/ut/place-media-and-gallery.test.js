@@ -4,28 +4,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const esbuild = require('esbuild');
 const { buildDemoPlaces } = require('../../server/demo-places');
 
 const ROOT = path.join(__dirname, '..', '..');
 
 function loadTs(relPath) {
-    const abs = path.join(ROOT, relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    new Function('exports', 'require', 'module', out.outputFiles[0].text)(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
-const placeMedia = loadTs('src/features/itinerary/domain/place-media.helper.ts');
-const hotelGallery = loadTs('src/features/hotel/domain/hotel-gallery.helper.ts');
-const customPlace = loadTs('src/features/itinerary/domain/custom-place.helper.ts');
+let placeMedia;
+let hotelGallery;
+let customPlace;
+test.before(async () => {
+    placeMedia = await loadTs('src/features/itinerary/domain/place-media.helper.ts');
+    hotelGallery = await loadTs('src/features/hotel/domain/hotel-gallery.helper.ts');
+    customPlace = await loadTs('src/features/itinerary/domain/custom-place.helper.ts');
+});
 
 test('getPlaceImages returns only real https image URLs and never invents stock photos', () => {
     assert.equal(placeMedia.getPlaceImages({ name: 'Tokyo Disneyland', category: 'play' }).length, 0);

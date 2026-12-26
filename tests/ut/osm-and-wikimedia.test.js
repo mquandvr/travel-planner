@@ -3,27 +3,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const osmSvc = loadTs('src/features/itinerary/infrastructure/osm-destination.service.ts');
-const wikiImg = loadTs('src/features/hotel/infrastructure/hotel-wikimedia-image.helper.ts');
-const formHelper = loadTs('src/features/trip-form/ui/trip-form.helper.ts');
-const formValidator = loadTs('src/features/trip-form/domain/trip-form.validator.ts');
+let osmSvc;
+let wikiImg;
+let formHelper;
+let formValidator;
+test.before(async () => {
+    const r = rel => loadTsModule(path.resolve(__dirname, '../..', rel));
+    [osmSvc, wikiImg, formHelper, formValidator] = await Promise.all([
+        r('src/features/itinerary/infrastructure/osm-destination.service.ts'),
+        r('src/features/hotel/infrastructure/hotel-wikimedia-image.helper.ts'),
+        r('src/features/trip-form/ui/trip-form.helper.ts'),
+        r('src/features/trip-form/domain/trip-form.validator.ts')
+    ]);
+});
 
 function jsonRes(body, ok = true, status = 200) {
     return {
@@ -149,7 +144,7 @@ test('hotel-wikimedia-image.helper prioritizes OSM tags, filters svg/pdf, falls 
             fetchFn: async (url) => {
                 assert.ok(url.includes('commons.wikimedia.org'));
                 assert.ok(url.includes('origin=*'));
-                assert.ok(url.includes('iiurlwidth=640'));
+                assert.ok(url.includes('iiurlwidth=500'));
                 return jsonRes({
                     query: { pages: { '1': { imageinfo: [{ thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/Metropole.jpg' }] } } }
                 });

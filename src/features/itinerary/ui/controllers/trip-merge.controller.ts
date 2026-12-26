@@ -48,7 +48,7 @@ export class TripMergeMethods {
                 amountVnd: hotelSum,
                 subItems: chosenHotels.map(h => ({
                     label: `${h.name} (${nights} ${nightUnit} × ${rooms} ${roomUnit})`,
-                    amountVnd: Number(h.totalEstimatedVnd || 0)
+                    amountVnd: Number(h.totalEstimatedVnd || (h.estimatedNightlyVnd * nights * rooms) || 0)
                 }))
             },
             { label: t('budget.itemFood'), amountVnd: foodSum },

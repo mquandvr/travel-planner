@@ -3,24 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const syncHelper = loadTs('src/features/itinerary/domain/hotel-place-sync.helper.ts');
+let syncHelper;
+test.before(async () => {
+    syncHelper = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/hotel-place-sync.helper.ts'));
+});
 
 test('toggling a non-hotel place leaves hotels array untouched', () => {
     const hotels = [{ id: 'h1', name: 'Ocean Hotel', selected: true, estimatedNightlyVnd: 1500000 }];

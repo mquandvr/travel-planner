@@ -1,6 +1,9 @@
 import {
     currentLang,
+    FAIL_FAST_TIMEOUT_MS,
+    fetchWithFailFastTimeout,
     hasStreetAddress,
+    isOfflineOrDataSaverMode,
     t,
     applyFieldErrors,
     clearAllFormErrors,
@@ -41,13 +44,14 @@ export class BindAddPlaceMethods {
             this._isAddPlaceOpen = false;
             this._editingPlaceId = null;
             if (addDlg.open) addDlg.close();
-            this.renderView('#btn-open-add-place');
+            this.renderView('#btn-open-add-place', false, 'none');
         };
 
         addDlg.addEventListener('cancel', e => {
             e.preventDefault();
             handleCloseAddPlaceDialog();
         }, { signal: this.getBindSignal() });
+        addDlg.addEventListener('tp:fs-close', handleCloseAddPlaceDialog, { signal: this.getBindSignal() });
         addDlg.addEventListener('click', e => {
             if (e.target === addDlg) handleCloseAddPlaceDialog();
         }, { signal: this.getBindSignal() });
@@ -147,10 +151,10 @@ export class BindAddPlaceMethods {
                 const isLocal = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
                 const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
                 const isStaticMode = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__) || isProdBuild || !isLocal;
-                if (!isStaticMode && (input.lat === null || input.lng === null)) {
+                if (!isStaticMode && !isOfflineOrDataSaverMode() && (input.lat === null || input.lng === null)) {
                     const q = [input.name, input.address || input.area, this._plan.request.destination].filter(Boolean).join(', ');
                     try {
-                        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+                        const res = await fetchWithFailFastTimeout(`/api/geocode?q=${encodeURIComponent(q)}`, {}, FAIL_FAST_TIMEOUT_MS);
                         const data = await res.json() as { found?: boolean; lat?: number; lng?: number };
                         if (data.found && Number.isFinite(data.lat) && Number.isFinite(data.lng)) {
                             input.lat = data.lat!;
@@ -184,7 +188,53 @@ export class BindAddPlaceMethods {
 
                 if (editingId) {
                     const updatedOne = createCustomPlace(input, existing, currentLang(), destCenter);
-                    nextPlaces = existing.map(p => p.id === editingId ? { ...updatedOne, id: editingId, selected: p.selected, isCustom: p.isCustom } : p);
+                    const maxDays = Math.max(1, this._plan.request.days || 1);
+                    const clampedDay = Math.min(maxDays, Math.max(1, Math.round(input.day || 1)));
+                    nextPlaces = existing.map(p => {
+                        if (p.id !== editingId) return p;
+                        const prevDays = Array.isArray(p.days) ? p.days : [];
+                        const nextDays = p.selected
+                            ? (prevDays.length > 1
+                                ? [...new Set([...prevDays.filter(d => d !== p.day), clampedDay])].sort((a, b) => a - b)
+                                : [clampedDay])
+                            : [];
+                        const mergedImages = updatedOne.imageUrl
+                            ? [updatedOne.imageUrl, ...(p.images || []).filter(u => u !== updatedOne.imageUrl)]
+                            : p.images;
+                        return {
+                            ...p,
+                            ...updatedOne,
+                            id: editingId,
+                            selected: p.selected,
+                            isCustom: p.isCustom,
+                            day: clampedDay,
+                            days: nextDays,
+                            openHours: p.openHours,
+                            signatureItems: p.signatureItems,
+                            sourceLink: p.sourceLink,
+                            dataOrigin: p.dataOrigin,
+                            verifiedSource: p.verifiedSource,
+                            bilingual: p.bilingual,
+                            rating: p.rating,
+                            durationMin: p.durationMin || updatedOne.durationMin,
+                            recommendedPeriod: p.recommendedPeriod || updatedOne.recommendedPeriod,
+                            imageUrl: updatedOne.imageUrl || p.imageUrl,
+                            images: mergedImages
+                        };
+                    });
+                    const editedPlace = nextPlaces.find(p => p.id === editingId);
+                    const customHotelId = `ht-custom-${editingId}`;
+                    const hasCustomHotel = this._plan.hotels.some(h => h.id === customHotelId);
+                    if (editedPlace && editedPlace.category === 'hotel') {
+                        const refreshedHotel = createCustomHotelOption(editedPlace, input, this._plan, currentLang());
+                        nextHotels = hasCustomHotel
+                            ? this._plan.hotels.map(h => (h.id === customHotelId ? { ...refreshedHotel, selected: h.selected } : h))
+                            : [refreshedHotel, ...this._plan.hotels];
+                        this._hotelCache.resetForDestination(this._hotelDestKey || destCenter.key, nextHotels);
+                    } else if (hasCustomHotel) {
+                        nextHotels = this._plan.hotels.filter(h => h.id !== customHotelId);
+                        this._hotelCache.resetForDestination(this._hotelDestKey || destCenter.key, nextHotels);
+                    }
                     focusId = editingId;
                 } else {
                     const newPlace = createCustomPlace(input, existing, currentLang(), destCenter);

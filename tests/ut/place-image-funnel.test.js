@@ -3,24 +3,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
 function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
-const placeImg = loadTs('src/services/place-image.helper.ts');
+let placeImg;
+test.before(async () => {
+    placeImg = await loadTs('src/services/place-image.helper.ts');
+});
 
 function jsonRes(body, ok = true, status = 200) {
     return {
@@ -127,9 +118,11 @@ test('Tier 2 uses Wikimedia Commons geosearch by coordinates and filters bad fil
 test('Tier 3 extracts food dish keyword for small restaurants/cafes', async () => {
     placeImg.clearPlaceImageCache();
     assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Bánh Mì Bà Lan', category: 'food' }), 'Banh mi Vietnamese sandwich');
-    assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Cà Phê Trứng Giảng', category: 'cafe' }), 'Vietnamese coffee cafe');
-    assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Hải Sản Bé Mặn', category: 'food' }), 'Vietnamese grilled seafood');
+    assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Cà Phê Trứng Giảng', category: 'cafe' }), 'Specialty coffee cafe cup');
+    assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Hải Sản Bé Mặn', category: 'food' }), 'Grilled seafood shrimp fish dish');
     assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Lẩu Bò Nhà Gỗ', category: 'food' }), 'Hot pot Asian food');
+    assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Nanxiang Steamed Bun Restaurant', highlight: 'Tiểu long bao nổi tiếng gần Dự Viên', category: 'food' }), 'Xiaolongbao steamed buns Shanghai');
+    assert.equal(placeImg.extractFoodSearchKeyword({ name: 'Quán Ẩn Danh Không Rõ Món', category: 'food' }), '');
 
     const searches = [];
     const res = await placeImg.resolvePlaceRealImage({

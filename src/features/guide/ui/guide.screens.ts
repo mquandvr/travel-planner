@@ -73,9 +73,14 @@ export function detectCurrentGuideScreen(): GuideScreenId {
         return 'create';
     }
 
+    const timelinePageElement = document.getElementById('tp-page-itinerary');
     const timelineNavButton = document.getElementById('btn-nav-timeline');
     const itineraryEl = document.getElementById('el-itinerary');
-    if (timelineNavButton?.classList.contains('is-active') || itineraryEl?.querySelector('.tp-tl-readonly-wrap')) {
+    if (
+        (timelinePageElement && !timelinePageElement.hidden)
+        || timelineNavButton?.classList.contains('is-active')
+        || itineraryEl?.querySelector('.tp-tl-readonly-wrap')
+    ) {
         return 'timeline';
     }
 
@@ -83,8 +88,8 @@ export function detectCurrentGuideScreen(): GuideScreenId {
     const tabKey = activeTabBtn?.dataset.tab || '';
     if (tabKey === 'flights') return 'flights';
     if (tabKey === 'hotels') return 'hotels';
-    if (tabKey === 'map' || tabKey === 'places') return 'places';
-    if (tabKey === 'timeline' || tabKey === 'budget' || tabKey === 'checklist') return 'timeline';
+    if (tabKey === 'food' || tabKey === 'play' || tabKey === 'map' || tabKey === 'places') return 'places';
+    if (tabKey === 'days' || tabKey === 'timeline' || tabKey === 'budget' || tabKey === 'sources' || tabKey === 'checklist') return 'timeline';
 
     return 'create';
 }

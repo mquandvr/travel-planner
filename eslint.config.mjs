@@ -12,12 +12,20 @@ export default [
       parser: tseslint.parser,
       parserOptions: {
         projectService: {
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
           allowDefaultProject: [
             'playwright.config.ts',
             'tests/e2e/iphone-touch-and-full-flow.spec.ts',
             'tests/e2e/full-matrix-and-audit.spec.ts',
             'tests/e2e/no-full-rerender.spec.ts',
+            'tests/e2e/viewport-budget.spec.ts',
+            'tests/e2e/city-combobox.spec.ts',
+            'tests/e2e/full-site-audit.spec.ts',
+            'tests/e2e/offline-skeleton-placeholder.spec.ts',
+            'tests/e2e/random-user-journey.spec.ts',
             'tests/e2e/fixtures/trip-fixtures.ts',
+            'tests/e2e/fixtures/random-journey.helper.ts',
+            'tests/e2e/fixtures/v8-coverage.fixture.ts',
           ],
         },
         tsconfigRootDir: import.meta.dirname,

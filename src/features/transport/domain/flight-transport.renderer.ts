@@ -84,7 +84,8 @@ export function airlineMonogram(airline: string): string {
 export function renderFlightCard(f: FlightOption, leg: TransportLeg, ctx: TransportRenderContext): string {
     const isExpanded = ctx.expandedId === f.id;
     return `
-    <li class="tp-gf-row${ctx.isSelected ? ' is-selected' : ''}${isExpanded ? ' is-expanded' : ''}">
+    <li class="tp-gf-row${ctx.isSelected ? ' is-selected' : ''}${isExpanded ? ' is-expanded' : ''}" data-flight-id="${escapeHtml(f.id)}">
+        <trip-item-card kind="flight" data-item-id="${escapeHtml(f.id)}" selected="${ctx.isSelected ? 'true' : 'false'}" expanded="${isExpanded ? 'true' : 'false'}">
         <div class="tp-gf-row-main">
             <span class="tp-gf-badge-icon tp-mono" aria-hidden="true">${escapeHtml(airlineMonogram(f.airline))}</span>
             <div class="tp-gf-col-time">
@@ -145,5 +146,6 @@ export function renderFlightCard(f: FlightOption, leg: TransportLeg, ctx: Transp
                 </div>
             </div>
         ` : ''}
+        </trip-item-card>
     </li>`;
 }

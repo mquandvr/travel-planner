@@ -3,25 +3,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-const transfer = loadTs('src/features/trip-history/domain/data-transfer.ts');
-const manualFactory = loadTs('src/features/itinerary/domain/plan.factory.ts');
+let transfer;
+let manualFactory;
+test.before(async () => {
+    transfer = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/trip-history/domain/data-transfer.ts'));
+    manualFactory = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/itinerary/domain/plan.factory.ts'));
+});
 
 test('createManualTripPlan creates offline manual skeleton matching requested days', () => {
     const plan = manualFactory.createManualTripPlan({

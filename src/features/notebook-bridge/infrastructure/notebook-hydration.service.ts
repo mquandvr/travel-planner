@@ -3,6 +3,7 @@ import type {
     FlightOption, HotelOption, LangCode, TripCitation, TripPlace, TripPlan
 } from '../../../core';
 import { isOfflineOrDataSaverMode, tField, tFieldList } from '../../../core';
+import { isContradictingImageUrlForPlace } from '../../../common';
 import { patchCachedCatalogRegion } from '../../../services/bilingual-catalog.service';
 import { toDestinationKey, upsertCollectionRegion } from '../../../services/bilingual-store.service';
 import { resolvePlaceRealImage } from '../../../services/place-image.helper';
@@ -169,6 +170,11 @@ export async function hydrateNotebookImport(
     const missingItems: Array<NotebookHotelRecord | NotebookPlaceRecord> = [];
 
     for (const item of [...hotels, ...places]) {
+        if (!('stars' in item) && item.hasValidImage) {
+            const profile = { name: `${item.name.vi || ''} ${item.name.en || ''}`.trim(), category: item.category, highlight: `${item.description.vi || ''} ${item.description.en || ''}`.trim(), signatureItems: [...(item.signatureItems.vi || []), ...(item.signatureItems.en || [])] };
+            const validUrls = (item.images || []).filter(u => !isContradictingImageUrlForPlace(u, profile));
+            if (validUrls.length !== (item.images || []).length) { item.images = validUrls; item.imageUrl = validUrls[0] || ''; item.hasValidImage = validUrls.length > 0; }
+        }
         if (item.hasValidCoords && item.hasValidImage) {
             skippedApiCount++;
             processedCount++;
@@ -195,7 +201,7 @@ export async function hydrateNotebookImport(
             const isHotel = 'stars' in item;
             const urls = isHotel
                 ? (deps.resolveHotelImageFn ? await deps.resolveHotelImageFn({ name: nameLabel, destination: dest, lat: item.lat, lng: item.lng }, opts.signal).catch(() => []) : [])
-                : (await resolvePlaceRealImage({ name: nameLabel, destination: dest, category: item.category, lat: item.lat, lng: item.lng, highlight: tField(item.description, opts.lang), signatureItems: tFieldList(item.signatureItems, opts.lang) }, { signal: opts.signal, targetCount: 3 }).catch(() => null))?.urls || [];
+                : (await resolvePlaceRealImage({ name: nameLabel, destination: dest, category: item.category, lat: item.lat, lng: item.lng, highlight: `${item.description.vi || ''} ${item.description.en || ''}`.trim(), signatureItems: [...tFieldList(item.signatureItems, opts.lang), ...(item.signatureItems.en || [])] }, { signal: opts.signal, targetCount: 3 }).catch(() => null))?.urls || [];
             if (urls.length > 0) { item.imageUrl = urls[0]; item.images = urls; item.hasValidImage = true; hydratedImageCount++; }
         }
         if (opts.signal?.aborted) return;

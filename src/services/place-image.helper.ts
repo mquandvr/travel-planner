@@ -1,38 +1,29 @@
+import {
+    extractFoodSearchKeyword, isAcceptableRealPhotoUrl, isContradictingImageUrlForPlace,
+    scoreImageRelevance, type ImageRelevanceScore, type PlaceImageEntityProfile, type WikimediaFileMeta
+} from '../common';
 import type { PlaceCategory, TripPlace } from '../core';
 import { isOfflineOrDataSaverMode } from '../core';
 import {
-    clearPlaceImageCache,
-    readPlaceImageCache,
-    stableHash,
-    writePlaceImageCache,
-    type PlaceImageSource
+    clearPlaceImageCache, readPlaceImageCache, stableHash, writePlaceImageCache, type PlaceImageSource
 } from './place-image-cache.helper';
 import {
-    fetchMapillaryStreetPhoto,
-    fetchWikidataP18Image,
-    fetchWikimediaCommonsByTitle,
-    fetchWikipediaPageImage,
-    geosearchWikimediaCommons,
-    isAcceptableRealPhotoUrl,
-    normalizeAscii,
-    searchWikimediaCommons,
-    type FetchLike
+    fetchMapillaryStreetPhoto, fetchWikidataP18Image, fetchWikimediaCommonsByTitle, fetchWikipediaPageImage,
+    geosearchWikimediaCommons, searchWikidataEntityImages, searchWikimediaCommons, type FetchLike
 } from './place-image-providers.helper';
 
-export type { PlaceImageSource };
-export { clearPlaceImageCache, isAcceptableRealPhotoUrl, stableHash };
+export type { ImageRelevanceScore, PlaceImageEntityProfile, PlaceImageSource, WikimediaFileMeta };
+export {
+    clearPlaceImageCache, extractFoodSearchKeyword, isAcceptableRealPhotoUrl,
+    isContradictingImageUrlForPlace, scoreImageRelevance, stableHash
+};
 
 export const TARGET_GALLERY_PHOTOS = 4;
 
-export interface PlaceImageQuery {
-    name: string;
-    destination?: string;
+export interface PlaceImageQuery extends PlaceImageEntityProfile {
     category?: PlaceCategory | 'restaurant' | 'cafe' | 'street_food';
     lat?: number;
     lng?: number;
-    highlight?: string;
-    signatureItems?: string[];
-    osmTags?: Record<string, string>;
 }
 
 export interface PlaceImageResolution {
@@ -50,56 +41,6 @@ export interface PlaceImageResolveOptions {
     targetCount?: number;
 }
 
-const FOOD_KEYWORD_RULES: ReadonlyArray<readonly [RegExp, string]> = [
-    [/b[aá]nh\s*tr[aá]ng\s*cu[oố]n/i, 'Goi cuon Vietnamese spring rolls'],
-    [/(^|[\s,./-])ph[oở]($|[\s,./-])/i, 'Pho Vietnamese noodle soup'],
-    [/b[aá]nh\s*m[iì]|banh\s*mi/i, 'Banh mi Vietnamese sandwich'],
-    [/c[aà]\s*ph[eê]|coffee|cafe|espresso|latte|matcha/i, 'Vietnamese coffee cafe'],
-    [/b[uú]n\s*ch[aả]/i, 'Bun cha Hanoi dish'],
-    [/b[uú]n\s*b[oò]/i, 'Bun bo Hue noodle soup'],
-    [/b[uú]n\s*[đd][aậ]u/i, 'Bun dau mam tom Vietnamese'],
-    [/m[iì]\s*qu[aả]ng/i, 'Mi Quang Vietnamese noodle'],
-    [/cao\s*l[aầ]u/i, 'Cao lau Hoi An'],
-    [/c[oơ]m\s*t[aấ]m/i, 'Com tam Vietnamese broken rice'],
-    [/c[oơ]m\s*g[aà]/i, 'Vietnamese chicken rice com ga'],
-    [/b[aá]nh\s*x[eè]o/i, 'Banh xeo Vietnamese pancake'],
-    [/b[aá]nh\s*b[eè]o|b[aá]nh\s*n[aậ]m|b[aá]nh\s*l[oọ]c|b[aá]nh\s*c[aă]n/i, 'Banh beo Vietnamese dish'],
-    [/g[oỏ]i\s*cu[oố]n|nem\s*r[aá]n|ch[aả]\s*gi[oò]|spring\s*roll/i, 'Vietnamese spring rolls'],
-    [/l[aẩ]u|hotpot|shabu/i, 'Hot pot Asian food'],
-    [/h[aả]i\s*s[aả]n|seafood|t[oô]m|cua|[oố]c|h[aà]u|c[aá]\s*n[uướ]/i, 'Vietnamese grilled seafood'],
-    [/dim\s*sum|h[aá]\s*c[aả]o|x[ií]u\s*m[aạ]i|dumpling|xiaolongbao/i, 'Dim sum dumplings'],
-    [/sushi|sashimi|omakase/i, 'Japanese sushi platter'],
-    [/ramen|udon|soba/i, 'Japanese ramen bowl'],
-    [/pizza|pasta|italian/i, 'Wood fired pizza'],
-    [/bbq|n[uướ]ng|steak|grill|yakitori|b[oò]\s*n[eé]/i, 'Grilled barbecue meat'],
-    [/tr[aà]\s*s[uữ]a|boba|bubble\s*tea|tr[aà]\s*tr[aá]i/i, 'Bubble milk tea'],
-    [/ch[eè]|kem|gelato|dessert|b[aá]nh\s*ng[oọ]t|bakery|patisserie/i, 'Vietnamese sweet dessert'],
-    [/b[aá]nh\s*cu[oố]n/i, 'Banh cuon Vietnamese'],
-    [/h[uủ]\s*ti[eế]u/i, 'Hu tieu noodle soup'],
-    [/b[uú]n\s*ri[eê]u/i, 'Bun rieu crab noodle'],
-    [/chay|vegetarian|vegan/i, 'Vietnamese vegetarian food'],
-    [/bar|pub|cocktail|beer|bia/i, 'Cocktail bar drinks'],
-    [/burger|fried\s*chicken|fast_food/i, 'Gourmet burger meal'],
-    [/c[oơ]m|rice|x[oô]i|ch[aá]o/i, 'Vietnamese rice dish'],
-    [/b[uú]n|m[iì]|noodle/i, 'Vietnamese noodle soup']
-];
-
-const FOOD_RELEVANCE = ['food', 'dish', 'meal', 'pho', 'banh', 'bun', 'com', 'mi', 'lau', 'seafood', 'cafe', 'coffee', 'restaurant', 'noodle', 'soup', 'grill', 'bbq', 'dim', 'sum', 'sushi', 'ramen', 'pizza', 'tea', 'dessert', 'cuisine', 'spring', 'roll', 'pancake', 'hotpot', 'quang', 'cao', 'shrimp', 'crab', 'fish', 'chicken', 'pork', 'beef', 'rice', 'eat'];
-const HOTEL_RELEVANCE = ['hotel', 'resort', 'villa', 'suite', 'room', 'lobby', 'pool', 'inn', 'hostel', 'lodge', 'motel', 'beach', 'tower', 'novotel', 'hilton', 'pullman', 'furama', 'marriott', 'sheraton', 'hyatt', 'intercontinental', 'metropole', 'rex', 'sala', 'wink'];
-const PLAY_RELEVANCE = ['beach', 'bridge', 'pagoda', 'temple', 'museum', 'mountain', 'cave', 'park', 'market', 'tower', 'palace', 'cathedral', 'lake', 'bay', 'island', 'harbor', 'peninsula', 'hills', 'panorama', 'view', 'skyline', 'river', 'old', 'town', 'citadel', 'waterfall', 'garden', 'square', 'dragon', 'golden', 'marble', 'linh', 'ung', 'chua', 'cau', 'bien', 'nui', 'dong', 'thap', 'ba_na', 'bana', 'my_khe', 'son_tra'];
-const AIRPORT_RELEVANCE = ['airport', 'terminal', 'runway', 'aviation', 'aircraft', 'san_bay', 'dad', 'sgn', 'han'];
-const STOP_WORDS = new Set(['quan', 'nha', 'hang', 'khach', 'san', 'hotel', 'resort', 'danang', 'nang', 'hanoi', 'vietnam', 'viet', 'nam', 'pho', 'duong', 'cho', 'bai', 'bien', 'cau', 'chua', 'ban', 'dao', 'danh', 'thang', 'sun', 'world', 'the', 'and', 'for', 'with']);
-
-export function extractFoodSearchKeyword(input: PlaceImageQuery): string {
-    const bag = [input.name, input.highlight || '', ...(input.signatureItems || []), input.osmTags?.cuisine || '', input.osmTags?.amenity || ''].join(' ');
-    for (const [re, query] of FOOD_KEYWORD_RULES) {
-        if (re.test(bag)) return query;
-    }
-    return (input.category === 'cafe' || /\bcafe\b/i.test(input.osmTags?.amenity || ''))
-        ? 'Vietnamese coffee cafe'
-        : 'Vietnamese street food dish';
-}
-
 function cleanPrimaryName(raw: string): string {
     const base = String(raw || '')
         .replace(/\([^)]*\)/g, ' ')
@@ -108,23 +49,6 @@ function cleanPrimaryName(raw: string): string {
         .replace(/\s+/g, ' ')
         .trim();
     return base.length >= 3 ? base : String(raw || '').trim();
-}
-
-function extractDistinctiveTokens(text: string): string[] {
-    return normalizeAscii(text)
-        .split(/[^a-z0-9]+/)
-        .filter(w => w.length >= 3 && !STOP_WORDS.has(w));
-}
-
-function buildRelevanceTokens(input: PlaceImageQuery, isFood: boolean): string[] {
-    const nameTokens = extractDistinctiveTokens(cleanPrimaryName(input.name));
-    if (isFood) {
-        const dishTokens = extractDistinctiveTokens(extractFoodSearchKeyword(input));
-        return [...new Set([...FOOD_RELEVANCE, ...dishTokens])];
-    }
-    if (input.category === 'hotel') return [...new Set([...nameTokens, ...HOTEL_RELEVANCE])];
-    if (input.category === 'airport') return [...new Set([...nameTokens, ...AIRPORT_RELEVANCE])];
-    return [...new Set([...nameTokens, ...PLAY_RELEVANCE])];
 }
 
 function resolveMapillaryToken(explicit?: string): string {
@@ -146,7 +70,8 @@ export async function resolvePlaceRealImage(input: PlaceImageQuery, opts: PlaceI
     const cacheKey = [input.category || 'play', input.name.trim().toLowerCase(), (input.destination || '').trim().toLowerCase(), coordKey, tags.image || '', tags.wikimedia_commons || '', tags.wikipedia || '', tags.wikidata || ''].join('|');
     const cached = await readPlaceImageCache(cacheKey, now);
     if (cached) {
-        const cachedUrls = (Array.isArray(cached.urls) && cached.urls.length > 0 ? cached.urls : [cached.url]).filter(u => isAcceptableRealPhotoUrl(u));
+        const cachedUrls = (Array.isArray(cached.urls) && cached.urls.length > 0 ? cached.urls : [cached.url])
+            .filter(u => isAcceptableRealPhotoUrl(u) && !isContradictingImageUrlForPlace(u, input));
         if (cachedUrls.length > 0) return { url: cachedUrls[0], urls: cachedUrls, source: cached.source, isCached: true };
     }
     const shouldUseInFlight = !opts.fetchFn && !opts.signal;
@@ -170,13 +95,12 @@ interface PlaceImageResolutionContext {
 }
 
 async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount, tags }: PlaceImageResolutionContext): Promise<PlaceImageResolution | null> {
-
     const collected: string[] = [];
     const seen = new Set<string>();
     let primarySource: PlaceImageSource | null = null;
     const addUrls = (list: string[], src: PlaceImageSource) => {
         for (const u of list) {
-            if (!isAcceptableRealPhotoUrl(u) || seen.has(u)) continue;
+            if (!isAcceptableRealPhotoUrl(u) || isContradictingImageUrlForPlace(u, input) || seen.has(u)) continue;
             seen.add(u);
             collected.push(u);
             if (!primarySource) primarySource = src;
@@ -186,7 +110,9 @@ async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount
     const needMore = () => collected.length < targetCount;
 
     const rawDirectImg = String(tags.image || '').trim();
-    if (isAcceptableRealPhotoUrl(rawDirectImg)) addUrls([rawDirectImg], 'osm-tag');
+    if (isAcceptableRealPhotoUrl(rawDirectImg) && !isContradictingImageUrlForPlace(rawDirectImg, input)) {
+        addUrls([rawDirectImg], 'osm-tag');
+    }
 
     if (isOfflineOrDataSaverMode()) {
         if (collected.length > 0 && primarySource) {
@@ -200,18 +126,19 @@ async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount
     const isFood = input.category === 'food' || input.category === 'restaurant' || input.category === 'cafe' || input.category === 'street_food';
     const primaryName = cleanPrimaryName(input.name);
     const searchQuery = [primaryName, input.destination].filter(Boolean).join(' ').trim();
-    const relevanceTokens = buildRelevanceTokens(input, isFood);
     const hasCoords = typeof input.lat === 'number' && typeof input.lng === 'number'
         && Number.isFinite(input.lat) && Number.isFinite(input.lng)
         && (Math.abs(input.lat) > 0.001 || Math.abs(input.lng) > 0.001);
 
     try {
-        // Tier 1: Direct OSM tags
-        if (needMore() && rawDirectImg && /^File:/i.test(rawDirectImg)) addUrls(await fetchWikimediaCommonsByTitle(rawDirectImg, doFetch, opts.signal), 'osm-tag');
+        // Tier 1: Direct OSM tags (image, wikimedia_commons, wikipedia, wikidata P18)
+        if (needMore() && rawDirectImg && /^File:/i.test(rawDirectImg)) {
+            addUrls(await fetchWikimediaCommonsByTitle(rawDirectImg, doFetch, opts.signal), 'osm-tag');
+        }
         const commonsTag = String(tags.wikimedia_commons || '').trim();
         if (needMore() && commonsTag) {
             const urls = commonsTag.startsWith('Category:')
-                ? await searchWikimediaCommons(`incategory:"${commonsTag.slice(9).trim()}"`, doFetch, opts.signal, targetCount)
+                ? await searchWikimediaCommons(`incategory:"${commonsTag.slice(9).trim()}"`, doFetch, opts.signal, targetCount, input)
                 : await fetchWikimediaCommonsByTitle(commonsTag, doFetch, opts.signal);
             addUrls(urls, 'osm-tag');
         }
@@ -222,48 +149,47 @@ async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount
             addUrls(await fetchWikipediaPageImage({ lang: wikiLang, titleOrQuery: sep > 0 ? wikiTag.slice(sep + 1).trim() : wikiTag, isExactTitle: true, doFetch, signal: opts.signal }), 'osm-tag');
         }
         const wikidataTag = String(tags.wikidata || '').trim();
-        if (needMore() && wikidataTag) addUrls(await fetchWikidataP18Image(wikidataTag, doFetch, opts.signal), 'osm-tag');
-
-        // Tier 2: Wikimedia Commons Geosearch (strictly filtered by category/name relevance)
-        if (needMore() && hasCoords) {
-            addUrls(await geosearchWikimediaCommons(input.lat!, input.lng!, doFetch, opts.signal, targetCount, relevanceTokens), 'wikimedia-geosearch');
+        if (needMore() && wikidataTag) {
+            addUrls(await fetchWikidataP18Image(wikidataTag, doFetch, opts.signal), 'osm-tag');
+            if (needMore()) {
+                addUrls(await searchWikimediaCommons(`haswbstatement:P180=${wikidataTag.toUpperCase()}`, doFetch, opts.signal, targetCount, input), 'osm-tag');
+            }
         }
 
-        // Tier 3: Food dish keyword FIRST for restaurants/cafes; Name + City for landmarks/hotels
+        // Tier 1.5: Wikidata entity search (Q-ID -> P18 & Commons depicts) for exact entity match
+        if (needMore() && primaryName && !wikidataTag) {
+            addUrls(await searchWikidataEntityImages(primaryName, input, doFetch, opts.signal, targetCount), 'wikidata-entity');
+        }
+
+        // Tier 2: Entity & Dish-Matched Wikimedia Commons (strictly gated by scoreImageRelevance)
+        if (needMore() && hasCoords) {
+            addUrls(await geosearchWikimediaCommons(input.lat!, input.lng!, doFetch, opts.signal, targetCount, input), 'wikimedia-geosearch');
+        }
         if (needMore() && isFood) {
             const dishQuery = extractFoodSearchKeyword(input);
-            addUrls(await searchWikimediaCommons(dishQuery, doFetch, opts.signal, targetCount, FOOD_RELEVANCE), 'food-keyword');
+            if (dishQuery) {
+                addUrls(await searchWikimediaCommons(dishQuery, doFetch, opts.signal, targetCount, input), 'food-keyword');
+            }
         }
         if (needMore() && searchQuery) {
-            addUrls(await searchWikimediaCommons(searchQuery, doFetch, opts.signal, targetCount, relevanceTokens), 'wikimedia-commons');
+            addUrls(await searchWikimediaCommons(searchQuery, doFetch, opts.signal, targetCount, input), 'wikimedia-commons');
         }
         if (needMore() && searchQuery && !isFood) {
-            addUrls(await fetchWikipediaPageImage({ lang: 'en', titleOrQuery: searchQuery, isExactTitle: false, doFetch, signal: opts.signal, maxCount: targetCount, relevanceTokens }), 'wikipedia-en');
+            addUrls(await fetchWikipediaPageImage({ lang: 'en', titleOrQuery: searchQuery, isExactTitle: false, doFetch, signal: opts.signal, maxCount: targetCount, placeProfile: input }), 'wikipedia-en');
         }
         if (needMore() && searchQuery && !isFood) {
-            addUrls(await fetchWikipediaPageImage({ lang: 'vi', titleOrQuery: searchQuery, isExactTitle: false, doFetch, signal: opts.signal, maxCount: targetCount, relevanceTokens }), 'wikipedia-vi');
+            addUrls(await fetchWikipediaPageImage({ lang: 'vi', titleOrQuery: searchQuery, isExactTitle: false, doFetch, signal: opts.signal, maxCount: targetCount, placeProfile: input }), 'wikipedia-vi');
         }
 
-        // Tier 4: Optional Mapillary street-level photos within 50m
+        // Tier 3: Optional Mapillary street-level photos within 50m
         if (needMore() && hasCoords) {
             const token = resolveMapillaryToken(opts.mapillaryToken);
             if (token) addUrls(await fetchMapillaryStreetPhoto(input.lat!, input.lng!, token, doFetch, opts.signal, targetCount), 'mapillary');
         }
-
-        // Category-safe top-up so every place gets 3-4+ relevant photos without off-topic results
-        if (needMore()) {
-            const topUpQuery = isFood
-                ? 'Vietnamese cuisine food dish'
-                : input.category === 'hotel'
-                    ? `${input.destination || ''} luxury hotel pool lobby`.trim()
-                    : input.category === 'airport'
-                        ? `${input.destination || ''} international airport terminal`.trim()
-                        : `${input.destination || ''} scenic landmark beach bridge`.trim();
-            const topUpTokens = isFood ? FOOD_RELEVANCE : (input.category === 'hotel' ? HOTEL_RELEVANCE : (input.category === 'airport' ? AIRPORT_RELEVANCE : PLAY_RELEVANCE));
-            addUrls(await searchWikimediaCommons(topUpQuery, doFetch, opts.signal, targetCount, topUpTokens), isFood ? 'food-keyword' : 'wikimedia-commons');
-        }
+        // Zero Wrong-Photo Policy: NO generic category top-up. If no entity/dish photo matches,
+        // return null so <trip-media-gallery> renders the topic SVG Placeholder.
     } catch {
-        // Return whatever real photos were already collected.
+        // Return whatever verified real photos were already collected.
     }
 
     if (collected.length > 0 && primarySource) {
@@ -280,8 +206,12 @@ export async function enrichPlacesWithRealImages(
     opts: PlaceImageResolveOptions = {},
     maxCount = 16
 ): Promise<TripPlace[]> {
-    const out = places.map(p => ({ ...p }));
-    const targets = out.filter(p => !Array.isArray(p.images) || p.images.filter(u => /^https?:\/\//i.test(String(u || ''))).length < 3).slice(0, Math.max(0, maxCount));
+    const out = places.map(p => {
+        const cleanExisting = (p.images || []).filter(u => /^https?:\/\//i.test(String(u || '')) && !isContradictingImageUrlForPlace(u, { ...p, destination }));
+        const cleanPrimary = p.imageUrl && /^https?:\/\//i.test(p.imageUrl) && !isContradictingImageUrlForPlace(p.imageUrl, { ...p, destination }) ? p.imageUrl : (cleanExisting[0] || '');
+        return { ...p, imageUrl: cleanPrimary, images: cleanExisting.length > 0 ? cleanExisting : (cleanPrimary ? [cleanPrimary] : []) };
+    });
+    const targets = out.filter(p => (p.images?.length || 0) < 3).slice(0, Math.max(0, maxCount));
     if (targets.length === 0) return out;
     const queue = [...targets];
     const worker = async () => {
@@ -290,7 +220,8 @@ export async function enrichPlacesWithRealImages(
             if (!place) break;
             const resolved = await resolvePlaceRealImage({
                 name: place.name, destination, category: place.category, lat: place.lat, lng: place.lng,
-                highlight: place.highlight, signatureItems: place.signatureItems, osmTags: osmTagsByPlaceId[place.id]
+                highlight: place.highlight, signatureItems: place.signatureItems,
+                osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
             }, opts);
             if (resolved?.urls.length) {
                 const merged = [...new Set([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...resolved.urls])];

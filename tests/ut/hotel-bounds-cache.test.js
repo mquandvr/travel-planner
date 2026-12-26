@@ -3,23 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    new Function('exports', 'require', 'module', out.outputFiles[0].text)(mod.exports, require, mod);
-    return mod.exports;
-}
-
-const mod = loadTs('src/features/hotel/domain/hotel-bounds-cache.helper.ts');
+let mod;
+test.before(async () => {
+    mod = await loadTsModule(path.resolve(__dirname, '../..', 'src/features/hotel/domain/hotel-bounds-cache.helper.ts'));
+});
 
 const REGION_A = { south: 31.20, west: 121.45, north: 31.25, east: 121.50 };
 const REGION_B = { south: 31.26, west: 121.52, north: 31.30, east: 121.58 };

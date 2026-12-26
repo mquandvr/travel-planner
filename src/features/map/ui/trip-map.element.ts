@@ -1,4 +1,4 @@
-import { bindMapPanGesture, bindSafeImages, morphElementFromHtml } from '../../../common';
+import { bindMapPanGesture, bindSafeImages, morphElementFromHtml, worldToLatLng } from '../../../common';
 import { defineElement, escapeHtml, t } from '../../../core';
 import { getPlaceDays } from '../../itinerary/domain/route-optimizer';
 import { getPlaceImages } from '../../itinerary/domain/place-media.helper';
@@ -27,6 +27,22 @@ export class TripMapElement extends TripMapBase {
         this._eventsAbort = new AbortController();
         const signal = this._eventsAbort.signal;
         morphElementFromHtml(this, this.buildMarkup());
+        const hiddenPane = this.closest<HTMLElement>('.tp-keep-alive-pane[hidden]');
+        if (hiddenPane?.dataset.keepAliveTab) {
+            const suffix = hiddenPane.dataset.keepAliveTab;
+            this.querySelectorAll<HTMLElement>('[data-canonical-id]').forEach(el => {
+                if (el.dataset.canonicalId) el.id = `${el.dataset.canonicalId}-${suffix}`;
+            });
+        }
+        const hiddenPage = this.closest<HTMLElement>('page-itinerary[hidden], page-planner[hidden]');
+        if (hiddenPage) {
+            const bgSuffix = hiddenPage.tagName.toLowerCase() === 'page-itinerary' ? 'timeline' : 'planner';
+            this.querySelectorAll<HTMLElement>('[id]').forEach(el => {
+                if (!el.id || el.id.endsWith(`--bg-${bgSuffix}`)) return;
+                el.dataset.pageCanonId = el.id;
+                el.id = `${el.id}--bg-${bgSuffix}`;
+            });
+        }
         this.bindEvents(signal);
         const isOfflineMode = isLowBandwidthOrOffline();
         void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq);
@@ -78,24 +94,20 @@ export class TripMapElement extends TripMapBase {
             const pos = toScreen(place.lat, place.lng);
             const badge = stopOrderMap.get(place.id) || '';
             const isFocused = this._data.focusedPlaceId === place.id;
-            const isHovered = this._hoveredPlaceId === place.id;
-            const tipText = isHovered && this._hoveredMeta?.time
-                ? `${this._hoveredMeta.time} · ${this._hoveredMeta.name || place.name}`
-                : (isHovered && this._hoveredMeta?.name ? this._hoveredMeta.name : place.name);
             const assignedDays = getPlaceDays(place);
             const isPreview = assignedDays.length === 0;
             const pinDay = this._data.activeDay > 0 ? this._data.activeDay : (assignedDays[0] || place.day || 1);
             const dayColor = isPreview ? 'var(--brand-600)' : DAY_COLORS[(Math.max(1, pinDay) - 1) % DAY_COLORS.length];
             return `
                 <button type="button"
-                    class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}${isPreview ? ' is-preview' : ''}${isHovered ? ' marker-hovered' : ''}"
+                    class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}${isPreview ? ' is-preview' : ''}"
                     data-pin-id="${escapeHtml(place.id)}"
                     data-pin-name="${escapeHtml(place.name)}"
                     aria-label="${escapeHtml(badge ? `${badge} ${place.name} — ${place.area}` : `${place.name} — ${place.area}`)}"
                     style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};">
                     <span class="tp-map-pin-icon">${categoryIconSvg(place.category)}</span>
                     ${badge ? `<span class="tp-map-pin-badge tp-mono" aria-hidden="true">${escapeHtml(badge)}</span>` : ''}
-                    <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(tipText)}</span>
+                    <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(place.name)}</span>
                 </button>`;
         }).join('');
 
@@ -121,10 +133,10 @@ export class TripMapElement extends TripMapBase {
                 <div class="tp-map-pins">${pinsHtml}</div>
                 ${toolbarHtml}
                 <div class="tp-map-controls">
-                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-in" aria-label="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
-                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-out" aria-label="${escapeHtml(t('map.zoomOut'))}"${z <= limits.min ? ' disabled' : ''}>−</button>
-                    <button type="button" class="tp-map-ctrl" id="btn-map-fit" aria-label="${escapeHtml(t('map.fitBounds'))}">⌖</button>
-                    <button type="button" class="tp-map-ctrl${this._mapStyle === 'minimal' ? ' is-active' : ''}" id="btn-map-style" aria-label="${escapeHtml(t('map.styleToggle'))}" title="${escapeHtml(t('map.styleToggle'))}">◫</button>
+                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-in" data-canonical-id="btn-map-zoom-in" aria-label="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
+                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-out" data-canonical-id="btn-map-zoom-out" aria-label="${escapeHtml(t('map.zoomOut'))}"${z <= limits.min ? ' disabled' : ''}>−</button>
+                    <button type="button" class="tp-map-ctrl" id="btn-map-fit" data-canonical-id="btn-map-fit" aria-label="${escapeHtml(t('map.fitBounds'))}">⌖</button>
+                    <button type="button" class="tp-map-ctrl${this._mapStyle === 'minimal' ? ' is-active' : ''}" id="btn-map-style" data-canonical-id="btn-map-style" aria-label="${escapeHtml(t('map.styleToggle'))}" title="${escapeHtml(t('map.styleToggle'))}">◫</button>
                 </div>
                 <div class="tp-map-legend-float">
                     <span class="tp-legend-item"><i class="tp-legend-dot is-airport"></i>${escapeHtml(t('map.cat.airport'))}</span>
@@ -140,7 +152,7 @@ export class TripMapElement extends TripMapBase {
 
     private bindEvents(signal: AbortSignal): void {
         const opts = { signal };
-        this.querySelector('#btn-map-offline-dl')?.addEventListener('click', e => {
+        this.querySelector('[data-canonical-id="btn-map-offline-dl"], #btn-map-offline-dl')?.addEventListener('click', e => {
             e.stopPropagation();
             if (this._offlineState.isDownloading) return;
             this._precacheAbort?.abort();
@@ -151,21 +163,21 @@ export class TripMapElement extends TripMapBase {
                 () => this.renderView(), () => this.renderView(), this._data.tripId || this._destinationKey, placeImgUrls
             );
         }, opts);
-        this.querySelector('#btn-map-offline-clear')?.addEventListener('click', e => {
+        this.querySelector('[data-canonical-id="btn-map-offline-clear"], #btn-map-offline-clear')?.addEventListener('click', e => {
             e.stopPropagation();
             void clearAreaPrecache(this.getPrecachePoints(), this._offlineState, () => this.renderView(), this._data.tripId || this._destinationKey);
         }, opts);
-        this.querySelector('#btn-map-offline-cancel')?.addEventListener('click', e => { e.stopPropagation(); this._precacheAbort?.abort(); }, opts);
-        this.querySelector('#btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); this.renderView(); }, opts);
-        this.querySelector('#btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); this.renderView(); }, opts);
-        this.querySelector('#btn-map-fit')?.addEventListener('click', () => {
+        this.querySelector('[data-canonical-id="btn-map-offline-cancel"], #btn-map-offline-cancel')?.addEventListener('click', e => { e.stopPropagation(); this._precacheAbort?.abort(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-zoom-in"], #btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-zoom-out"], #btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-fit"], #btn-map-fit')?.addEventListener('click', () => {
             this.measureViewport();
             this.computeFitBounds();
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
             this._zoom = Math.max(limits.min, Math.min(limits.max, this._zoom));
             this.renderView();
         }, opts);
-        this.querySelector('#btn-map-style')?.addEventListener('click', () => {
+        this.querySelector('[data-canonical-id="btn-map-style"], #btn-map-style')?.addEventListener('click', () => {
             this._mapStyle = this._mapStyle === 'minimal' ? 'streets' : 'minimal';
             this.renderView();
         }, opts);
@@ -181,29 +193,10 @@ export class TripMapElement extends TripMapBase {
 
         bindSafeImages(this);
 
-        const focusedForCarousel = this.findFocusedPlace();
-        const setPopupPhoto = (nextIdx: number, e: Event) => {
-            e.stopPropagation();
-            if (!focusedForCarousel) return;
-            const allImgs = getPlaceImages(focusedForCarousel);
-            const imgs = isLowBandwidthOrOffline() ? allImgs.filter(u => u.startsWith('blob:')) : allImgs;
-            if (imgs.length <= 1) return;
-            this._popupPhotoIdx = ((nextIdx % imgs.length) + imgs.length) % imgs.length;
-            const imgEl = this.querySelector<HTMLImageElement>('.tp-map-popup-img');
-            const cntEl = this.querySelector<HTMLElement>('#tp-popup-img-count');
-            if (imgEl) { imgEl.hidden = false; imgEl.src = imgs[this._popupPhotoIdx]; }
-            if (cntEl) cntEl.textContent = `${this._popupPhotoIdx + 1}/${imgs.length}`;
-            this.querySelectorAll<HTMLButtonElement>('[data-popup-thumb-idx]').forEach(tBtn => {
-                const isActive = Number(tBtn.dataset.popupThumbIdx) === this._popupPhotoIdx;
-                tBtn.classList.toggle('is-active', isActive);
-                tBtn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-            });
-        };
-        this.querySelector('#btn-popup-img-prev')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx - 1, e), opts);
-        this.querySelector('#btn-popup-img-next')?.addEventListener('click', e => setPopupPhoto(this._popupPhotoIdx + 1, e), opts);
-        this.querySelectorAll<HTMLButtonElement>('[data-popup-thumb-idx]').forEach(tBtn => {
-            tBtn.addEventListener('click', e => setPopupPhoto(Number(tBtn.dataset.popupThumbIdx || 0), e), opts);
-        });
+        this.querySelector('trip-media-gallery')?.addEventListener('tp:gallery-index', e => {
+            const nextIdx = Number((e as CustomEvent<number>).detail);
+            if (Number.isFinite(nextIdx) && nextIdx >= 0) this._popupPhotoIdx = nextIdx;
+        }, opts);
 
         this.querySelectorAll<HTMLButtonElement>('[data-pin-id]').forEach(btn => {
             btn.addEventListener('pointerdown', () => {
@@ -222,22 +215,23 @@ export class TripMapElement extends TripMapBase {
         });
 
         const stageElement = this.querySelector<HTMLElement>('.tp-map-stage');
-        if (stageElement && stageElement.dataset.panBound !== '1') {
-            stageElement.dataset.panBound = '1';
+        if (stageElement) {
             bindMapPanGesture(stageElement, {
                 ignoreSelector: 'button, .tp-map-popup',
                 getPanLayers: () => Array.from(this.querySelectorAll<HTMLElement>('.tp-map-tiles, .tp-map-svg, .tp-map-pins')),
                 thresholdPx: 3,
+                signal,
                 onStateChange: (isDragging, hasMoved) => {
                     this._isDragging = isDragging;
                     this._hasDragMoved = hasMoved;
                 },
                 onPanCommit: (dragDx, dragDy) => {
-                    const scale = TILE_SIZE * Math.pow(2, Math.round(this._zoom));
-                    const lngPerPx = 360 / scale;
-                    const latPerPx = (360 / scale) * Math.cos((this._centerLat * Math.PI) / 180);
-                    this._centerLng -= dragDx * lngPerPx;
-                    this._centerLat = Math.max(-80, Math.min(80, this._centerLat + dragDy * latPerPx));
+                    const z = Math.round(this._zoom);
+                    const scale = TILE_SIZE * Math.pow(2, z);
+                    const world = latLngToWorld(this._centerLat, this._centerLng, z);
+                    const next = worldToLatLng(world.x - dragDx, Math.max(0, Math.min(scale, world.y - dragDy)), z);
+                    this._centerLng = next.lng;
+                    this._centerLat = Math.max(-80, Math.min(80, next.lat));
                     this.renderView();
                 },
                 onTapWithoutMove: e => {

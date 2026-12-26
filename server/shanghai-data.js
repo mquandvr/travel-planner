@@ -158,7 +158,7 @@ function buildShanghaiHotels(input, nights, rooms) {
 
 const SHANGHAI_FOOD = [
     ['sh-fd-1', 31.2362, 121.4718, 'Xiao Yang Sheng Jian (小杨生煎)', '97 Huanghe Rd, Huangpu', 'People\'s Square', 90000, '~30 RMB (~90.000đ)', '07:00 – 21:30', ['Sheng Jian Bao', 'Suan La Fen', 'Crab Roe Xiaolongbao'], 'Bánh bao chiên áp chảo nước súp (4.5/5), miến chua cay và súp cá viên', 'Metro People\'s Square đi bộ 4 phút', true, 1],
-    ['sh-fd-2', 31.2272, 121.4921, 'Nanxiang Mantou Dian (南翔馒头店)', 'Yuyuan Commercial Area', 'Yu Garden', 120000, '~35–60 RMB', '08:00 – 21:00', ['Traditional Xiaolongbao', 'Crab Roe Soup Bun'], 'Tiệm tiểu long bao di sản từ năm 1900 ngay khu Vườn Dự Viên', 'Metro Line 10/14 Yuyuan Garden', true, 2],
+    ['sh-fd-2', 31.2272, 121.4921, 'Nanxiang Steamed Bun Restaurant (南翔馒头店)', '85 Yuyuan Road, Yuyuan Commercial Area', 'Yu Garden', 120000, '~35–60 RMB', '08:00 – 21:00', ['Traditional Xiaolongbao', 'Crab Roe Steamed Soup Bun', 'Tiểu long bao cua'], 'Tiệm bánh bao tiểu long bao di sản từ năm 1900 ngay khu Vườn Dự Viên', 'Metro Line 10/14 Yuyuan Garden', true, 2, { wikidata: 'Q6964451', wikimedia_commons: 'Category:Nanxiang Mantou dian' }],
     ['sh-fd-3', 31.2356, 121.4712, 'Jia Jia Tang Bao (佳佳汤包)', '90 Huanghe Rd, Huangpu', 'People\'s Square', 100000, '~30–45 RMB', '07:30 – 19:30', ['Pork Xiaolongbao', 'Fresh Crab Xiaolongbao'], 'Tiểu long bao vỏ mỏng nhân thịt heo & cua tươi hấp nóng từng xửng', 'Đi bộ 3 phút từ Quảng trường Nhân Dân', true, 1],
     ['sh-fd-4', 31.2165, 121.4765, 'Linlongfang (麟笼坊)', '10 Jian Guo Dong Lu, Huangpu', 'Xintiandi', 95000, '7–9 CNY / cái', '10:30 – 21:30', ['Pork Xiaolongbao', 'Spinach & Egg Dumpling'], 'Tiểu long bao thủ công nổi tiếng với nhân thịt, rau chân vịt, trứng & đậu phụ', 'Metro Line 8/9 Lujiabang Rd', true, 4],
     ['sh-fd-5', 31.2275, 121.4926, 'Lu Bo Bo (Lục Ba Bưu)', 'Next to Lotus Pond, Yu Garden', 'Yu Garden', 260000, '~80–120 RMB', '10:30 – 21:00', ['Black Sesame Tangyuan', 'State-Banquet Dim Sum'], 'Dim sum chuẩn quốc yến bên hồ sen Dự Viên, nổi tiếng bánh trôi mè đen', 'Ngay trong khuôn viên Vườn Dự Viên', false, 2],
@@ -306,7 +306,8 @@ function buildShanghaiPlaces(input, isEn, days) {
         durationMin: category === 'food' ? 60 : (r[0] === 'sh-py-10' ? 480 : 90),
         recommendedPeriod: category === 'food' ? (i % 2 === 0 ? 'lunch' : 'evening') : (i % 2 === 0 ? 'morning' : 'afternoon'),
         selected: Boolean(r[12]),
-        day: Math.min(days, r[13])
+        day: Math.min(days, r[13]),
+        ...(r[14] ? { osmTags: r[14] } : {})
     }));
 
     const food = mapItems(SHANGHAI_FOOD, 'food', ['', '', '']);

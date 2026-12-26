@@ -48,6 +48,7 @@ export class CalendarMethods {
             }
         };
 
+        const sig = this.getBindSignal();
         this.querySelectorAll<HTMLButtonElement>('[data-inline-cal]').forEach(btn => {
             btn.addEventListener('click', e => {
                 e.preventDefault();
@@ -59,17 +60,17 @@ export class CalendarMethods {
                 } else {
                     openCal(mode);
                 }
-            });
+            }, { signal: sig });
         });
 
         const departDisplayInput = this.querySelector<HTMLInputElement>('#tp-inline-depart-display');
         const returnDisplayInput = this.querySelector<HTMLInputElement>('#tp-inline-return-display');
         departDisplayInput?.addEventListener('click', () => {
             if (!this._inlineCal.isOpen || this._inlineCal.picking !== 'depart') openCal('depart');
-        });
+        }, { signal: sig });
         returnDisplayInput?.addEventListener('click', () => {
             if (!this._inlineCal.isOpen || this._inlineCal.picking !== 'return') openCal('return');
-        });
+        }, { signal: sig });
         departDisplayInput?.addEventListener('blur', () => {
             const parsed = parseDisplayDate(departDisplayInput.value);
             const curRet = this.querySelector<HTMLInputElement>('#tp-inline-return')?.value || '';
@@ -79,7 +80,7 @@ export class CalendarMethods {
             } else if (this._plan) {
                 departDisplayInput.value = formatDisplayDate(this._plan.request.departDate);
             }
-        });
+        }, { signal: sig });
         returnDisplayInput?.addEventListener('blur', () => {
             const parsed = parseDisplayDate(returnDisplayInput.value);
             const curDep = this.querySelector<HTMLInputElement>('#tp-inline-depart')?.value || '';
@@ -89,7 +90,7 @@ export class CalendarMethods {
             } else if (this._plan) {
                 returnDisplayInput.value = formatDisplayDate(this._plan.request.returnDate);
             }
-        });
+        }, { signal: sig });
 
         this.bindInlineCalendarPopover();
     }

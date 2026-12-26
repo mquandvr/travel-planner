@@ -1,5 +1,61 @@
-import { currentLang, escapeHtml, t } from '../../../core';
+import { getDestinationCoverDataUri } from '../../../common';
+import { currentLang, escapeHtml, formatDateDdMmYyyy, formatVnd, t } from '../../../core';
+import type { TripPlan } from '../../../core';
 import { getCloudSyncStatus, isCloudDbConfigured, loadCloudDbConfig } from '../../../services/cloud-db.service';
+
+export function formatTripSavedTime(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const locale = currentLang() === 'vi' ? 'vi-VN' : 'en-US';
+    return d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export function renderTripHistoryCard(
+    trip: TripPlan,
+    idx: number,
+    isConfirming: boolean
+): string {
+    const guests = trip.request.adults + trip.request.children;
+    const candidateCover = String(trip.hotels?.[0]?.imageUrl || '').trim();
+    const isExternalRealCover = /^https:\/\//i.test(candidateCover)
+        && !/wikimedia\.org|wikipedia\.org/i.test(candidateCover)
+        && !/^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/)?assets\/hotels\//i.test(candidateCover);
+    const coverSrc = isExternalRealCover
+        ? candidateCover
+        : getDestinationCoverDataUri(idx % 2 === 0 ? 'shanghai' : 'danang');
+    const isInlineSvgCover = coverSrc.startsWith('data:image/svg+xml');
+    const imgLoadAttr = idx === 0
+        ? `loading="eager" fetchpriority="high" decoding="sync"${isInlineSvgCover ? ' data-no-progressive-img="1"' : ''}`
+        : (isInlineSvgCover ? 'loading="lazy" decoding="async" data-no-progressive-img="1"' : 'loading="lazy" decoding="async"');
+    const corsAttr = /^https:\/\//i.test(coverSrc) ? ' crossorigin="anonymous" referrerpolicy="no-referrer"' : '';
+    return `
+    <article class="tp-hist-card" data-item-id="${escapeHtml(trip.id)}">
+        <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" draggable="false" ${imgLoadAttr}${corsAttr}>
+        <div class="tp-hist-card-top">
+            <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(trip.request.departDate))} → ${escapeHtml(formatDateDdMmYyyy(trip.request.returnDate))}</span>
+            ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual">${escapeHtml(t('mode.manual'))}</span>` : ''}
+        </div>
+        <h3>${escapeHtml(trip.request.origin)} → ${escapeHtml(trip.request.destination)}</h3>
+        <p class="tp-hist-headline">${escapeHtml(trip.headline)}</p>
+        <div class="tp-hist-meta">
+            <span>${trip.request.days} ${escapeHtml(t('res.metaDays'))} · ${guests} ${escapeHtml(t('res.metaGuests'))}</span>
+            <strong class="tp-mono tp-price-accent">${escapeHtml(formatVnd(trip.budget.totalVnd))}</strong>
+        </div>
+        <div class="tp-hist-saved">${escapeHtml(t('hist.savedAt'))}: ${escapeHtml(formatTripSavedTime(trip.updatedAt || trip.createdAt))}</div>
+
+        <div class="tp-hist-actions">
+            ${isConfirming ? `
+                <span class="tp-confirm-label">${escapeHtml(t('hist.confirmDelete'))}</span>
+                <button type="button" class="btn btn-danger btn-sm" data-confirm-yes="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmYes'))}</button>
+                <button type="button" class="btn btn-sm" data-confirm-no="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmCancel'))}</button>
+            ` : `
+                <button type="button" class="btn btn-accent btn-sm" data-timeline-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnViewTimeline'))}</button>
+                <button type="button" class="btn btn-sm" data-open-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnOpen'))}</button>
+                <button type="button" class="btn btn-sm" data-ask-delete-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnDelete'))}</button>
+            `}
+        </div>
+    </article>`;
+}
 
 export function renderCloudCard(isCloudOpen: boolean): string {
     const cfg = loadCloudDbConfig();

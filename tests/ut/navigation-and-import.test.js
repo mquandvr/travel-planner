@@ -2,33 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const { loadTsBundle: loadTsBundleDirect } = require('../helpers/ts-resolve-hook.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
 async function loadTsBundle(entryCode) {
-    const res = await esbuild.build({
-        stdin: { contents: entryCode, resolveDir: ROOT, loader: 'ts' },
-        bundle: true,
-        write: false,
-        platform: 'node',
-        format: 'cjs',
-        target: 'es2021',
-        define: {
-            __TP_STATIC_MODE__: 'false',
-            __TP_PROD_BUILD__: 'false',
-            __TP_CLOUD_PROXY_URL__: '""',
-            __TP_CLOUD_PROXY_URL_TEST__: '""',
-            __TP_CLOUD_SYNC_KEY__: '""',
-            __TP_FIREBASE_CONFIG_PROD__: '""',
-            __TP_FIREBASE_CONFIG_TEST__: '""',
-            __TP_MAPILLARY_TOKEN__: '""'
-        }
-    });
-    const mod = { exports: {} };
-    const fn = new Function('require', 'module', 'exports', res.outputFiles[0].text);
-    fn(require, mod, mod.exports);
-    return mod.exports;
+    return loadTsBundleDirect(entryCode, ROOT);
 }
 
 test('parseImportedTrips enforces char/binary safety limits, strips markdown fences & caps records', async () => {
@@ -78,7 +57,7 @@ test('open-saved-timeline navigates directly to timeline without touching planne
     const body = handlerMatch[0];
     assert.doesNotMatch(body, /setVisiblePage\(\s*['"]planner['"]/);
     assert.doesNotMatch(body, /setPlannerStep\(\s*['"]pipeline['"]/);
-    assert.match(body, /setPlan\(\s*hydrated\s*,\s*['"]timeline['"]\s*\)/);
+    assert.match(body, /syncItineraryPageFromPlan\(\s*hydrated\s*,\s*true\s*\)/);
     assert.match(body, /setVisiblePage\(\s*['"]timeline['"]\s*\)/);
 
     const planStateSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/controllers/plan-state.controller.ts'), 'utf8');

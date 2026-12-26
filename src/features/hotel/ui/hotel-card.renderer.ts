@@ -1,5 +1,5 @@
-import { formatVnd, renderVerifiedBadge } from '../../../common';
-import { escapeHtml, sanitizeAddressText, t } from '../../../core';
+import { formatVnd, getTopicPlaceholderDataUri, renderVerifiedBadge } from '../../../common';
+import { currentLang, escapeHtml, formatHotelFallbackAddress, formatPlaceTitle, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { buildCopyAddressText, buildGoogleMapsUrl, renderCopyAddressButton, renderDirectionsGroup } from '../../map';
 import { buildHotelGalleryUrls } from '../domain/hotel-gallery.helper';
@@ -115,7 +115,7 @@ export function renderReviews(h: HotelOption, isOpenByDefault = false): string {
 
 export function buildLiveHotelLinks(h: HotelOption, plan: TripPlan) {
     const dest = String(plan.request.destination || h.area || '').trim();
-    const query = [h.name, dest].filter(Boolean).join(' ');
+    const query = [formatPlaceTitle(h.name), dest].filter(Boolean).join(' ');
     const ci = plan.request.departDate || '';
     const co = plan.request.returnDate || '';
     const adults = Math.max(1, Number(plan.request.adults || 2));
@@ -145,7 +145,19 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     const activePhoto = displayPhotos[activeIdx] || '';
     const isFocused = focusedHotelId === h.id || group.siblings.some(s => s.id === focusedHotelId);
     const ota = buildLiveHotelLinks(h, plan);
-    const fullAddr = sanitizeAddressText(h.address || h.area, plan.request.destination);
+    const safeExternalHref = (raw?: string): string => (raw && /^https?:\/\/.+/i.test(raw.trim()) ? raw.trim() : '');
+    const tripUrl = ota?.trip || safeExternalHref(h.tripComUrl) || safeExternalHref(h.bookingUrl) || '#';
+    const googleUrl = ota?.googleHotels || safeExternalHref(h.bookingUrl) || '#';
+    const displayName = formatPlaceTitle(h.name);
+    const lang = currentLang();
+    const fullAddr = formatHotelFallbackAddress({
+        address: h.address,
+        area: h.area,
+        destination: plan.request.destination,
+        lat: h.lat,
+        lng: h.lng,
+        lang
+    });
     const dist = h.distanceNote && h.distanceNote !== h.address && h.distanceNote !== h.area ? h.distanceNote : '';
     const totalStayVnd = h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nights * rooms : h.totalEstimatedVnd;
 
@@ -156,15 +168,23 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
             </summary>
             <ul class="tp-hotel-subitems">
                 ${group.siblings.map(sub => {
-                    const subAddr = sanitizeAddressText(sub.address || sub.area, plan.request.destination);
+                    const subName = formatPlaceTitle(sub.name);
+                    const subAddr = formatHotelFallbackAddress({
+                        address: sub.address,
+                        area: sub.area,
+                        destination: plan.request.destination,
+                        lat: sub.lat,
+                        lng: sub.lng,
+                        lang
+                    });
                     return `
                     <li class="tp-hotel-subitem${sub.selected ? ' is-selected' : ''}${focusedHotelId === sub.id ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(sub.id)}">
                         <div class="tp-hotel-sub-info">
-                            <strong>${escapeHtml(sub.name)}</strong>
+                            <strong>${escapeHtml(subName)}</strong>
                             <span class="tp-muted">${[sub.stars, sub.rating && sub.rating !== '—' ? sub.rating : '', subAddr].filter(Boolean).map(escapeHtml).join(' · ')}</span>
                         </div>
                         <div class="tp-hotel-sub-act">
-                            ${renderCopyAddressButton(buildCopyAddressText(sub.name, subAddr))}
+                            ${renderCopyAddressButton(buildCopyAddressText(subName, subAddr))}
                             <span class="tp-mono tp-price">${sub.estimatedNightlyVnd > 0 ? escapeHtml(formatVnd(scaleHotelPrice(sub.estimatedNightlyVnd))) : escapeHtml(t('hotel.checkLivePrice'))}</span>
                             <button type="button" class="btn btn-sm${sub.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(sub.id)}">
                                 ${escapeHtml(sub.selected ? t('hotel.btnSelected') : t('hotel.groupPick'))}
@@ -178,10 +198,11 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
 
     if (shouldShowHotelMap) {
         return `
+        <trip-item-card kind="hotel" data-item-id="${escapeHtml(h.id)}" selected="${h.selected ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
         <article class="tp-hotel-card is-compact-list${h.selected ? ' is-selected' : ''}${isFocused ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(h.id)}">
             <div class="tp-hotel-compact-head">
                 <h3 class="tp-hotel-name-h">
-                    ${escapeHtml(h.name)}
+                    ${escapeHtml(displayName)}
                     ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
                     ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}
                 </h3>
@@ -198,31 +219,35 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                     ${totalStayVnd > 0 ? `<span class="tp-muted tp-mono">${escapeHtml(t('res.totalStay'))}: ${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</span>` : ''}
                 </div>
                 <div class="tp-hotel-compact-actions">
-                    ${renderDirectionsGroup({ name: h.name, address: fullAddr, lat: h.lat, lng: h.lng, destination: plan.request.destination, copyText: fullAddr ? buildCopyAddressText(h.name, fullAddr) : undefined, variant: 'card' })}
+                    ${renderDirectionsGroup({ name: displayName, address: fullAddr, lat: h.lat, lng: h.lng, destination: plan.request.destination, copyText: buildCopyAddressText(displayName, fullAddr), variant: 'card' })}
                     <button type="button" class="btn btn-sm${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">
                         ${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}
                     </button>
                 </div>
             </div>
             ${siblingsHtml}
-        </article>`;
+        </article>
+        </trip-item-card>`;
     }
 
     return `
+    <trip-item-card kind="hotel" data-item-id="${escapeHtml(h.id)}" selected="${h.selected ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
     <article class="tp-hotel-card${h.selected ? ' is-selected' : ''}${isFocused ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(h.id)}">
         <div class="tp-hotel-media-col">
             ${activePhoto ? `
                 <button type="button" class="tp-hotel-media" data-open-gallery-id="${escapeHtml(h.id)}" data-gallery-idx="${activeIdx}"
-                    aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(h.name)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
-                    <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(h.name)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async">
+                    aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(displayName)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
+                    <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(displayName)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async">
                     ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
                 </button>` : `
                 <div class="tp-hotel-media-empty">
-                    <span class="tp-hotel-empty-icon" aria-hidden="true">🏨</span>
-                    <span class="tp-hotel-empty-text">${escapeHtml(t('hotel.noRealPhotos'))}</span>
-                    <div class="tp-hotel-empty-links">
-                        <a class="tp-empty-ext-link" href="${escapeHtml(buildGoogleMapsUrl(h.name, h.address || h.area, h.lat, h.lng))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openGoogleMaps'))}</a>
-                        <a class="tp-empty-ext-link" href="${escapeHtml(ota?.trip || h.tripComUrl || h.bookingUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openTripCom'))}</a>
+                    <img class="tp-hotel-empty-svg" src="${escapeHtml(getTopicPlaceholderDataUri('hotel'))}" alt="${escapeHtml(displayName)}" width="320" height="180" data-no-progressive-img="1" data-topic-placeholder="hotel">
+                    <div class="tp-hotel-empty-overlay">
+                        <span class="tp-hotel-empty-text">${escapeHtml(t('media.noRealPhoto'))}</span>
+                        <div class="tp-hotel-empty-links">
+                            <a class="tp-empty-ext-link" href="${escapeHtml(buildGoogleMapsUrl(displayName, fullAddr, h.lat, h.lng))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openGoogleMaps'))}</a>
+                            <a class="tp-empty-ext-link" href="${escapeHtml(tripUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openTripCom'))}</a>
+                        </div>
                     </div>
                 </div>`}
             ${amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
@@ -230,8 +255,8 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
         <div class="tp-hotel-body">
             <div class="tp-hotel-title-row">
                 <div>
-                    <h3 class="tp-hotel-name-h">${escapeHtml(h.name)}${h.stars ? ` <span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''} ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}</h3>
-                    ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddressButton(buildCopyAddressText(h.name, fullAddr))}</div>` : ''}
+                    <h3 class="tp-hotel-name-h">${escapeHtml(displayName)}${h.stars ? ` <span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''} ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}</h3>
+                    ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderCopyAddressButton(buildCopyAddressText(displayName, fullAddr))}</div>` : ''}
                     ${dist ? `<p class="tp-hotel-dist">${escapeHtml(dist)}</p>` : ''}
                 </div>
                 ${h.rating && h.rating !== '—' ? `<div class="tp-hotel-score-box"><span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span></div>` : ''}
@@ -247,11 +272,12 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
             <div class="tp-hotel-cta-stack">
                 <button type="button" class="btn${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}</button>
                 <div class="tp-hotel-ota-links">
-                    <a class="btn btn-sm tp-btn-gmaps" href="${escapeHtml(ota?.googleHotels || h.bookingUrl)}" target="_blank" rel="noopener noreferrer">Google ↗</a>
-                    <a class="btn btn-sm" href="${escapeHtml(ota?.trip || h.tripComUrl || h.bookingUrl)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
+                    <a class="btn btn-sm tp-btn-gmaps" href="${escapeHtml(googleUrl)}" target="_blank" rel="noopener noreferrer">Google ↗</a>
+                    <a class="btn btn-sm" href="${escapeHtml(tripUrl)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
                 </div>
             </div>
         </div>
         ${siblingsHtml}
-    </article>`;
+    </article>
+    </trip-item-card>`;
 }

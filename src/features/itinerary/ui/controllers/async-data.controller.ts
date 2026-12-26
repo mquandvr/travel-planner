@@ -258,12 +258,8 @@ export class AsyncDataMethods {
 
     async refreshWeather(this: ItineraryViewElement, shouldNotify: boolean): Promise<void> {
         if (!this._plan) return;
-        const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
-        const isStatic = (typeof __TP_STATIC_MODE__ !== 'undefined' && __TP_STATIC_MODE__)
-            || isProdBuild
-            || (typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname));
         const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        if (isStatic || isOffline) {
+        if (isOffline) {
             if (shouldNotify) showToast(t('wx.offlineNote'), 'info');
             return;
         }
@@ -271,7 +267,7 @@ export class AsyncDataMethods {
         this._isWeatherLoading = true;
         if (shouldNotify) this.renderView('#btn-refresh-weather');
         try {
-            const rawWeather = await fetchTripWeatherApi(this._plan.request, currentLang());
+            const rawWeather = await fetchTripWeatherApi(this._plan.request, currentLang(), { isForceRefresh: shouldNotify });
             if (!this._plan || this._plan.id !== targetId) return;
             const origCity = findCityEntry(this._plan.request.origin || '');
             const destCity = findCityEntry(this._plan.request.destination || '');
@@ -284,7 +280,7 @@ export class AsyncDataMethods {
                 originLat: origCity?.lat ?? 10.82,
                 lang: currentLang()
             });
-            this.persistPlan({ ...this._plan, weather });
+            this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), weather });
             if (shouldNotify) showToast(t('wx.updatedToast'), 'success');
         } catch {
             if (shouldNotify) showToast(t('wx.offlineNote'), 'warn');

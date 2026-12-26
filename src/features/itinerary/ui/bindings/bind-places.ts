@@ -14,26 +14,27 @@ import type { ItineraryViewElement, TripToolAction } from '../itinerary-view.ele
 
 export class BindPlacesMethods {
     bindPlacesMap(this: ItineraryViewElement): void {
-        this.querySelectorAll<HTMLButtonElement>('[data-place-cat]').forEach(btn => {
+        const root = this.getBindRoot();
+        root.querySelectorAll<HTMLButtonElement>('[data-place-cat]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const cat = btn.dataset.placeCat as PlaceFilter;
                 if (cat) {
                     this._activeCategory = cat;
-                    this.renderView(`[data-place-cat="${cat}"]`);
+                    this.renderView(`[data-place-cat="${cat}"]`, false, 'active');
                     void enrichMissingPlanImages(this, cat === 'selected' ? 'all' : cat);
                 }
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-place-hours]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-place-hours]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const next = (btn.dataset.placeHours || 'all') as PlaceHoursFilter;
                 this._placeHoursFilter = next;
-                this.renderView(`[data-place-hours="${next}"]`);
+                this.renderView(`[data-place-hours="${next}"]`, false, ['food', 'play', 'map']);
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLInputElement>('[data-place-toggle]').forEach(input => {
+        root.querySelectorAll<HTMLInputElement>('[data-place-toggle]').forEach(input => {
             input.addEventListener('change', () => {
                 if (!this._plan) return;
                 const id = input.dataset.placeToggle;
@@ -54,7 +55,9 @@ export class BindPlacesMethods {
                 const nextPlaces = places.map(p => (p.id === id
                     ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
                     : p));
-                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected);
+                const stayNights = Math.max(1, (this._plan.request.days || 2) - 1);
+                const stayRooms = Math.max(1, this._plan.request.hotelRooms || 1);
+                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected, stayNights, stayRooms);
                 if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
                 if (!isNextSelected && this._focusedPlaceId === target.id) this._focusedPlaceId = null;
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
@@ -63,13 +66,13 @@ export class BindPlacesMethods {
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLElement>('.tp-place-row-controls').forEach(rowControls => {
+        root.querySelectorAll<HTMLElement>('.tp-place-row-controls').forEach(rowControls => {
             rowControls.addEventListener('click', e => {
                 e.stopPropagation();
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-place-day-chip]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-place-day-chip]').forEach(btn => {
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 if (!this._plan) return;
@@ -87,7 +90,9 @@ export class BindPlacesMethods {
                 const nextPlaces = places.map(p => (p.id === id
                     ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
                     : p));
-                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected);
+                const stayNights = Math.max(1, (this._plan.request.days || 2) - 1);
+                const stayRooms = Math.max(1, this._plan.request.hotelRooms || 1);
+                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected, stayNights, stayRooms);
                 if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
@@ -95,30 +100,30 @@ export class BindPlacesMethods {
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelectorAll<HTMLButtonElement>('[data-place-focus]').forEach(btn => {
+        root.querySelectorAll<HTMLButtonElement>('[data-place-focus]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.placeFocus;
                 if (!id) return;
                 this._focusedPlaceId = id;
                 if (typeof window !== 'undefined' && window.innerWidth <= 900 && !this._isMobileMapMode) {
                     this._isMobileMapMode = true;
-                    this.renderView();
+                    this.renderView(undefined, false, 'none');
                     requestAnimationFrame(() => { this.syncMapElement(); this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id); });
                 } else {
-                    this.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
+                    root.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
                         row.classList.toggle('is-focused', row.querySelector<HTMLElement>('[data-place-focus]')?.dataset.placeFocus === id);
                     });
-                    this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id);
+                    root.querySelector<TripMapElement>('tp-trip-map')?.focusPlace(id);
                 }
                 void this.enrichPlaceAddress(id);
                 void enrichSinglePlaceImage(this, id);
             }, { signal: this.getBindSignal() });
         });
 
-        this.querySelector<TripMapElement>('#el-trip-map')?.addEventListener('tp:place-focus', e => {
+        root.querySelector<TripMapElement>('tp-trip-map')?.addEventListener('tp:place-focus', e => {
             const placeId = (e as CustomEvent<string | null>).detail || null;
             this._focusedPlaceId = placeId;
-            this.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
+            root.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
                 const rowBtn = row.querySelector<HTMLElement>('[data-place-focus]');
                 row.classList.toggle('is-focused', Boolean(placeId) && rowBtn?.dataset.placeFocus === placeId);
             });
@@ -128,7 +133,7 @@ export class BindPlacesMethods {
             }
         }, { signal: this.getBindSignal() });
 
-        this.querySelector('#btn-map-optimize')?.addEventListener('click', () => {
+        root.querySelector('#btn-map-optimize')?.addEventListener('click', () => {
             if (!this._plan) return;
             this._focusedPlaceId = null;
             this._tripMapView = null;
@@ -137,19 +142,22 @@ export class BindPlacesMethods {
             showToast(t('toast.routeOptimized'), 'success');
         }, { signal: this.getBindSignal() });
 
-        this.querySelector('#btn-map-apply')?.addEventListener('click', () => {
+        root.querySelector('#btn-map-apply')?.addEventListener('click', () => {
             if (!this._plan) return;
             this.syncPlacesAndItinerary(this.getPlaces());
-            this._activeDay = this._mapDay;
-            this._viewMode = 'timeline';
-            this._activeTab = 'days';
             this._isMobileMapMode = false;
-            this.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true }));
+            this.dispatchEvent(new CustomEvent('tp:open-timeline-view', {
+                bubbles: true,
+                detail: { activeDay: this._mapDay }
+            }));
             this.renderView();
             showToast(t('toast.routeApplied'), 'success');
         }, { signal: this.getBindSignal() });
+    }
 
-        this.querySelectorAll<HTMLInputElement>('[data-check-id]').forEach(input => {
+    bindBudgetCheckboxes(this: ItineraryViewElement): void {
+        const root = this.getBindRoot();
+        root.querySelectorAll<HTMLInputElement>('[data-check-id]').forEach(input => {
             input.addEventListener('change', () => {
                 if (!this._plan) return;
                 const id = input.dataset.checkId;
@@ -160,13 +168,10 @@ export class BindPlacesMethods {
                         item.id === id ? { ...item, done: input.checked } : item
                     )
                 };
-                this.persistPlan(updated);
-                this.renderView(`[data-check-id="${id}"]`);
+                this.persistPlan(updated, ['budget']);
+                this.renderView(`[data-check-id="${id}"]`, false, ['budget']);
             }, { signal: this.getBindSignal() });
         });
-
-        this.querySelector('#btn-res-save')?.addEventListener('click', () => this.saveCurrentPlan(), { signal: this.getBindSignal() });
-        this.querySelectorAll<HTMLButtonElement>('[data-tl-save-plan]').forEach(btn => btn.addEventListener('click', () => this.saveCurrentPlan(), { signal: this.getBindSignal() }));
     }
 
     saveCurrentPlan(this: ItineraryViewElement): void {

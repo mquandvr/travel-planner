@@ -24,6 +24,18 @@ export interface FilterChipGroupOptions {
     trailingHtml?: string;
 }
 
+export interface FilterSummaryBarOptions {
+    tabKey: string;
+    summaryText: string;
+    activeCount: number;
+    expandLabel: string;
+}
+
+export function renderFilterSummaryBar(opts: FilterSummaryBarOptions): string {
+    const badgeHtml = opts.activeCount > 0 ? ` <span class="tp-filter-badge tp-mono">${opts.activeCount}</span>` : '';
+    return `<div class="tp-filter-summary-bar" data-filter-summary="${escapeHtml(opts.tabKey)}"><span class="tp-filter-summary-text" title="${escapeHtml(opts.summaryText)}">${escapeHtml(opts.summaryText)}</span><button type="button" class="btn btn-sm tp-btn-expand-filter" data-expand-filters="${escapeHtml(opts.tabKey)}">${escapeHtml(opts.expandLabel)}${badgeHtml}</button></div>`;
+}
+
 export function renderFilterChipGroup(opts: FilterChipGroupOptions): string {
     const listClass = opts.listClass ?? 'tp-cat-filters';
     const chipClass = opts.chipClass ?? 'tp-cat-btn';
@@ -38,9 +50,10 @@ export function renderFilterChipGroup(opts: FilterChipGroupOptions): string {
         const countHtml = typeof item.count === 'number'
             ? `<span class="tp-cat-count tp-mono">${item.count}</span>`
             : '';
-        return `<button type="button" class="${escapeHtml(chipClass)}${isActive ? ' is-active' : ''}" ${attrName}="${escapeHtml(attrVal)}"${pressedAttr}><span>${escapeHtml(item.label)}</span>${countHtml}</button>`;
+        return `<button type="button" class="${escapeHtml(chipClass)}${isActive ? ' is-active' : ''}" data-chip-key="${escapeHtml(item.key)}" ${attrName}="${escapeHtml(attrVal)}"${pressedAttr}><span>${escapeHtml(item.label)}</span>${countHtml}</button>`;
     }).join('');
-    const listHtml = `<div class="${escapeHtml(listClass)}" role="group" aria-label="${escapeHtml(opts.ariaLabel)}">${chipsHtml}${opts.trailingHtml ?? ''}</div>`;
+    const activeAttr = opts.activeValue ? ` active-value="${escapeHtml(opts.activeValue)}"` : '';
+    const listHtml = `<trip-filter-bar${activeAttr}><div class="${escapeHtml(listClass)}" role="group" aria-label="${escapeHtml(opts.ariaLabel)}">${chipsHtml}${opts.trailingHtml ?? ''}</div></trip-filter-bar>`;
     if (!opts.groupLabel) {
         return listHtml;
     }

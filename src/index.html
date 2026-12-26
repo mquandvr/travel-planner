@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111514" media="(prefers-color-scheme: dark)">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pJIyee6VwrwK9xhjsavxlkznMxbRbw+XcNaW3Yn0q1Y='; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://commons.wikimedia.org https://en.wikipedia.org https://vi.wikipedia.org https://www.wikidata.org https://graph.mapillary.com https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org https://tile.openstreetmap.org https:; font-src 'self';">
-    <script>(function(){try{var r=document.documentElement,p=JSON.parse(localStorage.getItem("tp_ui_prefs_v1")||"{}")||{},s=p.colorScheme==="dark"?"dark":"light",l=localStorage.getItem("tp_lang_v1")==="en"?"en":"vi",h=(location.hash||"").replace("#",""),it=JSON.parse(localStorage.getItem("tp_intent_v1")||"{}")||{},rt=(h==="planner"||h==="timeline"||h==="home")?h:((it.lastPage==="planner"||it.lastPage==="timeline")?it.lastPage:"home");r.dataset.theme=s;r.dataset.colorScheme=s;r.lang=l;r.dataset.initialRoute=rt;if(h==="planner"||h==="timeline")r.dataset.pendingRoute=h;if(p.layout==="sidebar"||p.layout==="topbar")r.dataset.layout=p.layout;}catch(_){}})();</script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sOw983vmjoS5gFHRrOgEDzwkNlm7g5jm3v8zl0QIqhs='; connect-src 'self' https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://commons.wikimedia.org https://en.wikipedia.org https://vi.wikipedia.org https://www.wikidata.org https://graph.mapillary.com https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org https://tile.openstreetmap.org https:; font-src 'self';">
+    <script>(function(){try{var r=document.documentElement,p=JSON.parse(localStorage.getItem("tp_ui_prefs_v1")||"{}")||{},s=p.colorScheme==="dark"?"dark":"light",l=localStorage.getItem("tp_lang_v1")==="en"?"en":"vi",h=(location.hash||"").replace("#",""),it=JSON.parse(localStorage.getItem("tp_intent_v1")||"{}")||{},rt=(h==="planner"||h==="timeline"||h==="tools"||h==="home")?h:((it.lastPage==="planner"||it.lastPage==="timeline"||it.lastPage==="tools")?it.lastPage:"home");r.dataset.theme=s;r.dataset.colorScheme=s;r.lang=l;r.dataset.initialRoute=rt;if(h==="planner"||h==="timeline"||h==="tools")r.dataset.pendingRoute=h;if(p.layout==="sidebar"||p.layout==="topbar")r.dataset.layout=p.layout;}catch(_){}})();</script>
     <meta name="description" content="Lập kế hoạch du lịch ngoại tuyến: chọn chuyến bay, khách sạn chuẩn Trip.com, tối ưu bản đồ và lịch trình từng ngày kèm thời tiết và ngân sách.">
     <title>Du Hí</title>
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
@@ -82,7 +82,7 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h4M8 18h8"/></svg>
                     <span data-i18n="nav.timeline">Lịch trình chi tiết</span>
                 </button>
-                <button type="button" class="tp-nav-btn" id="btn-nav-tools" aria-haspopup="dialog">
+                <button type="button" class="tp-nav-btn" id="btn-nav-tools">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     <span data-i18n="ux.toolsBtn">Công cụ</span>
                 </button>
@@ -112,22 +112,30 @@
             <app-offline-banner id="el-offline-banner"></app-offline-banner>
 
             <main id="tp-main-content">
-                <div id="tp-page-history">
-                    <tp-history-page id="el-history"></tp-history-page>
-                </div>
+                <app-router id="el-router">
+                    <page-trips id="tp-page-history">
+                        <tp-history-page id="el-history"></tp-history-page>
+                    </page-trips>
 
-                <div id="tp-page-planner" hidden>
-                    <div id="tp-step-form" hidden>
-                        <app-intent-panel id="el-intent-panel"></app-intent-panel>
-                        <tp-trip-form id="el-trip-form"></tp-trip-form>
-                    </div>
-                    <div id="tp-step-pipeline" hidden>
-                        <app-scraper-stage id="el-scraper"></app-scraper-stage>
-                    </div>
-                    <div id="tp-step-result">
-                        <tp-itinerary-view id="el-itinerary"></tp-itinerary-view>
-                    </div>
-                </div>
+                    <page-planner id="tp-page-planner" hidden>
+                        <div id="tp-step-form" hidden>
+                            <app-intent-panel id="el-intent-panel"></app-intent-panel>
+                            <tp-trip-form id="el-trip-form"></tp-trip-form>
+                        </div>
+                        <div id="tp-step-pipeline" hidden>
+                            <app-scraper-stage id="el-scraper"></app-scraper-stage>
+                        </div>
+                        <div id="tp-step-result">
+                            <tp-itinerary-view id="el-itinerary" view-scope="planner"></tp-itinerary-view>
+                        </div>
+                    </page-planner>
+
+                    <page-itinerary id="tp-page-itinerary" hidden>
+                        <tp-itinerary-view id="el-itinerary-timeline" view-scope="timeline"></tp-itinerary-view>
+                    </page-itinerary>
+
+                    <page-tools id="tp-page-tools" hidden></page-tools>
+                </app-router>
             </main>
         </div>
     </app-shell>

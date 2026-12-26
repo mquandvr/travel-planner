@@ -83,35 +83,27 @@
     transform: scale(0.97);
 }
 
-::view-transition-old(root),
-::view-transition-old(tp-main-view),
-::view-transition-old(tp-tab-view) {
-    animation: tp-view-out 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-old(root) {
+    animation: tp-view-out 140ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-::view-transition-new(root),
-::view-transition-new(tp-main-view),
-::view-transition-new(tp-tab-view) {
-    animation: tp-view-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-new(root) {
+    animation: tp-view-in 140ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 @keyframes tp-view-out {
-    from { opacity: 1; transform: translateY(0); }
-    to { opacity: 0; transform: translateY(-4px); }
+    from { opacity: 1; }
+    to { opacity: 0; }
 }
 
 @keyframes tp-view-in {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root),
-    ::view-transition-new(root),
-    ::view-transition-old(tp-main-view),
-    ::view-transition-new(tp-main-view),
-    ::view-transition-old(tp-tab-view),
-    ::view-transition-new(tp-tab-view) {
+    ::view-transition-new(root) {
         animation: none !important;
     }
 

@@ -40,7 +40,7 @@ export function buildCloudHeaders(url: string, extra: Record<string, string> = {
     return headers;
 }
 
-function encodeSafeTripKey(tripId: string): string {
+export function encodeSafeTripKey(tripId: string): string {
     return encodeURIComponent(String(tripId || '').replace(/[.#$[\]/]/g, '_'));
 }
 

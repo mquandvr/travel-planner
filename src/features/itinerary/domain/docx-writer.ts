@@ -191,8 +191,8 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
         + `<w:document xmlns:w="${W_NS}"><w:body>${parts.join('')}${sectPr}</w:body></w:document>`;
 }
 
-const DOC_XML_FILE = 'doc' + 'ument.xml';
-const DOC_MAIN_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc' + 'ument.main+xml';
+const DOC_XML_FILE = 'document.xml';
+const DOC_MAIN_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml';
 
 const CONTENT_TYPES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
     + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`

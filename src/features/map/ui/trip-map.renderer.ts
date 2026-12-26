@@ -3,9 +3,11 @@ import {
     bindMapLinkClusters,
     buildCopyAddressText,
     copyButtonWithFeedback,
+    normalizeMediaTopic,
     renderCloseButton,
     renderCopyAddressButton as renderCommonCopyAddressButton,
     renderMapLinkCluster,
+    renderTripMediaGallery,
     renderVerifiedBadge,
     latLngToWorld,
     type MapLinksInput
@@ -110,7 +112,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
     const popupImages = isOffline ? allImages.filter(u => u.startsWith('blob:')) : allImages;
     const hasPhoto = popupImages.length > 0;
     const safeIdx = hasPhoto ? (((popupPhotoIdx % popupImages.length) + popupImages.length) % popupImages.length) : 0;
-    const activePhotoUrl = hasPhoto ? popupImages[safeIdx] : '';
+    const mediaTopic = normalizeMediaTopic(focused.category);
     const status = checkOpeningStatus(focused.openHours, destTz, undefined, lang);
     const statusCls = status.code === 'open' || status.code === 'open_24h'
         ? 'is-open'
@@ -125,25 +127,23 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
     const displayAddr = sanitizeAddressText(focused.address || focused.area, destCity);
     return `
     <aside class="tp-map-popup" role="dialog" aria-label="${escapeHtml(focused.name)}">
-        ${hasPhoto ? `
-            <div class="tp-map-popup-cover">
-                <img class="tp-map-popup-img" src="${escapeHtml(activePhotoUrl)}" alt="${escapeHtml(focused.name)}" loading="lazy" decoding="async">
-                ${popupImages.length > 1 ? `
-                    <button type="button" class="tp-popup-nav is-prev" id="btn-popup-img-prev" aria-label="${escapeHtml(t('map.prevPhoto'))}">‹</button>
-                    <button type="button" class="tp-popup-nav is-next" id="btn-popup-img-next" aria-label="${escapeHtml(t('map.nextPhoto'))}">›</button>
-                    <span class="tp-popup-img-count tp-mono" id="tp-popup-img-count">${safeIdx + 1}/${popupImages.length}</span>
-                ` : ''}
-            </div>
-            ${popupImages.length > 1 ? `
-                <div class="tp-popup-thumbs" role="group" aria-label="${escapeHtml(focused.name)}">
-                    ${popupImages.slice(0, 6).map((src, idx) => `
-                        <button type="button" class="tp-popup-thumb${idx === safeIdx ? ' is-active' : ''}" data-popup-thumb-idx="${idx}" aria-label="${escapeHtml(focused.name)} #${idx + 1}" aria-pressed="${idx === safeIdx ? 'true' : 'false'}">
-                            <img src="${escapeHtml(src)}" alt="" width="56" height="40" loading="lazy" decoding="async">
-                        </button>
-                    `).join('')}
-                </div>
-            ` : ''}
-        ` : ''}
+        ${renderTripMediaGallery({
+            topic: mediaTopic,
+            images: popupImages,
+            alt: focused.name,
+            activeIndex: safeIdx,
+            aspect: '16/9',
+            variant: 'popup',
+            maxThumbs: 4,
+            noPhotoLabel: t('media.noRealPhoto'),
+            loadingLabel: t('media.loadingPhoto'),
+            topicLabel: t(`media.topic.${mediaTopic}`),
+            prevLabel: t('map.prevPhoto'),
+            nextLabel: t('map.nextPhoto'),
+            thumbsAriaLabel: focused.name,
+            prevButtonId: 'btn-popup-img-prev',
+            nextButtonId: 'btn-popup-img-next'
+        })}
         <div class="tp-map-popup-body">
             <div class="tp-map-popup-head">
                 <span class="tp-cat-pill is-${focused.category}">${catIcon ? `${catIcon} ` : ''}${escapeHtml(t(`map.cat.${focused.category}`))}</span>
@@ -191,7 +191,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
             <div class="tp-map-popup-meta">
                 <span class="tp-mono">${escapeHtml(focused.priceNote)}</span>
                 <div class="tp-map-popup-actions">
-                    ${focused.sourceLink ? `<a class="tp-source-link-btn" href="${escapeHtml(focused.sourceLink)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>` : ''}
+                    ${focused.sourceLink && /^https?:\/\/.+/i.test(focused.sourceLink.trim()) ? `<a class="tp-source-link-btn" href="${escapeHtml(focused.sourceLink.trim())}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>` : ''}
                     ${renderDirectionsGroup({ name: focused.name, address: displayAddr, lat: focused.lat, lng: focused.lng, destination: destCity, copyText: buildCopyAddressText(focused.name, displayAddr), variant: 'popup' })}
                 </div>
             </div>

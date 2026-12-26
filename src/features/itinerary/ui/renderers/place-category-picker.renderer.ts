@@ -3,13 +3,13 @@ import {
     formatFullAddress,
     renderActionCluster,
     renderFilterChipGroup,
+    renderFilterSummaryBar,
     renderSafeImage,
     renderVerifiedBadge
 } from '../../../../common';
 import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
 import type { FoodSubCategory, PlaySubCategory, TripPlace, TripPlan } from '../../../../core';
 import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
-import { renderNotebookTriggerButton } from '../../../notebook-bridge';
 import { buildCopyAddressText, renderCopyAddressButton } from '../../../map';
 import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
 import { getPlaceDays } from '../../domain/route-optimizer';
@@ -61,7 +61,6 @@ export function renderPlaceCategoryPickerTab(
     const lang = currentLang();
     const isFood = stepKind === 'food';
     const prefix = isFood ? 'food' : 'play';
-    const nbScope = isFood ? 'foods' : 'activities';
     const nextTab = isFood ? 'play' : 'map';
     const nextCtaKey = isFood ? 'stay.btnNextPlay' : 'stay.btnNextMap';
     const destCity = plan.request.destination;
@@ -118,45 +117,62 @@ export function renderPlaceCategoryPickerTab(
     });
 
     const pickedCount = stepPlaces.filter(p => p.selected || getPlaceDays(p, totalDays).length > 0).length;
+    const activeParts: string[] = [];
+    if (q) activeParts.push(`“${q}”`);
+    if (subFilter !== 'all') activeParts.push(subChipItems.find(item => item.key === subFilter)?.label || subFilter);
+    if (hoursFilter !== 'all') activeParts.push(t(hoursFilter === 'open_now' ? 'place.filterOpenNow' : 'place.filterLateNight'));
+    const summaryText = `${activeParts.length > 0 ? activeParts.join(' · ') : t('filter.summaryAll')} (${filteredPlaces.length}/${stepPlaces.length})`;
 
     return `
     <div class="tp-atlas-workspace tp-step-picker-ws">
         <div class="tp-atlas-frame">
             <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">
                 <div class="tp-atlas-side-head">
-                    <div class="tp-atlas-side-title-row">
-                        <h3 id="tp-picker-heading" title="${escapeHtml(t(`${prefix}.pickerTitle`))}">${escapeHtml(t(`${prefix}.pickerTitle`))}</h3>
-                        <div class="tp-atlas-side-btns">
-                            ${renderNotebookTriggerButton(nbScope)}
-                            <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place">${escapeHtml(t(`${prefix}.btnAdd`))}</button>
+                    ${renderFilterSummaryBar({
+                        tabKey: stepKind,
+                        summaryText,
+                        activeCount: activeParts.length,
+                        expandLabel: t('filter.expandBtn')
+                    })}
+                    <div class="tp-atlas-filter-body">
+                        <div class="tp-atlas-side-title-row">
+                            <h3 id="tp-picker-heading" data-canonical-id="tp-picker-heading" title="${escapeHtml(t(`${prefix}.pickerTitle`))}">${escapeHtml(t(`${prefix}.pickerTitle`))}</h3>
+                            <div class="tp-atlas-side-btns">
+                                <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place" data-canonical-id="btn-open-add-place">${escapeHtml(t(`${prefix}.btnAdd`))}</button>
+                            </div>
+                        </div>
+                        <div class="tp-place-search-row">
+                            <input type="search" id="tp-place-search" data-canonical-id="tp-place-search" class="tp-place-search"
+                                value="${escapeHtml(searchQuery)}"
+                                placeholder="${escapeHtml(t(`${prefix}.searchPh`))}"
+                                aria-label="${escapeHtml(t(`${prefix}.searchPh`))}">
+                            <button type="button" class="btn btn-accent btn-sm tp-btn-place-search" data-place-search-submit="1">${escapeHtml(t('filter.searchBtn'))}</button>
+                        </div>
+                        <div class="tp-single-chip-row">
+                            ${renderFilterChipGroup({
+                                items: subChipItems,
+                                dataAttr: 'data-step-subcat',
+                                activeValue: subFilter,
+                                ariaLabel: t('map.catFilterAria'),
+                                listClass: 'tp-cat-filters',
+                                chipClass: 'tp-cat-btn'
+                            })}
+                            ${renderFilterChipGroup({
+                                items: [
+                                    { key: 'open_now', label: t('place.filterOpenNow'), count: openNowCount, value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
+                                    { key: 'late_night', label: t('place.filterLateNight'), count: lateNightCount, value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
+                                ],
+                                dataAttr: 'data-place-hours',
+                                ariaLabel: t('map.filterGroupHours'),
+                                listClass: 'tp-hours-filters',
+                                chipClass: 'tp-hours-chip',
+                                isPressable: true
+                            })}
                         </div>
                     </div>
-                    <input type="search" id="tp-place-search" class="tp-place-search"
-                        value="${escapeHtml(searchQuery)}"
-                        placeholder="${escapeHtml(t(`${prefix}.searchPh`))}"
-                        aria-label="${escapeHtml(t(`${prefix}.searchPh`))}">
-                    ${renderFilterChipGroup({
-                        items: subChipItems,
-                        dataAttr: 'data-step-subcat',
-                        activeValue: subFilter,
-                        ariaLabel: t('map.catFilterAria'),
-                        listClass: 'tp-cat-filters',
-                        chipClass: 'tp-cat-btn'
-                    })}
-                    ${renderFilterChipGroup({
-                        items: [
-                            { key: 'open_now', label: t('place.filterOpenNow'), count: openNowCount, value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
-                            { key: 'late_night', label: t('place.filterLateNight'), count: lateNightCount, value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
-                        ],
-                        dataAttr: 'data-place-hours',
-                        ariaLabel: t('map.filterGroupHours'),
-                        listClass: 'tp-hours-filters',
-                        chipClass: 'tp-hours-chip',
-                        isPressable: true
-                    })}
                 </div>
 
-                <ul class="tp-place-list" id="tp-place-list">
+                <ul class="tp-place-list" id="tp-place-list" data-canonical-id="tp-place-list">
                     ${filteredPlaces.length === 0 ? `
                         <li class="tp-place-empty">
                             <p class="tp-muted">${escapeHtml(t(`${prefix}.emptyFilter`))}</p>
@@ -179,7 +195,7 @@ export function renderPlaceCategoryPickerTab(
                         const displayAddr = formatFullAddress({ address: place.address, area: place.area, name: place.name, destination: destCity });
                         return `
                         <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}">
-                            <place-card data-item-id="${escapeHtml(place.id)}" selected="${isPicked ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
+                            <trip-item-card kind="${stepKind}" data-item-id="${escapeHtml(place.id)}" selected="${isPicked ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
                             <div class="tp-place-row-content">
                                 <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
                                     <span class="tp-place-row-main">
@@ -212,7 +228,7 @@ export function renderPlaceCategoryPickerTab(
                                     ], { className: 'tp-place-row-btns' })}
                                 </div>
                             </div>
-                            </place-card>
+                            </trip-item-card>
                         </li>`;
                     }).join('')}
                 </ul>
@@ -220,16 +236,14 @@ export function renderPlaceCategoryPickerTab(
 
             <div class="tp-atlas-canvas">
                 <map-panel visible="true">
-                    <tp-trip-map id="el-trip-map"></tp-trip-map>
+                    <tp-trip-map id="el-trip-map" data-canonical-id="el-trip-map"></tp-trip-map>
                 </map-panel>
             </div>
         </div>
 
         <div class="tp-step-footer-cta">
             <span class="tp-muted tp-stay-picked"><strong class="tp-mono">${pickedCount}</strong>/${stepPlaces.length} ${escapeHtml(t(`${prefix}.pickedCount`))}</span>
-            <button type="button" class="btn btn-accent btn-sm" data-next-tab="${nextTab}">
-                ${escapeHtml(t(nextCtaKey))}
-            </button>
+            <button type="button" class="btn btn-accent btn-sm" data-next-tab="${nextTab}">${escapeHtml(t(nextCtaKey))}</button>
         </div>
     </div>`;
 }

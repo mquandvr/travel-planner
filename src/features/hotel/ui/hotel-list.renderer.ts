@@ -1,12 +1,11 @@
-import { renderCloseButton } from '../../../common';
-import { currentLang, escapeHtml, t } from '../../../core';
+import { formatVnd, renderCloseButton, renderTripMediaGallery } from '../../../common';
+import { currentLang, escapeHtml, formatPlaceTitle, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
-import { formatVnd } from '../../itinerary/domain/itinerary-export';
 import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
 import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
-import { renderHotelFilterChips, renderHotelToolbar } from './hotel-toolbar.renderer';
+import { renderHotelToolbar } from './hotel-toolbar.renderer';
 
 export type {
     HotelStarFilter, HotelPropTypeFilter, HotelQuickFilter, HotelBudgetPreset,
@@ -30,34 +29,35 @@ export function renderHotelGalleryDialog(
         <div class="tp-gallery-shell">
             <header class="tp-gallery-head">
                 <div>
-                    <h4 id="tp-gallery-title">${escapeHtml(hotel.name)}</h4>
+                    <h4 id="tp-gallery-title">${escapeHtml(formatPlaceTitle(hotel.name))}</h4>
                     <span class="tp-muted tp-mono">${safeIdx + 1} / ${slides.length} ${escapeHtml(t('hotel.photoCount'))} · ${escapeHtml(hotel.area)}</span>
                 </div>
                 ${renderCloseButton({ id: 'btn-gallery-close', ariaLabel: t('btn.close') })}
             </header>
             <figure class="tp-gallery-figure">
-                <div class="tp-gallery-stage">
-                    <img src="${escapeHtml(active.url)}" alt="${escapeHtml(hotel.name)} — ${escapeHtml(t(active.captionKey))}" width="840" height="525" decoding="async">
-                    <button type="button" class="tp-gallery-nav is-prev" id="btn-gallery-prev" aria-label="${escapeHtml(t('hotel.prevPhoto'))}">‹</button>
-                    <button type="button" class="tp-gallery-nav is-next" id="btn-gallery-next" aria-label="${escapeHtml(t('hotel.nextPhoto'))}">›</button>
-                </div>
+                ${renderTripMediaGallery({
+                    topic: 'hotel',
+                    images: slides.map(s => s.url),
+                    alt: `${formatPlaceTitle(hotel.name)} — ${t(active.captionKey)}`,
+                    activeIndex: safeIdx,
+                    aspect: '16/10',
+                    variant: 'dialog',
+                    maxThumbs: 5,
+                    thumbLabels: slides.map(s => t(s.thumbKey)),
+                    noPhotoLabel: t('media.noRealPhoto'),
+                    loadingLabel: t('media.loadingPhoto'),
+                    topicLabel: t('media.topic.hotel'),
+                    prevLabel: t('hotel.prevPhoto'),
+                    nextLabel: t('hotel.nextPhoto'),
+                    thumbsAriaLabel: t('hotel.viewGallery'),
+                    prevButtonId: 'btn-gallery-prev',
+                    nextButtonId: 'btn-gallery-next'
+                })}
                 <figcaption class="tp-gallery-caption">
                     <span class="tp-gallery-cap-badge tp-mono">${photoPrefix} ${safeIdx + 1}</span>
                     <span>${escapeHtml(t(active.captionKey))}</span>
                 </figcaption>
             </figure>
-            <div class="tp-gallery-strip" role="group" aria-label="${escapeHtml(t('hotel.viewGallery'))}">
-                ${slides.map((slide, idx) => `
-                    <button type="button"
-                        class="tp-hotel-thumb tp-gallery-thumb${idx === safeIdx ? ' is-active' : ''}"
-                        data-dialog-thumb-idx="${idx}"
-                        aria-label="${escapeHtml(t(slide.captionKey))}"
-                        aria-pressed="${idx === safeIdx ? 'true' : 'false'}">
-                        <img src="${escapeHtml(slide.url)}" alt="" width="160" height="105" loading="lazy" decoding="async">
-                        <span class="tp-gallery-thumb-lbl">${escapeHtml(t(slide.thumbKey))}</span>
-                    </button>
-                `).join('')}
-            </div>
         </div>
     </dialog>`;
 }
@@ -108,7 +108,7 @@ export function renderHotelsSection(
                     return `
                     <li class="tp-hotel-pinned-oob-item">
                         <div class="tp-hotel-pinned-oob-info">
-                            <strong>${escapeHtml(ph.name)}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
+                            <strong>${escapeHtml(formatPlaceTitle(ph.name))}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
                             ${stayTotal > 0 ? `<span class="tp-mono tp-price">${escapeHtml(formatVnd(scaleHotelPrice(stayTotal)))}</span>` : ''}
                         </div>
                         <div class="tp-hotel-pinned-oob-actions">
@@ -124,9 +124,7 @@ export function renderHotelsSection(
 
     return `
     <section class="tp-group" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
-        ${renderHotelToolbar(state, allHotels, visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap)}
-
-        ${renderHotelFilterChips(plan, state, allHotels)}
+        ${renderHotelToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap })}
 
         ${isHotelsLoading ? `
             <div class="tp-inline-scraper-wrap">

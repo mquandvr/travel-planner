@@ -107,20 +107,27 @@ function resolveDayTimeWindow(
     if (dayIdx === 0) {
         const outFl = getSelectedLegTransport(plan, 'outbound');
         const arrMin = parseHhMm(outFl?.arrivalTime);
-        if (arrMin >= 0 && (outFl?.mode === 'train' || arrMin >= 10 * 60)) {
+        if (arrMin >= 0) {
             const isTransitFirst = firstStopCategory === 'airport' || firstStopCategory === 'station';
             const buffer = isTransitFirst ? 0 : (outFl?.mode === 'train' ? 30 : (isIntl ? 90 : 60));
-            startMin = Math.min(22 * 60, Math.round((arrMin + buffer) / 5) * 5);
-            endMin = Math.max(startMin + 60, 22 * 60 + 30);
-            isFlightDriven = true;
+            const earliest = Math.min(22 * 60, Math.round((arrMin + buffer) / 5) * 5);
+            if (earliest > startMin || outFl?.mode === 'train') {
+                startMin = earliest;
+                endMin = Math.max(startMin + 60, 22 * 60 + 30);
+                isFlightDriven = true;
+            }
         }
     } else if (dayIdx === totalDays - 1 && totalDays > 1) {
         const retFl = getSelectedLegTransport(plan, 'return');
         const depMin = parseHhMm(retFl?.departureTime);
-        if (depMin >= 11 * 60) {
+        if (depMin >= 0) {
             const lead = retFl?.mode === 'train' ? 45 : (isIntl ? 150 : 120);
-            endMin = Math.max(startMin + 60, Math.min(21 * 60, Math.round((depMin - lead) / 5) * 5));
-            isFlightDriven = true;
+            const latest = Math.round((depMin - lead) / 5) * 5;
+            if (latest < endMin) {
+                endMin = Math.max(6 * 60, Math.min(21 * 60, latest));
+                if (startMin > endMin) startMin = Math.max(6 * 60, endMin - 60);
+                isFlightDriven = true;
+            }
         }
     }
     return { startMin, endMin, isFlightDriven };
@@ -147,10 +154,10 @@ export function buildItineraryFromRoutes(
     };
     return routes.map((route, idx) => {
         const existingDay = plan.itinerary[idx];
-        const prevTimeByPlace = new Map<string, string>();
+        const prevBlockByPlace = new Map<string, ItineraryBlock>();
         for (const b of existingDay?.blocks || []) {
-            if (b.placeId && b.time && !prevTimeByPlace.has(b.placeId)) {
-                prevTimeByPlace.set(b.placeId, b.time);
+            if (b.placeId && !prevBlockByPlace.has(b.placeId)) {
+                prevBlockByPlace.set(b.placeId, b);
             }
         }
         const total = route.stops.length;
@@ -168,7 +175,8 @@ export function buildItineraryFromRoutes(
                 && (Boolean(plan.dayRoutePrefs?.[route.day]?.returnToHotel) || route.stops.some((s, i) => i < stopIdx && s.id === stop.id));
             const transport = prevLeg ? formatTransportLeg(prevLeg, lang, isIntl) : stop.transportHint;
             const defaultTime = timeForSlot(stopIdx, total, dayStartMin, dayEndMin);
-            const prevTime = !isReturnHotel ? prevTimeByPlace.get(stop.id) : undefined;
+            const prevBlock = !isReturnHotel ? prevBlockByPlace.get(stop.id) : undefined;
+            const prevTime = prevBlock?.startTime || prevBlock?.time;
             const prevMin = prevTime ? toMins(prevTime) : -1;
             const defaultMin = toMins(defaultTime);
             const canKeepPrev = !isFlightDriven
@@ -190,14 +198,23 @@ export function buildItineraryFromRoutes(
             return {
                 period: periodForMins(assignedMin, lang),
                 time,
+                ...(canKeepPrev && prevBlock?.startTime ? { startTime: prevBlock.startTime } : {}),
+                ...(canKeepPrev && prevBlock?.endTime ? { endTime: prevBlock.endTime } : {}),
+                ...(prevBlock?.durationMin || stop.durationMin ? { durationMin: prevBlock?.durationMin || stop.durationMin } : {}),
+                ...(canKeepPrev && prevBlock?.bufferMin ? { bufferMin: prevBlock.bufferMin } : {}),
                 place: placeLabel,
                 category: stop.category,
                 placeId: stop.id,
+                area: stop.area || prevBlock?.area,
                 address: stop.address,
                 openHours: stop.openHours,
                 signatureItems: stop.signatureItems,
                 imageUrl: stop.imageUrl,
                 images: stop.images,
+                sourceLink: stop.sourceLink || prevBlock?.sourceLink,
+                dataOrigin: stop.dataOrigin || prevBlock?.dataOrigin,
+                verifiedSource: stop.verifiedSource || prevBlock?.verifiedSource,
+                travelNote: prevBlock?.travelNote,
                 dishOrActivity: detailLabel,
                 estimatedCostVnd: stop.category === 'hotel' ? 0 : stop.priceVnd,
                 costNote: isReturnHotel ? (isEn ? 'Back to hotel' : 'Về khách sạn') : stop.priceNote,

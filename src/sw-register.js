@@ -36,6 +36,7 @@
         installing.addEventListener('statechange', () => {
             if (installing.state === 'installed' && navigator.serviceWorker.controller) {
                 if (registration.waiting) {
+                    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- ServiceWorker.postMessage does not accept targetOrigin
                     registration.waiting.postMessage({ type: 'SKIP_WAITING' });
                 }
                 window.setTimeout(() => {
@@ -54,6 +55,7 @@
             checkForUpdate();
 
             if (registration.waiting && navigator.serviceWorker.controller) {
+                // oxlint-disable-next-line unicorn/require-post-message-target-origin -- ServiceWorker.postMessage does not accept targetOrigin
                 registration.waiting.postMessage({ type: 'SKIP_WAITING' });
             }
             if (registration.installing) {

@@ -1,4 +1,4 @@
-import { hasStreetAddress, sanitizeAddressText, sanitizeAreaText } from '../core';
+import { formatPlaceTitle, hasStreetAddress, sanitizeAddressText, sanitizeAreaText } from '../core';
 import type {
     BilingualAttractionRecord,
     BilingualDiningRecord,
@@ -46,8 +46,8 @@ export function mergeHotelRecord(
     nowIso: string,
     _idx: number
 ): BilingualHotelRecord {
-    const viName = inc.nameVi || inc.name;
-    const enName = inc.nameEn || inc.name;
+    const viName = formatPlaceTitle(inc.nameVi || inc.name);
+    const enName = formatPlaceTitle(inc.nameEn || inc.name);
     const areaText = sanitizeAreaText(inc.area, destination);
     const addrText = sanitizeAddressText(inc.address || areaText, destination);
     if (prev) {
@@ -112,8 +112,8 @@ export function mergeDiningRecord(
     destinationKey: string,
     nowIso: string
 ): BilingualDiningRecord {
-    const viName = inc.nameVi || inc.name;
-    const enName = inc.nameEn || inc.name;
+    const viName = formatPlaceTitle(inc.nameVi || inc.name);
+    const enName = formatPlaceTitle(inc.nameEn || inc.name);
     const areaText = sanitizeAreaText(inc.area, destination);
     const addrText = sanitizeAddressText(inc.address || areaText, destination);
     if (prev) {
@@ -169,8 +169,8 @@ export function mergeAttractionRecord(
     destinationKey: string,
     nowIso: string
 ): BilingualAttractionRecord {
-    const viName = inc.nameVi || inc.name;
-    const enName = inc.nameEn || inc.name;
+    const viName = formatPlaceTitle(inc.nameVi || inc.name);
+    const enName = formatPlaceTitle(inc.nameEn || inc.name);
     const areaText = sanitizeAreaText(inc.area, destination);
     const addrText = sanitizeAddressText(inc.address || areaText, destination);
     if (prev) {

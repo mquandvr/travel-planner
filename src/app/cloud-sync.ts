@@ -1,6 +1,6 @@
 import { isOfflineOrDataSaverMode, t } from '../core';
 import { showToast } from '../features/notifications';
-import { isCloudDbConfigured, pushTripsToCloud } from '../services/cloud-db.service';
+import { CLOUD_SYNC_DEBOUNCE_MS, isCloudDbConfigured, pushTripsToCloud } from '../services/cloud-db.service';
 import { loadDeletedTombstones, loadSavedTrips } from '../features/trip-history';
 import { S } from './app-state';
 
@@ -25,14 +25,18 @@ export function autoPushCloud(shouldNotifySuccess = false): void {
         } else if (shouldNotifySuccess) {
             showToast(t('cloud.pushOk'), 'success');
         }
+    }).catch(err => {
+        S.isCloudDirty = true;
+        console.warn('[Firebase/CloudDB] autoPushCloud failed:', err instanceof Error ? err.message : String(err));
     });
 }
 
-export function scheduleCloudAutoPush(): void {
+export function scheduleCloudAutoPush(delayMs = CLOUD_SYNC_DEBOUNCE_MS): void {
     if (!isCloudDbConfigured()) return;
     if (S.cloudSyncTimer !== null) window.clearTimeout(S.cloudSyncTimer);
+    const safeDelay = Math.max(1500, delayMs);
     S.cloudSyncTimer = window.setTimeout(() => {
         S.cloudSyncTimer = null;
         autoPushCloud(false);
-    }, 1200);
+    }, safeDelay);
 }

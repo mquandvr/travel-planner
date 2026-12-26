@@ -8,6 +8,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
     "test": "node --test tests/ut/*.test.js tests/cft/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/ut/*.test.js tests/cft/*.test.js",
+    "test:coverage:domain": "node --test --experimental-test-coverage --test-coverage-include=\"src/features/*/domain/**\" --test-coverage-include=\"src/services/**\" tests/ut/*.test.js tests/cft/*.test.js",
     "test:unit": "npm test",
     "test:e2e": "playwright test",
     "test:e2e:desktop": "playwright test --project=desktop",

@@ -98,6 +98,7 @@ export class AppOfflineBanner extends HTMLElement {
         `;
         this.shadowRoot.getElementById('btn-sw-upd')?.addEventListener('click', () => {
             if (this._waitingWorker) {
+                // oxlint-disable-next-line unicorn/require-post-message-target-origin -- ServiceWorker.postMessage does not accept targetOrigin
                 this._waitingWorker.postMessage({ type: 'SKIP_WAITING' });
             }
             this.dispatchEvent(new CustomEvent('app:sw-update', { bubbles: true, composed: true }));

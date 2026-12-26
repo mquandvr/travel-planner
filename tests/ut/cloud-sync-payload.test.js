@@ -3,25 +3,23 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
-function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    const fn = new Function('exports', 'require', 'module', out.outputFiles[0].text);
-    fn(mod.exports, require, mod);
-    return mod.exports;
-}
+const origFetch = global.fetch;
+const origWarn = console.warn;
+let payloadHelper;
+let cloudDb;
 
-const payloadHelper = loadTs('src/services/cloud-payload.helper.ts');
-const cloudDb = loadTs('src/services/cloud-db.service.ts');
+test.before(async () => {
+    payloadHelper = await loadTsModule(path.resolve(__dirname, '../..', 'src/services/cloud-payload.helper.ts'));
+    cloudDb = await loadTsModule(path.resolve(__dirname, '../..', 'src/services/cloud-db.service.ts'));
+});
+
+test.afterEach(() => {
+    global.fetch = origFetch;
+    console.warn = origWarn;
+    cloudDb?.resetCloudSyncDiffCache?.();
+});
 
 function makeBloatedTrip(id, extraChars = 0) {
     const hugeBase64 = `data:image/png;base64,${'A'.repeat(4096 + extraChars)}`;
@@ -237,65 +235,46 @@ test('packTripsIntoBatches and fitTripsWithinByteBudget keep payloads under byte
 });
 
 test('pushTripsToCloud pushes sanitized slim payload to proxy and warns with KB when exceeding threshold', async () => {
-    const origFetch = global.fetch;
-    const origWarn = console.warn;
     const calls = [];
     const warnings = [];
-
     global.fetch = async (url, init) => {
         calls.push({ url, method: init?.method, body: init?.body });
         return { ok: true, status: 200, text: async () => '{}' };
     };
     console.warn = (...args) => { warnings.push(args.join(' ')); };
 
-    try {
-        const bloated = makeBloatedTrip('trip-proxy-1', 150000);
-        const ok = await cloudDb.pushTripsToCloud(
-            [bloated],
-            { 'deleted-1': '2026-12-20T00:00:00.000Z' },
-            { databaseUrl: 'https://du-hi-cloud-proxy.mquandvr.workers.dev' }
-        );
-        assert.equal(ok, true);
-        assert.equal(calls.length, 1);
-        assert.equal(calls[0].method, 'PUT');
-        assert.equal(calls[0].body.includes('data:image/'), false);
-        assert.ok(
-            payloadHelper.getUtf8ByteLength(calls[0].body) < 10 * 1024,
-            'Sanitized trip payload should be compact (< 10 KB)'
-        );
-    } finally {
-        global.fetch = origFetch;
-        console.warn = origWarn;
-    }
+    const bloated = makeBloatedTrip('trip-proxy-1', 150000);
+    const ok = await cloudDb.pushTripsToCloud(
+        [bloated],
+        { 'deleted-1': '2026-12-20T00:00:00.000Z' },
+        { databaseUrl: 'https://du-hi-cloud-proxy.mquandvr.workers.dev' }
+    );
+    assert.equal(ok, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assert.equal(calls[0].body.includes('data:image/'), false);
+    assert.ok(payloadHelper.getUtf8ByteLength(calls[0].body) < 10 * 1024);
 });
 
 test('pushTripsToCloud syncs per-trip individually on direct Firebase RTDB endpoints', async () => {
-    const origFetch = global.fetch;
     const calls = [];
-
     global.fetch = async (url, init) => {
         calls.push({ url, method: init?.method, body: init?.body });
         return { ok: true, status: 200, text: async () => '{}' };
     };
 
-    try {
-        const t1 = makeBloatedTrip('trip-a');
-        const t2 = makeBloatedTrip('trip-b');
-        const ok = await cloudDb.pushTripsToCloud(
-            [t1, t2],
-            { 'old-1': '2026-12-19T00:00:00.000Z' },
-            { databaseUrl: 'https://demo-app.firebaseio.com' }
-        );
-        assert.equal(ok, true);
-        assert.equal(calls.length, 3, 'Should PUT each trip individually + PATCH metadata/tombstones');
-        assert.equal(calls[0].method, 'PUT');
-        assert.ok(calls[0].url.includes('/trips/trip-a.json'));
-        assert.equal(calls[1].method, 'PUT');
-        assert.ok(calls[1].url.includes('/trips/trip-b.json'));
-        assert.equal(calls[2].method, 'PATCH');
-    } finally {
-        global.fetch = origFetch;
-    }
+    const ok = await cloudDb.pushTripsToCloud(
+        [makeBloatedTrip('trip-a'), makeBloatedTrip('trip-b')],
+        { 'old-1': '2026-12-19T00:00:00.000Z' },
+        { databaseUrl: 'https://demo-app.firebaseio.com' }
+    );
+    assert.equal(ok, true);
+    assert.equal(calls.length, 3, 'Should PUT each trip individually + PATCH metadata/tombstones');
+    assert.equal(calls[0].method, 'PUT');
+    assert.ok(calls[0].url.includes('/trips/trip-a.json'));
+    assert.equal(calls[1].method, 'PUT');
+    assert.ok(calls[1].url.includes('/trips/trip-b.json'));
+    assert.equal(calls[2].method, 'PATCH');
 });
 
 test('sanitizeCloudUrl strips localhost test ports and removed assets/hotels paths', () => {

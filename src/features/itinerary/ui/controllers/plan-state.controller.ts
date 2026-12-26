@@ -16,29 +16,22 @@ import { localizePlanFromCatalog, syncDynamicBilingualCatalog } from '../../../.
 import { toDestinationKey } from '../../../../services/bilingual-store.service';
 import { haversineKm } from '../../../../services/place-reconcile.service';
 import { enrichMissingPlanImages } from './place-image-sync.controller';
-import type { ItineraryViewElement } from '../itinerary-view.element';
+import { markTabsDirty, resetKeepAliveState } from './keep-alive.helper';
+import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
 
 export class PlanStateMethods {
     abortPendingSearches(this: ItineraryViewElement): void {
-        if (this._onlineSearchTimer) {
-            window.clearTimeout(this._onlineSearchTimer);
-            this._onlineSearchTimer = null;
-        }
-        this._onlineSearchSeq++;
-        this._onlineSearchCtrl?.abort();
-        this._onlineSearchCtrl = null;
-        this._areaSearchSeq++;
-        this._areaSearchCtrl?.abort();
-        this._areaSearchCtrl = null;
-        this._flightReloadCtrl?.abort();
-        this._flightReloadCtrl = null;
-        this._hotelReloadCtrl?.abort();
-        this._hotelReloadCtrl = null;
-        this._notebookHydrateCtrl?.abort();
-        this._notebookHydrateCtrl = null;
+        if (this._onlineSearchTimer) { window.clearTimeout(this._onlineSearchTimer); this._onlineSearchTimer = null; }
+        this._onlineSearchSeq++; this._onlineSearchCtrl?.abort(); this._onlineSearchCtrl = null;
+        this._areaSearchSeq++; this._areaSearchCtrl?.abort(); this._areaSearchCtrl = null;
+        this._flightReloadCtrl?.abort(); this._flightReloadCtrl = null;
+        this._hotelReloadCtrl?.abort(); this._hotelReloadCtrl = null;
+        this._notebookHydrateCtrl?.abort(); this._notebookHydrateCtrl = null;
     }
 
     hasPlan(this: ItineraryViewElement): boolean { return Boolean(this._plan); }
+
+    getPlan(this: ItineraryViewElement): TripPlan | null { return this._plan; }
 
     getPlanId(this: ItineraryViewElement): string | null { return this._plan?.id || null; }
 
@@ -54,9 +47,10 @@ export class PlanStateMethods {
         this._flightPage = 1; this._isFlightsLoading = false;
         this._hotelPage = 1; this._isHotelsLoading = false; this._isWeatherLoading = false;
         this._focusedPlaceId = null; this._tlFocusedPlaceId = null; this._focusedHotelId = null;
+        this._tripMapView = null;
         this._activePhotoByHotel = {}; this._galleryHotelId = null; this._galleryIdx = 0;
         this._isAddPlaceOpen = false; this._editingPlaceId = null; this._isEditingTripBar = false;
-        this._tlMobilePane = 'schedule';
+        this._tlMobilePane = 'schedule'; this._collapsedFilterTabs?.clear();
     }
 
     clearPlan(this: ItineraryViewElement): void {
@@ -75,6 +69,7 @@ export class PlanStateMethods {
         this._hotelDestKey = '';
         this._isMobileMapMode = false;
         this._activeTab = 'flights';
+        resetKeepAliveState(this);
         this.renderView(undefined, true);
     }
 
@@ -87,11 +82,11 @@ export class PlanStateMethods {
             }
             this._isEditingTripBar = false;
             this._isMobileMapMode = false;
-        } else if (this._activeTab === 'days') {
+        } else if (this._activeTab === 'days' || this._activeTab === 'budget') {
             this._activeTab = 'flights';
         }
         if (hasChanged || !this._plan) {
-            this.renderView(undefined, true);
+            this.renderView(undefined, true, 'none');
         }
     }
 
@@ -135,7 +130,7 @@ export class PlanStateMethods {
         this._hotelCache.resetForDestination(destKey, this._plan.hotels || []);
         this._hotelMapView = null;
         this.resetTransientUiState();
-        this._activeTab = this._viewMode === 'timeline' ? 'days' : (plan.mode === 'manual' ? 'map' : 'flights');
+        this._activeTab = this._viewMode === 'timeline' ? 'days' : 'flights';
         this._flightFilter = {
             sort: 'best',
             stops: plan.request.directOnly ? 'direct' : 'all',
@@ -174,6 +169,7 @@ export class PlanStateMethods {
         };
         this.recomputeRoutes();
         this._plan = this.recalcFlightHotelBudget(this._plan);
+        resetKeepAliveState(this);
         this.renderView();
         if (this._plan) {
             const startPlanId = this._plan.id;
@@ -188,16 +184,16 @@ export class PlanStateMethods {
         void enrichMissingPlanImages(this, this._activeCategory === 'selected' ? 'all' : this._activeCategory);
     }
 
-    resolveDestinationCoords(this: ItineraryViewElement): { key: string; lat: number; lng: number } {
+    resolveDestinationCoords(this: ItineraryViewElement): { key: string; city: string; lat: number; lng: number } {
         const dest = this._plan?.request.destination || '';
         const key = toDestinationKey(dest || 'da-nang');
         const citySeed = findCityEntry(dest);
-        if (citySeed) return { key, lat: citySeed.lat, lng: citySeed.lng };
+        if (citySeed) return { key, city: dest, lat: citySeed.lat, lng: citySeed.lng };
         const ht = this._plan?.hotels.find(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
-        if (ht) return { key, lat: ht.lat!, lng: ht.lng! };
+        if (ht) return { key, city: dest, lat: ht.lat!, lng: ht.lng! };
         const pl = this.getPlaces().find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-        if (pl) return { key, lat: pl.lat, lng: pl.lng };
-        return { key, lat: 16.0544, lng: 108.2222 };
+        if (pl) return { key, city: dest, lat: pl.lat, lng: pl.lng };
+        return { key, city: dest, lat: 16.0544, lng: 108.2222 };
     }
 
     invalidateVisibleMaps(this: ItineraryViewElement): void {
@@ -292,8 +288,13 @@ export class PlanStateMethods {
         }));
     }
 
-    persistPlan(this: ItineraryViewElement, updated: TripPlan): void {
+    persistPlan(
+        this: ItineraryViewElement,
+        updated: TripPlan,
+        dirtyScope: 'all' | 'active' | 'none' | TabKey[] = 'all'
+    ): void {
         this._plan = updated;
+        if (dirtyScope !== 'none') markTabsDirty(this, dirtyScope);
         this.dispatchEvent(new CustomEvent('tp:update-plan', { bubbles: true, detail: updated }));
     }
 }

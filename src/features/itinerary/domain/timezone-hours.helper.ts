@@ -136,9 +136,6 @@ export function formatMapLocalClock(cityName: string, lang: LangCode = 'vi', ref
 export function parseOpeningShifts(openingHours: string | undefined): { is24h: boolean; shifts: TimeShift[] } {
     const raw = String(openingHours || '').trim();
     if (!raw) return { is24h: false, shifts: [] };
-    if (/24\s*\/\s*7|24\s*h|24\s*giờ|open\s*24|mở\s*24/i.test(raw)) {
-        return { is24h: true, shifts: [] };
-    }
     const shifts: TimeShift[] = [];
     const rangeRegex = /(\d{1,2}:\d{2})\s*[-–—~]\s*(\d{1,2}:\d{2})/g;
     let match: RegExpExecArray | null;
@@ -148,6 +145,10 @@ export function parseOpeningShifts(openingHours: string | undefined): { is24h: b
         if (startMin === null || endMin === null) continue;
         const isOvernight = endMin <= startMin;
         shifts.push({ startMin, endMin, isOvernight, raw: `${match[1]}–${match[2]}` });
+    }
+    if (shifts.length > 0) return { is24h: false, shifts };
+    if (/(?:^|[\s,(])24\s*\/\s*7|(?:^|[\s,(])24\s*h(?:ours?|r)?(?=$|[\s,.)])|24\s*giờ|open\s*24|mở\s*24/i.test(raw) && !/[-–—~]\s*24\s*h/i.test(raw)) {
+        return { is24h: true, shifts: [] };
     }
     return { is24h: false, shifts };
 }

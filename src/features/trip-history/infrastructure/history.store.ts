@@ -1,5 +1,6 @@
 import type { TripPlan } from '../../../core';
 import { broadcastSync, saveAllTripsToDb } from '../../../services/db.service';
+import { restoreCanonicalUrlsFromOfflineBlobs } from '../../../services/offline-package.service';
 
 const STORAGE_KEY = 'tp_saved_trips_v1';
 const TOMBSTONE_KEY = 'tp_deleted_trips_v1';
@@ -103,7 +104,7 @@ export function findDuplicateTrip(
 export function saveTripPlan(plan: TripPlan, storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): TripPlan[] {
     const existing = loadSavedTrips(storage);
     const stamped: TripPlan = {
-        ...plan,
+        ...restoreCanonicalUrlsFromOfflineBlobs(plan),
         updatedAt: new Date().toISOString()
     };
     const next = [stamped, ...existing.filter(item => item.id !== plan.id)].slice(0, MAX_SAVED_TRIPS);
@@ -125,7 +126,7 @@ export function saveTripPlan(plan: TripPlan, storage: Storage | null = typeof lo
 }
 
 export function saveAllTrips(trips: TripPlan[], storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): TripPlan[] {
-    const trimmed = trips.slice(0, MAX_SAVED_TRIPS);
+    const trimmed = trips.slice(0, MAX_SAVED_TRIPS).map(restoreCanonicalUrlsFromOfflineBlobs);
     if (storage) {
         try {
             storage.setItem(STORAGE_KEY, JSON.stringify(trimmed));

@@ -132,10 +132,14 @@
 .tp-gf-col-price {
     align-items: flex-end;
     text-align: right;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .tp-gf-col-price .tp-price {
     font-size: 0.96rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
 .tp-gf-col-act {

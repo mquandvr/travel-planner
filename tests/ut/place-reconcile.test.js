@@ -3,20 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const esbuild = require('esbuild');
 
 function loadTs(relPath) {
-    const abs = path.join(__dirname, '..', '..', relPath);
-    const out = esbuild.buildSync({
-        entryPoints: [abs],
-        bundle: true,
-        write: false,
-        format: 'cjs',
-        platform: 'node'
-    });
-    const mod = { exports: {} };
-    new Function('exports', 'require', 'module', out.outputFiles[0].text)(mod.exports, require, mod);
-    return mod.exports;
+    return require('../helpers/ts-resolve-hook.cjs').loadTsModule(path.resolve(__dirname, '../..', relPath));
 }
 
 function installMockLocalStorage() {
@@ -35,8 +24,8 @@ function installMockLocalStorage() {
     };
 }
 
-test('normalizePlaceName removes diacritics and generic hospitality stopwords', () => {
-    const rec = loadTs('src/services/place-reconcile.service.ts');
+test('normalizePlaceName removes diacritics and generic hospitality stopwords', async () => {
+    const rec = await loadTs('src/services/place-reconcile.service.ts');
     assert.equal(rec.normalizePlaceName('Khách sạn Ánh Dương Hotel'), 'anh duong');
     assert.equal(rec.normalizePlaceName('The Bund Restaurant'), 'bund');
     assert.ok(rec.haversineMeters(31.2304, 121.4737, 31.2306, 121.4737) < 40);
@@ -45,8 +34,8 @@ test('normalizePlaceName removes diacritics and generic hospitality stopwords', 
 test('reconcileAndUpsertPlaces preserves rich DB record on match and creates bilingual new entries', async () => {
     const mock = installMockLocalStorage();
     try {
-        const rec = loadTs('src/services/place-reconcile.service.ts');
-        const store = loadTs('src/services/bilingual-store.service.ts');
+        const rec = await loadTs('src/services/place-reconcile.service.ts');
+        const store = await loadTs('src/services/bilingual-store.service.ts');
         await store.clearAllBilingualRegions();
 
         await store.upsertCollectionRegion('hotels', 'thuong-hai', [{
@@ -110,7 +99,7 @@ test('reconcileAndUpsertPlaces preserves rich DB record on match and creates bil
 });
 
 test('fetchHotelsInBounds enforces 35 km viewport limit and checks real Haversine span', async () => {
-    const osm = loadTs('src/features/itinerary/infrastructure/osm-places.api.ts');
+    const osm = await loadTs('src/features/itinerary/infrastructure/osm-places.api.ts');
     const wide = await osm.fetchHotelsInBounds(
         { south: 31.0, west: 121.0, north: 31.5, east: 121.6 },
         'Thượng Hải',

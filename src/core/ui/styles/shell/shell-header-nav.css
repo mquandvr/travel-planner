@@ -86,7 +86,7 @@ html body[data-color-scheme="dark"] .tp-net-pill.is-offline {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+    transition: background-color 70ms ease-out, color 70ms ease-out, border-color 70ms ease-out, transform 80ms ease-out;
 }
 
 .tp-nav-btn:hover {

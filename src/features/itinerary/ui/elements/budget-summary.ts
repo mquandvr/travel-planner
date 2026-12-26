@@ -16,7 +16,7 @@ export class BudgetSummaryElement extends BaseElement {
         const label = this.getAttribute('label') || '';
         const isOpen = this.getAttribute('is-open') === 'true';
         const tooltip = this.getAttribute('tooltip') || '';
-        const buttonElement = this.querySelector<HTMLButtonElement>('#btn-toggle-budget-rail');
+        const buttonElement = this.querySelector<HTMLButtonElement>('.tp-budget-pill-toggle');
         if (buttonElement) {
             buttonElement.classList.toggle('is-open', isOpen);
             this.toggleAttr(buttonElement, 'aria-expanded', true, isOpen ? 'true' : 'false');

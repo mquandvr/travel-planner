@@ -10,7 +10,7 @@ import type {
     TripPlace,
     TripPlan
 } from '../core';
-import { tField, tFieldList } from '../core';
+import { formatPlaceTitle, tField, tFieldList } from '../core';
 import {
     buildDynamicAttractions,
     buildDynamicDining,
@@ -131,7 +131,7 @@ export function mapHotelRecordToOption(
     const safeNights = Math.max(1, nights || 1);
     const amenities = tFieldList(rec.amenities, lang);
     return {
-        id: rec.id, name: tField(rec.name, lang), stars: rec.stars, area: tField(rec.area, lang), address: tField(rec.address, lang),
+        id: rec.id, name: formatPlaceTitle(tField(rec.name, lang)), stars: rec.stars, area: tField(rec.area, lang), address: tField(rec.address, lang),
         rating: `${rec.rating.toFixed(1)}/10`, imageUrl: rec.imageUrl,
         images: buildHotelGalleryUrls({ id: rec.id, name: rec.name.en || rec.name.vi || '', imageUrl: rec.imageUrl, images: rec.images, hasPool: rec.hasPool, nearBeach: rec.nearBeach, stars: rec.stars }),
         propertyType: rec.propertyType, freeCancellation: rec.freeCancellation, breakfastIncluded: rec.breakfastIncluded,
@@ -148,7 +148,7 @@ export function mapHotelRecordToOption(
 
 export function mapDiningRecordToPlace(rec: BilingualDiningRecord, lang: LangCode): TripPlace {
     const tags = tFieldList(rec.tags, lang);
-    const name = tField(rec.name, lang);
+    const name = formatPlaceTitle(tField(rec.name, lang));
     const highlight = tField(rec.description, lang);
     const signatureItems = [tField(rec.specialty, lang), ...tags].filter(Boolean);
     const images = getPlaceImages({ id: rec.id, name, category: 'food', imageUrl: rec.imageUrl, images: rec.images, highlight, signatureItems });
@@ -170,7 +170,7 @@ export function mapDiningRecordToPlace(rec: BilingualDiningRecord, lang: LangCod
 
 export function mapAttractionRecordToPlace(rec: BilingualAttractionRecord, lang: LangCode): TripPlace {
     const tags = tFieldList(rec.tags, lang);
-    const name = tField(rec.name, lang);
+    const name = formatPlaceTitle(tField(rec.name, lang));
     const highlight = tField(rec.description, lang);
     const images = getPlaceImages({ id: rec.id, name, category: 'play', imageUrl: rec.imageUrl, images: rec.images, highlight, signatureItems: tags });
     return {

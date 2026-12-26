@@ -89,8 +89,10 @@ export function validateTripRequest(req: TripRequest): TripValidationResult {
     const errors: string[] = [];
     if (!req.origin.trim()) errors.push('form.errOrigin');
     if (!req.destination.trim()) errors.push('form.errDestination');
-    const days = calcDaysBetween(req.departDate, req.returnDate);
-    if (!req.departDate || !req.returnDate || days < 1) {
+    const parsedDepart = parseDisplayDate(req.departDate);
+    const parsedReturn = parseDisplayDate(req.returnDate);
+    const days = parsedDepart && parsedReturn ? calcDaysBetween(parsedDepart, parsedReturn) : 0;
+    if (!parsedDepart || !parsedReturn || days < 1) {
         errors.push('form.errDates');
     }
     return { isValid: errors.length === 0, errors };

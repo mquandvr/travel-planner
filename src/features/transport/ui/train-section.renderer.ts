@@ -1,7 +1,6 @@
-import { formatVnd, renderCloseButton, renderFilterChipGroup } from '../../../common';
+import { formatVnd, renderCloseButton, renderFilterChipGroup, renderFilterSummaryBar } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { FlightOption, TripPlan } from '../../../core';
-import { renderNotebookTriggerButton } from '../../notebook-bridge';
 import { ensureDefaultTransportsRegistered } from '../domain/flight-transport.strategy';
 import { checkRailRouteConnectivity } from '../domain/rail-network.data';
 import { renderTrainCard } from '../domain/train-transport.renderer';
@@ -71,7 +70,6 @@ export function renderTrainsPanel(opts: TrainsPanelOptions): string {
                 <button type="button" class="btn btn-accent btn-sm" data-transport-mode="flight">
                     ✈️ ${escapeHtml(t('train.switchToFlight'))}
                 </button>
-                ${renderNotebookTriggerButton('flights')}
             </div>
         </div>`;
     }
@@ -104,44 +102,53 @@ export function renderTrainsPanel(opts: TrainsPanelOptions): string {
             : (priceMode === 'perPerson' ? 'flight.oneWayLegPax' : 'flight.oneWayLeg'))
         : (priceMode === 'perPerson' ? 'price.roundTripPax' : 'flight.roundTrip');
     const focusedTrain = focusedTrainId ? trains.find(tr => tr.id === focusedTrainId) || null : null;
+    const trainSummaryParts: string[] = [];
+    if (state.trainType !== 'all') trainSummaryParts.push(t(state.trainType === 'high-speed' ? 'train.filterHighSpeed' : 'train.filterRegular'));
+    if (state.seatClass !== 'all') trainSummaryParts.push(t('train.seatAria'));
+    if (state.timeWindow !== 'all') trainSummaryParts.push(timeOpts.find(o => o.key === state.timeWindow)?.label || state.timeWindow);
+    const trainSummaryText = `${trainSummaryParts.length > 0 ? trainSummaryParts.join(' · ') : t('filter.summaryAll')} (${visible.length}/${trains.length})`;
 
     return `
     <div class="tp-step-search-bar tp-flight-search-bar tp-train-search-bar">
-        <div class="tp-filter-labeled is-chips">
-            ${renderFilterChipGroup({
-                items: [
-                    { key: 'all', label: t('train.filterAll'), count: trains.length },
-                    { key: 'high-speed', label: `⚡ ${t('train.filterHighSpeed')}`, count: hsrCount },
-                    { key: 'regular', label: `🚆 ${t('train.filterRegular')}`, count: regularCount }
-                ],
-                dataAttr: 'data-train-type',
-                activeValue: state.trainType,
-                ariaLabel: t('train.typeAria'),
-                listClass: 'tp-cat-filters',
-                chipClass: 'tp-cat-btn'
-            })}
+        ${renderFilterSummaryBar({
+            tabKey: 'flights',
+            summaryText: trainSummaryText,
+            activeCount: trainSummaryParts.length,
+            expandLabel: t('filter.expandBtn')
+        })}
+        <div class="tp-flight-filter-row">
+            <div class="tp-filter-labeled is-chips">
+                ${renderFilterChipGroup({
+                    items: [
+                        { key: 'all', label: t('train.filterAll'), count: trains.length },
+                        { key: 'high-speed', label: `⚡ ${t('train.filterHighSpeed')}`, count: hsrCount },
+                        { key: 'regular', label: `🚆 ${t('train.filterRegular')}`, count: regularCount }
+                    ],
+                    dataAttr: 'data-train-type',
+                    activeValue: state.trainType,
+                    ariaLabel: t('train.typeAria'),
+                    listClass: 'tp-cat-filters',
+                    chipClass: 'tp-cat-btn'
+                })}
+            </div>
+            <div class="tp-filter-labeled">
+                <select id="tp-train-seat-select" class="tp-gf-select" aria-label="${escapeHtml(t('train.seatAria'))}">
+                    <option value="all"${state.seatClass === 'all' ? ' selected' : ''}>${escapeHtml(t('train.seatAll'))}</option>
+                    <option value="soft_seat"${state.seatClass === 'soft_seat' ? ' selected' : ''}>${escapeHtml(t('train.seatSoft'))}</option>
+                    <option value="berth_6"${state.seatClass === 'berth_6' ? ' selected' : ''}>${escapeHtml(t('train.seatBerth6'))}</option>
+                    <option value="berth_4_vip"${state.seatClass === 'berth_4_vip' ? ' selected' : ''}>${escapeHtml(t('train.seatBerth4Vip'))}</option>
+                    <option value="business_hsr"${state.seatClass === 'business_hsr' ? ' selected' : ''}>${escapeHtml(t('train.seatBusinessHsr'))}</option>
+                </select>
+            </div>
+            <div class="tp-filter-labeled">
+                <select id="tp-train-time-select" class="tp-gf-select" aria-label="${escapeHtml(t('flight.timeAria'))}">
+                    <option value="all"${state.timeWindow === 'all' ? ' selected' : ''}>${escapeHtml(t('flight.timeAll'))}</option>
+                    ${timeOpts.map(o => `<option value="${o.key}"${state.timeWindow === o.key ? ' selected' : ''}>${escapeHtml(o.label)} (${o.count})</option>`).join('')}
+                </select>
+            </div>
         </div>
-
-        <div class="tp-filter-labeled">
-            <select id="tp-train-seat-select" class="tp-gf-select" aria-label="${escapeHtml(t('train.seatAria'))}">
-                <option value="all"${state.seatClass === 'all' ? ' selected' : ''}>${escapeHtml(t('train.seatAll'))}</option>
-                <option value="soft_seat"${state.seatClass === 'soft_seat' ? ' selected' : ''}>${escapeHtml(t('train.seatSoft'))}</option>
-                <option value="berth_6"${state.seatClass === 'berth_6' ? ' selected' : ''}>${escapeHtml(t('train.seatBerth6'))}</option>
-                <option value="berth_4_vip"${state.seatClass === 'berth_4_vip' ? ' selected' : ''}>${escapeHtml(t('train.seatBerth4Vip'))}</option>
-                <option value="business_hsr"${state.seatClass === 'business_hsr' ? ' selected' : ''}>${escapeHtml(t('train.seatBusinessHsr'))}</option>
-            </select>
-        </div>
-
-        <div class="tp-filter-labeled">
-            <select id="tp-train-time-select" class="tp-gf-select" aria-label="${escapeHtml(t('flight.timeAria'))}">
-                <option value="all"${state.timeWindow === 'all' ? ' selected' : ''}>${escapeHtml(t('flight.timeAll'))}</option>
-                ${timeOpts.map(o => `<option value="${o.key}"${state.timeWindow === o.key ? ' selected' : ''}>${escapeHtml(o.label)} (${o.count})</option>`).join('')}
-            </select>
-        </div>
-
         <div class="tp-step-search-action">
             <span class="tp-search-count tp-mono">${visible.length}/${trains.length} ${escapeHtml(t('train.countLabel'))}</span>
-            ${renderNotebookTriggerButton('flights')}
             <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-trains"${isLoading ? ' disabled' : ''}>
                 ${escapeHtml(isLoading ? t('flight.reloading') : t('flight.btnSearch'))}
             </button>
