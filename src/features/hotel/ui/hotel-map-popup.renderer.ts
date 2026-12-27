@@ -1,6 +1,7 @@
 import {
     formatVnd, getDisplayAddress, getDisplayPlaceName,
-    renderCloseButton, renderTripMediaGallery, renderTripPlaceActions, renderVerifiedBadge
+    renderCloseButton, renderTripMediaGallery, renderTripPlaceActions, renderVerifiedBadge,
+    type HotelStayContext
 } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import type { HotelOption, LangCode } from '../../../core';
@@ -43,7 +44,7 @@ export function renderHotelMapPins(ctx: HotelMapPinsRenderCtx): string {
 
 export function renderHotelMapPopup(
     focusedHotel: HotelOption,
-    opts: { isOfflineMode: boolean; destinationCity: string; priceDivisor: number; lang: LangCode }
+    opts: { isOfflineMode: boolean; destinationCity: string; priceDivisor: number; lang: LangCode; hotelStay?: HotelStayContext }
 ): string {
     const rawImgs = getHotelImages(focusedHotel);
     const imgs = opts.isOfflineMode ? rawImgs.filter(u => u.startsWith('blob:')) : rawImgs;
@@ -58,6 +59,7 @@ export function renderHotelMapPopup(
         lat: focusedHotel.lat,
         lng: focusedHotel.lng,
         googlePlaceId: focusedHotel.googlePlaceId,
+        hotelStay: opts.hotelStay,
         bilingual: focusedHotel.bilingual
     };
     const displayName = getDisplayPlaceName(hotelPlace, opts.lang);

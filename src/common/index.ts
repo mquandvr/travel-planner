@@ -5,6 +5,7 @@ export * from './data/chunk-recovery.helper';
 export * from './formatters/currency.helper';
 export * from './formatters/datetime.helper';
 export * from './formatters/address.helper';
+export * from './formatters/deep-links.helper';
 export * from './formatters/map-links.helper';
 export * from './place-address-service';
 export * from './ui/filter-chip-group';

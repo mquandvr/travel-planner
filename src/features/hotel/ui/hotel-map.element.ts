@@ -69,7 +69,8 @@ export class HotelMapElement extends HotelMapBase {
                 isOfflineMode,
                 destinationCity: this._destinationCity,
                 priceDivisor: this._priceDivisor,
-                lang
+                lang,
+                hotelStay: this._hotelStay
             })
             : '';
 

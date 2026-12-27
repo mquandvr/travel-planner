@@ -68,8 +68,10 @@ test('flights.helper and trains.helper cover all classifiers, URL builders, filt
     assert.ok(flHelper.buildLiveTripComUrl({ request: { origin: 'Hà Nội', destination: 'Đà Nẵng', departDate: '', returnDate: '', adults: 0, children: 0 } }, makeFlight('f2', { cabin: 'Premium Economy', stops: '1 stop' })).includes('class=w'));
     i18nMod.setLanguage('en');
     assert.ok(flHelper.buildLiveTripComUrl(plan, makeFlight('f3')).includes('locale=en-XX'));
-    assert.ok(flHelper.buildLiveGoogleFlightsUrl(plan, makeFlight('f4', { cabin: 'Business' })).includes('Business'));
-    assert.ok(flHelper.buildLiveGoogleFlightsUrl({ request: { origin: 'HAN', destination: 'DAD', departDate: '', returnDate: '' } }, makeFlight('f5', { airline: '', flightNumber: '', stops: '1 stop', cabin: 'Economy' })).includes('Flights'));
+    const gfBiz = flHelper.buildLiveGoogleFlightsUrl(plan, makeFlight('f4', { cabin: 'Business' }));
+    assert.ok(gfBiz.startsWith('https://www.google.com/travel/flights?tfs=') && gfBiz.includes('&tfu=EgYIABAAGAA&curr=VND&hl=en'));
+    const gfOw = flHelper.buildLiveGoogleFlightsUrl({ request: { origin: 'HAN', destination: 'DAD', departDate: '', returnDate: '' } }, makeFlight('f5', { airline: '', airlineCode: '', flightNumber: '', stops: '1 stop', cabin: 'Economy' }));
+    assert.ok(gfOw.startsWith('https://www.google.com/travel/flights?tfs=') && gfOw.includes('&tfu=EgYIABAAGAA&curr=VND'));
     assert.equal(flHelper.formatLegDate(''), '');
     assert.equal(flHelper.formatLegDate('not-iso'), 'not-iso');
     assert.ok(flHelper.formatLegDate('2026-06-01').includes('2026'));

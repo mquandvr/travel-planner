@@ -1,16 +1,10 @@
 import {
-    currentLang,
-    formatHotelFallbackAddress,
-    formatLocalizedLocationText,
-    formatLocalizedPlaceName,
-    formatPlaceTitle,
-    hasNonLatinScript,
-    inferDestinationCountry,
-    sanitizeAddressText,
-    type BilingualMap,
-    type LangCode
+    currentLang, formatHotelFallbackAddress, formatLocalizedLocationText, formatLocalizedPlaceName,
+    formatPlaceTitle, hasNonLatinScript, inferDestinationCountry, sanitizeAddressText,
+    type BilingualMap, type LangCode
 } from '../core';
 import { copyToClipboard, type CommonNotifier } from './data/clipboard.helper';
+import { formatGoogleMapsHotelUrl, type HotelStayContext } from './formatters/deep-links.helper';
 import { CHINA_DEST_RE, VI_GEO_REPLACEMENTS, VI_SEGMENT_RULES } from './place-address.data';
 
 export interface PlaceAddressInput {
@@ -28,6 +22,7 @@ export interface PlaceAddressInput {
     lng?: number;
     placeId?: string;
     googlePlaceId?: string;
+    hotelStay?: HotelStayContext;
     bilingual?: {
         name?: BilingualMap<string>;
         address?: BilingualMap<string>;
@@ -188,26 +183,13 @@ export function isChinaDestination(destination?: string, address?: string): bool
 }
 
 function normalizePlaceArg(
-    placeOrName: PlaceAddressInput | string,
-    address?: string,
-    lat?: number,
-    lng?: number,
-    destination?: string,
-    placeId?: string
+    placeOrName: PlaceAddressInput | string, address?: string, lat?: number, lng?: number, destination?: string, placeId?: string
 ): PlaceAddressInput {
-    if (typeof placeOrName === 'string') {
-        return { name: placeOrName, address, lat, lng, destination, placeId };
-    }
-    return placeOrName;
+    return typeof placeOrName === 'string' ? { name: placeOrName, address, lat, lng, destination, placeId } : placeOrName;
 }
 
 export function buildGoogleMapsUrl(
-    placeOrName: PlaceAddressInput | string,
-    address?: string,
-    lat?: number,
-    lng?: number,
-    destination?: string,
-    placeId?: string
+    placeOrName: PlaceAddressInput | string, address?: string, lat?: number, lng?: number, destination?: string, placeId?: string
 ): string {
     const place = normalizePlaceArg(placeOrName, address, lat, lng, destination, placeId);
     const queryText = getCopyableEnglishAddress(place);
@@ -235,12 +217,18 @@ export function buildGeoUri(name: string, lat?: number, lng?: number): string {
     return hasCoords(lat, lng) ? `geo:${lat},${lng}?q=${lat},${lng}(${label})` : `geo:0,0?q=${label}`;
 }
 
-export function buildPlaceMapLinks(place: PlaceAddressInput): PlaceMapLinks {
+export function buildGoogleMapsHotelUrl(place: PlaceAddressInput, stay?: HotelStayContext | null): string {
+    const fallbackUrl = buildGoogleMapsUrl(place);
+    return formatGoogleMapsHotelUrl(getCopyableEnglishAddress(place), place.lat, place.lng, fallbackUrl, stay ?? place.hotelStay);
+}
+
+export function buildPlaceMapLinks(place: PlaceAddressInput, stay?: HotelStayContext | null): PlaceMapLinks {
     const nameEn = getEnglishPlaceName(place);
     const addrEn = getEnglishFullAddress(place);
+    const effectiveStay = stay ?? place.hotelStay;
     return {
         primary: isChinaDestination(place.destination, addrEn || place.address) ? 'amap' : 'google',
-        googleMapsUrl: buildGoogleMapsUrl(place),
+        googleMapsUrl: effectiveStay ? buildGoogleMapsHotelUrl(place, effectiveStay) : buildGoogleMapsUrl(place),
         amapUrl: buildAmapUrl(nameEn || place.name || '', addrEn || place.address, place.lat, place.lng),
         appleMapsUrl: buildAppleMapsUrl(nameEn, addrEn, place.lat, place.lng),
         geoUri: buildGeoUri(nameEn || addrEn || place.destination || 'Destination', place.lat, place.lng)

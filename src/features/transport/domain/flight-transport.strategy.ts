@@ -1,3 +1,4 @@
+import { buildGoogleFlightsUrl } from '../../../common';
 import { t } from '../../../core';
 import type { FlightOption, LangCode } from '../../../core';
 import { findCityEntry } from '../../trip-form/domain/city-catalog';
@@ -32,11 +33,24 @@ function computeDatePriceFactor(isoDate: string): number {
     return Math.round(wk * peak * (0.96 + ((day * 7 + month * 3) % 11) * 0.012) * 100) / 100;
 }
 
-function buildGoogleFlightsDeepLink(origIata: string, destIata: string, dep: string, ret: string, airline: string): string {
-    const q = ret
-        ? `Flights from ${origIata} to ${destIata} on ${dep} through ${ret} ${airline}`
-        : `Flights from ${origIata} to ${destIata} on ${dep} ${airline}`;
-    return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&curr=VND`;
+function buildGoogleFlightsDeepLink(
+    origIata: string,
+    destIata: string,
+    dep: string,
+    ret: string,
+    airlineCode: string,
+    isDirect: boolean,
+    guests: number,
+    cabin: string,
+    lang: LangCode
+): string {
+    const legs = ret
+        ? [
+            { originIata: origIata, destinationIata: destIata, date: dep, maxStops: isDirect ? 0 : undefined, airlines: [airlineCode] },
+            { originIata: destIata, destinationIata: origIata, date: ret }
+        ]
+        : [{ originIata: origIata, destinationIata: destIata, date: dep, maxStops: isDirect ? 0 : undefined, airlines: [airlineCode] }];
+    return buildGoogleFlightsUrl({ legs, guests, cabin, tripType: ret ? 1 : 2, currency: 'VND', lang });
 }
 
 function getCabinMultiplier(cabin?: string): { label: string; mult: number } {
@@ -97,7 +111,11 @@ function searchFlights(criteria: TransportSearchCriteria): TransportSearchResult
                 isRet ? origSeed.iata : destSeed.iata,
                 isRet ? (criteria.returnDate || criteria.departDate) : criteria.departDate,
                 isRet ? '' : criteria.returnDate,
-                s[0]
+                s[1],
+                s[8],
+                guests,
+                cabin,
+                criteria.lang
             ),
             selected: false
         };

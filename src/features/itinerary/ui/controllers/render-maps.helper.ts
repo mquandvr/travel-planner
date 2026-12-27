@@ -1,3 +1,4 @@
+import { buildHotelStayContext } from '../../../../common';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { filterAndSortHotels, HotelMapElement } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
@@ -32,7 +33,7 @@ export function syncHotelMapForView(view: ItineraryViewElement): void {
     if (!view._plan || view._activeTab !== 'hotels' || !view._shouldShowHotelMap) return;
     const mapEl = view.querySelector<HotelMapElement>('#el-hotel-map');
     if (!mapEl) return;
-    const destCtx = view.resolveDestinationCoords();
+    const destCtx = { ...view.resolveDestinationCoords(), hotelStay: buildHotelStayContext(view._plan.request) };
     const regionHotels = view._hotelCache.getHotelsInActiveBounds();
     const visible = filterAndSortHotels(regionHotels, view._hotelFilter);
     const guests = Math.max(1, (view._plan.request.adults || 1) + (view._plan.request.children || 0));

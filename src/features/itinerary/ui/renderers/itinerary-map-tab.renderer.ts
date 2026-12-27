@@ -1,5 +1,6 @@
 import {
     CLOSE_ICON_SVG,
+    buildHotelStayContext,
     getDisplayPlaceName,
     renderDaySelectorPills,
     renderFilterChipGroup,
@@ -48,6 +49,7 @@ export function renderMapPlannerTab(
     } = opts;
     const lang = currentLang();
     const destCity = plan.request.destination;
+    const hotelStay = buildHotelStayContext(plan.request);
     const destTz = getDestinationTimeZone(destCity);
     const totalDays = Math.max(1, plan.request.days || routes.length || 1);
     const statusById = new Map(places.map(p => [p.id, checkOpeningStatus(p.openHours, destTz, undefined, lang)]));
@@ -151,6 +153,7 @@ export function renderMapPlannerTab(
                             name: place.name, address: place.address, addressEn: place.addressEn,
                             addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area,
                             destination: destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId,
+                            hotelStay: place.category === 'hotel' ? hotelStay : undefined,
                             bilingual: place.bilingual
                         };
                         const displayName = getDisplayPlaceName(placeInput, lang);

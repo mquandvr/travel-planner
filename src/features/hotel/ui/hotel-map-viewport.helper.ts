@@ -1,4 +1,4 @@
-import { formatShortPrice as formatShortPriceCommon, latLngToWorld, worldToLatLng } from '../../../common';
+import { formatShortPrice as formatShortPriceCommon, latLngToWorld, worldToLatLng, type HotelStayContext } from '../../../common';
 import { t } from '../../../core';
 import type { HotelOption } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
@@ -11,6 +11,7 @@ export interface MapDestinationContext {
     city?: string;
     lat: number;
     lng: number;
+    hotelStay?: HotelStayContext;
 }
 
 export interface HotelMapViewportState {

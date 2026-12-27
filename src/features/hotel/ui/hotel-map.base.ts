@@ -1,4 +1,4 @@
-import { TILE_SIZE, latLngToWorld, worldToLatLng } from '../../../common';
+import { TILE_SIZE, latLngToWorld, worldToLatLng, type HotelStayContext } from '../../../common';
 import { CoreElement } from '../../../core';
 import type { HotelOption } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
@@ -31,6 +31,7 @@ export abstract class HotelMapBase extends CoreElement {
     protected _centerLng = 0;
     protected _destinationKey = '';
     protected _destinationCity = '';
+    protected _hotelStay?: HotelStayContext;
     protected _destLat: number | null = null;
     protected _destLng: number | null = null;
     protected _width = 560;
@@ -136,6 +137,7 @@ export abstract class HotelMapBase extends CoreElement {
         if (preservedView && Number.isFinite(preservedView.lat) && Number.isFinite(preservedView.lng) && Number.isFinite(preservedView.zoom)) {
             if (destContext?.key) this._destinationKey = destContext.key;
             if (destContext?.city) this._destinationCity = destContext.city;
+            if (destContext?.hotelStay) this._hotelStay = destContext.hotelStay;
             if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
                 this._destLat = destContext.lat;
                 this._destLng = destContext.lng;
@@ -152,6 +154,7 @@ export abstract class HotelMapBase extends CoreElement {
             this.refreshCachedAreaStatus(false);
             return;
         }
+        if (destContext?.hotelStay) this._hotelStay = destContext.hotelStay;
         const hasDestinationChanged = Boolean(destContext && destContext.key && destContext.key !== this._destinationKey);
         if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
             this._destLat = destContext.lat;

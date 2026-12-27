@@ -1,5 +1,6 @@
 import {
-    buildGoogleMapsUrl,
+    buildGoogleMapsHotelUrl,
+    buildHotelStayContext,
     formatVnd,
     getDisplayAddress,
     getDisplayPlaceName,
@@ -46,7 +47,8 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     const tripUrl = ota.trip;
     const googleUrl = ota.googleHotels;
     const lang = currentLang();
-    const leadPlace = buildHotelPlaceInput(h, plan.request.destination);
+    const hotelStay = buildHotelStayContext(plan.request);
+    const leadPlace = buildHotelPlaceInput(h, plan.request.destination, hotelStay);
     const displayName = getDisplayPlaceName(leadPlace, lang);
     const fullAddr = getDisplayAddress(leadPlace, lang);
     const dist = h.distanceNote && h.distanceNote !== h.address && h.distanceNote !== h.area ? h.distanceNote : '';
@@ -57,7 +59,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
             <summary><span>+${group.siblings.length} ${escapeHtml(t('hotel.groupMore'))}${group.areaLabel ? ` · ${escapeHtml(group.areaLabel)}` : ''}</span></summary>
             <ul class="tp-hotel-subitems">
                 ${group.siblings.map(sub => {
-                    const subPlace = buildHotelPlaceInput(sub, plan.request.destination);
+                    const subPlace = buildHotelPlaceInput(sub, plan.request.destination, hotelStay);
                     const subName = getDisplayPlaceName(subPlace, lang);
                     const subAddr = getDisplayAddress(subPlace, lang);
                     return `
@@ -136,7 +138,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                     <div class="tp-hotel-empty-overlay">
                         <span class="tp-hotel-empty-text">${escapeHtml(t('media.noRealPhoto'))}</span>
                         <div class="tp-hotel-empty-links">
-                            <a class="tp-empty-ext-link" href="${escapeHtml(buildGoogleMapsUrl(leadPlace))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openGoogleMaps'))}</a>
+                            <a class="tp-empty-ext-link" href="${escapeHtml(buildGoogleMapsHotelUrl(leadPlace, hotelStay))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openGoogleMaps'))}</a>
                             <a class="tp-empty-ext-link" href="${escapeHtml(tripUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openTripCom'))}</a>
                         </div>
                     </div>

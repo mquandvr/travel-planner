@@ -164,7 +164,7 @@ export function renderFlightsSection(
                     ${paged.map(f => strategy.renderCard(f, effectiveLeg, {
                         plan, priceMode, expandedId: expandedFlightId, isSelected: Boolean(f.selected),
                         displayPriceVnd: displayFlightPrice(f.estimatedPriceVnd), legDateLabel, legOrigLabel,
-                        legDestLabel, legUnitKey, googleUrl: buildLiveGoogleFlightsUrl(plan, f), tripComUrl: buildLiveTripComUrl(plan, f)
+                        legDestLabel, legUnitKey, googleUrl: buildLiveGoogleFlightsUrl(plan, f, effectiveLeg), tripComUrl: buildLiveTripComUrl(plan, f)
                     })).join('')}
                 </ul>
                 ${totalPages > 1 ? `

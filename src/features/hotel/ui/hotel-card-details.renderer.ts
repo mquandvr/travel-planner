@@ -1,4 +1,4 @@
-import type { PlaceAddressInput } from '../../../common';
+import type { HotelStayContext, PlaceAddressInput } from '../../../common';
 import { escapeHtml, formatPlaceTitle, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { buildHotelGalleryUrls } from '../domain/hotel-gallery.helper';
@@ -120,7 +120,11 @@ export function getHotelImages(h: HotelOption): string[] {
     return buildHotelGalleryUrls(h);
 }
 
-export function buildHotelPlaceInput(item: HotelOption, destination: string): PlaceAddressInput {
+export function buildHotelPlaceInput(
+    item: HotelOption,
+    destination: string,
+    hotelStay?: HotelStayContext
+): PlaceAddressInput {
     return {
         name: item.name,
         address: item.address,
@@ -132,6 +136,7 @@ export function buildHotelPlaceInput(item: HotelOption, destination: string): Pl
         lat: item.lat,
         lng: item.lng,
         googlePlaceId: item.googlePlaceId,
+        hotelStay,
         bilingual: item.bilingual
     };
 }

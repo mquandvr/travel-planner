@@ -1,3 +1,8 @@
+import {
+    buildGoogleFlightsUrl,
+    extractAirlineIataCode,
+    type GoogleFlightsLegInput
+} from '../../../common';
 import { currentLang } from '../../../core';
 import type { FlightOption, TripPlan } from '../../../core';
 import { findCityEntry } from '../../trip-form/domain/city-catalog';
@@ -75,17 +80,68 @@ export function buildLiveTripComUrl(plan: TripPlan, f: FlightOption): string {
     return `https://www.trip.com/flights/showfarefirst?${params.toString()}`;
 }
 
-export function buildLiveGoogleFlightsUrl(plan: TripPlan, f: FlightOption): string {
+export function buildLiveGoogleFlightsUrl(
+    plan: TripPlan,
+    f: FlightOption,
+    activeLeg?: 'outbound' | 'return'
+): string {
     const orig = resolveCodes(plan.request.origin).iata;
     const dest = resolveCodes(plan.request.destination).iata;
-    const parts = [`Flights from ${orig} to ${dest}`];
-    if (plan.request.departDate) parts.push(`on ${plan.request.departDate}`);
-    if (plan.request.returnDate) parts.push(`through ${plan.request.returnDate}`);
-    if (f.airline) parts.push(`on ${f.airline}`);
-    if (f.flightNumber) parts.push(f.flightNumber);
-    if (classifyStops(f.stops) === 'direct') parts.push('nonstop');
-    if (f.cabin && !/economy|phổ thông/i.test(f.cabin)) parts.push(f.cabin);
-    return `https://www.google.com/travel/flights?q=${encodeURIComponent(parts.join(' '))}&curr=VND`;
+    const guests = Math.max(1, (plan.request.adults || 1) + (plan.request.children || 0));
+    const departDate = String(plan.request.departDate || '').trim();
+    const returnDate = String(plan.request.returnDate || '').trim();
+    const isReturnCard = (activeLeg ?? f.leg) === 'return';
+
+    const legAirlines = (item?: FlightOption | null): string[] | undefined => {
+        if (!item) return undefined;
+        const code = extractAirlineIataCode({
+            airlineCode: item.airlineCode,
+            flightNumber: item.flightNumber,
+            airline: item.airline
+        });
+        return code ? [code] : undefined;
+    };
+    const legMaxStops = (item?: FlightOption | null): number | undefined =>
+        item && classifyStops(item.stops) === 'direct' ? 0 : undefined;
+
+    const legs: GoogleFlightsLegInput[] = [];
+    if (returnDate && departDate) {
+        const selectedOut = (plan.flights || []).find(item => item.selected) ?? null;
+        const selectedRet = (plan.returnFlights || []).find(item => item.selected) ?? null;
+        const outFlight = isReturnCard ? selectedOut : f;
+        const retFlight = isReturnCard ? f : selectedRet;
+        legs.push({
+            originIata: orig,
+            destinationIata: dest,
+            date: departDate,
+            maxStops: legMaxStops(outFlight),
+            airlines: legAirlines(outFlight)
+        });
+        legs.push({
+            originIata: dest,
+            destinationIata: orig,
+            date: returnDate,
+            maxStops: legMaxStops(retFlight),
+            airlines: legAirlines(retFlight)
+        });
+    } else {
+        legs.push({
+            originIata: isReturnCard ? dest : orig,
+            destinationIata: isReturnCard ? orig : dest,
+            date: isReturnCard ? (returnDate || departDate) : departDate,
+            maxStops: legMaxStops(f),
+            airlines: legAirlines(f)
+        });
+    }
+
+    return buildGoogleFlightsUrl({
+        legs,
+        guests,
+        cabin: f.cabin || plan.request.flightCabin,
+        tripType: legs.length >= 2 ? 1 : 2,
+        currency: 'VND',
+        lang: currentLang()
+    });
 }
 
 export function formatLegDate(isoDate: string): string {
