@@ -89,7 +89,7 @@ export function optimizeTripRoutes(
     const selectedAirports = selected.filter(p => p.category === 'airport' || p.category === 'station');
     const selectedHotels = selected
         .filter(p => p.category === 'hotel')
-        .sort((a, b) => (getPlaceDays(a, safeDays)[0] || 1) - (getPlaceDays(b, safeDays)[0] || 1));
+        .sort((a, b) => getPlaceDays(a, safeDays)[0] - getPlaceDays(b, safeDays)[0]);
 
     const routes: OptimizedDayRoute[] = [];
 
@@ -97,8 +97,8 @@ export function optimizeTripRoutes(
         const dayNum = d + 1;
         const pref = dayPrefs[dayNum] || {};
 
-        const prevHotel = selectedHotels.filter(h => (getPlaceDays(h, safeDays)[0] || 1) < dayNum).slice(-1)[0]
-            ?? selectedHotels.find(h => (getPlaceDays(h, safeDays)[0] || 1) <= dayNum)
+        const prevHotel = selectedHotels.filter(h => getPlaceDays(h, safeDays)[0] < dayNum).slice(-1)[0]
+            ?? selectedHotels.find(h => getPlaceDays(h, safeDays)[0] <= dayNum)
             ?? (dayNum > 1 ? selectedHotels[0] : null)
             ?? null;
         const checkInHotelsToday = selectedHotels.filter(h => getPlaceDays(h, safeDays).includes(dayNum));

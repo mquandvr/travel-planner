@@ -47,7 +47,7 @@ function sanitizeHotel(rawVal: unknown, idx: number): NotebookHotelRecord | null
     const rawRating = Number(raw.rating);
     const bookingRaw = cleanText(raw.bookingUrl);
     return {
-        id: cleanText(raw.id) || makeFallbackId('nb-ht', name.en || name.vi || '', idx),
+        id: cleanText(raw.id) || makeFallbackId('nb-ht', name.en, idx),
         name, area: toBilingualText(raw.area), address: toBilingualText(raw.address),
         description: toBilingualText(raw.description ?? raw.reason),
         amenities: toBilingualList(raw.amenities ?? raw.highlights),
@@ -92,7 +92,7 @@ function sanitizePlace(rawVal: unknown, idx: number, defaultCategory: 'food' | '
         : (category === 'food' ? 'lunch' : 'morning');
     const rawRating = Number(raw.rating);
     return {
-        id: cleanText(raw.id) || makeFallbackId(category === 'food' ? 'nb-food' : 'nb-act', name.en || name.vi || '', idx),
+        id: cleanText(raw.id) || makeFallbackId(category === 'food' ? 'nb-food' : 'nb-act', name.en, idx),
         category, subCategory, name, area: toBilingualText(raw.area), address: toBilingualText(raw.address),
         description: toBilingualText(raw.description ?? raw.highlight),
         amenities, signature,

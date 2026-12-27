@@ -55,7 +55,7 @@ travel-planner/
 ---
 
 ## Tài liệu chi tiết
-[ARCHITECTURE](docs/ARCHITECTURE.md) · [SOURCE_MAP](docs/SOURCE_MAP.md) · [USER_FLOWS](docs/USER_FLOWS.md) · [DESIGN_SYSTEM](docs/DESIGN_SYSTEM.md) · [TESTING](docs/TESTING.md) · [TRANSPORT](docs/TRANSPORT.md) · [NOTEBOOK_BRIDGE](docs/NOTEBOOK_BRIDGE.md)
+[Index](docs/index.md) · [Architecture](docs/architecture.md) · [Shared Catalog](docs/shared-catalog.md) · [Domain Flows](docs/domain-flows.md) · [Quality Gates](docs/quality-gates.md)
 
 ---
 

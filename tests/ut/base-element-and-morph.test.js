@@ -14,6 +14,11 @@ test('brand-agnostic custom elements exist and follow <= 300 line ceiling', () =
         'src/core/ui/app-shell.ts',
         'src/common/ui/trip-fullscreen-view.ts',
         'src/common/ui/trip-fullscreen-view.css',
+        'src/common/place-address-service.ts',
+        'src/common/ui/trip-place-actions.ts',
+        'src/common/ui/trip-place-actions.css',
+        'src/common/ui/trip-place-card.ts',
+        'src/common/ui/trip-place-card.css',
         'src/common/ui/trip-item-card.ts',
         'src/common/ui/trip-item-card.css',
         'src/common/ui/trip-filter-bar.ts',
@@ -176,7 +181,7 @@ test('all 4 item domains use <trip-item-card> and check-patterns guards remain a
     ];
     for (const rel of cardUsers) {
         const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-        assert.match(src, /<trip-item-card\b/, `${rel} must use standardized <trip-item-card>`);
+        assert.match(src, /<trip-item-card\b|renderTripPlaceCard\(/, `${rel} must use standardized <trip-item-card> / <trip-place-card>`);
     }
 
     const { scanPatternContent } = require('../../scripts/checks/check-patterns.js');

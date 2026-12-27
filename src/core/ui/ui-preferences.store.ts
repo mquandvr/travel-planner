@@ -72,7 +72,7 @@ export function saveUiPreferences(prefs: UiPreferences, storage: Storage | null 
 const DEFAULT_THEME_CSS = './themes/default-theme/theme.css';
 
 function normalizeThemeCssPath(rawCss: string): string {
-    const clean = String(rawCss || '').trim().replace(/^https?:\/\/[^/]+/i, '');
+    const clean = rawCss.trim().replace(/^https?:\/\/[^/]+/i, '');
     if (!clean) return DEFAULT_THEME_CSS;
     if (clean.startsWith('./') || clean.startsWith('../')) return clean;
     return `./${clean.replace(/^\/+/, '')}`;

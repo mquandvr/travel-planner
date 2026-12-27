@@ -47,11 +47,11 @@ export function getTimeZoneOffsetMinutes(timeZone: string, refDate: Date = new D
             hour: '2-digit',
             minute: '2-digit',
             second: '2-digit',
-            hour12: false
+            hourCycle: 'h23'
         });
         const parts = dtf.formatToParts(refDate);
-        const get = (type: string) => Number(parts.find(p => p.type === type)?.value || 0);
-        const hour = get('hour') === 24 ? 0 : get('hour');
+        const get = (type: string) => Number(parts.find(p => p.type === type)!.value);
+        const hour = get('hour') % 24;
         const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), hour, get('minute'), get('second'));
         return Math.round((asUtc - refDate.getTime()) / 60000);
     } catch {
@@ -67,12 +67,11 @@ export function getLocalClockInfo(timeZone: string, lang: LangCode = 'vi', refDa
             timeZone,
             hour: '2-digit',
             minute: '2-digit',
-            hour12: false
+            hourCycle: 'h23'
         });
         const parts = dtf.formatToParts(refDate);
-        const hRaw = Number(parts.find(p => p.type === 'hour')?.value || 0);
-        hour = hRaw === 24 ? 0 : hRaw;
-        minute = Number(parts.find(p => p.type === 'minute')?.value || 0);
+        hour = Number(parts.find(p => p.type === 'hour')!.value) % 24;
+        minute = Number(parts.find(p => p.type === 'minute')!.value);
     } catch {
         hour = refDate.getHours();
         minute = refDate.getMinutes();

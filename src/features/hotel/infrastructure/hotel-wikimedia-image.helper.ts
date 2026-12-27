@@ -80,8 +80,7 @@ export async function enrichHotelsWithWikimediaImages(
     const queue = [...targets];
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
-            const hotel = queue.shift();
-            if (!hotel) break;
+            const hotel = queue.shift()!;
             const resolved = await resolveHotelImageFromWikimedia(
                 {
                     name: hotel.name,

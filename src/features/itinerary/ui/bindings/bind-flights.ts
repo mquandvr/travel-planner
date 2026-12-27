@@ -180,69 +180,74 @@ export class BindFlightsMethods {
 
     bindHotelSelection(this: ItineraryViewElement): void {
         const root = this.getBindRoot();
-        root.querySelectorAll<HTMLButtonElement>('[data-select-hotel-id]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (!this._plan) return;
-                const hotelId = btn.dataset.selectHotelId;
-                const chosen = this._plan.hotels.find(h => h.id === hotelId);
-                if (!chosen) return;
-                const isNextSelected = !chosen.selected;
-                const nextHotels = this._plan.hotels.map(h =>
-                    h.id === hotelId ? { ...h, selected: isNextSelected } : h
-                );
-                this._hotelCache.syncFromPlanHotels(nextHotels);
-                const chosenNorm = chosen.name.trim().toLowerCase();
-                let hasMatchedPlace = false;
-                let nextPlaces = this.getPlaces().map(p => {
-                    if (p.category === 'hotel' && (p.name.trim().toLowerCase() === chosenNorm || p.id === `pl-ht-${chosen.id}`)) {
-                        hasMatchedPlace = true;
-                        const existingDays = Array.isArray(p.days) && p.days.length > 0 ? p.days : [Math.max(1, p.day || 1)];
-                        return { ...p, selected: isNextSelected, days: isNextSelected ? existingDays : [] };
-                    }
-                    return p;
-                });
-                if (!hasMatchedPlace && isNextSelected) {
-                    const destCenter = this.resolveDestinationCoords();
-                    const baseLat = chosen.lat ?? this.getPlaces()[0]?.lat ?? destCenter.lat;
-                    const baseLng = chosen.lng ?? this.getPlaces()[0]?.lng ?? destCenter.lng;
-                    nextPlaces = [{
-                        id: `pl-ht-${chosen.id}`,
-                        name: chosen.name,
-                        category: 'hotel',
-                        area: chosen.area,
-                        address: chosen.address || chosen.area,
-                        lat: baseLat,
-                        lng: baseLng,
-                        day: 1,
-                        days: [1],
-                        selected: true,
-                        priceVnd: chosen.estimatedNightlyVnd,
-                        priceNote: formatVnd(chosen.estimatedNightlyVnd),
-                        highlight: chosen.reason || chosen.area,
-                        imageUrl: chosen.imageUrl,
-                        images: chosen.images,
-                        transportHint: chosen.area,
-                        durationMin: 30,
-                        recommendedPeriod: 'afternoon'
-                    }, ...nextPlaces];
+        root.addEventListener('click', e => {
+            const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-select-hotel-id]');
+            if (!btn || !this._plan) return;
+            e.stopPropagation();
+            const hotelId = btn.dataset.selectHotelId;
+            const chosen = this._plan.hotels.find(h => h.id === hotelId);
+            if (!chosen) return;
+            const isNextSelected = !chosen.selected;
+            const nextHotels = this._plan.hotels.map(h =>
+                h.id === hotelId ? { ...h, selected: isNextSelected } : h
+            );
+            this._hotelCache.syncFromPlanHotels(nextHotels);
+            const chosenNorm = chosen.name.trim().toLowerCase();
+            let hasMatchedPlace = false;
+            let nextPlaces = this.getPlaces().map(p => {
+                if (p.category === 'hotel' && (p.name.trim().toLowerCase() === chosenNorm || p.id === `pl-ht-${chosen.id}`)) {
+                    hasMatchedPlace = true;
+                    const existingDays = Array.isArray(p.days) && p.days.length > 0 ? p.days : [Math.max(1, p.day || 1)];
+                    return { ...p, selected: isNextSelected, days: isNextSelected ? existingDays : [] };
                 }
-                const dayPrefs = this._plan.dayRoutePrefs ?? {};
-                const { routes, updatedPlaces } = optimizeTripRoutes(nextPlaces, this._plan.request.days, dayPrefs);
-                this._routes = routes;
-                const withHotels: TripPlan = {
-                    ...this._plan,
-                    updatedAt: new Date().toISOString(),
-                    hotels: nextHotels,
-                    places: updatedPlaces,
-                    itinerary: buildItineraryFromRoutes(this._plan, routes, currentLang())
-                };
-                this.persistPlan(this.recalcFlightHotelBudget(withHotels));
-                this.renderView(`[data-select-hotel-id="${hotelId}"]`);
-                if (isNextSelected) {
-                    showToast(t('toast.hotelSelected'), 'success');
-                    void this.enrichHotelAddress(chosen.id);
-                }
-            }, { signal: this.getBindSignal() });
-        });
+                return p;
+            });
+            if (!hasMatchedPlace && isNextSelected) {
+                const destCenter = this.resolveDestinationCoords();
+                const baseLat = chosen.lat ?? this.getPlaces()[0]?.lat ?? destCenter.lat;
+                const baseLng = chosen.lng ?? this.getPlaces()[0]?.lng ?? destCenter.lng;
+                nextPlaces = [{
+                    id: `pl-ht-${chosen.id}`,
+                    name: chosen.name,
+                    category: 'hotel',
+                    area: chosen.area,
+                    address: chosen.address || chosen.area,
+                    addressEn: chosen.addressEn,
+                    addressVi: chosen.addressVi,
+                    addressLocal: chosen.addressLocal,
+                    googlePlaceId: chosen.googlePlaceId,
+                    bilingual: chosen.bilingual,
+                    lat: baseLat,
+                    lng: baseLng,
+                    day: 1,
+                    days: [1],
+                    selected: true,
+                    priceVnd: chosen.estimatedNightlyVnd,
+                    priceNote: formatVnd(chosen.estimatedNightlyVnd),
+                    highlight: chosen.reason || chosen.area,
+                    imageUrl: chosen.imageUrl,
+                    images: chosen.images,
+                    transportHint: chosen.area,
+                    durationMin: 30,
+                    recommendedPeriod: 'afternoon'
+                }, ...nextPlaces];
+            }
+            const dayPrefs = this._plan.dayRoutePrefs ?? {};
+            const { routes, updatedPlaces } = optimizeTripRoutes(nextPlaces, this._plan.request.days, dayPrefs);
+            this._routes = routes;
+            const withHotels: TripPlan = {
+                ...this._plan,
+                updatedAt: new Date().toISOString(),
+                hotels: nextHotels,
+                places: updatedPlaces,
+                itinerary: buildItineraryFromRoutes(this._plan, routes, currentLang())
+            };
+            this.persistPlan(this.recalcFlightHotelBudget(withHotels));
+            this.renderView(`[data-select-hotel-id="${hotelId}"]`);
+            if (isNextSelected) {
+                showToast(t('toast.hotelSelected'), 'success');
+                void this.enrichHotelAddress(chosen.id);
+            }
+        }, { signal: this.getBindSignal() });
     }
 }

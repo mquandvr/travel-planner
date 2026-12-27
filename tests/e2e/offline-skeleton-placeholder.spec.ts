@@ -122,4 +122,57 @@ test.describe('Offline Skeleton Player, Ikonate Placeholders & Zero CloudDB Payl
             expect(errors, `Unexpected online console errors: ${errors.join(' | ')}`).toEqual([]);
         });
     }
+
+    test('timeline eagerly loads hotel & place thumbnails and matches map popup image URL 100%', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await mockExternalNetwork(page);
+
+        const bundImgUrl = 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/The_Bund_Shanghai.jpg/500px-The_Bund_Shanghai.jpg';
+        const penImgUrl = 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/The_Peninsula_Shanghai.jpg/500px-The_Peninsula_Shanghai.jpg';
+        await page.route('https://upload.wikimedia.org/**', route => route.fulfill({
+            status: 200,
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300"><rect width="500" height="300" fill="#0f766e"/></svg>'
+        }));
+
+        const trip = createShanghaiTrip({ stress: false });
+        trip.hotels[0] = { ...trip.hotels[0], name: 'The Peninsula Shanghai', imageUrl: penImgUrl, images: [penImgUrl] };
+        const bundPlace = trip.places.find(p => /bund|bến thượng hải/i.test(p.name)) || trip.places[0];
+        bundPlace.imageUrl = bundImgUrl;
+        bundPlace.images = [bundImgUrl];
+        if (trip.itinerary[0]?.blocks) {
+            trip.itinerary[0].blocks = [
+                { time: '15:00', period: 'afternoon', place: 'The Peninsula Shanghai', category: 'hotel', detail: 'Check-in', tip: '' },
+                { time: '18:00', period: 'evening', place: bundPlace.name, placeId: bundPlace.id, category: 'play', detail: 'Walk', tip: '', lat: bundPlace.lat, lng: bundPlace.lng }
+            ];
+        }
+
+        await page.goto('/#home');
+        await seedTrips(page, [trip]);
+        await page.reload();
+        await page.locator('.tp-hist-card [data-timeline-id]').first().click();
+        await page.locator('page-itinerary:not([hidden]) .tp-vtl-thumb').first().waitFor({ state: 'visible' });
+
+        const tlThumbs = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLImageElement>('page-itinerary .tp-vtl-thumb')).map(img => ({
+            alt: img.alt,
+            loading: img.getAttribute('loading'),
+            fetchPriority: img.getAttribute('fetchpriority'),
+            hasDataSrc: img.hasAttribute('data-src'),
+            src: img.getAttribute('src') || ''
+        })));
+
+        expect(tlThumbs.length).toBeGreaterThanOrEqual(2);
+        expect(tlThumbs[0].loading).toBe('eager');
+        expect(tlThumbs[0].fetchPriority).toBe('high');
+        expect(tlThumbs[0].hasDataSrc).toBe(false);
+        expect(tlThumbs[0].src).toContain('The_Peninsula_Shanghai');
+        expect(tlThumbs[1].loading).toBe('eager');
+        expect(tlThumbs[1].src).toContain('The_Bund_Shanghai');
+
+        await page.locator(`page-itinerary [data-tl-focus-id="${bundPlace.id}"]`).first().click();
+        const popupImg = page.locator('page-itinerary #el-timeline-map .tp-map-popup [data-mg-main]');
+        await popupImg.waitFor({ state: 'visible' });
+        const popupSrc = await popupImg.getAttribute('src');
+        expect(popupSrc || '').toContain('The_Bund_Shanghai');
+    });
 });

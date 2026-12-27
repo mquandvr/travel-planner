@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from '../../../common';
-import { formatNominatimReverseAddress, formatOverpassAddress, formatPlaceTitle } from '../../../core';
+import { extractLocalizedOsmName, formatLocalizedLocationText, formatLocalizedPlaceName, formatNominatimReverseAddress, formatOverpassAddress } from '../../../core';
 import type { HotelOption, LangCode, PlaceCategory } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
 import { stableHash } from '../../../services/place-image.helper';
@@ -127,8 +127,7 @@ export async function fetchHotelsInBounds(
 
     for (const el of source.elements) {
         const tags = el.tags || {};
-        const rawName = (isEn ? (tags['name:en'] || tags.name) : (tags['name:vi'] || tags.name || tags['name:en']))?.trim();
-        const name = formatPlaceTitle(rawName);
+        const { name, bilingual: nameBi } = extractLocalizedOsmName(tags, lang);
         if (!name || name.length < 2) continue;
         const normName = name.toLowerCase();
         if (seen.has(normName)) continue;
@@ -147,6 +146,8 @@ export async function fetchHotelsInBounds(
                 ? 'Hostel'
                 : (tourism === 'resort' ? 'Resort' : 'Hotel'));
         const { address, area } = formatOverpassAddress(tags, destination, lang);
+        const { address: addressEn } = formatOverpassAddress(tags, destination, 'en');
+        const { address: addressVi } = formatOverpassAddress(tags, destination, 'vi');
         const baseNightly = tourism === 'hostel' || tourism === 'guest_house'
             ? (450000 + (h % 7) * 90000)
             : (parsedStars === 5 ? 2600000 + (h % 14) * 180000 : 1050000 + (h % 14) * 140000);
@@ -163,6 +164,8 @@ export async function fetchHotelsInBounds(
             name,
             area,
             address,
+            addressEn: formatLocalizedLocationText(addressEn, 'en'),
+            addressVi: formatLocalizedLocationText(addressVi, 'vi'),
             stars,
             propertyType,
             rating: '',
@@ -196,7 +199,8 @@ export async function fetchHotelsInBounds(
             },
             lat,
             lng,
-            selected: false
+            selected: false,
+            bilingual: { name: nameBi, area: { vi: formatLocalizedLocationText(area, 'vi'), en: formatLocalizedLocationText(area, 'en') }, address: { vi: formatLocalizedLocationText(addressVi, 'vi'), en: formatLocalizedLocationText(addressEn, 'en') } }
         });
         if (hotels.length >= 45) break;
     }
@@ -255,9 +259,11 @@ export async function searchPlacesInCity(
         const isEn = lang === 'en';
         return (items || []).map((it, idx) => {
             const addr = it.address || {};
-            const name = formatPlaceTitle((it.name || String(it.display_name || '').split(',')[0] || q).trim());
+            const name = formatLocalizedPlaceName((it.name || String(it.display_name || '').split(',')[0] || q).trim(), lang);
             const cat = classifyNominatimCategory(it.class || '', it.type || '');
             const { address: fullAddr, area } = formatNominatimReverseAddress(addr, it.display_name, destination);
+            const localizedArea = formatLocalizedLocationText(area, lang);
+            const localizedAddr = formatLocalizedLocationText(fullAddr || destination, lang);
             const typeLabel = cat === 'food'
                 ? (isEn ? 'Food & Drink' : 'Ăn uống')
                 : cat === 'hotel'
@@ -269,8 +275,8 @@ export async function searchPlacesInCity(
                 id: `nom-${it.place_id ?? idx}`,
                 name,
                 category: cat,
-                area,
-                address: fullAddr || destination,
+                area: localizedArea,
+                address: localizedAddr || destination,
                 lat: it.lat !== undefined && it.lat !== '' ? Number(it.lat) : NaN,
                 lng: it.lon !== undefined && it.lon !== '' ? Number(it.lon) : NaN,
                 typeLabel

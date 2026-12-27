@@ -3,6 +3,7 @@ import { currentLang, isOfflineOrDataSaverMode, onLanguageChange, onNetworkCondi
 import { applyUiPreferencesToDom, saveUiPreferences, type ImageQualityPreset, type ImageTimeoutMs, type ImportProgressDefaultMode } from '../core/ui/ui-preferences.store';
 import { showToast } from '../features/notifications';
 import type { TripToolAction } from '../features/itinerary';
+import type { NotebookScope } from '../features/notebook-bridge';
 import type { AppOfflineBanner } from '../components/app-offline-banner';
 import type { AppBottomNav } from '../components/app-bottom-nav';
 import type { AppBottomSheet } from '../components/app-bottom-sheet';
@@ -148,6 +149,16 @@ export function installShellListeners(): void {
             updateMediaPreference('importProgressDefault', val, 'pref.importProgSaved');
             refreshToolsSurfaces(sheet);
         } else if (detail?.action?.startsWith('trip-')) {
+            if (detail.action === 'trip-notebook') {
+                const plannerEl = getPlannerItineraryView();
+                const timelineEl = getTimelineItineraryView();
+                const hasPlanner = Boolean(plannerEl?.hasPlan?.());
+                const targetPage = hasPlanner ? 'planner' : (timelineEl?.hasPlan?.() ? 'timeline' : 'planner');
+                const targetView = hasPlanner ? plannerEl : timelineEl;
+                setVisiblePage(targetPage);
+                targetView?.openNotebookModal?.((detail.value || 'all') as NotebookScope);
+                return;
+            }
             if (detail.action === 'trip-edit') {
                 setVisiblePage('planner');
                 const plannerEl = getPlannerItineraryView();
@@ -191,7 +202,7 @@ export function installShellListeners(): void {
         syncToolsPageView();
     });
 
-    bindPopoverDismiss(document, 'details.tp-pop-menu[open]');
+    bindPopoverDismiss(document, 'details.tp-pop-menu[open], details.tp-dir-more[open], details.tp-more-menu[open]');
     bindDragScroll(document);
 
     document.getElementById('btn-nav-home')?.addEventListener('click', () => {

@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures/v8-coverage.fixture';
 import type { Page } from '@playwright/test';
 import { createShanghaiTrip, mockExternalNetwork, seedTrips } from './fixtures/trip-fixtures';
+import { assertPlaceActionsInScope, installClipboardSpy } from './fixtures/place-actions-audit.helper';
 
 const TINY_PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -44,6 +45,8 @@ async function assertCleanLayout(page: Page, label: string): Promise<void> {
 
 test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean Search, TEST ENV Telemetry)', () => {
     test.beforeEach(async ({ context, page }) => {
+        await installClipboardSpy(page);
+        await context.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
         await mockExternalNetwork(page);
         await context.route('**/api/hotels**', route => route.fulfill({
             status: 200,
@@ -101,6 +104,23 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 seedPlan.hotels[0].name = 'MetropoloNanjingHotelTheBund';
                 seedPlan.hotels[0].address = 'Shanghai';
                 seedPlan.hotels[0].area = '';
+                seedPlan.hotels.push({
+                    ...seedPlan.hotels[0],
+                    id: 'ht-sh-peninsula-cjk',
+                    selected: false,
+                    name: '王府半岛酒店',
+                    address: 'Jinyu Hutong, 王府井社区, Quận Đông Thành',
+                    area: '东城区',
+                    estimatedNightlyVnd: 4100000,
+                    totalEstimatedVnd: 12300000
+                });
+            }
+            const firstPlay = seedPlan.places.find(p => p.category === 'play');
+            if (firstPlay) {
+                firstPlay.name = '荷花市场';
+                firstPlay.address = 'Hehua Market, 王府井社区, Quận Đông Thành';
+                firstPlay.area = '西城区';
+                delete firstPlay.bilingual;
             }
             await seedTrips(page, [seedPlan]);
             await page.evaluate(async ({ l, s }) => {
@@ -144,15 +164,33 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             expect(bootInfo.searchVal).toBe('');
             expect(bootInfo.searchVal).not.toContain('data:image/svg+xml');
 
-            // Verify Header left cluster (Du Hí / Live / [TEST ENV] / ?) has ZERO boundingBox overlap
-            const headerOverlap = await page.evaluate(() => {
+            // Verify Header left cluster (Du Hí / Live / [TEST ENV] / ?) has ZERO overlap & borderless '?' button
+            const headerAudit = await page.evaluate(() => {
                 const env = document.querySelector<HTMLElement>('#tp-env-badge')?.getBoundingClientRect();
-                const guide = document.querySelector<HTMLElement>('#btn-guide')?.getBoundingClientRect();
+                const guideEl = document.querySelector<HTMLElement>('#btn-guide');
+                const guide = guideEl?.getBoundingClientRect();
+                const guideQ = document.querySelector<HTMLElement>('#btn-guide .tp-guide-q');
                 const net = document.querySelector<HTMLElement>('#tp-net-badge')?.getBoundingClientRect();
                 const intersects = (a?: DOMRect, b?: DOMRect) => Boolean(a && b && a.width > 0 && b.width > 0 && !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1));
-                return { envGuide: intersects(env, guide), netGuide: intersects(net, guide), envNet: intersects(env, net) };
+                const gcs = guideEl ? getComputedStyle(guideEl) : null;
+                const qcs = guideQ ? getComputedStyle(guideQ) : null;
+                return {
+                    envGuide: intersects(env, guide), netGuide: intersects(net, guide), envNet: intersects(env, net),
+                    guideBorderW: gcs?.borderTopWidth || '',
+                    guideBg: gcs?.backgroundColor || '',
+                    qBg: qcs?.backgroundColor || '',
+                    guideW: Math.round(guide?.width ?? 0),
+                    guideH: Math.round(guide?.height ?? 0)
+                };
             });
-            expect(headerOverlap, 'Header badges and Guide button must never overlap').toEqual({ envGuide: false, netGuide: false, envNet: false });
+            expect({ envGuide: headerAudit.envGuide, netGuide: headerAudit.netGuide, envNet: headerAudit.envNet }, 'Header badges and Guide button must never overlap').toEqual({ envGuide: false, netGuide: false, envNet: false });
+            expect(headerAudit.guideBorderW, 'Guide ? button must have no border').toBe('0px');
+            expect(headerAudit.guideBg, 'Guide ? button must have transparent background').toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
+            expect(headerAudit.qBg, 'Guide ? icon must have no filled circle background').toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
+            if (isCompact) {
+                expect(headerAudit.guideW).toBeGreaterThanOrEqual(44);
+                expect(headerAudit.guideH).toBeGreaterThanOrEqual(44);
+            }
 
             // Attempt injecting raw SVG data URI into search input -> must auto-sanitize to empty string
             await page.locator('#tp-hist-search').fill('data:image/svg+xml;charset=utf-8,%3Csvg%3E');
@@ -194,7 +232,7 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 await expect(page.locator('page-planner #tp-budget-rail .tp-budget-detail-card')).toBeVisible();
             }
 
-            // Verify Hotel tab splits concatenated PascalCase titles, enriches bare address, and Copy button works
+            // Verify Hotel tab splits PascalCase, localizes CJK names/areas, enriches address, Copy works, and filters preserve header stability
             await page.locator('page-planner #tp-tab-hotels').click();
             await page.locator('page-planner .tp-hotel-card').first().waitFor({ state: 'visible' });
             const hotelCheck = await page.evaluate(() => {
@@ -204,28 +242,102 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 return {
                     hasConcatenatedTitle: titles.some(t => /[a-z][A-Z][a-z]+[A-Z]/.test(t)),
                     hasSpacedMetropolo: titles.some(t => t.includes('Metropolo Nanjing Hotel The Bund')),
+                    hasLocalizedPeninsula: titles.some(t => t.includes('The Peninsula')),
+                    hasLocalizedCommunity: locs.some(l => l.includes('Vương Phủ Tỉnh') || l.includes('Wangfujing Community')),
                     firstLoc: locs[0] || '',
                     firstCopy: copyAttrs[0] || ''
                 };
             });
             expect(hotelCheck.hasConcatenatedTitle, 'Hotel titles must not remain concatenated PascalCase').toBe(false);
             expect(hotelCheck.hasSpacedMetropolo, 'MetropoloNanjingHotelTheBund must be split with spaces').toBe(true);
+            expect(hotelCheck.hasLocalizedPeninsula, 'CJK hotel 王府半岛酒店 must be localized').toBe(true);
+            expect(hotelCheck.hasLocalizedCommunity, 'CJK district 王府井社区 must be localized').toBe(true);
             expect(hotelCheck.firstLoc.toLowerCase(), 'Hotel address must be enriched beyond bare city').not.toBe('shanghai');
             expect(hotelCheck.firstCopy).toContain('Metropolo Nanjing Hotel The Bund');
-            await page.locator('page-planner .tp-hotel-card [data-copy-addr]').first().click();
-            await page.locator('#toast-stack .toast-item').first().waitFor({ state: 'visible' });
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', `hotels-${lang}-${scheme}`, { shouldCheckPopoverClamp: true });
 
-            // Open NotebookLM modal from planner header & close cleanly
-            await page.locator('page-planner #btn-header-notebook').click();
+            // Verify clicking Hotel filter keeps header visible and stable without clipping/overflow
+            const headerBeforeFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
+            await page.locator('page-planner #tp-hotel-budget-pop > summary').click();
+            await expect(page.locator('page-planner #tp-hotel-budget-pop')).toHaveAttribute('open', '');
+            if (vp.width < 768) {
+                await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
+            } else {
+                await page.locator('page-planner #tp-hotel-budget-pop > summary').click();
+            }
+            const headerAfterFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
+            expect(headerAfterFilter && headerBeforeFilter && Math.abs(headerAfterFilter.y - headerBeforeFilter.y) <= 2, 'Header bar must stay at stable Y after opening/closing hotel filter').toBe(true);
+            await assertCleanLayout(page, `page-planner-hotel-filter-${lang}-${scheme}`);
+
+            // Verify NotebookLM trigger moved out of planner header into <page-tools> first group
+            expect(await page.locator('page-planner [data-open-notebook]').count(), 'Planner header must not duplicate NotebookLM button').toBe(0);
+            await navigateToPage(page, 'tools', isCompact);
+            await page.locator('page-tools:not([hidden]) #tools-btn-notebook').waitFor({ state: 'visible' });
+            await page.locator('page-tools #tools-btn-notebook').click();
             await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
             await page.locator('#btn-nb-close').click();
             await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+            await navigateToPage(page, 'planner', isCompact);
+            await page.locator('page-planner:not([hidden])').waitFor({ state: 'visible' });
 
-            // Click Step 4 CTA "Tiếp tục: Lập lịch trình" -> Step 5 -> Apply to Itinerary -> <page-itinerary>
+            // Verify Food tab uses <trip-place-card> + <trip-place-actions> with canonical English Copy & Google Maps URL
+            await page.locator('page-planner #tp-tab-food').click();
+            await page.locator('page-planner [data-keep-alive-tab="food"] trip-place-card').first().waitFor({ state: 'visible' });
+            if (vp.width <= 900) {
+                const foodFrame = await page.locator('page-planner [data-keep-alive-tab="food"] .tp-atlas-frame').boundingBox();
+                const foodSidebar = await page.locator('page-planner [data-keep-alive-tab="food"] .tp-atlas-sidebar').boundingBox();
+                expect(foodFrame && foodSidebar && foodSidebar.width >= foodFrame.width * 0.85, `Tablet/Mobile Food list must span full width (got ${Math.round(foodSidebar?.width ?? 0)}/${Math.round(foodFrame?.width ?? 0)})`).toBe(true);
+            }
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="food"] trip-place-card', `food-${lang}-${scheme}`, { shouldCheckPopoverClamp: true });
+
+            // Verify Play tab localized name + selected button active teal color (not gray/disabled) + map lang attribute
             await page.locator('page-planner #tp-tab-play').click();
+            const playPickBtn = page.locator('page-planner [data-keep-alive-tab="play"] [data-place-pick]').first();
+            await playPickBtn.waitFor({ state: 'visible' });
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="play"] trip-place-card', `play-${lang}-${scheme}`);
+            if ((await playPickBtn.getAttribute('aria-pressed')) !== 'true') await playPickBtn.click();
+            await playPickBtn.hover().catch(() => {});
+            const playCheck = await page.evaluate(() => {
+                const btn = document.querySelector<HTMLButtonElement>('page-planner [data-keep-alive-tab="play"] [data-place-pick][aria-pressed="true"]');
+                const cs = btn ? getComputedStyle(btn) : null;
+                const names = Array.from(document.querySelectorAll<HTMLElement>('page-planner [data-keep-alive-tab="play"] .tp-place-name')).map(el => el.textContent?.trim() || '');
+                const mapLang = document.querySelector<HTMLElement>('page-planner [data-keep-alive-tab="play"] .tp-map-stage')?.dataset.mapLang || '';
+                return {
+                    hasSelectedClass: Boolean(btn?.classList.contains('is-selected') && btn?.classList.contains('btn-accent')),
+                    bg: cs?.backgroundColor || '',
+                    color: cs?.color || '',
+                    hasLocalizedHehua: names.some(n => n.includes('Chợ Hà Hoa') || n.includes('Hehua Market')),
+                    mapLang
+                };
+            });
+            expect(playCheck.hasSelectedClass, 'Play picked button must have btn-accent + is-selected classes').toBe(true);
+            expect(playCheck.bg, 'Play picked button must render active teal background, not light gray').not.toMatch(/rgb\(238,\s*234,\s*225\)|rgb\(255,\s*255,\s*255\)|rgba\(0,\s*0,\s*0,\s*0\)/);
+            expect(playCheck.hasLocalizedHehua, 'CJK play place 荷花市场 must be localized').toBe(true);
+            expect(playCheck.mapLang, 'Map stage must reflect active language').toBe(lang);
+
+            // Live VI <-> EN language switch updates both localized place labels and map language immediately
+            const toggledLang = lang === 'vi' ? 'en' : 'vi';
+            await page.evaluate(() => { document.getElementById('btn-lang')?.click(); });
+            await page.waitForTimeout(80);
+            const toggledCheck = await page.evaluate(() => {
+                const names = Array.from(document.querySelectorAll<HTMLElement>('page-planner [data-keep-alive-tab="play"] .tp-place-name')).map(el => el.textContent?.trim() || '');
+                const mapLang = document.querySelector<HTMLElement>('page-planner [data-keep-alive-tab="play"] .tp-map-stage')?.dataset.mapLang || '';
+                return { names, mapLang };
+            });
+            expect(toggledCheck.mapLang, 'Live language switch must update map stage language').toBe(toggledLang);
+            if (toggledLang === 'vi') {
+                expect(toggledCheck.names.some(n => n.includes('Chợ Hà Hoa')), 'Switching to VI must render Vietnamese place title').toBe(true);
+            } else {
+                expect(toggledCheck.names.some(n => n.includes('Hehua Market') && !n.includes('Chợ Hà Hoa')), 'Switching to EN must render English place title').toBe(true);
+            }
+            // Restore variant language before continuing
+            await page.evaluate(() => { document.getElementById('btn-lang')?.click(); });
+            await page.waitForTimeout(80);
+
             await page.locator('page-planner [data-next-tab="map"]').click();
             await page.locator('page-planner [data-keep-alive-tab="map"]:not([hidden]) #btn-map-apply').waitFor({ state: 'visible' });
             await expect(page.locator('page-planner selection-summary-strip')).toBeVisible();
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="map"] trip-place-card', `step5-map-${lang}-${scheme}`);
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
 
@@ -243,20 +355,24 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             });
             expect(isDayStripSingleRow, 'Itinerary day pills must stay aligned on a single horizontal row').toBe(true);
 
-            // 4b. Verify compact Weather pill on <page-itinerary>: compact width <= 160px, interactive drawer, & compact per-day accordion
-            const wxTrigger = page.locator('page-itinerary .tp-wx-inline-trigger');
+            // 4b. Verify compact Weather badge sits inside <trip-header-bar> and opens full-page 100dvh <trip-fullscreen-view>
+            const wxTrigger = page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger');
             await expect(wxTrigger).toBeVisible();
             const wxTriggerBox = await wxTrigger.boundingBox();
             expect(wxTriggerBox && wxTriggerBox.x >= 0 && wxTriggerBox.x + wxTriggerBox.width <= vp.width + 1, 'Weather trigger must stay fully inside viewport width').toBe(true);
             expect(wxTriggerBox?.width ?? 999, `Compact weather pill width (${Math.round(wxTriggerBox?.width ?? 0)}px) must be <= 160px`).toBeLessThanOrEqual(160);
             await wxTrigger.click();
-            const wxPopover = page.locator('page-itinerary .tp-wx-popover');
-            await expect(wxPopover).toBeVisible();
-            const wxPopBox = await wxPopover.boundingBox();
-            expect(wxPopBox && wxPopBox.x >= 0 && wxPopBox.x + wxPopBox.width <= vp.width + 1 && wxPopBox.y >= 0 && wxPopBox.y < vp.height, 'Weather popover must open inside visible viewport').toBe(true);
-            await expect(page.locator('page-itinerary .tp-wx-bar-track').first()).toBeVisible();
-            await expect(page.locator('page-itinerary .tp-wx-packing-box')).toBeVisible();
-            await wxTrigger.click();
+            const wxDialog = page.locator('page-itinerary #tp-wx-fs-dialog');
+            await expect(wxDialog).toBeVisible();
+            const wxDlgBox = await wxDialog.boundingBox();
+            const docClientW = await page.evaluate(() => document.documentElement.clientWidth);
+            expect(wxDlgBox?.width ?? 0, 'Fullscreen weather view must span full layout width').toBeGreaterThanOrEqual(docClientW - 2);
+            expect(wxDlgBox?.height ?? 0, 'Fullscreen weather view must span full viewport height').toBeGreaterThanOrEqual(vp.height - 2);
+            await expect(wxDialog.locator('.tp-wx-fs-cities')).toBeVisible();
+            await expect(wxDialog.locator('.tp-wx-bar-track').first()).toBeVisible();
+            await expect(wxDialog.locator('.tp-wx-packing-box')).toBeVisible();
+            await wxDialog.locator('#btn-wx-fs-close').click();
+            await expect(wxDialog).toBeHidden();
 
             const dayWxTrigger = page.locator('page-itinerary .tp-day-wx-trigger').first();
             await expect(dayWxTrigger).toBeVisible();
@@ -272,11 +388,25 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 expect(itineraryChrome.h, `Itinerary sticky header (${itineraryChrome.h}px) must stay <= 42% of ${itineraryChrome.innerH}px`).toBeLessThanOrEqual(Math.round(itineraryChrome.innerH * 0.42));
             }
 
-            // Click a place item in schedule & toggle Schedule <-> Map on compact viewports
-            await page.locator('page-itinerary .tp-vtl-item[data-tl-place-id]').first().click();
+            // Verify no bottom Save button on <page-itinerary>, card-body click stays on schedule, and only explicit pin button locates on map
+            expect(await page.locator('page-itinerary [data-tl-save-plan]').count(), 'Timeline must not show bottom Save button').toBe(0);
+            const tlTitle = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-slot-title-static').first();
+            await tlTitle.click();
             if (isCompact) {
-                await page.locator('page-itinerary [data-tl-pane="map"]').click();
+                await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+            }
+            await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true });
+            const tlFocusBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
+            await tlFocusBtn.click();
+            if (isCompact) {
+                const popupCard = page.locator('page-itinerary .tp-map-popup');
+                await popupCard.first().waitFor({ state: 'visible', timeout: 5_000 });
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-map-popup', `map-popup-${lang}-${scheme}`);
                 await page.locator('page-itinerary [data-tl-pane="schedule"]').click();
+            } else {
+                const popupCard = page.locator('page-itinerary .tp-map-popup');
+                await popupCard.first().waitFor({ state: 'visible', timeout: 5_000 });
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-map-popup', `map-popup-${lang}-${scheme}`);
             }
             for (const tlTab of ['#tp-tab-days', '#tp-tab-budget', '#tp-tab-sources']) {
                 await page.locator(`page-itinerary ${tlTab}`).click();

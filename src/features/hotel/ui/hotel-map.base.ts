@@ -1,38 +1,25 @@
-import {
-    TILE_SIZE,
-    formatShortPrice as formatShortPriceCommon,
-    latLngToWorld,
-    worldToLatLng
-} from '../../../common';
-import { CoreElement, t } from '../../../core';
+import { TILE_SIZE, latLngToWorld, worldToLatLng } from '../../../common';
+import { CoreElement } from '../../../core';
 import type { HotelOption } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
 import type { MapBounds } from '../../itinerary/infrastructure/osm-places.api';
 import {
-    MAX_OFFLINE_OVERZOOM, attachMapOfflineListeners, closeOpenDirectionMenus, computeFitViewport,
+    MAX_OFFLINE_OVERZOOM, attachMapOfflineListeners, closeOpenDirectionMenus,
     createInitialOfflineUiState, inspectAreaCacheState, isLowBandwidthOrOffline
 } from '../../map';
 import type { LatLngPoint, OfflineMapUiState } from '../../map';
+import {
+    collectHotelPrecachePoints,
+    computeHotelMapBounds,
+    computeHotelMapFitView,
+    formatShortPrice,
+    resolveHotelZoomLimits,
+    type HotelMapViewportState,
+    type MapDestinationContext
+} from './hotel-map-viewport.helper';
 
-export { TILE_SIZE, latLngToWorld, worldToLatLng };
-
-export interface MapDestinationContext {
-    key: string;
-    city?: string;
-    lat: number;
-    lng: number;
-}
-
-export interface HotelMapViewportState {
-    lat: number;
-    lng: number;
-    zoom: number;
-    isAreaDirty?: boolean;
-}
-
-export function formatShortPrice(vnd: number): string {
-    return formatShortPriceCommon(vnd, t('hotel.checkLivePrice'));
-}
+export { TILE_SIZE, formatShortPrice, latLngToWorld, worldToLatLng };
+export type { HotelMapViewportState, MapDestinationContext };
 
 export abstract class HotelMapBase extends CoreElement {
     protected _hotels: HotelOption[] = [];
@@ -74,35 +61,22 @@ export abstract class HotelMapBase extends CoreElement {
     }
 
     public disconnectedCallback(): void {
-        if (this._resizeObs) {
-            this._resizeObs.disconnect();
-            this._resizeObs = null;
-        }
+        if (this._resizeObs) { this._resizeObs.disconnect(); this._resizeObs = null; }
         if (this.handleDocumentPointerDown) {
             document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
             this.handleDocumentPointerDown = null;
         }
-        this._eventsAbort?.abort();
-        this._eventsAbort = null;
-        this._precacheAbort?.abort();
-        this._precacheAbort = null;
-        this._detachEnvListeners?.();
-        this._detachEnvListeners = null;
+        this._eventsAbort?.abort(); this._eventsAbort = null;
+        this._precacheAbort?.abort(); this._precacheAbort = null;
+        this._detachEnvListeners?.(); this._detachEnvListeners = null;
     }
 
     protected getPrecachePoints(): LatLngPoint[] {
-        const pts: LatLngPoint[] = this._hotels
-            .filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng))
-            .map(h => ({ lat: h.lat!, lng: h.lng! }));
-        if (pts.length === 0 && this._destLat !== null && this._destLng !== null) pts.push({ lat: this._destLat, lng: this._destLng });
-        if (pts.length === 0 && (this._centerLat !== 0 || this._centerLng !== 0)) pts.push({ lat: this._centerLat, lng: this._centerLng });
-        return pts;
+        return collectHotelPrecachePoints(this._hotels, this._destLat, this._destLng, this._centerLat, this._centerLng);
     }
 
     protected getZoomLimits(isOfflineMode: boolean): { min: number; max: number } {
-        return isOfflineMode && this._offlineState.cachedRange
-            ? { min: this._offlineState.cachedRange.minZoom, max: MAX_OFFLINE_OVERZOOM }
-            : { min: 9, max: MAX_OFFLINE_OVERZOOM };
+        return resolveHotelZoomLimits(isOfflineMode, this._offlineState);
     }
 
     protected refreshCachedAreaStatus(shouldForceRender = false): void {
@@ -137,19 +111,12 @@ export abstract class HotelMapBase extends CoreElement {
     public getBounds(): MapBounds {
         this.measureViewport();
         if (
-            this._destLat !== null
-            && this._destLng !== null
+            this._destLat !== null && this._destLng !== null
             && haversineKm(this._centerLat, this._centerLng, this._destLat, this._destLng) > 100
         ) {
             this.setView(this._destLat, this._destLng, 13);
         }
-        const z = Math.round(this._zoom);
-        const centerWorld = latLngToWorld(this._centerLat, this._centerLng, z);
-        const halfW = this._width / 2;
-        const halfH = this._height / 2;
-        const nw = worldToLatLng(centerWorld.x - halfW, centerWorld.y - halfH, z);
-        const se = worldToLatLng(centerWorld.x + halfW, centerWorld.y + halfH, z);
-        return { south: se.lat, west: nw.lng, north: nw.lat, east: se.lng };
+        return computeHotelMapBounds(this._centerLat, this._centerLng, this._zoom, this._width, this._height);
     }
 
     public setAreaSearching(isLoading: boolean): void {
@@ -166,12 +133,7 @@ export abstract class HotelMapBase extends CoreElement {
         destContext?: MapDestinationContext,
         preservedView?: HotelMapViewportState | null
     ): void {
-        if (
-            preservedView
-            && Number.isFinite(preservedView.lat)
-            && Number.isFinite(preservedView.lng)
-            && Number.isFinite(preservedView.zoom)
-        ) {
+        if (preservedView && Number.isFinite(preservedView.lat) && Number.isFinite(preservedView.lng) && Number.isFinite(preservedView.zoom)) {
             if (destContext?.key) this._destinationKey = destContext.key;
             if (destContext?.city) this._destinationCity = destContext.city;
             if (destContext && Number.isFinite(destContext.lat) && Number.isFinite(destContext.lng)) {
@@ -238,10 +200,7 @@ export abstract class HotelMapBase extends CoreElement {
         this.renderView();
     }
 
-    protected template(): string {
-        return this.buildMarkup();
-    }
-
+    protected template(): string { return this.buildMarkup(); }
     protected abstract renderView(): void;
     protected abstract buildMarkup(): string;
 
@@ -270,20 +229,7 @@ export abstract class HotelMapBase extends CoreElement {
     }
 
     protected computeFitBounds(): void {
-        const pts = this._hotels.map(h => ({ lat: h.lat!, lng: h.lng! }));
-        const nearDest = (this._destLat !== null && this._destLng !== null)
-            ? pts.filter(p => haversineKm(p.lat, p.lng, this._destLat!, this._destLng!) <= 100)
-            : pts;
-        const next = computeFitViewport(nearDest, {
-            width: this._width,
-            height: this._height,
-            padX: 96,
-            padY: 96,
-            fallbackLat: this._destLat,
-            fallbackLng: this._destLng,
-            fallbackZoom: 13,
-            outlierDelta: 1.2
-        });
+        const next = computeHotelMapFitView(this._hotels, this._width, this._height, this._destLat, this._destLng);
         if (next) this.setView(next.lat, next.lng, next.zoom);
     }
 }

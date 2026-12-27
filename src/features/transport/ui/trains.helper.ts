@@ -157,7 +157,7 @@ export function buildTrainStationMapData(
     return {
         places,
         routes: places.length === 2 ? [{ day: 1, stops: places, legs: [], totalDistanceKm: 0, totalDurationMin: 0 }] : [],
-        focusedPlaceId: last?.id || null,
+        focusedPlaceId: last.id,
         destLat: last.lat,
         destLng: last.lng
     };

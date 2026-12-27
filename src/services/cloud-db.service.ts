@@ -58,7 +58,7 @@ export function resetCloudSyncDiffCache(): void {
 
 function enqueueSync<T>(fn: () => Promise<T>): Promise<T> {
     const run = _syncChain.then(fn, fn);
-    _syncChain = run.catch(() => undefined);
+    _syncChain = run;
     return run;
 }
 
@@ -107,9 +107,8 @@ async function putJsonPayload(url: string, body: string, opLabel: string): Promi
 async function pushPerTripChunked(
     baseUrl: string,
     trips: TripPlan[],
-    tombstones: Record<string, string>,
-    isDirectRtdb: boolean
-): Promise<'ok' | 'unsupported' | 'error'> {
+    tombstones: Record<string, string>
+): Promise<'ok' | 'error'> {
     const batches = packTripsIntoBatches(trips);
     for (const batch of batches) {
         for (const trip of batch) {
@@ -120,7 +119,6 @@ async function pushPerTripChunked(
                 const res = await putJsonPayload(tripUrl, body, `push trip ${trip.id}`);
                 logNetApi(`cloud-db:trip:${trip.id}`, res.status, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
                 if (!res.ok) {
-                    if (!isDirectRtdb && (res.status === 404 || res.status === 405)) return 'unsupported';
                     const snippet = await res.text().then(t => t.slice(0, 200)).catch(() => '');
                     console.warn(`[Firebase/CloudDB] HTTP_${res.status} (push ${tripUrl}): ${snippet || res.statusText}`);
                     return 'error';
@@ -133,11 +131,9 @@ async function pushPerTripChunked(
     }
     const cleanTombstones = trimTombstonesForCloud(tombstones);
     const metaPayload: Record<string, unknown> = { updatedAt: new Date().toISOString(), tombstones: cleanTombstones };
-    if (isDirectRtdb) {
-        for (const deadId of Object.keys(cleanTombstones)) {
-            const safeKey = encodeSafeTripKey(deadId.trim());
-            if (safeKey) metaPayload[`trips/${safeKey}`] = null;
-        }
+    for (const deadId of Object.keys(cleanTombstones)) {
+        const safeKey = encodeSafeTripKey(deadId.trim());
+        if (safeKey) metaPayload[`trips/${safeKey}`] = null;
     }
     const metaBody = JSON.stringify(metaPayload);
     try {
@@ -146,7 +142,6 @@ async function pushPerTripChunked(
             headers: buildCloudHeaders(baseUrl, { 'Content-Type': 'application/json' }),
             body: metaBody
         }, FAIL_FAST_TIMEOUT_MS);
-        if (!metaRes.ok && !isDirectRtdb && (metaRes.status === 404 || metaRes.status === 405)) return 'unsupported';
         return metaRes.ok ? 'ok' : 'error';
     } catch (err) {
         logNetworkError('patch-meta', baseUrl, err, { bytes: getUtf8ByteLength(metaBody) });
@@ -185,7 +180,7 @@ export async function pushTripsToCloud(
 
             if (isDirectRtdb) {
                 logDiagnostic('push-chunked-per-trip', { url, trips: sanitizedTrips.length, sizeKb: formatBytesKb(rawSanitizedBytes) });
-                const chunkOutcome = await pushPerTripChunked(url, sanitizedTrips, cleanTombstones, true);
+                const chunkOutcome = await pushPerTripChunked(url, sanitizedTrips, cleanTombstones);
                 const isOk = chunkOutcome === 'ok';
                 _cloudSyncStatus = isOk ? 'ok' : 'error';
                 if (isOk) {

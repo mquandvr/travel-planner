@@ -1,3 +1,4 @@
+import { clearAnchoredPopoverPosition, positionAnchoredElement } from '../../../common';
 import { currentLang } from '../../../core';
 import {
     DEFAULT_DROPDOWN_LIMIT,
@@ -24,7 +25,10 @@ export function bindCityComboboxes(root: HTMLElement): void {
             if (box === except) return;
             const listElement = box.querySelector<HTMLElement>('.tp-city-dropdown');
             const inputElement = box.querySelector<HTMLInputElement>('.tp-city-input');
-            if (listElement) listElement.hidden = true;
+            if (listElement) {
+                clearAnchoredPopoverPosition(listElement);
+                listElement.hidden = true;
+            }
             inputElement?.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
         });
@@ -40,6 +44,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
         let lastValid = inputElement.value.trim();
         let activeIdx = 0;
         let currentItems: CityEntry[] = [];
+        let isSyncingSelection = false;
 
         const applyBadge = (code: string, isRoad: boolean) => {
             if (!iataEl) return;
@@ -59,12 +64,18 @@ export function bindCityComboboxes(root: HTMLElement): void {
             inputElement.value = label;
             lastValid = label;
             applyBadge(code, isRoad);
+            clearAnchoredPopoverPosition(listElement);
             listElement.hidden = true;
             inputElement.setAttribute('aria-expanded', 'false');
             box.classList.remove('is-open');
             if (hasChanged) {
-                inputElement.dispatchEvent(new Event('input', { bubbles: true }));
-                inputElement.dispatchEvent(new Event('change', { bubbles: true }));
+                isSyncingSelection = true;
+                try {
+                    inputElement.dispatchEvent(new Event('input', { bubbles: true }));
+                    inputElement.dispatchEvent(new Event('change', { bubbles: true }));
+                } finally {
+                    isSyncingSelection = false;
+                }
             }
         };
 
@@ -85,6 +96,15 @@ export function bindCityComboboxes(root: HTMLElement): void {
             });
         };
 
+        const clampDropdown = () => {
+            if (!listElement.hidden && typeof window !== 'undefined') {
+                positionAnchoredElement(inputElement, listElement, window, {
+                    preferredAlign: 'left',
+                    shouldMatchAnchorMinWidth: true
+                });
+            }
+        };
+
         const openDropdown = (shouldShowAll: boolean) => {
             closeAll(box);
             activeIdx = 0;
@@ -92,6 +112,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
             listElement.hidden = false;
             inputElement.setAttribute('aria-expanded', 'true');
             box.classList.add('is-open');
+            clampDropdown();
         };
 
         inputElement.addEventListener('focus', () => {
@@ -104,6 +125,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
         });
 
         inputElement.addEventListener('input', () => {
+            if (isSyncingSelection) return;
             activeIdx = 0;
             renderList(inputElement.value);
             if (listElement.hidden) {
@@ -111,6 +133,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
                 listElement.hidden = false;
                 inputElement.setAttribute('aria-expanded', 'true');
                 box.classList.add('is-open');
+                clampDropdown();
             }
             updateBadgeFromText(inputElement.value);
         });
@@ -143,7 +166,7 @@ export function bindCityComboboxes(root: HTMLElement): void {
             }
             if (e.key === 'Enter' && !listElement.hidden && currentItems.length > 0) {
                 e.preventDefault();
-                const chosen = currentItems[activeIdx] || currentItems[0];
+                const chosen = currentItems[activeIdx];
                 selectEntry(getCityLabel(chosen, currentLang()), formatCityCodeBadge(chosen), !chosen.hasAirport);
             }
         });

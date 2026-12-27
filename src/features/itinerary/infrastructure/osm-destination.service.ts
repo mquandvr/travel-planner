@@ -173,7 +173,7 @@ export function debouncedGeocodeDestination(
         debounceTimer = setTimeout(() => {
             debounceTimer = null;
             debounceRejectPrev = null;
-            void geocodeDestinationWithNominatim(query, opts).then(resolve, () => resolve(null));
+            void geocodeDestinationWithNominatim(query, opts).then(resolve);
         }, Math.max(0, delay));
     });
 }

@@ -142,8 +142,7 @@
         overflow-wrap: anywhere;
     }
 
-    .tp-day-pills,
-    .tp-hotel-filters {
+    .tp-day-pills {
         flex-wrap: nowrap;
         overflow-x: auto;
         max-width: 100%;
@@ -244,23 +243,22 @@
 
 /* === Phase 5: Timezone Clock, Opening Hours Chips, Detailed Budget & 3-Col Read-only Timeline === */
 .tp-trip-local-clock {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: var(--radius-full);
-    border: 1px solid var(--surface-200);
-    background: var(--surface-100);
-    color: var(--brand-700);
-    font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1.25;
+    display: inline;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--surface-600);
+    font-size: inherit;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: inherit;
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 html body[data-color-scheme="dark"] .tp-trip-local-clock {
-    border-color: rgb(255 255 255 / 12%);
-    background: rgb(255 255 255 / 6%);
-    color: #7dd3fc;
+    border: none;
+    background: transparent;
+    color: var(--surface-600);
 }

@@ -116,3 +116,86 @@ test('buildDemoPlaces generates Tokyo coordinates near Tokyo instead of Da Nang'
         assert.ok(Math.abs(p.lng - 139.6503) < 0.2, `Expected Tokyo lng for ${p.name}, got ${p.lng}`);
     }
 });
+
+test('place-media & hotel-gallery cover all category icons, URLs, dining/attraction aliases, ratings, and timeline pin contract', async () => {
+    const placeCardMod = await loadTs('src/common/ui/trip-place-card.ts');
+    const daysRenderer = await loadTs('src/features/itinerary/ui/renderers/itinerary-days.renderer.ts');
+
+    assert.deepEqual(
+        hotelGallery.buildHotelGalleryUrls({
+            imageUrl: 'https://example.com/a.jpg',
+            images: ['https://example.com/a.jpg', 'https://example.com/b.jpg']
+        }),
+        ['https://example.com/a.jpg', 'https://example.com/b.jpg']
+    );
+    assert.deepEqual(hotelGallery.buildHotelGalleryUrls({}), []);
+    assert.equal(hotelGallery.isRealHotelImageUrl(''), false);
+    assert.equal(placeMedia.isValidImageUrl(''), false);
+    assert.deepEqual(placeMedia.enrichPlaceMeta({ id: 'p0', name: 'Food', category: 'food', address: '', area: '', lat: 0, lng: 0 }).amenityTags, ['Ăn tại chỗ', 'Đi bộ / Taxi']);
+
+    assert.equal(placeMedia.getPlaceCategoryIcon('food'), '🍽');
+    assert.equal(placeMedia.getPlaceCategoryIcon('hotel'), '🏨');
+    assert.equal(placeMedia.getPlaceCategoryIcon('airport'), '✈️');
+    assert.equal(placeMedia.getPlaceCategoryIcon('station'), '🚆');
+    assert.equal(placeMedia.getPlaceCategoryIcon('play'), '📍');
+    assert.ok(placeMedia.buildPlaceTripComUrl('Rex Hotel', 'HCMC', 'hotel').includes('/hotels/list'));
+    assert.ok(placeMedia.buildPlaceTripComUrl('Ben Thanh', 'HCMC', 'play').includes('/travel-guide/'));
+
+    const filteredUrls = placeMedia.getPlaceImages({
+        name: 'Tiệm tiểu long bao Nam Tường (Xiaolongbao)',
+        category: 'dining',
+        images: [
+            'https://upload.wikimedia.org/wikipedia/commons/vietnamese-pho-bo.jpg',
+            'https://upload.wikimedia.org/wikipedia/commons/nanxiang-xiaolongbao.jpg'
+        ]
+    });
+    assert.deepEqual(filteredUrls, ['https://upload.wikimedia.org/wikipedia/commons/nanxiang-xiaolongbao.jpg']);
+    assert.equal(placeMedia.getPlaceImages({ name: 'Attraction', category: 'attraction', imageUrl: 'https://example.com/p.jpg' }).length, 1);
+    assert.equal(placeMedia.getPlaceImages({ imageUrl: 'https://example.com/noname.jpg' }).length, 1);
+
+    const enFood = placeMedia.enrichPlaceMeta({
+        id: 'p1', name: 'Bistro', category: 'food', address: '1 Main', area: 'Q1', lat: 10, lng: 106,
+        rating: 4.2, reviewCount: 1200, reviews: [null, { author: 'A', text: 'Good' }, { author: 'B', text: ' ' }, { author: 'C' }]
+    }, 'en');
+    assert.equal(enFood.starsHtml, '★★★★☆');
+    assert.equal(enFood.reviewCountText, '1,200');
+    assert.deepEqual(enFood.amenityTags, ['Dine-in', 'Walk / Taxi']);
+    assert.equal(enFood.reviews.length, 1);
+
+    const viHotel = placeMedia.enrichPlaceMeta({
+        id: 'p2', name: 'Grand Hotel', category: 'hotel', address: '2 Main', area: 'Q1', lat: 10, lng: 106,
+        rating: 4.6, reviewCount: 50
+    }, 'vi');
+    assert.equal(viHotel.starsHtml, '★★★★★');
+    assert.deepEqual(viHotel.amenityTags, ['Lưu trú', 'Nhận phòng 14:00']);
+    assert.deepEqual(placeMedia.enrichPlaceMeta({ id: 'p3', name: 'H', category: 'hotel', address: '', area: '', lat: 0, lng: 0 }, 'en').amenityTags, ['Stay', 'Check-in 14:00']);
+    assert.deepEqual(placeMedia.enrichPlaceMeta({ id: 'p4', name: 'S', category: 'station', address: '', area: '', lat: 0, lng: 0 }, 'en').amenityTags, ['Transit']);
+    assert.deepEqual(placeMedia.enrichPlaceMeta({ id: 'p5', name: 'S', category: 'airport', address: '', area: '', lat: 0, lng: 0 }, 'vi').amenityTags, ['Di chuyển']);
+    assert.deepEqual(placeMedia.enrichPlaceMeta({ id: 'p6', name: 'P', category: 'play', address: '', area: '', lat: 0, lng: 0 }, 'en').amenityTags, ['Sightseeing', 'Walk / Taxi']);
+    assert.deepEqual(placeMedia.enrichPlaceMeta({ id: 'p7', name: 'P', category: 'play', address: '', area: '', lat: 0, lng: 0 }, 'vi').amenityTags, ['Tham quan', 'Đi bộ / Taxi']);
+
+    const foodCard = placeCardMod.renderTripPlaceCard({
+        id: 'fd-1', kind: 'food', category: 'food',
+        place: { name: 'Nanxiang Steamed Bun Restaurant', destination: 'Shanghai' },
+        isSelected: false, isFocused: false,
+        coverUrl: 'https://upload.wikimedia.org/wikipedia/commons/xiaolongbao.jpg',
+        categoryBadgeLabel: 'Specialty', actions: { variant: 'compact' }
+    });
+    assert.ok(foodCard.includes('data-topic="food"'));
+    assert.ok(foodCard.includes('data-place-name="Nanxiang Steamed Bun Restaurant"'));
+
+    const tlHtml = daysRenderer.renderDaysTab({
+        id: 'sh-tl', mode: 'live', createdAt: '2026-12-27T00:00:00Z', updatedAt: '2026-12-27T00:00:00Z',
+        headline: 'Shanghai', summary: '', notebookSummary: '',
+        request: { origin: 'TP.HCM', destination: 'Thượng Hải', departDate: '2026-12-28', returnDate: '2026-12-29', days: 2, adults: 2, children: 0 },
+        flights: [], hotels: [],
+        places: [{ id: 'sh-p1', name: 'The Bund', category: 'play', area: 'Huangpu', address: 'Zhongshan East Rd', lat: 31.239, lng: 121.49, priceVnd: 0, priceNote: 'Free', highlight: '', transportHint: '', durationMin: 60, recommendedPeriod: 'evening', selected: true, day: 1 }],
+        itinerary: [{ day: 1, date: '2026-12-28', title: 'Day 1', totalDistanceKm: 1, estimatedDayCostVnd: 0, blocks: [{ time: '18:00', place: 'The Bund', placeId: 'sh-p1', category: 'play', lat: 31.239, lng: 121.49 }] }],
+        budget: { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] }, checklist: [], sources: []
+    }, 1, null, {});
+    assert.ok(!tlHtml.includes('data-tl-save-plan'));
+    assert.ok(tlHtml.includes('class="tp-slot-title-static"'));
+    assert.ok(tlHtml.includes('data-tl-focus-id="sh-p1"'));
+    const bindTlSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/bindings/bind-timeline.ts'), 'utf8');
+    assert.doesNotMatch(bindTlSrc, /li\.addEventListener\('click'/);
+});

@@ -2,21 +2,22 @@ import { currentLang } from '../../../../core';
 import type { DayRoutePref, HotelOption, TripPlace, TripPlan } from '../../../../core';
 import { ensureVariedTripWeather } from '../../domain/weather-simulation.helper';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from '../../domain/route-optimizer';
-import { DEFAULT_TRAIN_FILTER, ensurePlanTrains, type FlightTimeFilter } from '../../../transport';
+import { DEFAULT_TRAIN_FILTER, ensurePlanTrains } from '../../../transport';
 import { findCityEntry } from '../../../trip-form';
-import {
-    type HotelBedFilter,
-    type HotelPropTypeFilter,
-    type HotelRatingFilter,
-    type HotelStarFilter
-} from '../../../hotel';
 import { TripMapElement } from '../../../map';
 import { HotelMapElement } from '../../../hotel';
 import { localizePlanFromCatalog, syncDynamicBilingualCatalog } from '../../../../services/bilingual-catalog.service';
 import { toDestinationKey } from '../../../../services/bilingual-store.service';
-import { haversineKm } from '../../../../services/place-reconcile.service';
 import { enrichMissingPlanImages } from './place-image-sync.controller';
 import { markTabsDirty, resetKeepAliveState } from './keep-alive.helper';
+import {
+    buildInitialFlightFilter,
+    buildInitialHotelFilter,
+    buildInitialInlineCalendar,
+    ensureReturnAirportPlace,
+    resolvePlanDestinationCoords,
+    sanitizePlanCoordsForCity
+} from './plan-state.helper';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
 
 export class PlanStateMethods {
@@ -94,9 +95,7 @@ export class PlanStateMethods {
         this._viewMode = 'workspace';
         if (this._activeTab === 'days') this._activeTab = 'flights';
         this._isEditingTripBar = true;
-        if (this._plan) {
-            this.renderView('#tp-inline-origin');
-        }
+        if (this._plan) this.renderView('#tp-inline-origin');
     }
 
     syncSavedPlanMeta(this: ItineraryViewElement, plan: TripPlan): void {
@@ -110,7 +109,13 @@ export class PlanStateMethods {
     }
 
     setPlan(this: ItineraryViewElement, plan: TripPlan, initialViewMode?: 'workspace' | 'timeline'): void {
-        if (initialViewMode) { this._viewMode = initialViewMode; if (initialViewMode === 'timeline') { this._isEditingTripBar = false; this._isMobileMapMode = false; } }
+        if (initialViewMode) {
+            this._viewMode = initialViewMode;
+            if (initialViewMode === 'timeline') {
+                this._isEditingTripBar = false;
+                this._isMobileMapMode = false;
+            }
+        }
         this.abortPendingSearches();
         const origCity = findCityEntry(plan.request.origin || '');
         const destCity = findCityEntry(plan.request.destination || '');
@@ -131,42 +136,9 @@ export class PlanStateMethods {
         this._hotelMapView = null;
         this.resetTransientUiState();
         this._activeTab = this._viewMode === 'timeline' ? 'days' : 'flights';
-        this._flightFilter = {
-            sort: 'best',
-            stops: plan.request.directOnly ? 'direct' : 'all',
-            airlines: [],
-            timeWindow: (plan.request.flightTime && plan.request.flightTime !== 'any' ? plan.request.flightTime : 'all') as FlightTimeFilter,
-            cabin: plan.request.flightCabin || '',
-            hasCheckedBag: false,
-            flightNotes: plan.request.flightNotes || ''
-        };
-        const dt = new Date(`${plan.request.departDate}T00:00:00`);
-        const ref = Number.isNaN(dt.getTime()) ? new Date() : dt;
-        this._inlineCal = { isOpen: false, picking: 'depart', viewYear: ref.getFullYear(), viewMonth: ref.getMonth() };
-        const rawStar = String(plan.request.hotelStars || 'all').replace(/★/g, '').trim();
-        const normalizedStar: HotelStarFilter = (rawStar === '3' || rawStar === '4' || rawStar === '5') ? rawStar : 'all';
-        const rawProp = String(plan.request.hotelPropertyType || 'all').toLowerCase();
-        const normalizedProp: HotelPropTypeFilter = (rawProp === 'hotel' || rawProp === 'resort' || rawProp === 'hotels') ? 'hotels'
-            : ((rawProp === 'apartment' || rawProp === 'homes') ? 'homes' : (rawProp === 'hostels' ? 'hostels' : 'all'));
-        const quickSet = new Set<string>();
-        const extraSet = new Set<string>();
-        for (const p of plan.request.hotelPerks || []) {
-            const mapped = p === 'free_cancel' ? 'freeCancel' : (p === 'near_beach' ? 'beach' : p);
-            if (['freeCancel', 'breakfast', 'bidet', 'beach', 'pool'].includes(mapped)) quickSet.add(mapped);
-            else extraSet.add(mapped);
-        }
-        const rawMinRating = String(plan.request.hotelMinRating || 'all');
-        const minRating: HotelRatingFilter = (rawMinRating === '8.0' || rawMinRating === '8.5' || rawMinRating === '9.0') ? rawMinRating : 'all';
-        const rawBed = String(plan.request.hotelBedType || 'any');
-        const bedType: HotelBedFilter = (rawBed === 'king' || rawBed === 'king_twin') ? 'king_twin'
-            : (rawBed === 'twin' ? 'twin' : (rawBed === 'double' ? 'double' : 'any'));
-        this._hotelFilter = {
-            star: normalizedStar, propType: normalizedProp, quick: 'all',
-            quickToggles: [...quickSet], extraPerks: [...extraSet],
-            budgetPreset: 'all', minPriceM: '', maxPriceM: '', minRating, bedType,
-            rooms: Math.max(1, Number(plan.request.hotelRooms || 1)),
-            extraNotes: plan.request.hotelAmenities || '', sort: 'recommended'
-        };
+        this._flightFilter = buildInitialFlightFilter(plan);
+        this._inlineCal = buildInitialInlineCalendar(plan.request.departDate);
+        this._hotelFilter = buildInitialHotelFilter(plan);
         this.recomputeRoutes();
         this._plan = this.recalcFlightHotelBudget(this._plan);
         resetKeepAliveState(this);
@@ -178,22 +150,12 @@ export class PlanStateMethods {
                 this._plan = localizePlanFromCatalog(this._plan, currentLang(), cat);
             }).catch(() => undefined);
         }
-        if (!plan.weather) {
-            void this.refreshWeather(false);
-        }
+        if (!plan.weather) void this.refreshWeather(false);
         void enrichMissingPlanImages(this, this._activeCategory === 'selected' ? 'all' : this._activeCategory);
     }
 
     resolveDestinationCoords(this: ItineraryViewElement): { key: string; city: string; lat: number; lng: number } {
-        const dest = this._plan?.request.destination || '';
-        const key = toDestinationKey(dest || 'da-nang');
-        const citySeed = findCityEntry(dest);
-        if (citySeed) return { key, city: dest, lat: citySeed.lat, lng: citySeed.lng };
-        const ht = this._plan?.hotels.find(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
-        if (ht) return { key, city: dest, lat: ht.lat!, lng: ht.lng! };
-        const pl = this.getPlaces().find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-        if (pl) return { key, city: dest, lat: pl.lat, lng: pl.lng };
-        return { key, city: dest, lat: 16.0544, lng: 108.2222 };
+        return resolvePlanDestinationCoords(this._plan, this.getPlaces());
     }
 
     invalidateVisibleMaps(this: ItineraryViewElement): void {
@@ -204,49 +166,11 @@ export class PlanStateMethods {
     }
 
     sanitizePlanCoordsForCity(this: ItineraryViewElement, plan: TripPlan): TripPlan {
-        const destSeed = findCityEntry(plan.request.destination || '');
-        if (!destSeed) return plan;
-        const staleLat = 16.0544;
-        const staleLng = 108.2222;
-        if (haversineKm(destSeed.lat, destSeed.lng, staleLat, staleLng) <= 150) return plan;
-        const places = Array.isArray(plan.places) ? plan.places : [];
-        let hasChanged = false;
-        const nextPlaces = places.map(p => {
-            if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return p;
-            if (haversineKm(p.lat, p.lng, staleLat, staleLng) < 35) {
-                hasChanged = true;
-                const dLat = Math.max(-0.04, Math.min(0.04, p.lat - 16.05));
-                const dLng = Math.max(-0.04, Math.min(0.04, p.lng - 108.22));
-                return {
-                    ...p,
-                    lat: Math.round((destSeed.lat + dLat) * 10000) / 10000,
-                    lng: Math.round((destSeed.lng + dLng) * 10000) / 10000
-                };
-            }
-            return p;
-        });
-        if (!hasChanged) return plan;
-        const byId = new Map(nextPlaces.map(p => [p.id, p]));
-        const nextItin = (plan.itinerary || []).map(day => ({
-            ...day,
-            blocks: (day.blocks || []).map(b => {
-                const match = b.placeId ? byId.get(b.placeId) : undefined;
-                return match ? { ...b, lat: match.lat, lng: match.lng } : b;
-            })
-        }));
-        return { ...plan, places: nextPlaces, itinerary: nextItin };
+        return sanitizePlanCoordsForCity(plan);
     }
 
     ensureReturnAirportPlace(this: ItineraryViewElement, plan: TripPlan): TripPlan {
-        const days = Math.max(1, plan.request.days || 1);
-        const places = Array.isArray(plan.places) ? plan.places : [];
-        if (days < 2 || places.length === 0) return plan;
-        const arriveAirport = places.find(p => p.category === 'airport');
-        if (!arriveAirport || Array.isArray(arriveAirport.days)) return plan;
-        const nextPlaces = places.map(p => (p.id === arriveAirport.id
-            ? { ...p, selected: true, day: days, days: [days] }
-            : p));
-        return { ...plan, places: nextPlaces };
+        return ensureReturnAirportPlace(plan);
     }
 
     getPlaces(this: ItineraryViewElement): TripPlace[] {
@@ -254,15 +178,9 @@ export class PlanStateMethods {
     }
 
     recomputeRoutes(this: ItineraryViewElement): void {
-        if (!this._plan) {
-            this._routes = [];
-            return;
-        }
+        if (!this._plan) { this._routes = []; return; }
         const places = this.getPlaces();
-        if (places.length === 0) {
-            this._routes = [];
-            return;
-        }
+        if (places.length === 0) { this._routes = []; return; }
         const res = optimizeTripRoutes(places, this._plan.request.days, this._plan.dayRoutePrefs || {});
         this._routes = res.routes;
     }

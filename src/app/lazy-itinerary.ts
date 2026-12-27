@@ -1,3 +1,4 @@
+import { importWithChunkRecovery } from '../common';
 import type { LangCode, TripPlan, TripRequest } from '../core';
 import { isTestEnvironment } from '../services/firebase-env';
 
@@ -40,7 +41,13 @@ export function ensureItineraryStyles(): Promise<void> {
 
 function loadEntry(): Promise<typeof import('../features/itinerary/lazy-entry')> {
     if (!_entryPromise) {
-        _entryPromise = import('../features/itinerary/lazy-entry');
+        _entryPromise = importWithChunkRecovery(
+            'lazy-entry',
+            () => import('../features/itinerary/lazy-entry')
+        ).catch(err => {
+            _entryPromise = null;
+            throw err;
+        });
     }
     return _entryPromise;
 }
@@ -68,9 +75,9 @@ export async function enrichPlanWithOsmLazy(plan: TripPlan, lang: LangCode): Pro
             { enrichHotelsWithWikimediaImages },
             { enrichPlacesWithRealImages }
         ] = await Promise.all([
-            import('../features/itinerary/infrastructure/osm-destination.service'),
-            import('../features/hotel/infrastructure/hotel-wikimedia-image.helper'),
-            import('../services/place-image.helper')
+            importWithChunkRecovery('osm-destination.service', () => import('../features/itinerary/infrastructure/osm-destination.service')),
+            importWithChunkRecovery('hotel-wikimedia-image.helper', () => import('../features/hotel/infrastructure/hotel-wikimedia-image.helper')),
+            importWithChunkRecovery('place-image.helper', () => import('../services/place-image.helper'))
         ]);
         const dest = plan.request.destination;
         const days = Math.max(1, plan.request.days || 4);
@@ -109,15 +116,23 @@ export async function enrichPlanWithOsmLazy(plan: TripPlan, lang: LangCode): Pro
 }
 
 export async function syncDynamicBilingualLazy(plan: TripPlan): Promise<void> {
-    const { syncDynamicBilingualCatalog } = await import('../services/bilingual-catalog.service');
+    const { syncDynamicBilingualCatalog } = await importWithChunkRecovery(
+        'bilingual-catalog.service',
+        () => import('../services/bilingual-catalog.service')
+    );
     const cat = await syncDynamicBilingualCatalog(plan);
     if (isTestEnvironment()) {
-        const { assertDynamicBilingualCatalog } = await import('../services/bilingual-assert');
+        const { assertDynamicBilingualCatalog } = await importWithChunkRecovery(
+            'bilingual-assert',
+            () => import('../services/bilingual-assert')
+        );
         await assertDynamicBilingualCatalog(plan.request.destination, cat);
     }
 }
 
 export function attachBilingualAssertIfTest(): void {
     if (!isTestEnvironment()) return;
-    void import('../services/bilingual-assert').then(m => m.attachDynamicBilingualAssertGlobal()).catch(() => undefined);
+    void importWithChunkRecovery('bilingual-assert', () => import('../services/bilingual-assert'))
+        .then(m => m.attachDynamicBilingualAssertGlobal())
+        .catch(() => undefined);
 }

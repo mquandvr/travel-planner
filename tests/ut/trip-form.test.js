@@ -38,6 +38,8 @@ test('validateTripRequest catches missing fields, inverted dates, and whitespace
     const res = validator.validateTripRequest(bad);
     assert.equal(res.isValid, false);
     assert.deepEqual(res.errors, ['form.errOrigin', 'form.errDestination', 'form.errDates']);
+    assert.equal(validator.validateTripRequest({ ...validReq, departDate: 'bad' }).isValid, false);
+    assert.equal(validator.validateTripRequest({ ...validReq, returnDate: 'bad' }).isValid, false);
 });
 
 test('buildNotebookLmPrompt stays under NotebookLM chat limit in VI and EN', () => {
@@ -59,9 +61,19 @@ test('buildNotebookLmPrompt stays under NotebookLM chat limit in VI and EN', () 
     assert.match(promptEn, /Hanoi -> Tokyo/);
     assert.match(promptEn, /5 days/);
 
-    const promptVi = validator.buildNotebookLmPrompt({ ...reqEn, lang: 'vi' });
+    const promptVi = validator.buildNotebookLmPrompt({ ...reqEn, lang: 'vi', hotelStars: '5★', hotelArea: 'Shinjuku', hotelBudget: '3tr' });
     assert.ok(promptVi.length <= 1500, `Vietnamese prompt too long: ${promptVi.length}`);
     assert.match(promptVi, /TIẾNG VIỆT/);
+    assert.match(promptVi, /5★/);
+
+    const promptEnCustom = validator.buildNotebookLmPrompt({ ...reqEn, hotelStars: '5★', hotelArea: 'Ginza' });
+    assert.match(promptEnCustom, /5★/);
+    assert.match(promptEnCustom, /Ginza/);
+    assert.equal(validator.createDefaultTripRequest().lang, 'vi');
+    assert.equal(validator.formatDisplayDate(''), '');
+    assert.equal(validator.parseDisplayDate('10/13/2026'), '');
+    assert.equal(validator.parseDisplayDate('10/06/1999'), '');
+    assert.equal(validator.calcDaysBetween('2026-06-10', 'bad'), 1);
 });
 
 test('formatDisplayDate & parseDisplayDate handle dd/MM/yyyy, ISO, null, and leap-year invalid dates', () => {

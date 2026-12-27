@@ -114,6 +114,93 @@ test('buildDetailedBudgetBreakdown computes line items and empty fallbacks accur
     assert.match(report.sections[1].lines[0].label, /Chưa chọn khách sạn/);
     assert.equal(budgetHelper.formatCompactVnd(1600000, 'vi'), '1,6M đ');
     assert.equal(budgetHelper.formatCompactVnd(820000, 'vi'), '820K đ');
+
+    // Cover perPerson mode, EN singular/plural, mixed flights/trains, hotel fallback math, free items, itinerary block fallback, budget fallback
+    const enSinglePlan = {
+        request: { adults: 1, children: 0, days: 2, hotelRooms: 1, destination: 'Da Nang' },
+        flights: [{ id: 'f1', airline: 'VN', flightNumber: 'VN123', departureTime: '08:00', arrivalTime: '09:20', estimatedPriceVnd: 1200000, selected: true }],
+        returnFlights: [{ id: 'rf1', airline: 'VN', flightNumber: 'VN124', departureTime: '18:00', arrivalTime: '19:20', estimatedPriceVnd: 1200000, selected: false }],
+        hotels: [{ id: 'h1', name: 'Sea Hotel', estimatedNightlyVnd: 800000, totalEstimatedVnd: 0, selected: true }],
+        places: [
+            { id: 'f0', name: 'Free Tea', category: 'food', priceVnd: 0, selected: true, day: 1 },
+            { id: 'f2', name: 'Pho', category: 'food', priceVnd: 60000, selected: true, day: 1, days: [1] }
+        ],
+        itinerary: [
+            { day: 1, blocks: [{ category: 'play', place: 'Beach', estimatedCostVnd: 0 }, { category: 'play', place: 'Museum', estimatedCostVnd: 50000 }, { category: 'food', place: 'Ignored' }] }
+        ],
+        budget: { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [{ label: 'Local transport', amountVnd: 200000 }] }
+    };
+    const enSingle = budgetHelper.buildDetailedBudgetBreakdown(enSinglePlan, [], 'perPerson', 'en');
+    assert.equal(enSingle.guests, 1);
+    assert.equal(enSingle.nights, 1);
+    assert.equal(enSingle.rooms, 1);
+    assert.equal(enSingle.displayedTotalVnd, enSingle.perPersonVnd);
+    assert.equal(enSingle.sections[0].lines[1].isEmpty, true);
+    assert.match(enSingle.sections[1].lines[0].detail, /1 night × 1 room/);
+    assert.equal(enSingle.sections[4].subtotalVnd, 200000);
+
+    // EN multi-guest/nights/rooms/legs + hotel without estimatedNightlyVnd + zero-cost route skipped + empty sections
+    const enMultiPlan = {
+        request: { adults: 2, children: 1, days: 4, hotelRooms: 2, destination: 'Da Nang' },
+        flights: [],
+        returnTrains: [{ id: 'rt1', mode: 'train', trainCode: 'SE2', airline: 'DSVN', estimatedPriceVnd: 900000, selected: true }],
+        hotels: [{ id: 'h2', name: 'Resort', estimatedNightlyVnd: 0, totalEstimatedVnd: 6000000, selected: true }],
+        places: [],
+        itinerary: [],
+        budget: { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] }
+    };
+    const enMulti = budgetHelper.buildDetailedBudgetBreakdown(enMultiPlan, [
+        { day: 2, totalDistanceKm: 0, legs: [{ estimatedCostVnd: 0 }] },
+        { day: 1, totalDistanceKm: 18, legs: [{ estimatedCostVnd: 100000 }, { estimatedCostVnd: 80000 }] }
+    ], 'group', 'en');
+    assert.match(enMulti.sections[0].lines[0].label, /No transport selected/);
+    assert.match(enMulti.sections[0].lines[1].detail, /3 guests/);
+    assert.match(enMulti.sections[1].lines[0].detail, /3 nights × 2 rooms/);
+    assert.equal(enMulti.sections[2].lines[0].isEmpty, true);
+    assert.equal(enMulti.sections[3].lines[0].isEmpty, true);
+    assert.match(enMulti.sections[4].lines[0].detail, /2 legs/);
+
+    // VI empty food/play/transport + return unselected + default arguments + missing arrays
+    const bareVi = budgetHelper.buildDetailedBudgetBreakdown({
+        request: {},
+        returnFlights: [{ id: 'rf', selected: false }],
+        itinerary: []
+    });
+    assert.equal(bareVi.totalVnd, 0);
+    assert.equal(bareVi.sections[0].lines[1].isEmpty, true);
+    assert.equal(bareVi.sections[4].lines[0].isEmpty, true);
+
+    // Zero-price outbound/return flights/hotels, EN outbound plural + return singular, VI itinerary food fallback, missing itinerary/blocks
+    const edgeEnOut = budgetHelper.buildDetailedBudgetBreakdown({
+        request: { adults: 2, children: 0, days: 2 },
+        flights: [{ id: 'f0', airline: 'VN', flightNumber: 'VN1', estimatedPriceVnd: 0, selected: true }],
+        returnFlights: [{ id: 'rf0', airline: 'VN', flightNumber: 'VN2', estimatedPriceVnd: 0, selected: true }],
+        hotels: [{ id: 'h0', name: 'Zero Hotel', estimatedNightlyVnd: 0, totalEstimatedVnd: 0, selected: true }],
+        places: [],
+        itinerary: [{ day: 1, blocks: [{ category: 'food', place: 'Banh Mi', estimatedCostVnd: 30000 }] }, { day: 2 }],
+        budget: undefined
+    }, [], 'group', 'en');
+    assert.match(edgeEnOut.sections[0].lines[0].detail, /2 guests/);
+    assert.equal(edgeEnOut.sections[2].subtotalVnd, 60000);
+
+    const edgeEnSingleRet = budgetHelper.buildDetailedBudgetBreakdown({
+        request: { adults: 1, children: 0, days: 2 },
+        flights: [],
+        returnFlights: [{ id: 'rf1', airline: 'VN', flightNumber: 'VN2', estimatedPriceVnd: 500000, selected: true }],
+        hotels: [],
+        places: [],
+        itinerary: undefined
+    }, [], 'group', 'en');
+    assert.match(edgeEnSingleRet.sections[0].lines[1].detail, /1 guest/);
+
+    const edgeViItinFood = budgetHelper.buildDetailedBudgetBreakdown({
+        request: { adults: 1, children: 0, days: 2 },
+        flights: [], hotels: [], places: [],
+        itinerary: [{ day: 1, blocks: [{ category: 'food', place: 'Phở', estimatedCostVnd: 50000 }] }],
+        budget: { items: [{ label: 'Chi phí di chuyển', amountVnd: 100000 }] }
+    }, [], 'group', 'vi');
+    assert.equal(edgeViItinFood.sections[2].lines[0].label, 'N1 · Phở');
+    assert.equal(edgeViItinFood.sections[4].subtotalVnd, 100000);
 });
 
 test('enrichPlaceMeta omits fake cover/rating/reviews and preserves real data and map links', () => {

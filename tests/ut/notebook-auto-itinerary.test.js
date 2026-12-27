@@ -119,3 +119,127 @@ test('auto_itinerary validates itineraryDays[].stops, clamps invalid times/links
     assert.equal(legacyBlocksReport.isValid, true);
     assert.equal(legacyBlocksReport.bundle.itineraryDays[0].blocks[0].startTime, '09:00');
 });
+
+test('notebook-itinerary covers EN/VI period labels, legacy blocks, existing-place merge, dinner->evening, and baseDate calculation', async () => {
+    const nbItin = await loadTsModule(path.join(ROOT, 'src/features/notebook-bridge/domain/notebook-itinerary.helper.ts'));
+
+    // stopToItineraryBlock with EN, free price, unknown period, missing times/notes/images
+    const bareStop = nbItin.stopToItineraryBlock({
+        id: 'st-1', category: 'play', period: 'custom_slot',
+        name: { vi: 'Công viên', en: 'Park' }, area: { vi: '', en: '' }, address: { vi: '', en: '' },
+        description: { vi: '', en: '' }, transportHint: { vi: '', en: '' },
+        priceVnd: 0, durationMin: 45, lat: 10, lng: 106
+    }, 'en');
+    assert.equal(bareStop.period, 'custom_slot');
+    assert.equal(bareStop.startTime, '08:00');
+    assert.equal(bareStop.costNote, 'Free');
+    assert.equal(bareStop.endTime, undefined);
+
+    const viFreeStop = nbItin.stopToItineraryBlock({
+        id: 'st-2', category: 'food', period: 'dinner',
+        name: { vi: 'Phở', en: 'Pho' }, area: { vi: 'Q1', en: 'D1' }, address: { vi: '1 Le Loi', en: '1 Le Loi' },
+        description: { vi: '', en: '' }, signature: { vi: 'Phở bò', en: 'Beef Pho' },
+        transportHint: { vi: '', en: '' }, travelNote: { vi: 'Đi bộ 5p', en: '5m walk' },
+        priceVnd: 0, durationMin: 45, lat: 10, lng: 106
+    }, 'vi');
+    assert.equal(viFreeStop.period, 'Buổi tối');
+    assert.equal(viFreeStop.costNote, 'Miễn phí');
+    assert.equal(viFreeStop.detail, 'Phở bò');
+    assert.equal(viFreeStop.transport, 'Đi bộ 5p');
+
+    const existing = [
+        {
+            id: 'p-exist-1', name: 'Existing Spot', category: 'play', address: 'A', area: 'B',
+            lat: 10, lng: 106, priceVnd: 0, priceNote: '', highlight: '', transportHint: '',
+            durationMin: 60, recommendedPeriod: 'morning', selected: false, day: 2, days: [2],
+            images: ['https://example.com/prev.jpg'], imageUrl: 'https://example.com/prev.jpg',
+            sourceLink: 'https://prev.test', dataOrigin: 'osm', verifiedSource: 'OSM'
+        },
+        {
+            id: 'p-exist-2', name: 'Match By Name', category: 'food', address: 'A', area: 'B',
+            lat: 10, lng: 106, priceVnd: 0, priceNote: '', highlight: '', transportHint: '',
+            durationMin: 60, recommendedPeriod: 'lunch', selected: false, day: 1
+        }
+    ];
+
+    const built = nbItin.buildPlanItineraryFromNotebook([
+        {
+            dayNumber: 1,
+            stops: [
+                {
+                    id: 'p-exist-1', refItemId: 'unmatched-ref', category: 'play', period: 'morning', startTime: '09:00',
+                    name: { vi: 'Existing Spot', en: 'Existing Spot' }, area: { vi: '', en: '' }, address: { vi: '', en: '' },
+                    description: { vi: '', en: '' }, transportHint: { vi: '', en: '' }, priceVnd: 0, durationMin: 60,
+                    hasValidCoords: true, lat: 10, lng: 106
+                },
+                {
+                    id: 'p-exist-1', category: 'play', period: 'afternoon', startTime: '13:00',
+                    name: { vi: 'Existing Spot', en: 'Existing Spot' }, area: { vi: '', en: '' }, address: { vi: '', en: '' },
+                    description: { vi: '', en: '' }, transportHint: { vi: '', en: '' }, priceVnd: 0, durationMin: 60,
+                    hasValidCoords: true, lat: 10, lng: 106
+                },
+                {
+                    id: 'new-id-2', category: 'food', period: 'dinner', startTime: '19:00',
+                    name: { vi: 'Match By Name', en: 'Match By Name' }, area: { vi: '', en: '' }, address: { vi: '', en: '' },
+                    description: { vi: '', en: '' }, transportHint: { vi: '', en: '' }, priceVnd: 50000, durationMin: 60,
+                    hasValidCoords: false, imageUrl: 'https://example.com/new.jpg', images: ['https://example.com/new.jpg']
+                },
+                {
+                    id: 'new-dinner', category: 'food', period: 'dinner', startTime: '20:00',
+                    name: { vi: 'Dinner New', en: 'Dinner New' }, area: { vi: 'Q1', en: 'D1' }, address: { vi: 'Addr', en: 'Addr' },
+                    description: { vi: 'Desc', en: 'Desc' }, transportHint: { vi: 'Taxi', en: 'Taxi' },
+                    priceVnd: 100000, durationMin: 60, hasValidCoords: true, lat: 10.77, lng: 106.7, openingHours: '18:00-23:00',
+                    images: ['https://example.com/d.jpg'], imageUrl: 'https://example.com/d.jpg'
+                },
+                {
+                    id: 'no-coords-stop', category: 'play', period: 'afternoon', startTime: '15:00',
+                    name: { vi: 'No Coords', en: 'No Coords' }, area: { vi: '', en: '' }, address: { vi: '', en: '' },
+                    description: { vi: '', en: '' }, transportHint: { vi: '', en: '' }, priceVnd: 0, durationMin: 30,
+                    hasValidCoords: false
+                },
+                {
+                    id: 'new-no-img', category: 'play', period: 'morning', startTime: '10:00',
+                    name: { vi: 'No Img', en: 'No Img' }, area: { vi: 'Q1', en: 'D1' }, address: { vi: 'Addr', en: 'Addr' },
+                    description: { vi: 'Desc', en: 'Desc' }, transportHint: { vi: 'Walk', en: 'Walk' },
+                    priceVnd: 0, durationMin: 30, hasValidCoords: true, lat: 10.78, lng: 106.71, images: []
+                }
+            ]
+        },
+        {
+            day: 2,
+            blocks: [
+                {
+                    period: 'morning', startTime: '08:30', endTime: '09:30', place: { vi: 'Legacy Paid', en: 'Legacy Paid' },
+                    category: 'play', estimatedCostVnd: 120000, transportHint: { vi: 'Bus', en: 'Bus' },
+                    travelNote: { vi: 'Note', en: 'Note' }, detail: { vi: 'Det', en: 'Det' },
+                    imageUrls: ['https://example.com/leg.jpg']
+                },
+                {
+                    period: 'afternoon', time: '14:00', place: { vi: 'Legacy Free', en: 'Legacy Free' }, category: 'food',
+                    travelNote: { vi: 'Walk', en: 'Walk' }
+                },
+                {
+                    period: 'evening', place: { vi: 'Legacy Bare', en: 'Legacy Bare' }, category: 'play'
+                }
+            ]
+        },
+        {}
+    ], existing, 'en', '2027-03-01');
+
+    assert.equal(built.itinerary.length, 3);
+    assert.equal(built.itinerary[0].date, '2027-03-01');
+    assert.equal(built.itinerary[0].title, 'Day 1');
+    assert.equal(built.itinerary[1].date, '2027-03-02');
+    assert.equal(built.itinerary[1].blocks[0].costNote, '120.000đ');
+    assert.equal(built.itinerary[1].blocks[1].startTime, '14:00');
+    assert.equal(built.itinerary[1].blocks[1].transport, 'Walk');
+    assert.equal(built.itinerary[1].blocks[2].startTime, '08:00');
+    assert.equal(built.itinerary[2].blocks.length, 0);
+    assert.equal(built.itinerary[2].estimatedDayCostVnd, undefined);
+    assert.equal(built.mergedPlaces.find(p => p.id === 'new-dinner').recommendedPeriod, 'evening');
+
+    // Invalid baseDate & VI default title fallback
+    const badBase = nbItin.buildPlanItineraryFromNotebook([{}], [], 'vi', 'bad-date');
+    assert.equal(badBase.itinerary[0].date, '');
+    assert.equal(badBase.itinerary[0].title, 'Ngày 1');
+});

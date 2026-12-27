@@ -82,7 +82,7 @@ export function sanitizeTransportRecord(
         || Boolean(depStation.label || arrStation.label);
     const mode: 'flight' | 'train' = isTrain ? 'train' : 'flight';
     const operator = raw.operator ? toBilingualText(raw.operator) : undefined;
-    const airline = cleanText(raw.airline) || operator?.vi || operator?.en || (isTrain ? 'VNR' : '');
+    const airline = cleanText(raw.airline) || operator?.vi || (isTrain ? 'VNR' : '');
     const departureTime = cleanText(raw.departureTime);
     const flightNumber = cleanText(raw.flightNumber) || trainCode;
     if (!airline || (!departureTime && !flightNumber)) return null;

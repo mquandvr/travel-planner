@@ -19,15 +19,15 @@ export function createShanghaiTrip(overrides: {
     const hotelName = isStress ? `GrandHotel_${LONG_W}` : 'The Peninsula Shanghai';
     const hotelAddr = isStress
         ? LONG_MULTILANG
-        : '32 The Bund, Zhongshan East 1st Road, Huangpu, Shanghai';
+        : '32 The Bund, Zhongshan East 1st Road, Huangpu District, Shanghai, China';
     const bundName = isStress ? `BundSpot_${LONG_W}` : 'The Bund (Bến Thượng Hải)';
     const bundAddr = isStress
         ? LONG_MULTILANG
-        : 'Zhongshan East 1st Road, Huangpu District, Shanghai';
+        : 'Zhongshan East 1st Road, Huangpu District, Shanghai, China';
     const foodName = isStress ? `NanxiangFood_${LONG_W}` : 'Nanxiang Steamed Bun Restaurant';
     const foodAddr = isStress
         ? LONG_MULTILANG
-        : '85 Yuyuan Road, Huangpu District, Shanghai';
+        : '85 Yuyuan Old Street, Huangpu District, Shanghai, China';
     const dest = isStress ? `ThượngHải_${LONG_W.slice(0, 48)}` : 'Thượng Hải';
     const origin = isStress ? `TPHCM_${LONG_W.slice(0, 48)}` : 'TP. Hồ Chí Minh';
 
@@ -206,7 +206,7 @@ export function createShanghaiTrip(overrides: {
                 name: 'Yu Garden (Dự Viên)',
                 category: 'play',
                 area: 'Huangpu',
-                address: '218 Anren Street, Huangpu District, Shanghai',
+                address: '218 Anren Street, Huangpu District, Shanghai, China',
                 lat: 31.227,
                 lng: 121.492,
                 day: 3,
@@ -285,7 +285,7 @@ export function createShanghaiTrip(overrides: {
                         place: 'Yu Garden (Dự Viên)',
                         placeId: 'pl-sh-yu',
                         category: 'play',
-                        address: '218 Anren Street, Huangpu District, Shanghai',
+                        address: '218 Anren Street, Huangpu District, Shanghai, China',
                         lat: 31.227,
                         lng: 121.492,
                         dishOrActivity: 'Tham quan vườn cổ',

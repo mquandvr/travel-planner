@@ -168,13 +168,13 @@ test('dynamic generators, demo-places, and reconcile merge never emit synthetic 
     assert.equal(merged.area.vi, 'Hải Châu');
 });
 
-test('buildCopyAddressText formats <Name> - <Full Street Address>', () => {
+test('buildCopyAddressText formats canonical English <Name>, <Full English Address>', () => {
     assert.equal(
         mapRenderer.buildCopyAddressText('Chợ Cồn', '290 Hùng Vương, Vĩnh Trung, Thanh Khê, Đà Nẵng'),
-        'Chợ Cồn - 290 Hùng Vương, Vĩnh Trung, Thanh Khê, Đà Nẵng'
+        'Con Market, 290 Hung Vuong, Vinh Trung, Thanh Khe, Da Nang, Vietnam'
     );
     assert.equal(
         mapRenderer.buildCopyAddressText('InterContinental', '105 Võ Nguyên Giáp, Ngũ Hành Sơn, Đà Nẵng'),
-        'InterContinental - 105 Võ Nguyên Giáp, Ngũ Hành Sơn, Đà Nẵng'
+        'InterContinental, 105 Vo Nguyen Giap, Ngu Hanh Son, Da Nang, Vietnam'
     );
 });

@@ -103,8 +103,8 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
     });
     const flights = searchRes.outbound.map(f => ({ ...f, selected: false }));
     const returnFlights = searchRes.returnLeg.map(f => ({ ...f, selected: false }));
-    const trainStrategy = TransportRegistry.get('train');
-    const trainRes = trainStrategy ? trainStrategy.search({
+    const trainStrategy = TransportRegistry.get('train')!;
+    const trainRes = trainStrategy.search({
         origin: orig,
         destination: dest,
         departDate: req.departDate,
@@ -112,7 +112,7 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
         adults: req.adults,
         children: req.children,
         lang
-    }) : { outbound: [], returnLeg: [] };
+    });
     const trains = trainRes.outbound.map(tr => ({ ...tr, selected: false }));
     const returnTrains = trainRes.returnLeg.map(tr => ({ ...tr, selected: false }));
 

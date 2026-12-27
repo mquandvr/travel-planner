@@ -129,6 +129,16 @@ function scanPatternContent(rel, raw, findings) {
                 add('error', 'no-brand-in-identifier', `Class name \`${m[1]}\` must not contain a brand name.`, m.index);
             }
         }
+
+        // 10. DRY Single Source of Truth guard: forbid inline clipboard writeText or external map URL builders outside src/common/
+        if (!rel.startsWith('src/common/')) {
+            for (const m of clean.matchAll(/\bnavigator\.clipboard\.writeText\s*\(/g)) {
+                add('error', 'dry-no-inline-clipboard', 'Use `copyToClipboard()` / `copyPlaceEnglishAddress()` from `src/common/` instead of raw `navigator.clipboard.writeText()`.', m.index);
+            }
+            for (const m of clean.matchAll(/https?:\/\/(?:www\.)?(?:google\.com\/maps|(?:uri|ditu)\.amap\.com|maps\.apple\.com)/gi)) {
+                add('error', 'dry-no-inline-map-url', 'Use `buildGoogleMapsUrl()` / `buildPlaceMapLinks()` from `src/common/place-address-service.ts` instead of hand-building external map URLs.', m.index);
+            }
+        }
     }
 }
 

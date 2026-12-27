@@ -3,8 +3,6 @@
 .tp-nb-trigger-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; padding: 3px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0; border-color: var(--surface-300); background: var(--card-bg); color: var(--surface-900); }
 .tp-nb-trigger-btn:hover { border-color: var(--brand-500); background: var(--brand-soft); color: var(--brand-700); }
 
-@media (pointer: coarse), (width <= 768px) { .tp-header-nb-btn { min-height: 44px; min-width: 44px; padding: 0 12px; } }
-
 .tp-verified-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--radius-full); border: 1px solid #16a34a; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; flex-shrink: 0; }
 html body[data-color-scheme="dark"] .tp-verified-badge { border-color: #34d399; background: rgb(16 185 129 / 18%); color: #6ee7b7; }
 
@@ -184,7 +182,18 @@ html body[data-color-scheme="dark"] .tp-nb-val-box.is-error { background: rgb(22
 
 /* Step 3/4 Pick Button & Step 5 Summary Bar */
 .tp-place-pick-btn { min-height: 30px; padding: 0 11px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.tp-place-pick-btn.is-picked { border-color: var(--brand-600); background: var(--brand-600); color: var(--on-brand); }
+
+.btn.tp-place-pick-btn.is-picked,
+.btn.tp-place-pick-btn.is-selected { border-color: var(--brand-600); background: var(--brand-600); color: var(--on-brand); }
+
+.btn.tp-place-pick-btn.is-picked:hover:not(:disabled),
+.btn.tp-place-pick-btn.is-selected:hover:not(:disabled) { border-color: var(--brand-700); background: var(--brand-700); color: var(--on-brand); }
+
+html body[data-color-scheme="dark"] .btn.tp-place-pick-btn.is-picked,
+html body[data-color-scheme="dark"] .btn.tp-place-pick-btn.is-selected { border-color: var(--brand-600); background: var(--brand-600); color: #fff; }
+
+html body[data-color-scheme="dark"] .btn.tp-place-pick-btn.is-picked:hover:not(:disabled),
+html body[data-color-scheme="dark"] .btn.tp-place-pick-btn.is-selected:hover:not(:disabled) { border-color: var(--brand-500); background: var(--brand-500); color: #fff; }
 .tp-atlas-side-btns { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
 .tp-step5-summary {

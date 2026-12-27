@@ -348,12 +348,14 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
                 }
             }
 
-            // 6. Single Entry Point NotebookLM + Mobile Full-Screen check
+            // 6. Single Entry Point NotebookLM in <page-tools> (removed from planner header) + Mobile Full-Screen check
             expect(await page.locator('#btn-customize-menu').count(), '#btn-customize-menu must be removed from header').toBe(0);
             expect(await page.locator('#tp-customize-pop').count(), '#tp-customize-pop must be removed from header').toBe(0);
-            expect(await page.locator('page-planner [data-open-notebook]').count(), 'Must have exactly 1 unified NotebookLM button in planner').toBe(1);
-            await expect(page.locator('page-planner #btn-header-notebook')).toHaveAttribute('data-open-notebook', 'activities');
-            await page.locator('page-planner #btn-header-notebook').click();
+            expect(await page.locator('page-planner [data-open-notebook]').count(), 'Planner header must have 0 NotebookLM buttons').toBe(0);
+            await page.locator(isMobileFullscreenVp ? '#el-bottom-nav .nav-btn[data-act="tools"]' : '#btn-nav-tools').click();
+            await page.locator('page-tools:not([hidden]) #tools-btn-notebook').waitFor({ state: 'visible' });
+            await expect(page.locator('page-tools #tools-btn-notebook')).toHaveAttribute('data-open-notebook', 'activities');
+            await page.locator('page-tools #tools-btn-notebook').click();
             await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
             const nbMetrics = await page.evaluate(() => {
                 const dlg = document.querySelector<HTMLElement>('#tp-notebook-bridge-dialog');
@@ -443,16 +445,19 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             const timelineScrollY = await page.evaluate(() => Math.round(window.scrollY));
             expect(timelineScrollY, 'Switching from scrolled Planner to Timeline must settle at top without scroll-yank').toBe(0);
 
-            const wxSummary = page.locator('page-itinerary #tp-wx-pop > summary');
-            if (await wxSummary.isVisible()) {
-                await wxSummary.click();
-                await page.waitForTimeout(80);
-                const wxPopBox = await page.locator('page-itinerary .tp-wx-popover').boundingBox();
-                if (wxPopBox) {
-                    expect(wxPopBox.width).toBeGreaterThanOrEqual(vp.width >= 820 ? 330 : 260);
-                    expect(wxPopBox.width).toBeLessThanOrEqual(vp.width);
+            const wxTrigger = page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger');
+            if (await wxTrigger.isVisible()) {
+                await wxTrigger.click();
+                const wxDlg = page.locator('page-itinerary #tp-wx-fs-dialog');
+                await wxDlg.waitFor({ state: 'visible' });
+                const wxDlgBox = await wxDlg.boundingBox();
+                const docClientW = await page.evaluate(() => document.documentElement.clientWidth);
+                if (wxDlgBox) {
+                    expect(wxDlgBox.width).toBeGreaterThanOrEqual(docClientW - 2);
+                    expect(wxDlgBox.height).toBeGreaterThanOrEqual(vp.height - 2);
                 }
-                await wxSummary.click();
+                await wxDlg.locator('#btn-wx-fs-close').click();
+                await wxDlg.waitFor({ state: 'hidden' });
             }
             const hasTlHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
             expect(hasTlHorizontalOverflow, 'Timeline view must have zero horizontal overflow').toBe(false);

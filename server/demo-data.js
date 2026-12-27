@@ -192,6 +192,8 @@ function buildDemoPlan(input, research) {
                 category: pl.category,
                 placeId: pl.id,
                 address: pl.address,
+                addressEn: pl.addressEn,
+                addressVi: pl.addressVi,
                 openHours: pl.openHours,
                 signatureItems: pl.signatureItems,
                 imageUrl: pl.imageUrl,

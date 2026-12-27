@@ -2,12 +2,12 @@ import { morphElementFromHtml } from '../../../common';
 import { BaseElement, defineElement, escapeHtml, t } from '../../../core';
 import type { TripPlan } from '../../../core';
 import { filterSavedTrips, loadDeletedTombstones } from '../infrastructure/history.store';
-import { MAX_HISTORY_IMPORT_BYTES, parseImportedTrips, serializeTripsExport } from '../domain/data-transfer';
 import { isRawDataUriQuery, sanitizeTripSearchQuery } from '../domain/search-query.helper';
 import { showToast } from '../../notifications';
-import { isCloudDbConfigured, pullTripsFromCloud, pushTripsToCloud, saveCloudDbConfig } from '../../../services/cloud-db.service';
+import { pullTripsFromCloud, pushTripsToCloud } from '../../../services/cloud-db.service';
 import { logPerfPatch } from '../../../services/test-telemetry.service';
 import { renderCloudCard, renderEmptyHistory, renderTripHistoryCard } from './history-page.markup.helper';
+import { exportAllTripsToJsonFile, importTripsFromJsonFile, saveAndSyncCloudConfig } from './history-page-io.helper';
 
 export class HistoryPageElement extends BaseElement {
     private _trips: TripPlan[] = [];
@@ -98,9 +98,7 @@ export class HistoryPageElement extends BaseElement {
         const searchInput = this.querySelector<HTMLInputElement>('#tp-hist-search');
         if (!searchInput) return;
         const clean = sanitizeTripSearchQuery(searchInput.value);
-        if (searchInput.value !== clean) {
-            searchInput.value = clean;
-        }
+        if (searchInput.value !== clean) searchInput.value = clean;
         this._query = sanitizeTripSearchQuery(this._query);
         if (searchInput.value !== this._query && document.activeElement !== searchInput) {
             searchInput.value = this._query;
@@ -190,9 +188,9 @@ export class HistoryPageElement extends BaseElement {
             if (!target) return;
 
             if (target.id === 'btn-hist-new') { this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true })); return; }
-            if (target.id === 'btn-hist-export-json') { this.exportAllTripsJson(); return; }
+            if (target.id === 'btn-hist-export-json') { exportAllTripsToJsonFile(this._trips); return; }
             if (target.id === 'btn-hist-import-json') { this.querySelector<HTMLInputElement>('#tp-hist-import-file')?.click(); return; }
-            if (target.id === 'btn-cloud-save') { await this.handleCloudSave(); return; }
+            if (target.id === 'btn-cloud-save') { await saveAndSyncCloudConfig(this, this._trips, () => this.renderCloudPanel()); return; }
             if (target.id === 'btn-cloud-push') {
                 const isOk = await pushTripsToCloud(this._trips, loadDeletedTombstones());
                 showToast(t(isOk ? 'cloud.pushOk' : 'cloud.err'), isOk ? 'success' : 'error');
@@ -228,68 +226,8 @@ export class HistoryPageElement extends BaseElement {
 
         const fileInput = this.querySelector<HTMLInputElement>('#tp-hist-import-file');
         this.listen(fileInput, 'change', async () => {
-            if (!fileInput) return;
-            await this.handleImportFile(fileInput);
+            if (fileInput) await importTripsFromJsonFile(this, fileInput);
         });
-    }
-
-    private exportAllTripsJson(): void {
-        if (this._trips.length === 0) return;
-        const json = serializeTripsExport(this._trips);
-        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const downloadAnchorElement = document.createElement('a');
-        downloadAnchorElement.href = url;
-        downloadAnchorElement.download = `travel-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        downloadAnchorElement.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast(t('toast.exportedJson'), 'success');
-    }
-
-    private async handleImportFile(fileInput: HTMLInputElement): Promise<void> {
-        const file = fileInput.files?.[0];
-        if (!file) return;
-        const fileType = String(file.type || '').toLowerCase().split(';')[0].trim();
-        const isAllowedMime = ['', 'application/json', 'text/json', 'text/plain', 'application/x-json'].includes(fileType);
-        if (!/\.json$/i.test(file.name) || !isAllowedMime) {
-            showToast(t('io.errInvalidFileType'), 'error');
-            fileInput.value = '';
-            return;
-        }
-        if (file.size > MAX_HISTORY_IMPORT_BYTES) {
-            showToast(t('io.errFileTooLarge'), 'error');
-            fileInput.value = '';
-            return;
-        }
-        try {
-            const text = await file.text();
-            const parsed = parseImportedTrips(text);
-            if (!parsed.isOk) {
-                showToast(t(parsed.errorKey || 'io.errInvalidJson'), 'error');
-                return;
-            }
-            this.dispatchEvent(new CustomEvent('tp:import-trips', { bubbles: true, detail: parsed.trips }));
-        } catch {
-            showToast(t('io.errInvalidJson'), 'error');
-        } finally {
-            fileInput.value = '';
-        }
-    }
-
-    private async handleCloudSave(): Promise<void> {
-        const databaseUrl = this.querySelector<HTMLInputElement>('#tp-cloud-url')?.value.trim() || '';
-        const savedCfg = saveCloudDbConfig({ databaseUrl, isDisabled: false });
-        this.renderCloudPanel();
-        if (isCloudDbConfigured(savedCfg)) {
-            const pulled = await pullTripsFromCloud(savedCfg);
-            if (pulled) {
-                this.dispatchEvent(new CustomEvent('tp:cloud-pulled', { bubbles: true, detail: pulled }));
-            }
-            const isOk = await pushTripsToCloud(this._trips, loadDeletedTombstones(), savedCfg);
-            showToast(t(isOk ? 'cloud.pushOk' : 'cloud.err'), isOk ? 'success' : 'error');
-        } else {
-            showToast(t('cloud.savedCfg'), 'success');
-        }
     }
 }
 

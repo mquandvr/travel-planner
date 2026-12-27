@@ -1,4 +1,4 @@
-import { escapeHtml, t } from '../../../../core';
+import { currentLang, escapeHtml, formatLocalizedPlaceName, t } from '../../../../core';
 import type { HotelOption, TripPlan } from '../../../../core';
 import { renderHotelsSection, type HotelFilterState } from '../../../hotel';
 import {
@@ -101,9 +101,10 @@ export function renderFlightsStep(plan: TripPlan, opts: Partial<StayTabViewOptio
 }
 
 export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOptions> = {}): string {
+    const lang = currentLang();
     const chosenHotels = plan.hotels.filter(h => h.selected);
     const pickedText = chosenHotels.length > 0
-        ? chosenHotels.map(h => h.name).join(', ')
+        ? chosenHotels.map(h => formatLocalizedPlaceName(h.name, lang, h.bilingual?.name)).join(', ')
         : t('flight.unselected');
     return `
     <div class="tp-tab-stack">

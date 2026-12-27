@@ -185,8 +185,9 @@ test('TripMapBase and HotelMapBase invalidateSize({ pan: false }) preserve cente
     }
 });
 
-test('NotebookLM trigger button is unified to a Single Entry Point in trip-header-bar and removed from all 4 sub-tabs', () => {
+test('NotebookLM trigger button is unified to a Single Entry Point in page-tools and removed from header bar and all 4 sub-tabs', () => {
     const removedFiles = [
+        'src/features/itinerary/ui/elements/trip-header-bar.ts',
         'src/features/transport/ui/flights.renderer.ts',
         'src/features/transport/ui/train-section.renderer.ts',
         'src/features/hotel/ui/hotel-toolbar.renderer.ts',
@@ -197,12 +198,13 @@ test('NotebookLM trigger button is unified to a Single Entry Point in trip-heade
         const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
         assert.doesNotMatch(src, /renderNotebookTriggerButton/, `${rel} must not render duplicate NotebookLM button`);
         assert.doesNotMatch(src, /data-open-notebook/, `${rel} must not contain duplicate data-open-notebook trigger`);
+        assert.doesNotMatch(src, /btn-header-notebook/, `${rel} must not contain removed #btn-header-notebook trigger`);
     }
 
-    const headerBarSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/elements/trip-header-bar.ts'), 'utf8');
-    assert.match(headerBarSrc, /id="btn-header-notebook"/, 'trip-header-bar must host the single #btn-header-notebook entry point');
-    assert.match(headerBarSrc, /'nb-scope'/);
+    const toolsMarkupSrc = fs.readFileSync(path.join(ROOT, 'src/app/pages/page-tools.markup.ts'), 'utf8');
+    assert.match(toolsMarkupSrc, /id="tools-btn-notebook"/, 'page-tools.markup must host the single #tools-btn-notebook entry point');
+    assert.match(toolsMarkupSrc, /data-open-notebook="\$\{escapeHtml\(tripCtx\.notebookScope\)\}"/, 'page-tools must preserve smart notebookScope');
 
-    const markupSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/controllers/markup.controller.ts'), 'utf8');
-    assert.match(markupSrc, /nb-scope="\$\{headerNbScope\}"/, 'markup.controller must pass active-step nb-scope to trip-header-bar');
+    const viewSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/itinerary-view.element.ts'), 'utf8');
+    assert.match(viewSrc, /notebookScope:\s*resolveHeaderNotebookScope\(resolveEffectiveTab\(this\)\)/, 'itinerary-view must sync smart notebookScope to tools context');
 });

@@ -1,5 +1,5 @@
-import { formatVnd, renderCloseButton, renderTripMediaGallery } from '../../../common';
-import { currentLang, escapeHtml, formatPlaceTitle, t } from '../../../core';
+import { formatVnd, getDisplayPlaceName, renderCloseButton, renderTripMediaGallery } from '../../../common';
+import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
 import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
@@ -29,7 +29,7 @@ export function renderHotelGalleryDialog(
         <div class="tp-gallery-shell">
             <header class="tp-gallery-head">
                 <div>
-                    <h4 id="tp-gallery-title">${escapeHtml(formatPlaceTitle(hotel.name))}</h4>
+                    <h4 id="tp-gallery-title">${escapeHtml(getDisplayPlaceName({ name: hotel.name, bilingual: hotel.bilingual }, currentLang()))}</h4>
                     <span class="tp-muted tp-mono">${safeIdx + 1} / ${slides.length} ${escapeHtml(t('hotel.photoCount'))} · ${escapeHtml(hotel.area)}</span>
                 </div>
                 ${renderCloseButton({ id: 'btn-gallery-close', ariaLabel: t('btn.close') })}
@@ -38,7 +38,7 @@ export function renderHotelGalleryDialog(
                 ${renderTripMediaGallery({
                     topic: 'hotel',
                     images: slides.map(s => s.url),
-                    alt: `${formatPlaceTitle(hotel.name)} — ${t(active.captionKey)}`,
+                    alt: `${getDisplayPlaceName({ name: hotel.name, bilingual: hotel.bilingual }, currentLang())} — ${t(active.captionKey)}`,
                     activeIndex: safeIdx,
                     aspect: '16/10',
                     variant: 'dialog',
@@ -108,7 +108,7 @@ export function renderHotelsSection(
                     return `
                     <li class="tp-hotel-pinned-oob-item">
                         <div class="tp-hotel-pinned-oob-info">
-                            <strong>${escapeHtml(formatPlaceTitle(ph.name))}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
+                            <strong>${escapeHtml(getDisplayPlaceName({ name: ph.name, bilingual: ph.bilingual }, currentLang()))}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
                             ${stayTotal > 0 ? `<span class="tp-mono tp-price">${escapeHtml(formatVnd(scaleHotelPrice(stayTotal)))}</span>` : ''}
                         </div>
                         <div class="tp-hotel-pinned-oob-actions">

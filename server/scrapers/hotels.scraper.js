@@ -295,17 +295,24 @@ async function scrapeHotelsAndImages(input, baseHotels, parsedHotels, nights, ro
 }
 
 async function fetchOsmCityHotels(dest, center, input, nights, rooms) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&extratags=1&addressdetails=1&limit=10&q=${encodeURIComponent(`hotel in ${dest}`)}`;
+    const isEn = input.lang === 'en';
+    const acceptLang = isEn ? 'en,vi' : 'vi,en';
+    const url = `https://nominatim.openstreetmap.org/search?format=json&extratags=1&namedetails=1&addressdetails=1&accept-language=${acceptLang}&limit=10&q=${encodeURIComponent(`hotel in ${dest}`)}`;
     const res = await fetchJsonSafe(url, { timeoutMs: 2800 });
     if (!res.ok || !Array.isArray(res.data)) return [];
-    const isEn = input.lang === 'en';
     const out = [];
     for (const item of res.data) {
         const lat = Number(item.lat);
         const lng = Number(item.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
         if (haversineKm(center.lat, center.lng, lat, lng) > 60) continue;
-        const rawName = String(item.name || item.display_name?.split(',')[0] || '').trim();
+        const nd = item.namedetails || {};
+        const nativeName = String(nd.name || item.name || item.display_name?.split(',')[0] || '').trim();
+        const intlName = String(nd['name:en'] || nd.int_name || nd['name:zh-Latn-pinyin'] || '').trim();
+        const viName = String(nd['name:vi'] || '').trim();
+        const rawName = isEn
+            ? (intlName || nativeName)
+            : (viName || (intlName && /[\u3040-\u9FFF\uAC00-\uD7AF]/.test(nativeName) ? `${intlName} (${nativeName})` : nativeName));
         if (!rawName || rawName.length < 3) continue;
         const star = extractExplicitStar(item.extratags?.stars);
         const otaLinks = buildOtaLinks(rawName, dest, input);

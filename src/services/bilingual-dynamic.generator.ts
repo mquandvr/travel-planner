@@ -9,7 +9,7 @@ import type {
 import { findCityEntry } from '../features/trip-form/domain/city-catalog';
 import { buildHotelGalleryUrls } from '../features/hotel/domain/hotel-gallery.helper';
 
-import { ATTR_SPECS, AUTHORS, DINING_SPECS, HOTEL_ADJS, HOTEL_IMAGES } from './bilingual-dynamic.data';
+import { ATTR_SPECS, AUTHORS, DINING_SPECS, HOTEL_ADJS } from './bilingual-dynamic.data';
 
 export const MIN_ITEMS_PER_REGION = 20;
 
@@ -48,7 +48,7 @@ export function buildDynamicHotels(
         const h = seedHotels[i];
         const id = h.id || `${destinationKey}-hotel-${String(i + 1).padStart(2, '0')}`;
         const prev = map.get(id);
-        const primaryImg = h.imageUrl || (HOTEL_IMAGES.length > 0 ? HOTEL_IMAGES[i % HOTEL_IMAGES.length] : '');
+        const primaryImg = h.imageUrl || '';
         map.set(id, {
             id,
             destinationKey,
@@ -100,8 +100,8 @@ export function buildDynamicHotels(
                 stars: propType === 'resort' ? '5' : (propType === 'hostel' ? '2' : '4'),
                 rating: Number((8.5 + (idx % 12) * 0.1).toFixed(1)),
                 estimatedNightlyVnd: 750000 + (idx % 8) * 380000,
-                imageUrl: HOTEL_IMAGES.length > 0 ? HOTEL_IMAGES[idx % HOTEL_IMAGES.length] : '',
-                images: buildHotelGalleryUrls({ id, name: `${adjEn} ${destination} Hotel`, imageUrl: HOTEL_IMAGES.length > 0 ? HOTEL_IMAGES[idx % HOTEL_IMAGES.length] : '', hasPool: isPool, nearBeach: idx % 3 === 0 }),
+                imageUrl: '',
+                images: buildHotelGalleryUrls({ id, name: `${adjEn} ${destination} Hotel`, imageUrl: '', hasPool: isPool, nearBeach: idx % 3 === 0 }),
                 lat: center.lat + ((idx % 5) - 2) * 0.008,
                 lng: center.lng + ((idx % 4) - 1.5) * 0.009,
                 freeCancellation: true,

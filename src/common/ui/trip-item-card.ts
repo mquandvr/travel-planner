@@ -28,7 +28,9 @@ export class TripItemCardElement extends BaseElement {
         }
         const pickBtn = this.querySelector<HTMLButtonElement>('[data-place-pick]');
         if (pickBtn) {
+            pickBtn.classList.toggle('btn-accent', isSelected);
             pickBtn.classList.toggle('is-picked', isSelected);
+            pickBtn.classList.toggle('is-selected', isSelected);
             this.toggleAttr(pickBtn, 'aria-pressed', true, isSelected ? 'true' : 'false');
         }
     }

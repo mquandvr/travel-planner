@@ -45,9 +45,12 @@ test('createManualTripPlan creates offline manual skeleton matching requested da
 });
 
 test('export & import JSON round-trip preserves trips, handles single trip, rejects invalid JSON, and merges by id', () => {
-    const planA = manualFactory.createManualTripPlan({
-        origin: 'HN', destination: 'Đà Nẵng', departDate: '2026-12-20', returnDate: '2026-12-21', days: 2, adults: 2, children: 0
-    }, 'vi');
+    const planA = {
+        ...manualFactory.createManualTripPlan({
+            origin: 'HN', destination: 'Đà Nẵng', departDate: '2026-12-20', returnDate: '2026-12-21', days: 2, adults: 2, children: 0
+        }, 'vi'),
+        updatedAt: '2026-12-25T09:00:00.000Z'
+    };
     const planB = { ...planA, id: 'trip-b', headline: 'Plan B', updatedAt: '2026-12-25T10:00:00.000Z' };
 
     const rawBundle = transfer.serializeTripsExport([planA, planB]);

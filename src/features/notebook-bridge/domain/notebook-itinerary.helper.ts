@@ -135,7 +135,7 @@ export function buildPlanItineraryFromNotebook(
                     nextPlaces[foundIdx] = {
                         ...prev,
                         selected: true,
-                        day: mergedDays[0] || dayNum,
+                        day: mergedDays[0],
                         days: mergedDays,
                         sourceLink: prev.sourceLink || stop.sourceLink,
                         dataOrigin: prev.dataOrigin || stop.dataOrigin,
@@ -154,7 +154,7 @@ export function buildPlanItineraryFromNotebook(
                         lat: stop.lat,
                         lng: stop.lng,
                         priceVnd: stop.priceVnd,
-                        priceNote: block.costNote || '',
+                        priceNote: block.costNote as string,
                         highlight: tField(stop.description, lang),
                         openHours: stop.openingHours || undefined,
                         signatureItems: tFieldList(stop.signatureItems, lang),

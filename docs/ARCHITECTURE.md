@@ -1,53 +1,81 @@
-# Architecture — Du Hí (Travel Planner)
+# Architecture & Runtime (`docs/architecture.md`)
 
-> *"Đi đâu cũng được, miễn là cùng nhau."*
+> Stack: Internal Micro-Framework (`src/core/`) + Native Light-DOM Web Components + strict TypeScript (`strict: true`, `isolatedModules: true`), zero external runtime frameworks.
 
-## 1. Tech Stack & Core Principles
-- **Zero External Runtime Dependencies**: Pure Vanilla TypeScript ES Modules (`strict: true`, `isolatedModules: true`), Native Web Components (`<tp-*>` Light DOM + `<app-*>` Shadow DOM), Modern CSS3 (`@container`, `color-mix()`, `view-transition`), and inline SVGs.
-- **Bundling & Dev**: `esbuild` via [scripts/build.js](../scripts/build.js) (`dist-web/` for GitHub Pages) and local Node HTTP server [server.js](../server.js) (`http://localhost:3730`).
-- **Auto-Discovery Plugins**: [scripts/plugin-discovery.js](../scripts/plugin-discovery.js) dynamically discovers `src/themes/*/manifest.ts` and (optionally, none shipped currently) `src/events/*/manifest.ts` via virtual modules (`virtual:theme-manifests`, `virtual:event-manifests`) with 0-byte startup overhead for inactive plugins.
+## 1. Directory & DDD Boundaries
 
-## 2. Bounded Contexts (DDD)
-```
-src/
-├── app/          # Boot, app shell, page nav, planning pipeline, cloud sync, duplicate-trip dialog, lazy itinerary entry
-├── common/       # Shared DRY primitives: data/ (storage, network, clipboard), formatters/ (currency, datetime, address, map-links), ui/ (FilterChipGroup, DaySelectorPills, ActionCluster, PopoverMenu, SafeImage, progressive image loader/optimizer)
-├── core/         # Types, i18n (vi/en), CoreElement base, Theme/Event registries, UI tokens & gliders (never imports common/ or features/)
-├── components/   # Shared <app-*> elements (bottom-nav, bottom-sheet, loading/scraper stage, offline-banner, select)
-├── services/     # Infra: IndexedDB + BroadcastChannel (db), Cloud Sync (cloud-db), bilingual catalog/store, place image/reconcile, offline package, View Transitions & Wake Lock (ux)
-├── features/
-│   ├── trip-form/         # City catalog, combobox, date-range picker, TripRequest validation
-│   ├── planner-pipeline/  # API client (/api/scrape/trip, /api/flights, /api/hotels, /api/plan/*) & status element
-│   ├── hotel/             # Hotel search, filters, gallery, list & price map (6:4)
-│   ├── map/               # Trip route map, popups, offline tile cache (IndexedDB), directions links
-│   ├── transport/         # Transport registry + flight / regular & high-speed train strategies, rail network data, train filters & click-only station map
-│   ├── itinerary/         # domain (route-optimizer, budget, export xlsx/docx/MD/JSON, timezone, visa), infrastructure (OSM, weather), ui (itinerary-view + controllers/bindings/renderers)
-│   ├── notebook-bridge/   # NotebookLM JSON prompts, validator, merge, hydration & <tp-import-progress>
-│   ├── guide/             # Interactive user guide dialog
-│   ├── trip-history/      # localStorage + IndexedDB + tombstones store, duplicate detection, JSON import/export, Cloud Sync UI
-│   └── notifications/     # <tp-toast> stack (max 3)
-└── themes/       # Auto-discovered lazy theme plugins (default-theme, anime-sakura, coastal-indigo, kyoto-editorial, matcha-calm, minimal-mono, retro-passport, sunset-terracotta)
-```
+| Layer | Path | Allowed Imports |
+| :--- | :--- | :--- |
+| Core | `src/core/` | Only `src/core/` (never `src/common/` or `src/features/`) |
+| Common | `src/common/` | Only `src/core/` or `src/common/` |
+| Services | `src/services/` | `src/core/`, `src/common/`, `src/services/` (shared infra) |
+| Features | `src/features/<name>/` | Intra-feature relative paths; cross-feature strictly via `src/features/<name>/index.ts` |
+| Feature Domain | `src/features/*/domain/` | Pure logic only — zero `document`/`window` and zero `fetch()` |
+| App Shell | `src/app/` | Boot, routing, orchestration across features |
+| Theme Plugins | `src/themes/<id>/` | Auto-discovered lazy plugins (never hardcode theme IDs in `src/core/`, `src/main.ts`, or shared CSS) |
 
-**Dependency rules**: `core` → nothing; `common` → `core`/`common`; features talk to each other only via `features/<name>/index.ts` barrels; `features/*/domain/` has no `document`/`window`/`fetch`.
-## 3. Offline-First & Cloud Sync Architecture
-- **Local Persistence**: `localStorage` (`tp_saved_trips_v1`, `tp_deleted_trips_v1`) mirrored asynchronously to **IndexedDB** (`db.service.ts`) + **BroadcastChannel** cross-tab sync + `navigator.storage.persist()`.
-- **Service Worker (`src/sw.js`, registered by `src/sw-register.js`)**: Pre-caches built assets with automatic build-hash cache busting (`dev-*` / `prod-*`).
-- **Cloud Sync via Cloudflare Worker Proxy**:
-  - Default endpoint: `https://du-hi-cloud-proxy.mquandvr.workers.dev` (configurable in `cloud-db.service.ts` or via build-time `__TP_CLOUD_PROXY_URL__` / GitHub Actions `vars.CLOUD_PROXY_URL`).
-  - [cloudflare-worker/worker.js](../cloudflare-worker/worker.js) enforces `ALLOWED_ORIGINS` CORS whitelist and authenticates to Firebase Realtime Database using **Google OAuth2 Access Tokens** signed via Web Crypto API (`RSASSA-PKCS1-v1_5`) from `FIREBASE_SERVICE_ACCOUNT` secret (zero legacy Database Secrets, zero secrets exposed to frontend).
-  - Deletion **tombstones** (`Record<tripId, deletedAtIso>`, 60-day TTL) + `updatedAt` timestamp comparison in `mergeTrips()` prevent deleted trips from resurrecting and prevent older cloud snapshots from overwriting newer local edits.
+Key features: `hotel`, `map`, `transport`, `itinerary`, `trip-form`, `trip-history`, `notifications`, `planner-pipeline`, `notebook-bridge`, `guide`.
 
-## 4. API-First Pricing Architecture (Local Server)
-- [server/flights.service.js](../server/flights.service.js) & [server/scrapers/hotels.scraper.js](../server/scrapers/hotels.scraper.js) follow **Network-First, Cache-Fallback**: live APIs are queried first for fresh prices; TTL caches are only used as fallback when upstream APIs fail or time out.
-- On static GitHub Pages (`!isLocalApiHost()`), [plan.factory.ts](../src/features/itinerary/domain/plan.factory.ts) (`createServerlessPlan`, lazy-loaded via [lazy-itinerary.ts](../src/app/lazy-itinerary.ts)) generates full client-side plans with live OTA deep links (Google Flights, Trip.com, Booking, Agoda).
+## 2. 4-Page Keep-Alive Architecture
 
-## 5. Testing Matrix (details: [TESTING.md](TESTING.md))
-- **Unit / Contract**: `npm test` runs `tests/ut/*.test.js` + `tests/cft/*.test.js` on the Node test runner.
-- **E2E (Playwright)**: `playwright.config.ts` defines 3 parallel projects (`fullyParallel`, 4 workers locally / 2 on CI): `desktop` (Desktop Chrome 1440×900), `tablet` (iPad mini 7 WebKit 744×1133), `mobile` (iPhone 14 WebKit 375×812). Run via `npm run test:e2e:{desktop,tablet,mobile,all}`. Each test cleans cookies/`localStorage` in `beforeEach` and mocks external networks for isolation. Lighthouse audit runs separately with `workers: 1`.
+`<app-router>` (`src/app/pages/app-router.element.ts`) keeps 4 independent Light-DOM Page Custom Elements alive in the DOM using `hidden` + `contain: layout style`:
 
-## 6. Related Docs
-- [TRANSPORT.md](TRANSPORT.md) — flight/train strategies, budget & timeline sync.
-- [NOTEBOOK_BRIDGE.md](NOTEBOOK_BRIDGE.md) — NotebookLM JSON import pipeline.
-- [TESTING.md](TESTING.md) — checks, unit, E2E, Lighthouse.
-- [SOURCE_MAP.md](SOURCE_MAP.md), [USER_FLOWS.md](USER_FLOWS.md), [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+| Route / Role | Custom Element | File |
+| :--- | :--- | :--- |
+| Saved trips history | `<page-trips>` | `src/app/pages/page-trips.element.ts` |
+| 5-step planner (*1. Transport → 5. Schedule*) + Guide/Sources | `<page-planner>` | `src/app/pages/page-planner.element.ts` |
+| Final itinerary (*Daily / Budget / Guide* + inline weather) | `<page-itinerary>` | `src/app/pages/page-itinerary.element.ts` |
+| Full-page preferences & quick tools | `<page-tools>` | `src/app/pages/page-tools.element.ts` |
+
+Keep-alive invariants:
+- `0` duplicate DOM IDs across hidden and visible panes — coordinate via `syncActiveItineraryIds()` in `src/app/pages/app-router.element.ts`.
+- Use `getPlannerItineraryView()`, `getTimelineItineraryView()`, and `getActiveItineraryView()` in `src/app/page-nav.ts` to resolve the active `<tp-itinerary-view>`.
+- Zero node teardown on tab or page switches; apply `contain: none` when a page hosts an open fullscreen `<dialog>`.
+
+## 3. Light-DOM Morphing & Fine-Grained Patching
+
+- All new components extend `BaseElement` (`src/core/ui/base-element.ts`) or `CoreElement` and register via `defineElement()` (`src/core/ui/custom-element.ts`). No Shadow DOM for app/feature UI.
+- In-place DOM updates use `morphElementFromHtml()` and `morphChildren()` (`src/common/ui/dom-morph.helper.ts`) so focused inputs, scroll positions, and `<textarea>` state survive re-renders without full container `innerHTML` replacement.
+- View-enter micro-transitions use a `WeakMap<HTMLElement, number>` timer in `src/app/page-nav.ts` to avoid leaking timers.
+
+## 4. Dynamic Chunk Loading
+
+- Heavy itinerary UI, maps, and export writers load lazily via `src/app/lazy-itinerary.ts`:
+  - `ensureItineraryStyles()` injects `./itinerary.min.css` (production) or `./features/itinerary/ui/itinerary.bundle.css` (dev).
+  - `ensureItineraryReady()` dynamically imports `src/features/itinerary/lazy-entry.ts`, registers custom elements, and awaits `customElements.whenDefined('tp-itinerary-view')`.
+  - `createServerlessPlanLazy()` creates and enriches plans without inflating startup payload.
+- Optional export helpers live behind lazy entries (`src/features/itinerary/ui/visa-export.lazy.ts`).
+- Stale-chunk recovery is centralized in `importWithChunkRecovery()` / `recoverChunkFromManifest()` (`src/common/data/chunk-recovery.helper.ts`), fetching `./chunk-manifest.json` (`cache: 'no-store'`) across `src/app/guide-hint.ts`, `src/app/lazy-itinerary.ts`, `src/app/boot-trip-events.ts`, `src/app/boot-trip-history-events.ts`, `src/features/map/index.ts`, `src/features/itinerary/ui/bindings/trip-tool-actions.helper.ts`, and `src/features/itinerary/ui/controllers/async-data.controller.ts`.
+- `scripts/build.js` emits `dist-web/`, `chunk-manifest.json`, and `sw.js`.
+
+## 5. Persistence: `localStorage`, `IndexedDB` & Service Worker
+
+| Storage Layer | Implementation | Responsibility |
+| :--- | :--- | :--- |
+| `localStorage` | `src/common/data/storage.helper.ts` (`lsGet`, `lsSet`, `lsRemove`, `lsGetJson`, `lsSetJson`, TTL bags) | Lightweight app state & cache keys (`tp_*` convention; weather cache via `WEATHER_CACHE_PREFIX` in `src/features/itinerary/infrastructure/weather.api.ts`) |
+| Trips `IndexedDB` + cross-tab sync | `src/services/db.service.ts` (`loadTripsFromDb`, `saveAllTripsToDb`, `broadcastSync`, `subscribeSync`, `requestPersistentStorage`) | Durable trip records and cross-tab sync notifications |
+| Map tile `IndexedDB` | `src/features/map/infrastructure/map-tile-indexeddb.store.ts` & `map-tile-cache.service.ts` | Bilingual offline map tile storage & retrieval |
+| Offline package | `src/services/offline-package.service.ts` (`downloadTripOfflinePackage`, `loadTripOfflinePackage`, `hydratePlanFromOfflinePackage`, `restoreCanonicalUrlsFromOfflineBlobs`, `deleteTripOfflinePackage`) | Full trip offline bundle; always restore canonical `https://` URLs before saving (never persist `blob:`) |
+| Service Worker | `src/sw.js` & `src/sw-register.js` | Precaches app shell, handles offline reloads, and serves cached assets |
+
+## 6. CloudDB Sync & Payload Budget
+
+- Environment isolation (`src/services/firebase-env.ts`): `detectAppEnv()`, `isTestEnvironment()`, `getActiveFirebaseConfig()`. Test collections use the `test_` prefix on `localhost` or `?env=test`.
+- Cloud sync orchestration (`src/services/cloud-db.service.ts`): `CLOUD_SYNC_DEBOUNCE_MS`, `pushTripsToCloud()`, `pullTripsFromCloud()`, `getCloudSyncStatus()`, `resetCloudSyncDiffCache()`.
+- Sanitization (`src/services/cloud-payload.helper.ts` + `src/services/cloud-payload-entities.helper.ts`): `sanitizeCloudUrl()`, `stripHeavyValuesDeep()`, `sanitizeTripForCloud()`; entity sanitizers preserve `addressEn`, `addressVi`, `addressLocal`, `googlePlaceId`, and sanitized `bilingual` maps on places, itinerary blocks, and hotels while stripping base64/blob/heavy strings.
+- Budget thresholds (`src/services/cloud-payload-budget.helper.ts`):
+  - `CLOUD_BATCH_TARGET_BYTES`: **`120 KB`** (`120 * 1024`)
+  - `CLOUD_SINGLE_TRIP_WARN_BYTES`: **`128 KB`** (`128 * 1024`)
+  - `CLOUD_PAYLOAD_TARGET_BYTES` / `CLOUD_PAYLOAD_MAX_BYTES`: **`140 KB`** (`140 * 1024`)
+  - `CLOUD_PAYLOAD_CHUNK_THRESHOLD_BYTES`: **`400 KB`** (`400 * 1024`)
+  - `CLOUD_PAYLOAD_WARN_BYTES`: **`512 KB`** (`512 * 1024`)
+  - Helpers: `getUtf8ByteLength()`, `deduplicateTripsForCloud()`, `trimTombstonesForCloud()`, `compactTripForTightBudget()` (compacts `flights`, `returnFlights`, `trains`, `returnTrains` and keeps `addressEn`/`googlePlaceId` on blocks), `packTripsIntoBatches()`, `fitTripsWithinByteBudget()`.
+
+## 7. Server, Cloud Proxy & CI/CD
+
+| Component | Path | Responsibility |
+| :--- | :--- | :--- |
+| Local dev server | `server.js` | Serves `dist-web/` on `http://localhost:3730`, `/api/*` endpoints |
+| Scrapers & parsers | `server/flights.service.js`, `server/scrapers/hotels.scraper.js`, `server/scrapers/scraper.orchestrator.js`, `server/notebook-parser.js` | API-first enrichment, parallel scraping, NotebookLM server parser |
+| Cloud proxy | `cloudflare-worker/worker.js` (`cloudflare-worker/wrangler.toml`) | Origin-whitelisted Firebase proxy with Service Account JWT signing |
+| Build & deploy | `scripts/build.js`, `.github/workflows/deploy-pages.yml` | Bundles `dist-web/` with cache versioning and deploys to GitHub Pages (Node 24) |

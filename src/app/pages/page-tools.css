@@ -23,9 +23,28 @@ page-tools[hidden] {
     display: none !important;
 }
 
+page-planner:has(dialog[open], details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open], .tp-cselect-wrap.is-open),
+page-itinerary:has(dialog[open], details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open], .tp-cselect-wrap.is-open) {
+    contain: none;
+}
+
+@media (width <= 920px) {
+    /* iOS Safari / WebKit breaks position:sticky compositing inside contain:layout ancestors */
+    page-trips,
+    page-planner,
+    page-itinerary,
+    page-tools {
+        contain: style;
+    }
+
+    .tp-tools-page {
+        padding-bottom: 84px;
+    }
+}
+
 @media (width <= 767px) {
-    page-planner:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open, dialog[open]),
-    page-itinerary:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open, dialog[open]) {
+    page-planner:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open),
+    page-itinerary:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open) {
         contain: none;
     }
 }
@@ -117,6 +136,12 @@ page-tools[hidden] {
     text-align: center;
     white-space: normal;
     line-height: 1.25;
+}
+
+.tp-tools-actions-grid .tp-tools-nb-btn {
+    grid-column: 1 / -1;
+    gap: 6px;
+    justify-content: center;
 }
 
 .tp-tools-chip-row {

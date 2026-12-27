@@ -1,0 +1,68 @@
+# Domain Flows & Business Invariants (`docs/domain-flows.md`)
+
+> Pure business rules live in `src/features/*/domain/` (zero DOM, zero `fetch`). Every invariant below must stay synchronized across planner, timeline, exports, and tests.
+
+## 1. Boot, Sync & Saved Trip Lifecycle
+
+- **Boot & sync (`src/app/boot.ts`):** Loads UI preferences (`theme`, `colorScheme`, `layout`, `density`) and `vi`/`en`, syncs gliders (`syncGliders`), hydrates from `localStorage` → `IndexedDB` (`loadTripsFromDb`) → Cloud DB (`pullTripsFromCloud`), and merges tombstones (`mergeDeletedTombstones`) + trips (`mergeTrips` keeping newest `updatedAt`). An ephemeral default trip (`isBootDefault`) is never pushed to Firebase.
+- **Inline edit & save (`src/app/boot-trip-events.ts`):** Submitting route/filter changes triggers fresh API-first fetching; changing only dates/guests/rooms scales prices and clamps stop days without losing selections. Before saving (`tp:save-plan`), `findDuplicateTrip()` checks normalized `origin + destination + departDate + returnDate` across distinct IDs and opens the duplicate-trip dialog (`src/app/duplicate-trip-dialog.ts`).
+
+## 2. Combined Budget & Mixed Transport (Flights & Trains)
+
+- **Single source:** `buildDetailedBudgetBreakdown()` in `src/features/itinerary/domain/budget-detail.helper.ts`.
+- **Strategy registry:** `src/features/transport/domain/transport-registry.ts` registers flight (`flight-transport.strategy.ts`) and train (`train-transport.strategy.ts`, backed by `rail-network.data.ts`) strategies.
+- **Invariants:**
+  - All totals rendered in `<budget-summary>`, `<selection-summary-strip>`, detailed budget breakdowns, and timeline summaries must derive from the same `DetailedBudgetReport` with **`0 ₫` delta**.
+  - Outbound and return legs may use the same or mixed modes (e.g., flight out, train back); both contribute once without double-counting return legs.
+  - Scale consistently across `guests`, `nights`, `hotelRooms`, and transport legs. Routes with no direct rail suggest multimodal options (station + ferry) or switching to flights.
+  - Clicking a train card (click-only, no hover) opens the station route map; `station` stops are inserted into Day 1 / last day.
+
+## 3. Route Optimization & 3-Tier Itinerary
+
+- **Route optimizer:** `optimizeDayStops()`, `getPlaceDays()`, and `optimizeTripRoutes()` in `src/features/itinerary/domain/route-optimizer.ts`.
+- **3-Tier Itinerary builder:** `stopToItineraryBlock()` and `buildPlanItineraryFromNotebook()` in `src/features/notebook-bridge/domain/notebook-itinerary.helper.ts`.
+- **Invariants:**
+  - Respects opening hours and timezone rules (`src/features/itinerary/domain/timezone-hours.helper.ts`, backed by `src/features/itinerary/domain/timezone-city.data.ts`).
+  - Keeps daily schedules ordered geographically and grouped by period/tier (morning / midday / afternoon / evening) without dropping selected places.
+  - Field naming: `ItineraryBlock.placeId` stores internal `TripPlace.id`; external Google Place IDs use **`googlePlaceId`**.
+  - Two-way sync between `<page-planner>` and `<page-itinerary>` must never clobber `_viewMode`, reset active planner steps, or leak stale state into a newly created trip.
+
+## 4. Navigation: *View Itinerary* -> `#timeline`
+
+- Navigation orchestration lives in `src/app/page-nav.ts` and `src/app/pages/app-router.element.ts`.
+- Clicking **Xem lịch trình / View Itinerary** from saved trips or planner actions MUST route directly to **`#timeline`** (`<page-itinerary>`), skipping the pipeline status step without double-firing `page:enter` telemetry or tearing down Keep-Alive DOM.
+- `<page-itinerary>` presents 3 independent sections (*Daily Schedule / Budget / Guide*) plus inline weather across Desktop, Tablet, and Mobile.
+- `<page-itinerary>` always auto-saves (no bottom *Save plan* CTA). Clicking a schedule card body or title text does NOT jump to the map; map focus/pan happens strictly via the explicit `📍` pin button inside `<trip-place-actions>`.
+- **Eager Itinerary Image Preload & Cross-View Image Sync:**
+  - Single resolver: `resolveItemDisplayImage(item, plan, cacheLookup?)` in `src/features/itinerary/domain/place-media.helper.ts` resolves an item's photo from its own fields → `plan.places` → `plan.hotels` (by `placeId` or normalized name via `normalizeEntityNameKey()`) → `findCachedPlaceImageUrlSync()` in `src/services/place-image-cache.helper.ts`.
+  - Background enrichment (`enrichMissingPlanImages` in `src/features/itinerary/ui/controllers/place-image-sync.controller.ts`) runs automatically on trip load/sync across hotels, places, and unlinked `itinerary[].blocks` with bounded concurrency (`5` workers), prioritizing timeline items (`priority: 0`), calling `preloadImageUrls()` via `new Image()`, and flushing resolved timeline items immediately so Timeline, Map Popup, and Planner cards stay 100% synchronized.
+  - Timeline thumbnails (`.tp-vtl-thumb-frame` / `.tp-vtl-thumb`) render directly with `loading="eager"` (`fetchpriority="high"` on the first real thumbnail, never trapped in `data-src`), showing `<trip-skeleton-player>` while loading and falling back to topic SVG only when no real photo exists or loading fails/times out.
+
+## 5. NotebookLM Data Bridge (2-Prompt Bilingual VI/EN)
+
+- **Prompt generation:** `src/features/notebook-bridge/domain/notebook-prompt.helper.ts` + `src/features/notebook-bridge/domain/notebook-sample-schema.helper.ts` (`buildSampleJsonSchema()`).
+- **Validation & sanitization:** `notebook-json.validator.ts`, `notebook-json-coerce.helper.ts`, `notebook-import-guards.helper.ts` (rejects non-JSON, `> 2 MB` files, and unsafe URLs such as `javascript:`), and `notebook-transport.sanitizer.ts`.
+- **Merge, hydration & UI:** `notebook-merge.helper.ts` (`fill_missing` only fills gaps), `src/features/notebook-bridge/infrastructure/notebook-hydration.service.ts`, `src/features/notebook-bridge/ui/notebook-bridge-dialog.renderer.ts`, `<tp-import-progress>` (`import-progress.element.ts`), and server parser `server/notebook-parser.js`.
+- **Invariants:**
+  - Single entry point: one **NotebookLM** button (`#tools-btn-notebook`) in the first action group of `<page-tools>` (`src/app/pages/page-tools.markup.ts`), synced to the active step's smart scope via `ActiveTripToolsContext.notebookScope`. Removed from `<trip-header-bar>` to maximize mobile above-the-fold space.
+  - Flow: copy Prompt 1/2 → upload `.json` (`<= 2 MB`) → validate → sanitize → merge → open `#timeline` directly → hydrate images/coords in background via `<tp-import-progress>`.
+  - Supports bilingual **VI / EN** across all 5 sections (*Flights/Trains, Hotels, Food, Activities, 3-Tier Auto Itinerary*) plus `lite`, `full`, `budget` detail levels.
+  - Merged imports must preserve existing `trains` and `guide` fields across cloud sync and offline saves.
+
+## 6. Weather Forecast (Open-Meteo + Seasonal Fallback)
+
+- **Live API + cache:** `src/features/itinerary/infrastructure/weather.api.ts`
+  - `buildOpenMeteoForecastUrl()`, `fetchTripWeatherApi()`
+  - `buildWeatherCacheKey()`, `readCachedTripWeather()`, `writeCachedTripWeather()` (`WEATHER_CACHE_PREFIX`)
+  - `findDayWeather()`, `findHourlyWeather()`
+- **Seasonal fallback:** `src/features/itinerary/domain/weather-simulation.helper.ts` (`generateSimulatedTripWeather()`, `ensureVariedTripWeather()`), backed by `src/features/itinerary/domain/weather-simulation.data.ts`.
+- **Advisory & rendering:** `src/features/itinerary/domain/weather-advisory.helper.ts` and `src/features/itinerary/ui/renderers/itinerary-weather.renderer.ts` (`renderSafeWeatherIcon()`, `renderInlineWeatherBar()`, `renderWeatherFullscreenDialog()`).
+- **Invariants:**
+  - Live forecast runs through fail-fast timeout and falls back cleanly to seasonal simulation when dates are out of Open-Meteo range or the device is offline.
+  - Inline weather badge sits on the `<trip-header-bar>` route headline (`Nơi đi → Nơi đến`) and opens the fullscreen `<dialog id="tp-wx-fs-dialog">` (`100dvh` with `vh` fallback) on tap.
+
+## 7. Map Interactions & Exports
+
+- **Map click-only invariant:** `src/features/map/ui/trip-map.element.ts` and `src/features/hotel/ui/hotel-map.element.ts` open popups only on explicit click/focus — never on hover.
+- **Bilingual map tiles:** Tile cache keys include language (`vi` | `en`) via `src/features/map/infrastructure/map-tile-cache.service.ts`.
+- **Exports:** `src/features/itinerary/domain/itinerary-export.ts`, `src/features/itinerary/domain/visa-export.helper.ts`, `src/features/itinerary/domain/docx-writer.ts`, `src/features/itinerary/domain/xlsx-writer.ts`, `src/features/itinerary/domain/zip-writer.ts`. All exported place addresses & Google Maps links must go through `src/common/place-address-service.ts`.

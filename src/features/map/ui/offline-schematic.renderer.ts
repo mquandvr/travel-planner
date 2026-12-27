@@ -82,8 +82,13 @@ export function renderOfflineRouteSchematic(input: OfflineSchematicInput): strin
         ? buildMultiMapLinks({
             name: targetPlace.name,
             address: targetPlace.address,
+            addressEn: targetPlace.addressEn,
+            addressVi: targetPlace.addressVi,
+            area: targetPlace.area,
             lat: targetPlace.lat,
             lng: targetPlace.lng,
+            googlePlaceId: targetPlace.googlePlaceId,
+            bilingual: targetPlace.bilingual,
             destination: destinationCity
         })
         : buildMultiMapLinks({ name: destinationCity || 'Destination', destination: destinationCity });

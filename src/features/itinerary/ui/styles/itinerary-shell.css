@@ -25,7 +25,9 @@ live-clock { display: inline-flex; align-items: center; }
 
 @media (prefers-reduced-motion: reduce) { .tp-keep-alive-pane.is-tab-entering { animation: none !important; } }
 
-@media (width <= 767px) { .tp-keep-alive-pane:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open) { contain: none; } }
+.tp-keep-alive-pane:has(details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open], .tp-cselect-wrap.is-open) { contain: style; }
+
+@media (width <= 767px) { .tp-keep-alive-pane { contain: style; } }
 
 .tp-result-shell {
     display: flex;

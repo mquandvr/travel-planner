@@ -1,4 +1,4 @@
-import { formatVnd } from '../../../common';
+import { formatVnd, getDisplayAddress } from '../../../common';
 import type { LangCode, TripPlace, TripPlan } from '../../../core';
 import { buildXlsxWorkbook, type CellValue, type XlsxSheet } from './xlsx-writer';
 
@@ -65,7 +65,7 @@ function buildPlacesSheet(sheetName: string, places: TripPlace[], isEn: boolean)
         n(p.day || 1),
         s(p.name),
         s(p.area),
-        s(p.address),
+        s(getDisplayAddress({ address: p.address, addressEn: p.addressEn, addressVi: p.addressVi, area: p.area, bilingual: p.bilingual }, isEn ? 'en' : 'vi')),
         s(p.openHours || ''),
         s(Array.isArray(p.signatureItems) && p.signatureItems.length > 0 ? p.signatureItems.join(', ') : p.highlight),
         n(p.priceVnd || 0),
@@ -170,19 +170,23 @@ export function buildGoogleSheetXlsx(plan: TripPlan, lang: LangCode): Uint8Array
         : ['Đã đi (☑)', 'Ngày', 'Lịch ngày', 'Giờ', 'Buổi', 'Loại', 'Địa điểm', 'Ăn gì / Chơi gì', 'Địa chỉ', 'Di chuyển', 'Quãng đường (km)', 'Chi phí dự kiến (VND)'].map(v => s(v, true));
 
     const dayRows: CellValue[][] = [];
+    let totalDayCost = 0;
+    let totalDayKm = 0;
     for (const day of plan.itinerary) {
         for (const blk of day.blocks) {
+            const distKm = blk.distanceKm || 0;
+            const costVnd = blk.estimatedCostVnd || 0;
+            totalDayKm += distKm;
+            totalDayCost += costVnd;
             dayRows.push([
                 b(false), n(day.day), s(day.date), s(blk.time), s(blk.period),
                 s(blk.category || ''), s(blk.place), s(blk.dishOrActivity || blk.detail),
-                s(blk.address || ''), s(blk.transport || ''), n(blk.distanceKm || 0), n(blk.estimatedCostVnd || 0)
+                s(blk.address || ''), s(blk.transport || ''), n(distKm), n(costVnd)
             ]);
         }
     }
     const hasDayRows = dayRows.length > 0;
     const dayLast = dayRows.length + 1;
-    const totalDayCost = dayRows.reduce((acc, r) => acc + (r[11].type === 'number' ? r[11].value : 0), 0);
-    const totalDayKm = dayRows.reduce((acc, r) => acc + (r[10].type === 'number' ? r[10].value : 0), 0);
     const daySheet: XlsxSheet = {
         name: names.days,
         colWidths: [14, 8, 13, 8, 10, 12, 26, 36, 28, 28, 14, 18],

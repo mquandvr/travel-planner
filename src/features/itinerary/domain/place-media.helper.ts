@@ -1,5 +1,5 @@
-import type { LangCode, PlaceCategory, TripPlace } from '../../../core/types/models';
-import { buildGoogleMapsUrl, isSameOriginHttpUrl } from '../../../common';
+import type { HotelOption, ItineraryBlock, LangCode, PlaceCategory, TripPlace, TripPlan } from '../../../core/types/models';
+import { buildGoogleMapsUrl, isContradictingImageUrlForPlace, isSameOriginHttpUrl } from '../../../common';
 
 export { buildGoogleMapsUrl };
 
@@ -45,9 +45,16 @@ export function isValidImageUrl(raw?: string): boolean {
 export function getPlaceImages(place: PlaceImageInput): string[] {
     const result: string[] = [];
     const seen = new Set<string>();
+    const profileCategory = place.category === 'dining' ? 'food' : (place.category === 'attraction' ? 'play' : place.category);
     const push = (url?: string) => {
         const clean = String(url || '').trim();
         if (!isValidImageUrl(clean) || seen.has(clean)) return;
+        if (place.name && isContradictingImageUrlForPlace(clean, {
+            name: place.name,
+            category: profileCategory,
+            highlight: place.highlight,
+            signatureItems: place.signatureItems
+        })) return;
         seen.add(clean);
         result.push(clean);
     };
@@ -57,6 +64,87 @@ export function getPlaceImages(place: PlaceImageInput): string[] {
     }
     push(place.imageUrl);
     return result;
+}
+
+export function normalizeEntityNameKey(raw?: string): string {
+    return String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+}
+
+export type DisplayImageSourceItem =
+    | Partial<Pick<ItineraryBlock, 'place' | 'placeId' | 'category' | 'imageUrl' | 'images'>>
+    | Partial<Pick<TripPlace, 'id' | 'name' | 'category' | 'imageUrl' | 'images' | 'highlight' | 'signatureItems'>>
+    | Partial<Pick<HotelOption, 'id' | 'name' | 'imageUrl' | 'images'>>;
+
+export function resolveItemDisplayImage(
+    item: DisplayImageSourceItem | null | undefined,
+    plan?: Pick<TripPlan, 'places' | 'hotels' | 'request'> | null,
+    cacheLookup?: (name: string, destination?: string, category?: string) => string
+): string {
+    if (!item) return '';
+    const record = item as {
+        id?: string;
+        placeId?: string;
+        name?: string;
+        place?: string;
+        category?: PlaceCategory;
+        imageUrl?: string;
+        images?: string[];
+        highlight?: string;
+        signatureItems?: string[];
+    };
+    const itemId = String(record.placeId || record.id || '').trim();
+    const itemName = String(record.place || record.name || '').trim();
+    const nameKey = normalizeEntityNameKey(itemName);
+    const dest = plan?.request?.destination || '';
+
+    const ownUrls = getPlaceImages({
+        id: itemId,
+        name: itemName,
+        category: record.category,
+        imageUrl: record.imageUrl,
+        images: record.images,
+        highlight: record.highlight,
+        signatureItems: record.signatureItems
+    });
+    if (ownUrls.length > 0) return ownUrls[0];
+
+    const places = Array.isArray(plan?.places) ? plan.places : [];
+    const matchedPlace = (itemId ? places.find(p => p.id === itemId) : undefined)
+        || (nameKey ? places.find(p => normalizeEntityNameKey(p.name) === nameKey) : undefined);
+    if (matchedPlace) {
+        const placeUrls = getPlaceImages(matchedPlace);
+        if (placeUrls.length > 0) return placeUrls[0];
+    }
+
+    const hotels = Array.isArray(plan?.hotels) ? plan.hotels : [];
+    const matchedHotel = (itemId ? hotels.find(h => h.id === itemId) : undefined)
+        || (nameKey ? hotels.find(h => normalizeEntityNameKey(h.name) === nameKey) : undefined);
+    if (matchedHotel) {
+        const hotelUrls = getPlaceImages({
+            id: matchedHotel.id,
+            name: matchedHotel.name || itemName,
+            category: 'hotel',
+            imageUrl: matchedHotel.imageUrl,
+            images: matchedHotel.images
+        });
+        if (hotelUrls.length > 0) return hotelUrls[0];
+    }
+
+    if (cacheLookup && itemName) {
+        const cachedUrl = cacheLookup(itemName, dest, record.category);
+        if (cachedUrl && isValidImageUrl(cachedUrl) && !isContradictingImageUrlForPlace(cachedUrl, {
+            name: itemName,
+            category: record.category,
+            highlight: record.highlight,
+            signatureItems: record.signatureItems
+        })) {
+            return cachedUrl;
+        }
+    }
+    return '';
 }
 
 export function buildPlaceTripComUrl(name: string, area?: string, category?: PlaceCategory): string {
@@ -122,7 +210,18 @@ export function enrichPlaceMeta(place: TripPlace, lang: LangCode = 'vi'): PlaceE
         starsHtml,
         amenityTags,
         reviews,
-        googleMapsUrl: buildGoogleMapsUrl(place.name, place.address, place.lat, place.lng),
+        googleMapsUrl: buildGoogleMapsUrl({
+            name: place.name,
+            address: place.address,
+            addressEn: place.addressEn,
+            addressVi: place.addressVi,
+            addressLocal: place.addressLocal,
+            area: place.area,
+            lat: place.lat,
+            lng: place.lng,
+            googlePlaceId: place.googlePlaceId,
+            bilingual: place.bilingual
+        }),
         tripComUrl: buildPlaceTripComUrl(place.name, place.area, place.category),
         klookUrl: buildPlaceKlookUrl(place.name, place.area)
     };

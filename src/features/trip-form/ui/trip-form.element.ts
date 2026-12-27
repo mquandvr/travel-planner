@@ -138,9 +138,9 @@ export class TripFormElement extends CoreElement {
             const destVal = destEl?.value.trim() || '';
             submitBtn.disabled = !origVal || !destVal;
         };
-        const syncIataBadge = (inputEl: HTMLInputElement | null) => {
-            const badgeElement = inputEl?.closest('[data-city-combo]')?.querySelector<HTMLElement>('[data-city-iata]');
-            if (!badgeElement || !inputEl) return;
+        const syncIataBadge = (inputEl: HTMLInputElement) => {
+            const badgeElement = inputEl.closest('[data-city-combo]')?.querySelector<HTMLElement>('[data-city-iata]');
+            if (!badgeElement) return;
             const hit = findCityEntry(inputEl.value);
             badgeElement.textContent = hit ? formatCityCodeBadge(hit) : '';
             badgeElement.hidden = !hit;

@@ -15,12 +15,12 @@ import { renderCalendarPopover, renderCityCombobox, formatDisplayDate } from '..
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
 import { renderHotelGalleryDialog } from '../../../hotel';
 import { renderMapPlannerTab } from '../renderers/itinerary-map-tab.renderer';
+import { renderWeatherFullscreenDialog } from '../renderers/itinerary-weather.renderer';
 import { renderPlaceCategoryPickerTab } from '../renderers/place-category-picker.renderer';
 import { renderNotebookBridgeDialog } from '../../../notebook-bridge';
 import {
     buildKeepAliveContainersHtml,
     resolveEffectiveTab,
-    resolveHeaderNotebookScope,
     shouldShowMobileMapControl
 } from './keep-alive.helper';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
@@ -125,7 +125,8 @@ export class MarkupMethods {
             context: this.getNotebookPromptContext()
         });
         const budgetDialogHtml = renderBudgetFullscreenDialog(this._isBudgetDialogOpen, plan, this._routes, this._priceMode);
-        return `${galleryHtml}${addPlaceHtml}${notebookHtml}${budgetDialogHtml}`;
+        const weatherDialogHtml = renderWeatherFullscreenDialog(this._isWeatherDialogOpen, plan, this._isWeatherLoading);
+        return `${galleryHtml}${addPlaceHtml}${notebookHtml}${budgetDialogHtml}${weatherDialogHtml}`;
     }
 
     buildMarkup(this: ItineraryViewElement): string {
@@ -171,7 +172,6 @@ export class MarkupMethods {
         const playSummaryText = `📍 ${pickedPlayCount} ${t('step5.activitiesUnit')}`;
         const shownBudgetVnd = this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
         const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
-        const headerNbScope = resolveHeaderNotebookScope(effectiveTab);
         const shouldShowMobileMapFab = shouldShowMobileMapControl(this, effectiveTab);
 
         return `
@@ -190,10 +190,7 @@ export class MarkupMethods {
                     back-label="${escapeHtml(t('res.btnBackHome'))}"
                     group-label="${escapeHtml(t('price.modeGroup'))}"
                     per-person-label="${escapeHtml(t('price.modePerPerson'))}"
-                    price-mode-aria="${escapeHtml(t('price.modeAria'))}"
-                    nb-scope="${headerNbScope}"
-                    nb-label="${escapeHtml(t('nb.triggerBtn'))}"
-                    nb-aria="${escapeHtml(t('nb.modalTitle'))}">
+                    price-mode-aria="${escapeHtml(t('price.modeAria'))}">
                 </trip-header-bar>
 
                 <trip-plan-tabs

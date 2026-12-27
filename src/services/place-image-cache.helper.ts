@@ -1,5 +1,6 @@
 import {
     fetchWithTimeout,
+    lsGetJson,
     lsReadTtlBagEntry,
     lsRemove,
     lsWriteTtlBagEntry,
@@ -74,6 +75,69 @@ export function readPlaceImageCacheSync(key: string, now: number): CachedPlaceIm
         return lsHit;
     }
     return null;
+}
+
+export function buildPlaceImageCacheKey(input: {
+    category?: string;
+    name: string;
+    destination?: string;
+    lat?: number;
+    lng?: number;
+    osmTags?: Record<string, string>;
+}): string {
+    const tags = input.osmTags || {};
+    const coordKey = Number.isFinite(input.lat) && Number.isFinite(input.lng)
+        ? `${Number(input.lat).toFixed(4)},${Number(input.lng).toFixed(4)}`
+        : '';
+    return [
+        input.category || 'play',
+        String(input.name || '').trim().toLowerCase(),
+        String(input.destination || '').trim().toLowerCase(),
+        coordKey,
+        tags.image || '',
+        tags.wikimedia_commons || '',
+        tags.wikipedia || '',
+        tags.wikidata || ''
+    ].join('|');
+}
+
+export function findCachedPlaceImageUrlSync(
+    name: string,
+    destination = '',
+    now: number = Date.now()
+): string {
+    const norm = (s: string) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const targetName = norm(name);
+    if (!targetName) return '';
+    const targetDest = norm(destination);
+    const searchBag = (entries: Iterable<[string, CachedPlaceImageEntry]>): string => {
+        let bestUrl = '';
+        for (const [key, entry] of entries) {
+            if (!entry || now - entry.ts >= IMAGE_CACHE_TTL_MS) continue;
+            const parts = key.split('|');
+            if (norm(parts[1] || '') !== targetName) continue;
+            const keyDest = norm(parts[2] || '');
+            if (targetDest && keyDest && keyDest !== targetDest) continue;
+            const candidate = (Array.isArray(entry.urls) && entry.urls[0]) || entry.url || '';
+            if (/^(https?:\/\/|blob:)/i.test(candidate)) {
+                if (targetDest && keyDest === targetDest) return candidate;
+                if (!bestUrl) bestUrl = candidate;
+            }
+        }
+        return bestUrl;
+    };
+    const memHit = searchBag(memUrlCache.entries());
+    if (memHit) return memHit;
+    const lsBag = lsGetJson<Record<string, CachedPlaceImageEntry>>(IMAGE_CACHE_KEY, {});
+    const lsEntries = Object.entries(lsBag || {});
+    if (lsEntries.length === 0) return '';
+    const lsHit = searchBag(lsEntries);
+    if (lsHit) {
+        for (const [k, v] of lsEntries) {
+            if (v && now - v.ts < IMAGE_CACHE_TTL_MS && !memUrlCache.has(k)) memUrlCache.set(k, v);
+        }
+    }
+    return lsHit;
 }
 
 export async function readPlaceImageCache(key: string, now: number): Promise<CachedPlaceImageEntry | null> {
@@ -179,8 +243,7 @@ export async function precachePlaceImageBlobs(
     const queue = [...unique];
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
-            const url = queue.shift();
-            if (!url) break;
+            const url = queue.shift()!;
             try {
                 const res = await fetchWithTimeout(url, { signal: opts.signal, mode: 'cors' }, FAIL_FAST_TIMEOUT_MS, doFetch);
                 if (!res.ok) continue;

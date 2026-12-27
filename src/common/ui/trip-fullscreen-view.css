@@ -45,20 +45,14 @@ dialog.tp-budget-fs-dialog::backdrop { background: rgb(15 23 42 / 55%); }
 .tp-budget-fs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 
 @media (width <= 767px) {
-    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) {
-        overflow: hidden;
-    }
-
-    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) .tp-content-col {
-        z-index: 1700;
+    /* Keep content column free of fixed-containing-block / z-index trapping on mobile so
+       fullscreen filter overlays paint cleanly over header & bottom nav without mutating or hiding them */
+    body[data-layout="topbar"] .tp-content-col,
+    body[data-layout="sidebar"] .tp-content-col,
+    .tp-content-col {
+        position: static;
+        z-index: auto;
         container-type: normal;
-    }
-
-    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) .tp-itinerary-sticky-header,
-    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) .tp-header,
-    body:has(details.tp-filter-pop[open] > trip-fullscreen-view, .tp-cselect-wrap.is-open > .tp-cselect-menu) #el-bottom-nav {
-        visibility: hidden;
-        pointer-events: none;
     }
 
     .tp-fs-mobile-back { display: inline-flex; align-items: center; gap: 4px; font-size: 0.86rem; font-weight: 700; white-space: nowrap; }

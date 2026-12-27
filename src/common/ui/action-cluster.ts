@@ -72,9 +72,8 @@ export interface MapLinkClusterOptions extends MapLinksInput {
     labels: MapLinkClusterLabels;
 }
 
-function renderExternalLink(cls: string, href: string, label: string, isMenuItem = false): string {
-    const roleAttr = isMenuItem ? ' role="menuitem"' : '';
-    return `<a class="${cls}"${roleAttr} href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+function renderExternalLink(cls: string, href: string, label: string): string {
+    return `<a class="${cls}" role="menuitem" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
 }
 
 export function renderMapLinkCluster(opts: MapLinkClusterOptions): string {
@@ -83,12 +82,12 @@ export function renderMapLinkCluster(opts: MapLinkClusterOptions): string {
     const { labels } = opts;
     const openMapLabel = labels.openMap || labels.moreMaps;
     const mapMenuItems = isCn
-        ? renderExternalLink('tp-dir-pop-link is-amap', links.amapUrl, labels.amap, true)
-            + renderExternalLink('tp-dir-pop-link', links.googleMapsUrl, labels.googleMaps, true)
-            + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps, true)
-        : renderExternalLink('tp-dir-pop-link', links.googleMapsUrl, labels.googleMaps, true)
-            + renderExternalLink('tp-dir-pop-link is-amap', links.amapUrl, labels.amapShort, true)
-            + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps, true);
+        ? renderExternalLink('tp-dir-pop-link is-amap', links.amapUrl, labels.amap)
+            + renderExternalLink('tp-dir-pop-link', links.googleMapsUrl, labels.googleMaps)
+            + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps)
+        : renderExternalLink('tp-dir-pop-link', links.googleMapsUrl, labels.googleMaps)
+            + renderExternalLink('tp-dir-pop-link is-amap', links.amapUrl, labels.amapShort)
+            + renderExternalLink('tp-dir-pop-link', links.appleMapsUrl, labels.appleMaps);
 
     if (opts.variant === 'inline-link') {
         const dirText = escapeHtml(openMapLabel);
@@ -118,9 +117,11 @@ export function bindMapLinkClusters(
     onCopyAddress: (buttonElement: HTMLButtonElement) => void,
     shouldSkipMapPopup = false
 ): void {
+    const shouldSkip = (el: Element): boolean =>
+        Boolean(el.closest('trip-place-actions')) || (shouldSkipMapPopup && Boolean(el.closest('.tp-map-popup')));
+
     root.querySelectorAll<HTMLElement>('.tp-dir-group').forEach(groupElement => {
-        if (shouldSkipMapPopup && groupElement.closest('.tp-map-popup')) return;
-        if (groupElement.dataset.dirBound === '1') return;
+        if (shouldSkip(groupElement) || groupElement.dataset.dirBound === '1') return;
         groupElement.dataset.dirBound = '1';
         groupElement.addEventListener('click', e => {
             e.stopPropagation();
@@ -128,8 +129,7 @@ export function bindMapLinkClusters(
     });
 
     root.querySelectorAll<HTMLElement>('.tp-dir-more > summary').forEach(summaryElement => {
-        if (shouldSkipMapPopup && summaryElement.closest('.tp-map-popup')) return;
-        if (summaryElement.dataset.dirSummaryBound === '1') return;
+        if (shouldSkip(summaryElement) || summaryElement.dataset.dirSummaryBound === '1') return;
         summaryElement.dataset.dirSummaryBound = '1';
         summaryElement.addEventListener('click', e => {
             e.stopPropagation();
@@ -141,8 +141,7 @@ export function bindMapLinkClusters(
     });
 
     root.querySelectorAll<HTMLAnchorElement>('.tp-dir-popover .tp-dir-pop-link').forEach(linkElement => {
-        if (shouldSkipMapPopup && linkElement.closest('.tp-map-popup')) return;
-        if (linkElement.dataset.dirLinkBound === '1') return;
+        if (shouldSkip(linkElement) || linkElement.dataset.dirLinkBound === '1') return;
         linkElement.dataset.dirLinkBound = '1';
         linkElement.addEventListener('click', e => {
             e.stopPropagation();
@@ -152,8 +151,7 @@ export function bindMapLinkClusters(
     });
 
     root.querySelectorAll<HTMLButtonElement>('[data-copy-addr]').forEach(copyButton => {
-        if (shouldSkipMapPopup && copyButton.closest('.tp-map-popup')) return;
-        if (copyButton.dataset.copyBound === '1') return;
+        if (shouldSkip(copyButton) || copyButton.dataset.copyBound === '1') return;
         copyButton.dataset.copyBound = '1';
         copyButton.addEventListener('click', e => {
             e.stopPropagation();

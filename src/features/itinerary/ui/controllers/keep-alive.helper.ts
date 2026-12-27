@@ -142,7 +142,6 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
     const totalGuests = plan.request.adults + plan.request.children;
     const shownBudgetVnd = view._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
     const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
-    const headerNbScope = resolveHeaderNotebookScope(effectiveTab);
     const tabLabels = {
         flights: { full: t('res.tabFlights'), short: t('res.tabFlightsShort') },
         hotels: { full: t('res.tabHotels'), short: t('res.tabHotelsShort') },
@@ -172,9 +171,6 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
         setAttrIfChanged(headerBar, 'group-label', t('price.modeGroup'));
         setAttrIfChanged(headerBar, 'per-person-label', t('price.modePerPerson'));
         setAttrIfChanged(headerBar, 'price-mode-aria', t('price.modeAria'));
-        setAttrIfChanged(headerBar, 'nb-scope', headerNbScope);
-        setAttrIfChanged(headerBar, 'nb-label', t('nb.triggerBtn'));
-        setAttrIfChanged(headerBar, 'nb-aria', t('nb.modalTitle'));
     }
 
     const planTabs = view.querySelector<HTMLElement>('trip-plan-tabs');

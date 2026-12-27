@@ -1,7 +1,8 @@
 import { renderCloseButton } from '../../../common';
-import { escapeHtml, t } from '../../../core';
+import { currentLang, escapeHtml, onLanguageChange, t } from '../../../core';
+import type { LangCode } from '../../../core';
 import { showToast } from '../../notifications/toast.element';
-import { formatTileCacheBytes } from '../domain/map-tile-bounds.helper';
+import { buildLocalizedTileUrl, formatTileCacheBytes } from '../domain/map-tile-bounds.helper';
 import type { CachedZoomRange, LatLngPoint } from '../domain/map-tile-bounds.helper';
 import { enumerateSmartTripTiles } from '../domain/map-smart-tiles.helper';
 
@@ -20,13 +21,17 @@ export function createInitialOfflineUiState(): OfflineMapUiState {
 }
 
 export function attachMapOfflineListeners(handleOfflineEvent: () => void): () => void {
-    if (typeof window === 'undefined') return () => {};
+    const detachLang = onLanguageChange(() => handleOfflineEvent());
+    if (typeof window === 'undefined') return detachLang;
     const events = ['online', 'offline', 'tp:network-mode-change', 'tp:map-tiles-updated'] as const;
     events.forEach(ev => window.addEventListener(ev, handleOfflineEvent));
-    return () => events.forEach(ev => window.removeEventListener(ev, handleOfflineEvent));
+    return () => {
+        detachLang();
+        events.forEach(ev => window.removeEventListener(ev, handleOfflineEvent));
+    };
 }
 
-export async function inspectAreaCacheState(points: LatLngPoint[], state: OfflineMapUiState): Promise<boolean> {
+export async function inspectAreaCacheState(points: LatLngPoint[], state: OfflineMapUiState, lang: LangCode = currentLang()): Promise<boolean> {
     if (points.length === 0) {
         const hasChanged = !state.isCacheChecked || state.cachedRange !== null;
         state.cachedRange = null;
@@ -35,7 +40,7 @@ export async function inspectAreaCacheState(points: LatLngPoint[], state: Offlin
     }
     try {
         const cache = await import('../infrastructure/map-tile-cache.service');
-        const range = await cache.inspectCachedArea(points);
+        const range = await cache.inspectCachedArea(points, undefined, lang);
         const prev = state.cachedRange;
         const hasChanged = !state.isCacheChecked || prev?.minZoom !== range?.minZoom || prev?.maxZoom !== range?.maxZoom || prev?.count !== range?.count;
         state.cachedRange = range;
@@ -145,12 +150,7 @@ export function renderOfflineEmptyState(state: OfflineMapUiState, isBrowserCurre
 }
 
 export function buildTileLayerMarkup(
-    centerWorld: { x: number; y: number },
-    zoom: number,
-    width: number,
-    height: number,
-    isOfflineMode: boolean,
-    tileSize = 256
+    centerWorld: { x: number; y: number }, zoom: number, width: number, height: number, isOfflineMode: boolean, tileSize = 256, lang: LangCode = currentLang()
 ): string {
     const z = Math.round(zoom);
     const maxTile = Math.pow(2, z);
@@ -160,7 +160,6 @@ export function buildTileLayerMarkup(
     const maxTx = Math.floor((centerWorld.x + halfW) / tileSize);
     const minTy = Math.floor((centerWorld.y - halfH) / tileSize);
     const maxTy = Math.floor((centerWorld.y + halfH) / tileSize);
-
     const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
     const shouldUseLocalProxy = !isProdBuild && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
     const tiles: string[] = [];
@@ -169,23 +168,18 @@ export function buildTileLayerMarkup(
         for (let ty = minTy; ty <= maxTy; ty++) {
             if (ty < 0 || ty >= maxTile) continue;
             const wx = ((tx % maxTile) + maxTile) % maxTile;
-            const left = Math.round(tx * tileSize - centerWorld.x + halfW);
-            const top = Math.round(ty * tileSize - centerWorld.y + halfH);
-            const style = `left:${left}px;top:${top}px;width:${tileSize}px;height:${tileSize}px;`;
-            const liveUrl = shouldUseLocalProxy
-                ? `/api/map-tile/${z}/${wx}/${ty}.png?v=gm`
-                : `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`;
-            const srcAttr = isOfflineMode ? '' : ` data-tile-src="${liveUrl}"`;
-            tiles.push(`<img class="tp-map-tile" data-tile-key="${z}/${wx}/${ty}" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
+            const style = `left:${Math.round(tx * tileSize - centerWorld.x + halfW)}px;top:${Math.round(ty * tileSize - centerWorld.y + halfH)}px;width:${tileSize}px;height:${tileSize}px;`;
+            const liveUrl = buildLocalizedTileUrl(z, wx, ty, lang, shouldUseLocalProxy, false);
+            const fallbackUrl = buildLocalizedTileUrl(z, wx, ty, lang, false, true);
+            const srcAttr = isOfflineMode ? '' : ` data-tile-src="${liveUrl}" data-tile-fallback="${fallbackUrl}"`;
+            tiles.push(`<img class="tp-map-tile" data-tile-key="${lang}/${z}/${wx}/${ty}" data-tile-lang="${lang}" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
         }
     }
     return tiles.join('');
 }
 
 export async function hydrateMapTileImages(
-    root: ParentNode,
-    isOfflineMode: boolean,
-    isCurrent: () => boolean
+    root: ParentNode, isOfflineMode: boolean, isCurrent: () => boolean, lang: LangCode = currentLang()
 ): Promise<void> {
     const imgs = Array.from(root.querySelectorAll<HTMLImageElement>('.tp-map-tile[data-tile-z]'));
     if (imgs.length === 0) return;
@@ -194,12 +188,13 @@ export async function hydrateMapTileImages(
     if (!isCurrent()) return;
 
     const applyOverzoom = async (img: HTMLImageElement, z: number, x: number, y: number): Promise<boolean> => {
-        const overzoom = await cache.getOverzoomTile(z, x, y);
+        const overzoom = await cache.getOverzoomTile(z, x, y, undefined, lang);
         if (!isCurrent() || !overzoom) return false;
         if (img.src !== overzoom.url) img.src = overzoom.url;
         img.hidden = false;
         img.dataset.tileCached = '1';
         img.dataset.tileOverzoom = '1';
+        img.dataset.tileLoadedLang = lang;
         img.dataset.tileParentZ = String(overzoom.parentZ);
         return true;
     };
@@ -210,18 +205,15 @@ export async function hydrateMapTileImages(
         const y = Number(img.dataset.tileY);
         if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
 
-        // Already hydrated & loaded in persistent map container — keep DOM node untouched
-        if (!img.hidden && img.getAttribute('src') && img.complete && img.naturalWidth > 0) {
-            return;
-        }
+        if (!img.hidden && img.getAttribute('src') && img.dataset.tileLoadedLang === lang && img.complete && img.naturalWidth > 0) return;
 
-        // Always check IndexedDB exact tile first (zero network if cached!)
-        const cachedUrl = await cache.getCachedTileObjectUrl(z, x, y);
+        const cachedUrl = await cache.getCachedTileObjectUrl(z, x, y, lang);
         if (!isCurrent()) return;
         if (cachedUrl) {
             if (img.src !== cachedUrl) img.src = cachedUrl;
             img.hidden = false;
             img.dataset.tileCached = '1';
+            img.dataset.tileLoadedLang = lang;
             return;
         }
 
@@ -232,11 +224,16 @@ export async function hydrateMapTileImages(
         }
 
         img.hidden = false;
-        img.addEventListener('load', () => {
-            if (isCurrent()) void cache.runtimeCacheTile(z, x, y);
-        }, { once: true });
+        img.dataset.tileLoadedLang = lang;
+        img.addEventListener('load', () => { if (isCurrent()) void cache.runtimeCacheTile(z, x, y, lang); }, { once: true });
         img.addEventListener('error', () => {
             if (!isCurrent() || img.dataset.tileOverzoom === '1') { img.hidden = true; return; }
+            const fb = img.dataset.tileFallback;
+            if (fb && img.dataset.tileFallbackTried !== '1' && img.src !== fb) {
+                img.dataset.tileFallbackTried = '1';
+                img.src = fb;
+                return;
+            }
             void applyOverzoom(img, z, x, y).then(isOk => { if (!isOk && isCurrent()) img.hidden = true; });
         }, { once: true });
         img.src = liveUrl;
@@ -244,13 +241,8 @@ export async function hydrateMapTileImages(
 }
 
 export async function startAreaPrecache(
-    points: LatLngPoint[],
-    state: OfflineMapUiState,
-    abortCtrl: AbortController,
-    onProgressRender: () => void,
-    onComplete: () => void,
-    tripId?: string,
-    imageUrls?: string[]
+    points: LatLngPoint[], state: OfflineMapUiState, abortCtrl: AbortController,
+    onProgressRender: () => void, onComplete: () => void, tripId?: string, imageUrls?: string[], lang: LangCode = currentLang()
 ): Promise<void> {
     if (points.length === 0) { showToast(t('map.offlineNoPointsToast'), 'warn'); return; }
     state.isDownloading = true;
@@ -259,7 +251,7 @@ export async function startAreaPrecache(
 
     const cache = await import('../infrastructure/map-tile-cache.service');
     const result = await cache.precacheAreaTiles(points, {
-        tripId, signal: abortCtrl.signal,
+        tripId, lang, signal: abortCtrl.signal,
         onProgress: p => {
             state.percent = p.percent; state.completed = p.completed; state.total = p.total; state.savedBytes = p.savedBytes;
             onProgressRender();
@@ -284,13 +276,10 @@ export async function startAreaPrecache(
 }
 
 export async function clearAreaPrecache(
-    points: LatLngPoint[],
-    state: OfflineMapUiState,
-    onComplete: () => void,
-    tripId?: string
+    points: LatLngPoint[], state: OfflineMapUiState, onComplete: () => void, tripId?: string, lang: LangCode = currentLang()
 ): Promise<void> {
     const cache = await import('../infrastructure/map-tile-cache.service');
-    await cache.deleteCachedArea(points, tripId);
+    await cache.deleteCachedArea(points, tripId, undefined, lang);
     state.cachedRange = null;
     state.isCacheChecked = true;
     showToast(t('map.offlineClearedToast'), 'info');

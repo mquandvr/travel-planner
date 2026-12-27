@@ -96,7 +96,7 @@
 
 .tp-inline-summary { font-size: 0.78rem; color: var(--surface-600); padding: 0 6px; height: 30px; display: inline-flex; align-items: center; }
 .tp-inline-trip-bar[hidden] { display: none !important; }
-.tp-itinerary-sticky-header { position: sticky; top: 0; z-index: 50; display: flex; flex-direction: column; gap: 5px; background: var(--bg-canvas); padding: 4px 0; border-bottom: 1px solid var(--surface-200); }
+.tp-itinerary-sticky-header { position: sticky; top: 0; z-index: 50; display: flex; flex-direction: column; gap: 5px; background: var(--bg-canvas); padding: 4px 0; border-bottom: none; }
 
 trip-header-bar,
 trip-plan-tabs,
@@ -254,8 +254,8 @@ budget-summary[hidden],
     align-items: center;
     padding: 2px;
     border-radius: var(--radius-full);
-    border: 1px solid rgb(217 119 6 / 32%);
-    background: rgb(245 158 11 / 12%);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-100);
     gap: 2px;
 }
 
@@ -265,7 +265,7 @@ budget-summary[hidden],
     border: none;
     border-radius: var(--radius-full);
     background: transparent;
-    color: #92400e;
+    color: var(--surface-700);
     font-family: inherit;
     font-size: 0.8125rem;
     font-weight: 700;
@@ -273,21 +273,21 @@ budget-summary[hidden],
 }
 
 .tp-price-mode-btn.is-active {
-    background: #b45309;
-    color: #fff;
+    background: var(--brand-600);
+    color: var(--on-brand, #fff);
     box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
 }
 
 html body[data-color-scheme="dark"] .tp-price-mode-toggle {
-    border-color: rgb(251 191 36 / 35%);
-    background: rgb(251 191 36 / 14%);
+    border-color: var(--surface-300);
+    background: var(--surface-100);
 }
 
 html body[data-color-scheme="dark"] .tp-price-mode-btn {
-    color: #fcd34d;
+    color: var(--surface-700);
 }
 
 html body[data-color-scheme="dark"] .tp-price-mode-btn.is-active {
-    background: #f59e0b;
-    color: #111827;
+    background: var(--brand-600);
+    color: var(--on-brand, #fff);
 }

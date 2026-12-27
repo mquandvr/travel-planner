@@ -1,7 +1,9 @@
 @import url("./features/notifications/toast.css");
 @import url("./common/ui/common-ui.css");
 @import url("./common/ui/trip-item-card.css");
+@import url("./common/ui/trip-place-card.css");
 @import url("./common/ui/action-cluster.css");
+@import url("./common/ui/trip-place-actions.css");
 @import url("./common/ui/image-progressive-loader.css");
 @import url("./common/ui/trip-skeleton-player.css");
 @import url("./common/ui/trip-media-gallery.css");

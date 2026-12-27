@@ -196,6 +196,30 @@ test.describe('Mobile Viewport Space Budget & Auto-Collapse Filter (375x812)', (
             });
             expect(hotelSearchRow.inputW, `Hotel search input width (${hotelSearchRow.inputW}px) must be >= 200px on 375px mobile`).toBeGreaterThanOrEqual(200);
             expect(hotelSearchRow.inputRight, 'Hotel search input must not overlap Search button').toBeLessThanOrEqual(hotelSearchRow.btnLeft + 1);
+
+            // Verify Hotel filter popovers & selects never hide/shift Header or clip "Xem bản đồ"
+            const preFilterHeader = await page.evaluate(() => ({
+                hdrY: Math.round(document.querySelector<HTMLElement>('page-planner .tp-itinerary-sticky-header')?.getBoundingClientRect().y ?? -1),
+                fabH: Math.round(document.querySelector<HTMLElement>('page-planner #btn-mobile-map-fab')?.getBoundingClientRect().height ?? 0)
+            }));
+            await page.locator('page-planner #tp-hotel-budget-pop > summary').click();
+            await page.locator('page-planner #tp-hotel-budget-pop > trip-fullscreen-view').waitFor({ state: 'visible' });
+            const openFilterState = await page.evaluate(() => ({
+                hdrVisibility: getComputedStyle(document.querySelector<HTMLElement>('.tp-header')!).visibility,
+                stickyVisibility: getComputedStyle(document.querySelector<HTMLElement>('page-planner .tp-itinerary-sticky-header')!).visibility,
+                overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+            }));
+            expect(openFilterState.hdrVisibility, 'Main header must never be set to visibility:hidden').toBe('visible');
+            expect(openFilterState.stickyVisibility, 'Trip sticky header must never be set to visibility:hidden').toBe('visible');
+            expect(openFilterState.overflowX, 'Opening hotel filter must not cause horizontal overflow').toBeLessThanOrEqual(1);
+            await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
+            const postFilterHeader = await page.evaluate(() => ({
+                hdrY: Math.round(document.querySelector<HTMLElement>('page-planner .tp-itinerary-sticky-header')?.getBoundingClientRect().y ?? -1),
+                fabH: Math.round(document.querySelector<HTMLElement>('page-planner #btn-mobile-map-fab')?.getBoundingClientRect().height ?? 0)
+            }));
+            expect(Math.abs(postFilterHeader.hdrY - preFilterHeader.hdrY), 'Sticky header Y must stay stable after closing hotel filter').toBeLessThanOrEqual(2);
+            expect(postFilterHeader.fabH, 'View Map button must not be clipped').toBeGreaterThanOrEqual(28);
+
             await page.locator('#btn-search-hotels').click();
             await page.locator('[data-keep-alive-tab="hotels"] .tp-results-region[aria-busy="false"]').waitFor({ state: 'visible' });
             await page.waitForTimeout(180);
@@ -230,6 +254,44 @@ test.describe('Mobile Viewport Space Budget & Auto-Collapse Filter (375x812)', (
             expect(postSearch.firstCardTop, 'First hotel card must be immediately visible in first fold').toBeLessThan(Math.round(postSearch.innerH * 0.65));
             await page.locator('[data-expand-filters="hotels"]').click();
             await expect(page.locator('[data-keep-alive-tab="hotels"]')).not.toHaveClass(/is-filter-collapsed/);
+
+            // Verify left-edge Hotel 📍 direction popover & right-edge anchored popover stay 100% inside [12, 363] viewport
+            const leftDirTrigger = page.locator('[data-keep-alive-tab="hotels"] .tp-hotel-card .tp-dir-more > summary').first();
+            await leftDirTrigger.click();
+            const leftDirPop = page.locator('[data-keep-alive-tab="hotels"] .tp-hotel-card .tp-dir-more[open] > .tp-dir-popover').first();
+            await leftDirPop.waitFor({ state: 'visible' });
+            const leftPopBox = await leftDirPop.boundingBox();
+            expect(leftPopBox, 'Left-edge hotel 📍 popover must have boundingBox').not.toBeNull();
+            expect(leftPopBox!.x, `Left-edge popover x (${leftPopBox!.x}) must be >= 12`).toBeGreaterThanOrEqual(12);
+            expect(leftPopBox!.x + leftPopBox!.width, `Left-edge popover right (${leftPopBox!.x + leftPopBox!.width}) must be <= 363`).toBeLessThanOrEqual(vp.width - 12 + 0.5);
+            expect(leftPopBox!.y, `Left-edge popover y (${leftPopBox!.y}) must be >= 12`).toBeGreaterThanOrEqual(12);
+            expect(leftPopBox!.y + leftPopBox!.height, 'Left-edge popover must not overflow bottom').toBeLessThanOrEqual(vp.height - 12 + 0.5);
+            const isLeftPopClipped = await leftDirPop.evaluate(el => el.scrollWidth > el.clientWidth + 1);
+            expect(isLeftPopClipped, 'Left-edge popover must not clip link text').toBe(false);
+            await page.keyboard.press('Escape');
+            await expect(leftDirPop).toBeHidden();
+
+            // Verify right-edge anchored popover clamps cleanly inside [12, 363] & flips when near viewport edges
+            const rightEdgePopMetrics = await page.evaluate(() => {
+                const details = document.querySelector<HTMLDetailsElement>('[data-keep-alive-tab="hotels"] .tp-hotel-card .tp-dir-more');
+                const grp = details?.closest<HTMLElement>('.tp-hotel-compact-actions');
+                if (!details || !grp) return null;
+                const prevJustify = grp.style.justifyContent;
+                grp.style.justifyContent = 'flex-end';
+                details.open = true;
+                details.dispatchEvent(new Event('toggle'));
+                const pop = details.querySelector<HTMLElement>('.tp-dir-popover');
+                const rect = pop?.getBoundingClientRect();
+                const isClamped = Boolean(pop?.classList.contains('is-clamped'));
+                details.open = false;
+                details.dispatchEvent(new Event('toggle'));
+                grp.style.justifyContent = prevJustify;
+                return rect ? { x: rect.left, right: rect.right, y: rect.top, bottom: rect.bottom, isClamped } : null;
+            });
+            expect(rightEdgePopMetrics, 'Right-edge popover metrics must exist').not.toBeNull();
+            expect(rightEdgePopMetrics!.isClamped, 'Right-edge popover must apply fixed viewport clamping').toBe(true);
+            expect(rightEdgePopMetrics!.x, `Right-edge popover x (${rightEdgePopMetrics!.x}) must be >= 12`).toBeGreaterThanOrEqual(12);
+            expect(rightEdgePopMetrics!.right, `Right-edge popover right (${rightEdgePopMetrics!.right}) must be <= 363`).toBeLessThanOrEqual(vp.width - 12 + 0.5);
 
             // Verify <trip-media-gallery> renders locked aspect-ratio topic placeholder with zero CLS on map detail popup
             await page.locator('#tp-tab-play').click();
@@ -269,8 +331,10 @@ test.describe('Mobile Viewport Space Budget & Auto-Collapse Filter (375x812)', (
             await page.locator('#btn-budget-fs-close').click();
             await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'hidden' });
 
-            // Verify NotebookLM modal opens full-screen on 375x812
-            await page.locator('#btn-header-notebook').click();
+            // Verify NotebookLM modal opens full-screen on 375x812 via <page-tools>
+            await page.locator('#el-bottom-nav .nav-btn[data-act="tools"]').click();
+            await page.locator('page-tools:not([hidden]) #tools-btn-notebook').waitFor({ state: 'visible' });
+            await page.locator('#tools-btn-notebook').click();
             await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
             const nbBox = await page.locator('#tp-notebook-bridge-dialog').boundingBox();
             expect(nbBox?.width ?? 0).toBeGreaterThanOrEqual(vp.width - 2);

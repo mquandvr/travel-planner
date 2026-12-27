@@ -12,37 +12,37 @@ function normalizeKey(str) {
 }
 
 const DA_NANG_EXTRA_FOOD = [
-    ['pl-fd-7', 16.0702, 108.2218, 'Bún Chả Cá 109', '109 Fishcake Noodle', '109 Nguyễn Chí Thanh, Hải Châu', 'Hải Châu', 55000, '45.000 – 65.000đ', 'Bún chả cá thu chiên & hấp, nước dùng ngọt thanh ăn kèm mắm ruốc', 'Signature fried & steamed fishcake noodle soup with savory broth', 'GrabBike 8 phút (2.9 km)'],
-    ['pl-fd-8', 16.0674, 108.2181, 'Bún Bò Huế Bà Thương', 'Ba Thuong Hue Beef Noodles', '23 Trần Quốc Toản, Hải Châu', 'Hải Châu', 60000, '50.000 – 70.000đ', 'Bún bò giò heo chả cua đậm vị mắm ruốc Huế chuẩn vị sáng', 'Rich Hue-style beef & pork knuckle noodle soup', 'GrabBike 9 phút (3.2 km)'],
-    ['pl-fd-9', 16.0852, 108.2485, 'Hải Sản Năm Đảnh', 'Nam Danh Local Seafood', '139/59/38 Trần Quang Khải, Sơn Trà', 'Sơn Trà', 220000, '180.000 – 260.000đ / người', 'Hàu nướng mỡ hành, mực hấp, ghẹ rang me đồng giá bình dân trong hẻm', 'Budget-friendly local seafood alley famous for grilled oysters & crabs', 'Taxi / GrabBike 12 phút (4.2 km)'],
-    ['pl-fd-10', 16.0665, 108.2232, 'Bánh Mì Bà Lan', 'Ba Lan Crispy Banh Mi', '62 Trưng Nữ Vương, Hải Châu', 'Hải Châu', 30000, '25.000 – 35.000đ', 'Bánh mì pate gan béo, chả bò Đà Nẵng và ớt xanh cay thơm', 'Crispy baguette with liver pate, local beef sausage & green chili', 'GrabBike 7 phút (2.5 km)'],
-    ['pl-fd-11', 16.0641, 108.2122, 'Bún Mắm Nêm Bà Thuyên', 'Ba Thuyen Fermented Fish Noodles', 'K424/03 Lê Duẩn, Thanh Khê', 'Thanh Khê', 45000, '35.000 – 55.000đ', 'Bún mắm nêm thịt heo quay da giòn, mít non trộn và đậu phộng rang', 'Crispy roast pork vermicelli tossed with savory anchovy sauce & jackfruit', 'GrabBike 11 phút (4.1 km)'],
-    ['pl-fd-12', 16.0595, 108.2192, 'Ốc Hút Hạnh (Đống Đa)', 'Hanh Spicy Snails', '277 Đống Đa, Hải Châu', 'Hải Châu', 70000, '50.000 – 90.000đ', 'Ốc hút xào sả ớt, mít trộn, bánh tráng đập ăn vặt chiều tối', 'Lemongrass-chili stir-fried snails & young jackfruit salad', 'GrabBike 9 phút (3.3 km)'],
-    ['pl-fd-13', 16.0615, 108.2145, 'Chè Sầu Liên', 'Che Sau Lien Durian Dessert', '175 Hải Phòng, Thanh Khê', 'Thanh Khê', 35000, '30.000 – 45.000đ', 'Chè Thái sầu riêng béo mịn, tàu hũ sầu riêng đặc sản Đà Nẵng', 'Famous creamy Thai durian sweet soup & jelly dessert', 'GrabBike 10 phút (3.8 km)'],
-    ['pl-fd-14', 16.0462, 108.2448, '43 Factory Coffee Roaster', '43 Factory Specialty Coffee', '422 Ngô Thì Sĩ, Ngũ Hành Sơn', 'Mỹ An', 85000, '70.000 – 110.000đ', 'Cà phê specialty rang mộc không gian hồ cá koi và kiến trúc mở', 'Specialty pour-over roastery in a minimalist koi-pond pavilion', 'GrabBike 5 phút từ Mỹ Khê (1.8 km)'],
-    ['pl-fd-15', 16.0681, 108.2165, 'Bánh Bèo Nậm Lọc Bà Bé', 'Ba Be Hue Steamed Rice Cakes', '100 Hoàng Văn Thụ, Hải Châu', 'Hải Châu', 45000, '35.000 – 55.000đ', 'Bánh bèo chén tôm cháy, bánh nậm, bánh bột lọc dai mềm nước mắm ngọt', 'Steamed rice cakes topped with crispy shrimp & sweet chili fish sauce', 'GrabBike 9 phút (3.3 km)'],
-    ['pl-fd-16', 16.0695, 108.2208, 'Kem Bơ Cô Vân (Chợ Bắc Mỹ An)', 'Co Van Avocado Ice Cream', 'Chợ Bắc Mỹ An, Ngũ Hành Sơn', 'Bắc Mỹ An', 30000, '25.000 – 35.000đ', 'Kem bơ xay đặc sánh thêm dừa khô giòn và kem dừa mát lạnh', 'Thick blended avocado topped with coconut ice cream & toasted coconut', 'GrabBike 6 phút (2.2 km)'],
-    ['pl-fd-17', 16.0748, 108.2238, 'Bê Thui Cầu Mống Mười', 'Muoi Roasted Veal', '138 Nguyễn Tri Phương, Thanh Khê', 'Thanh Khê', 180000, '150.000 – 220.000đ / người', 'Bê thui da giòn thịt tái hồng cuốn rau sống chấm mắm cá cơm', 'Charcoal-roasted young veal wrapped with herbs & anchovy dip', 'Taxi 12 phút (4.6 km)'],
-    ['pl-fd-18', 16.0915, 108.1325, 'Gỏi Cá Nam Ô (Thanh Hương)', 'Nam O Raw Herring Salad', '1029 Nguyễn Lương Bằng, Liên Chiểu', 'Nam Ô', 140000, '110.000 – 170.000đ', 'Gỏi cá trích khô/ướt cuốn bánh tráng Đại Lộc cùng lá rừng Nam Ô', 'Fresh coastal herring salad wrapped with wild local herbs', 'Taxi 25 phút ven vịnh Đà Nẵng (14 km)'],
-    ['pl-fd-19', 16.0562, 108.2435, 'Bánh Canh Ruộng Hà Thị Thân', 'Ha Thi Than Crab Noodle Soup', '20 Hà Thị Thân, Sơn Trà', 'Sơn Trà', 40000, '30.000 – 50.000đ', 'Bánh canh cá nướng, chả cá, quẩy giòn nóng hổi buổi chiều tối', 'Thick rice noodle soup with grilled fish, crab cake & crispy dough sticks', 'Đi bộ 7 phút từ Mỹ Khê (0.6 km)'],
-    ['pl-fd-20', 16.0719, 108.2246, 'Madame Lân (Ẩm thực 3 miền)', 'Madame Lan Riverfront Dining', '4 Bạch Đằng, Hải Châu', 'Ven sông Hàn', 280000, '220.000 – 350.000đ / người', 'Không gian sân vườn đèn lồng ven sông Hàn, thực đơn món Việt tinh tế cho gia đình', 'Lantern-lit riverside courtyard serving refined Vietnamese family dishes', 'Taxi 8 phút (3.0 km)']
+    ['pl-fd-7', 16.0702, 108.2218, 'Bún Chả Cá 109', '109 Fishcake Noodle', '109 Nguyễn Chí Thanh, Hải Châu, Đà Nẵng', 'Hải Châu', 55000, '45.000 – 65.000đ', 'Bún chả cá thu chiên & hấp, nước dùng ngọt thanh ăn kèm mắm ruốc', 'Signature fried & steamed fishcake noodle soup with savory broth', 'GrabBike 8 phút (2.9 km)', '109 Nguyen Chi Thanh Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-fd-8', 16.0674, 108.2181, 'Bún Bò Huế Bà Thương', 'Ba Thuong Hue Beef Noodles', '23 Trần Quốc Toản, Hải Châu, Đà Nẵng', 'Hải Châu', 60000, '50.000 – 70.000đ', 'Bún bò giò heo chả cua đậm vị mắm ruốc Huế chuẩn vị sáng', 'Rich Hue-style beef & pork knuckle noodle soup', 'GrabBike 9 phút (3.2 km)', '23 Tran Quoc Toan Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-fd-9', 16.0852, 108.2485, 'Hải Sản Năm Đảnh', 'Nam Danh Local Seafood', '139/59/38 Trần Quang Khải, Sơn Trà, Đà Nẵng', 'Sơn Trà', 220000, '180.000 – 260.000đ / người', 'Hàu nướng mỡ hành, mực hấp, ghẹ rang me đồng giá bình dân trong hẻm', 'Budget-friendly local seafood alley famous for grilled oysters & crabs', 'Taxi / GrabBike 12 phút (4.2 km)', '139/59/38 Tran Quang Khai Street, Son Tra District, Da Nang, Vietnam'],
+    ['pl-fd-10', 16.0665, 108.2232, 'Bánh Mì Bà Lan', 'Ba Lan Crispy Banh Mi', '62 Trưng Nữ Vương, Hải Châu, Đà Nẵng', 'Hải Châu', 30000, '25.000 – 35.000đ', 'Bánh mì pate gan béo, chả bò Đà Nẵng và ớt xanh cay thơm', 'Crispy baguette with liver pate, local beef sausage & green chili', 'GrabBike 7 phút (2.5 km)', '62 Trung Nu Vuong Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-fd-11', 16.0641, 108.2122, 'Bún Mắm Nêm Bà Thuyên', 'Ba Thuyen Fermented Fish Noodles', 'K424/03 Lê Duẩn, Thanh Khê, Đà Nẵng', 'Thanh Khê', 45000, '35.000 – 55.000đ', 'Bún mắm nêm thịt heo quay da giòn, mít non trộn và đậu phộng rang', 'Crispy roast pork vermicelli tossed with savory anchovy sauce & jackfruit', 'GrabBike 11 phút (4.1 km)', 'K424/03 Le Duan Street, Thanh Khe District, Da Nang, Vietnam'],
+    ['pl-fd-12', 16.0774, 108.2166, 'Ốc Hút Hạnh (Đống Đa)', 'Hanh Spicy Snails', '277 Đống Đa, Hải Châu, Đà Nẵng', 'Hải Châu', 70000, '50.000 – 90.000đ', 'Ốc hút xào sả ớt, mít trộn, bánh tráng đập ăn vặt chiều tối', 'Lemongrass-chili stir-fried snails & young jackfruit salad', 'GrabBike 9 phút (3.3 km)', '277 Dong Da Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-fd-13', 16.0615, 108.2145, 'Chè Sầu Liên', 'Che Sau Lien Durian Dessert', '175 Hải Phòng, Thanh Khê, Đà Nẵng', 'Thanh Khê', 35000, '30.000 – 45.000đ', 'Chè Thái sầu riêng béo mịn, tàu hũ sầu riêng đặc sản Đà Nẵng', 'Famous creamy Thai durian sweet soup & jelly dessert', 'GrabBike 10 phút (3.8 km)', '175 Hai Phong Street, Thanh Khe District, Da Nang, Vietnam'],
+    ['pl-fd-14', 16.0462, 108.2448, '43 Factory Coffee Roaster', '43 Factory Specialty Coffee', '422 Ngô Thì Sĩ, Ngũ Hành Sơn, Đà Nẵng', 'Mỹ An', 85000, '70.000 – 110.000đ', 'Cà phê specialty rang mộc không gian hồ cá koi và kiến trúc mở', 'Specialty pour-over roastery in a minimalist koi-pond pavilion', 'GrabBike 5 phút từ Mỹ Khê (1.8 km)', '422 Ngo Thi Si Street, Ngu Hanh Son District, Da Nang, Vietnam'],
+    ['pl-fd-15', 16.0681, 108.2165, 'Bánh Bèo Nậm Lọc Bà Bé', 'Ba Be Hue Steamed Rice Cakes', '100 Hoàng Văn Thụ, Hải Châu, Đà Nẵng', 'Hải Châu', 45000, '35.000 – 55.000đ', 'Bánh bèo chén tôm cháy, bánh nậm, bánh bột lọc dai mềm nước mắm ngọt', 'Steamed rice cakes topped with crispy shrimp & sweet chili fish sauce', 'GrabBike 9 phút (3.3 km)', '100 Hoang Van Thu Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-fd-16', 16.0405, 108.2435, 'Kem Bơ Cô Vân (Chợ Bắc Mỹ An)', 'Co Van Avocado Ice Cream', '25 Nguyễn Bá Lân, Chợ Bắc Mỹ An, Ngũ Hành Sơn, Đà Nẵng', 'Bắc Mỹ An', 30000, '25.000 – 35.000đ', 'Kem bơ xay đặc sánh thêm dừa khô giòn và kem dừa mát lạnh', 'Thick blended avocado topped with coconut ice cream & toasted coconut', 'GrabBike 6 phút (2.2 km)', '25 Nguyen Ba Lan Street, Bac My An Market, Ngu Hanh Son District, Da Nang, Vietnam'],
+    ['pl-fd-17', 16.0595, 108.2096, 'Bê Thui Cầu Mống Mười', 'Muoi Roasted Veal', '138 Nguyễn Tri Phương, Thanh Khê, Đà Nẵng', 'Thanh Khê', 180000, '150.000 – 220.000đ / người', 'Bê thui da giòn thịt tái hồng cuốn rau sống chấm mắm cá cơm', 'Charcoal-roasted young veal wrapped with herbs & anchovy dip', 'Taxi 12 phút (4.6 km)', '138 Nguyen Tri Phuong Street, Thanh Khe District, Da Nang, Vietnam'],
+    ['pl-fd-18', 16.0915, 108.1325, 'Gỏi Cá Nam Ô (Thanh Hương)', 'Nam O Raw Herring Salad', '1029 Nguyễn Lương Bằng, Liên Chiểu, Đà Nẵng', 'Nam Ô', 140000, '110.000 – 170.000đ', 'Gỏi cá trích khô/ướt cuốn bánh tráng Đại Lộc cùng lá rừng Nam Ô', 'Fresh coastal herring salad wrapped with wild local herbs', 'Taxi 25 phút ven vịnh Đà Nẵng (14 km)', '1029 Nguyen Luong Bang Street, Lien Chieu District, Da Nang, Vietnam'],
+    ['pl-fd-19', 16.0620, 108.2323, 'Bánh Canh Ruộng Hà Thị Thân', 'Ha Thi Than Crab Noodle Soup', '20 Hà Thị Thân, Sơn Trà, Đà Nẵng', 'Sơn Trà', 40000, '30.000 – 50.000đ', 'Bánh canh cá nướng, chả cá, quẩy giòn nóng hổi buổi chiều tối', 'Thick rice noodle soup with grilled fish, crab cake & crispy dough sticks', 'GrabBike 5 phút từ Mỹ Khê (1.4 km)', '20 Ha Thi Than Street, Son Tra District, Da Nang, Vietnam'],
+    ['pl-fd-20', 16.0719, 108.2246, 'Madame Lân (Ẩm thực 3 miền)', 'Madame Lan Riverfront Dining', '4 Bạch Đằng, Hải Châu, Đà Nẵng', 'Ven sông Hàn', 280000, '220.000 – 350.000đ / người', 'Không gian sân vườn đèn lồng ven sông Hàn, thực đơn món Việt tinh tế cho gia đình', 'Lantern-lit riverside courtyard serving refined Vietnamese family dishes', 'Taxi 8 phút (3.0 km)', '4 Bach Dang Street, Hai Chau District, Da Nang, Vietnam']
 ];
 
 const DA_NANG_EXTRA_PLAY = [
-    ['pl-py-7', 16.0608, 108.2235, 'Bảo tàng Điêu khắc Chăm', 'Museum of Cham Sculpture', '02 Đường 2/9, Hải Châu', 'Hải Châu', 60000, 'Vé 60.000đ / người', 'Bộ sưu tập điêu khắc Champa lớn nhất thế giới với kiến trúc Pháp cổ', 'World largest collection of sandstone Cham artifacts in colonial galleries', 'GrabBike 7 phút (2.6 km)'],
-    ['pl-py-8', 16.0628, 108.2279, 'Cầu Tình Yêu & Cá Chép Hóa Rồng', 'Love Lock Bridge & Carp Statue', 'Trần Hưng Đạo, An Hải Tây, Sơn Trà', 'Sông Hàn', 0, 'Miễn phí', 'Dạo bờ đông sông Hàn ngắm đèn lồng tim đỏ và tượng Cá Chép phun nước', 'Evening riverside promenade with heart lanterns & river skyline views', 'GrabBike 6 phút (2.1 km)'],
-    ['pl-py-9', 16.1195, 108.2770, 'Đỉnh Bàn Cờ (Sơn Trà)', 'Ban Co Peak Overlook', 'Bán đảo Sơn Trà, Thọ Quang', 'Sơn Trà', 0, 'Miễn phí (chỉ xe số/taxi)', 'Điểm ngắm toàn cảnh thành phố & biển Đà Nẵng từ độ cao 700m (lưu ý không đi xe tay ga)', '700m mountain summit overlooking the entire Da Nang bay & skyline', 'Xe số / Taxi 30 phút (13 km)'],
-    ['pl-py-10', 16.0405, 108.2286, 'Da Nang Downtown (Công viên Châu Á)', 'Da Nang Downtown & Sun Wheel', '01 Phan Đăng Lưu, Hải Châu', 'Hải Châu', 150000, 'Vào cổng miễn phí · Vòng quay ~150.000đ', 'Vòng quay Mặt Trời ngắm thành phố về đêm, chợ đêm Vui Phết & show nghệ thuật', 'Giant Sun Wheel night views, Vui Phet night market & live shows', 'Taxi 10 phút (3.8 km)'],
-    ['pl-py-11', 16.1045, 108.2980, 'Bãi Đá Obama & Bãi Rạng', 'Obama Rock Beach & Bai Rang', 'Đường Hoàng Sa, Bán đảo Sơn Trà', 'Sơn Trà', 50000, 'Gửi xe / ghế ~50.000đ', 'Ghềnh đá tự nhiên nước trong vắt, lặn ngắm san hô và chụp ảnh biển hoang sơ', 'Clear rocky cove for snorkeling, coastal photos & seafood huts', 'Taxi / Xe máy 24 phút (12 km)'],
-    ['pl-py-12', 15.8801, 108.3380, 'Phố cổ Hội An (Đi về trong ngày)', 'Hoi An Ancient Town Day Trip', 'Phường Minh An, TP. Hội An', 'Hội An', 120000, 'Vé phố cổ 120.000đ', 'Phố đèn lồng cổ kính, chùa Cầu, thả hoa đăng sông Hoài và ăn cao lầu buổi tối', 'UNESCO lantern-lit old town, Japanese Bridge & evening river boats', 'GrabCar / Xe ghép 45 phút (28 km)'],
-    ['pl-py-13', 15.8752, 108.3745, 'Rừng Dừa Bảy Mẫu', 'Bay Mau Coconut Forest', 'Cẩm Thanh, Hội An', 'Hội An', 150000, 'Thuyền thúng ~150.000đ / 2 khách', 'Chèo thuyền thúng xuyên rừng dừa nước xanh mát và xem múa thúng', 'Basket-boat ride through lush water-coconut canals', 'Taxi 45 phút (29 km)'],
-    ['pl-py-14', 15.9718, 108.0195, 'Công viên Suối Khoáng Nóng Núi Thần Tài', 'Nui Than Tai Hot Springs Park', 'QL14G, Hòa Phú, Hòa Vang', 'Hòa Vang', 450000, 'Vé trọn gói từ 450.000đ', 'Tắm khoáng nóng tự nhiên, tắm bùn, công viên nước giữa rừng núi mát mẻ', 'Natural hot springs, mud baths & mountain water park', 'Xe riêng / Taxi 40 phút (28 km)'],
-    ['pl-py-15', 16.0592, 108.2248, 'Công viên APEC (Mái vòm cánh diều)', 'APEC Sculpture Park', 'Bình Hiên, Hải Châu', 'Hải Châu', 0, 'Miễn phí', 'Kiến trúc mái vòm trắng uốn lượn nghệ thuật ngay đầu cầu Rồng, chụp ảnh cực đẹp', 'Sculptural sweeping white kite-roof pavilion right beside Dragon Bridge', 'GrabBike 7 phút (2.5 km)'],
-    ['pl-py-16', 16.0955, 108.2215, 'Cầu Thuận Phước & Công viên Biển Đông', 'Thuan Phuoc Bridge Sunset View', 'Thuận Phước, Hải Châu', 'Vịnh Đà Nẵng', 0, 'Miễn phí', 'Ngắm hoàng hôn buông xuống vịnh Đà Nẵng và cầu treo dây võng dài nhất Việt Nam', 'Golden-hour sunset viewpoint overlooking Da Nang Bay & suspension bridge', 'GrabBike 12 phút (4.8 km)'],
-    ['pl-py-17', 16.0725, 108.2175, 'Bảo tàng Mỹ thuật Đà Nẵng', 'Da Nang Fine Arts Museum', '78 Lê Duẩn, Hải Châu', 'Hải Châu', 20000, 'Vé 20.000đ / người', 'Không gian nghệ thuật yên tĩnh, mát mẻ trưng bày tác phẩm mỹ thuật miền Trung', 'Quiet air-conditioned museum showcasing Central Vietnam contemporary art', 'GrabBike 10 phút (3.5 km)'],
-    ['pl-py-18', 16.1965, 108.1310, 'Đèo Hải Vân & Hải Vân Quan', 'Hai Van Pass & Historic Gate', 'Hòa Hiệp Bắc, Liên Chiểu', 'Đèo Hải Vân', 0, 'Miễn phí', 'Cung đường đèo ven biển hùng vĩ bậc nhất Việt Nam, check-in Hải Vân Quan mới trùng tu', 'Iconic coastal mountain pass & restored ancient stone fortress gate', 'Thuê xe máy / Xe riêng 50 phút (27 km)'],
-    ['pl-py-19', 16.0684, 108.2138, 'Chợ Cồn (Thiên đường ăn vặt & mua sắm)', 'Con Market Local Hub', '290 Hùng Vương, Hải Châu', 'Hải Châu', 100000, 'Vào cổng miễn phí (ăn vặt ~100.000đ)', 'Khu chợ bản địa sầm uất bậc nhất Đà Nẵng với hàng trăm gian ẩm thực & đặc sản khô', 'Bustling local market packed with street-food alleys & dried specialties', 'GrabBike 10 phút (3.8 km)'],
-    ['pl-py-20', 16.0018, 108.2662, 'Làng Đá Mỹ Nghệ Non Nước', 'Non Nuoc Stone Carving Village', 'Hòa Hải, Ngũ Hành Sơn', 'Ngũ Hành Sơn', 0, 'Miễn phí tham quan', 'Làng nghề điêu khắc đá cẩm thạch hơn 400 năm tuổi dưới chân Ngũ Hành Sơn', '400-year-old marble sculpture village at the foot of Marble Mountains', 'Đi bộ 3 phút từ Ngũ Hành Sơn']
+    ['pl-py-7', 16.0608, 108.2235, 'Bảo tàng Điêu khắc Chăm', 'Museum of Cham Sculpture', '02 Đường 2/9, Hải Châu, Đà Nẵng', 'Hải Châu', 60000, 'Vé 60.000đ / người', 'Bộ sưu tập điêu khắc Champa lớn nhất thế giới với kiến trúc Pháp cổ', 'World largest collection of sandstone Cham artifacts in colonial galleries', 'GrabBike 7 phút (2.6 km)', '2 2/9 Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-py-8', 16.0628, 108.2279, 'Cầu Tình Yêu & Cá Chép Hóa Rồng', 'Love Lock Bridge & Carp Statue', 'Đường Trần Hưng Đạo, An Hải Tây, Sơn Trà, Đà Nẵng', 'Sông Hàn', 0, 'Miễn phí', 'Dạo bờ đông sông Hàn ngắm đèn lồng tim đỏ và tượng Cá Chép phun nước', 'Evening riverside promenade with heart lanterns & river skyline views', 'GrabBike 6 phút (2.1 km)', 'Tran Hung Dao Street, An Hai Tay Ward, Son Tra District, Da Nang, Vietnam'],
+    ['pl-py-9', 16.1195, 108.2770, 'Đỉnh Bàn Cờ (Sơn Trà)', 'Ban Co Peak Overlook', 'Bán đảo Sơn Trà, Thọ Quang, Sơn Trà, Đà Nẵng', 'Sơn Trà', 0, 'Miễn phí (chỉ xe số/taxi)', 'Điểm ngắm toàn cảnh thành phố & biển Đà Nẵng từ độ cao 700m (lưu ý không đi xe tay ga)', '700m mountain summit overlooking the entire Da Nang bay & skyline', 'Xe số / Taxi 30 phút (13 km)', 'Son Tra Peninsula, Tho Quang Ward, Son Tra District, Da Nang, Vietnam'],
+    ['pl-py-10', 16.0405, 108.2286, 'Da Nang Downtown (Công viên Châu Á)', 'Da Nang Downtown & Sun Wheel', '01 Phan Đăng Lưu, Hải Châu, Đà Nẵng', 'Hải Châu', 150000, 'Vào cổng miễn phí · Vòng quay ~150.000đ', 'Vòng quay Mặt Trời ngắm thành phố về đêm, chợ đêm Vui Phết & show nghệ thuật', 'Giant Sun Wheel night views, Vui Phet night market & live shows', 'Taxi 10 phút (3.8 km)', '1 Phan Dang Luu Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-py-11', 16.1045, 108.2980, 'Bãi Đá Obama & Bãi Rạng', 'Obama Rock Beach & Bai Rang', 'Đường Hoàng Sa, Bán đảo Sơn Trà, Đà Nẵng', 'Sơn Trà', 50000, 'Gửi xe / ghế ~50.000đ', 'Ghềnh đá tự nhiên nước trong vắt, lặn ngắm san hô và chụp ảnh biển hoang sơ', 'Clear rocky cove for snorkeling, coastal photos & seafood huts', 'Taxi / Xe máy 24 phút (12 km)', 'Hoang Sa Road, Son Tra Peninsula, Son Tra District, Da Nang, Vietnam'],
+    ['pl-py-12', 15.8801, 108.3380, 'Phố cổ Hội An (Đi về trong ngày)', 'Hoi An Ancient Town', 'Phường Minh An, Hội An, Quảng Nam', 'Hội An', 120000, 'Vé phố cổ 120.000đ', 'Phố đèn lồng cổ kính, chùa Cầu, thả hoa đăng sông Hoài và ăn cao lầu buổi tối', 'UNESCO lantern-lit old town, Japanese Bridge & evening river boats', 'GrabCar / Xe ghép 45 phút (28 km)', 'Minh An Ward, Hoi An Ancient Town, Quang Nam, Vietnam'],
+    ['pl-py-13', 15.8752, 108.3745, 'Rừng Dừa Bảy Mẫu', 'Bay Mau Coconut Forest', 'Xã Cẩm Thanh, Hội An, Quảng Nam', 'Hội An', 150000, 'Thuyền thúng ~150.000đ / 2 khách', 'Chèo thuyền thúng xuyên rừng dừa nước xanh mát và xem múa thúng', 'Basket-boat ride through lush water-coconut canals', 'Taxi 45 phút (29 km)', 'Cam Thanh Commune, Hoi An, Quang Nam, Vietnam'],
+    ['pl-py-14', 15.9718, 108.0195, 'Công viên Suối Khoáng Nóng Núi Thần Tài', 'Nui Than Tai Hot Springs Park', 'QL14G, Hòa Phú, Hòa Vang, Đà Nẵng', 'Hòa Vang', 450000, 'Vé trọn gói từ 450.000đ', 'Tắm khoáng nóng tự nhiên, tắm bùn, công viên nước giữa rừng núi mát mẻ', 'Natural hot springs, mud baths & mountain water park', 'Xe riêng / Taxi 40 phút (28 km)', 'National Highway 14G, Hoa Phu Commune, Hoa Vang District, Da Nang, Vietnam'],
+    ['pl-py-15', 16.0592, 108.2248, 'Công viên APEC (Mái vòm cánh diều)', 'APEC Sculpture Park', 'Đường 2/9, Bình Hiên, Hải Châu, Đà Nẵng', 'Hải Châu', 0, 'Miễn phí', 'Kiến trúc mái vòm trắng uốn lượn nghệ thuật ngay đầu cầu Rồng, chụp ảnh cực đẹp', 'Sculptural sweeping white kite-roof pavilion right beside Dragon Bridge', 'GrabBike 7 phút (2.5 km)', '2/9 Street, Binh Hien Ward, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-py-16', 16.0955, 108.2215, 'Cầu Thuận Phước & Công viên Biển Đông', 'Thuan Phuoc Bridge Sunset View', 'Phường Thuận Phước, Hải Châu, Đà Nẵng', 'Vịnh Đà Nẵng', 0, 'Miễn phí', 'Ngắm hoàng hôn buông xuống vịnh Đà Nẵng và cầu treo dây võng dài nhất Việt Nam', 'Golden-hour sunset viewpoint overlooking Da Nang Bay & suspension bridge', 'GrabBike 12 phút (4.8 km)', 'Thuan Phuoc Ward, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-py-17', 16.0725, 108.2175, 'Bảo tàng Mỹ thuật Đà Nẵng', 'Da Nang Fine Arts Museum', '78 Lê Duẩn, Hải Châu, Đà Nẵng', 'Hải Châu', 20000, 'Vé 20.000đ / người', 'Không gian nghệ thuật yên tĩnh, mát mẻ trưng bày tác phẩm mỹ thuật miền Trung', 'Quiet air-conditioned museum showcasing Central Vietnam contemporary art', 'GrabBike 10 phút (3.5 km)', '78 Le Duan Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-py-18', 16.1965, 108.1310, 'Đèo Hải Vân & Hải Vân Quan', 'Hai Van Pass & Historic Gate', 'Hòa Hiệp Bắc, Liên Chiểu, Đà Nẵng', 'Đèo Hải Vân', 0, 'Miễn phí', 'Cung đường đèo ven biển hùng vĩ bậc nhất Việt Nam, check-in Hải Vân Quan mới trùng tu', 'Iconic coastal mountain pass & restored ancient stone fortress gate', 'Thuê xe máy / Xe riêng 50 phút (27 km)', 'Hai Van Pass, Hoa Hiep Bac Ward, Lien Chieu District, Da Nang, Vietnam'],
+    ['pl-py-19', 16.0684, 108.2138, 'Chợ Cồn (Thiên đường ăn vặt & mua sắm)', 'Con Market', '290 Hùng Vương, Hải Châu, Đà Nẵng', 'Hải Châu', 100000, 'Vào cổng miễn phí (ăn vặt ~100.000đ)', 'Khu chợ bản địa sầm uất bậc nhất Đà Nẵng với hàng trăm gian ẩm thực & đặc sản khô', 'Bustling local market packed with street-food alleys & dried specialties', 'GrabBike 10 phút (3.8 km)', '290 Hung Vuong Street, Hai Chau District, Da Nang, Vietnam'],
+    ['pl-py-20', 16.0018, 108.2662, 'Làng Đá Mỹ Nghệ Non Nước', 'Non Nuoc Stone Carving Village', 'Phường Hòa Hải, Ngũ Hành Sơn, Đà Nẵng', 'Ngũ Hành Sơn', 0, 'Miễn phí tham quan', 'Làng nghề điêu khắc đá cẩm thạch hơn 400 năm tuổi dưới chân Ngũ Hành Sơn', '400-year-old marble sculpture village at the foot of Marble Mountains', 'Đi bộ 3 phút từ Ngũ Hành Sơn', 'Hoa Hai Ward, Ngu Hanh Son District, Da Nang, Vietnam']
 ];
 
 function deriveOpenHours(category, period, isEn) {
@@ -84,11 +84,15 @@ function derivePlacePhoto(category, idx) {
 function mapTuple(row, category, isEn, idx, days) {
     const period = idx % 2 === 0 ? 'lunch' : 'afternoon';
     const hl = isEn ? row[10] : row[9];
+    const addrVi = row[5];
+    const addrEn = row[12] || row[5];
     return {
         id: row[0],
         name: isEn ? row[4] : row[3],
         category,
-        address: row[5],
+        address: isEn ? addrEn : addrVi,
+        addressEn: addrEn,
+        addressVi: addrVi,
         area: row[6],
         lat: row[1],
         lng: row[2],
@@ -102,7 +106,12 @@ function mapTuple(row, category, isEn, idx, days) {
         durationMin: category === 'play' ? 90 : 60,
         recommendedPeriod: period,
         selected: false,
-        day: Math.min(days, (idx % days) + 1)
+        day: Math.min(days, (idx % days) + 1),
+        bilingual: {
+            name: { vi: row[3], en: row[4] },
+            area: { vi: row[6], en: row[6] },
+            address: { vi: addrVi, en: addrEn }
+        }
     };
 }
 
@@ -110,7 +119,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-ap-1', category: 'airport', lat: 16.0539, lng: 108.1995,
         nameVi: 'Sân bay Quốc tế Đà Nẵng (DAD)', nameEn: 'Da Nang International Airport (DAD)',
-        address: 'Duy Tân, Hòa Thuận Tây, Hải Châu, Đà Nẵng', area: 'Hải Châu',
+        address: 'Duy Tân, Hòa Thuận Tây, Hải Châu, Đà Nẵng', addressEn: 'Duy Tan Street, Hoa Thuan Tay Ward, Hai Chau District, Da Nang, Vietnam', area: 'Hải Châu',
         priceVnd: 110000, priceNoteVi: 'Taxi về trung tâm/biển ~110.000đ', priceNoteEn: 'Taxi to center/beach ~110,000 VND',
         highlightVi: 'Hạ cánh, lấy hành lý và bắt GrabCar/Taxi Xanh SM về khách sạn (15 phút)',
         highlightEn: 'Land, collect luggage & take GrabCar/Taxi to hotel (15 min)',
@@ -120,7 +129,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-ht-1', category: 'hotel', lat: 16.0618, lng: 108.2454,
         nameVi: 'Sala Danang Beach Hotel', nameEn: 'Sala Danang Beach Hotel',
-        address: '36–38 Lâm Hoành, Phước Mỹ, Sơn Trà, Đà Nẵng', area: 'Biển Mỹ Khê',
+        address: '36-38 Lâm Hoành, Phước Mỹ, Sơn Trà, Đà Nẵng', addressEn: '36-38 Lam Hoanh Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam', area: 'Biển Mỹ Khê',
         priceVnd: 1950000, priceNoteVi: '1.950.000đ / đêm (gồm buffet sáng)', priceNoteEn: '1,950,000 VND / night (incl. breakfast)',
         highlightVi: 'Hồ bơi vô cực tầng 25 nhìn biển Mỹ Khê, đi bộ 2 phút ra bãi tắm',
         highlightEn: '25th-floor infinity pool over My Khe Beach, 2-min walk to sand',
@@ -130,7 +139,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-ht-2', category: 'hotel', lat: 16.0715, lng: 108.2242,
         nameVi: 'Novotel Danang Premier Han River', nameEn: 'Novotel Danang Premier Han River',
-        address: '36 Bạch Đằng, Thạch Thang, Hải Châu, Đà Nẵng', area: 'Ven sông Hàn',
+        address: '36 Bạch Đằng, Thạch Thang, Hải Châu, Đà Nẵng', addressEn: '36 Bach Dang Street, Thach Thang Ward, Hai Chau District, Da Nang, Vietnam', area: 'Ven sông Hàn',
         priceVnd: 2650000, priceNoteVi: '2.650.000đ / đêm', priceNoteEn: '2,650,000 VND / night',
         highlightVi: 'Ngay trung tâm Bạch Đằng, xem cầu Rồng phun lửa & Sky36 cực tiện',
         highlightEn: 'Riverfront Bach Dang center, easy walk to Dragon Bridge & dining',
@@ -140,7 +149,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-ht-3', category: 'hotel', lat: 16.0402, lng: 108.2489,
         nameVi: 'TMS Hotel Da Nang Beach', nameEn: 'TMS Hotel Da Nang Beach',
-        address: '292 Võ Nguyên Giáp, Mỹ An, Ngũ Hành Sơn, Đà Nẵng', area: 'Biển Mỹ An',
+        address: '292 Võ Nguyên Giáp, Mỹ An, Ngũ Hành Sơn, Đà Nẵng', addressEn: '292 Vo Nguyen Giap Street, My An Ward, Ngu Hanh Son District, Da Nang, Vietnam', area: 'Biển Mỹ An',
         priceVnd: 2300000, priceNoteVi: '2.300.000đ / đêm', priceNoteEn: '2,300,000 VND / night',
         highlightVi: 'Phòng rộng cho gia đình, sát khu phố Tây An Thượng nhiều quán ăn',
         highlightEn: 'Spacious family suites next to An Thuong dining quarter',
@@ -150,7 +159,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-fd-1', category: 'food', lat: 16.0689, lng: 108.2194,
         nameVi: 'Mì Quảng Bà Mua', nameEn: 'Mi Quang Ba Mua',
-        address: '19 Trần Bình Trọng, Hải Châu, Đà Nẵng', area: 'Hải Châu',
+        address: '19 Trần Bình Trọng, Hải Châu, Đà Nẵng', addressEn: '19 Tran Binh Trong Street, Hai Chau District, Da Nang, Vietnam', area: 'Hải Châu',
         priceVnd: 75000, priceNoteVi: '55.000 – 85.000đ / người', priceNoteEn: '55,000 – 85,000 VND / person',
         highlightVi: 'Ăn Mì Quảng tôm thịt trứng cút, bánh tráng mè giòn & rau sống Trà Quế',
         highlightEn: 'Signature Mi Quang with shrimp, pork & crisp sesame rice cracker',
@@ -160,7 +169,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-fd-2', category: 'food', lat: 16.0642, lng: 108.2431,
         nameVi: 'Hải sản Bé Mặn', nameEn: 'Be Man Seafood',
-        address: 'Lô 8 Võ Nguyên Giáp, Mân Thái, Sơn Trà, Đà Nẵng', area: 'Biển Mỹ Khê',
+        address: 'Lô 8 Võ Nguyên Giáp, Mân Thái, Sơn Trà, Đà Nẵng', addressEn: 'Lot 8 Vo Nguyen Giap Street, Man Thai Ward, Son Tra District, Da Nang, Vietnam', area: 'Biển Mỹ Khê',
         priceVnd: 350000, priceNoteVi: '300.000 – 450.000đ / người', priceNoteEn: '300,000 – 450,000 VND / person',
         highlightVi: 'Tôm hùm nướng phô mai, chip chip hấp sả, mực trứng hấp gừng tươi sống chọn tại bể',
         highlightEn: 'Live-tank clams steamed with lemongrass, grilled squid & garlic prawns',
@@ -170,7 +179,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-fd-3', category: 'food', lat: 16.0734, lng: 108.2212,
         nameVi: 'Bánh tráng cuốn thịt heo Trần', nameEn: 'Tran Pork Rice Paper Rolls',
-        address: '4 Lê Duẩn, Hải Châu, Đà Nẵng', area: 'Hải Châu',
+        address: '4 Lê Duẩn, Hải Châu, Đà Nẵng', addressEn: '4 Le Duan Street, Hai Chau District, Da Nang, Vietnam', area: 'Hải Châu',
         priceVnd: 160000, priceNoteVi: '140.000 – 180.000đ / người', priceNoteEn: '140,000 – 180,000 VND / person',
         highlightVi: 'Thịt heo hai đầu da cuốn bánh ướt + mắm nêm chuẩn vị miền Trung',
         highlightEn: 'Double-skin steamed pork rolls with house fermented anchovy dip',
@@ -180,7 +189,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-fd-4', category: 'food', lat: 16.0668, lng: 108.2248,
         nameVi: 'Cộng Cà Phê Bạch Đằng', nameEn: 'Cong Caphe Bach Dang',
-        address: '98–96 Bạch Đằng, Hải Châu, Đà Nẵng', area: 'Ven sông Hàn',
+        address: '96-98 Bạch Đằng, Hải Châu, Đà Nẵng', addressEn: '96-98 Bach Dang Street, Hai Chau District, Da Nang, Vietnam', area: 'Ven sông Hàn',
         priceVnd: 65000, priceNoteVi: '55.000 – 75.000đ / ly', priceNoteEn: '55,000 – 75,000 VND / drink',
         highlightVi: 'Cà phê cốt dừa, bạc xỉu đá ngồi ban công ngắm sông Hàn mát rượi',
         highlightEn: 'Coconut coffee & iced milk coffee on the Han River balcony',
@@ -190,7 +199,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-fd-5', category: 'food', lat: 16.0625, lng: 108.2150,
         nameVi: 'Bánh xèo Bà Dưỡng', nameEn: 'Ba Duong Crispy Pancakes',
-        address: 'K280/23 Hoàng Diệu, Hải Châu, Đà Nẵng', area: 'Hải Châu',
+        address: 'K280/23 Hoàng Diệu, Hải Châu, Đà Nẵng', addressEn: 'K280/23 Hoang Dieu Street, Hai Chau District, Da Nang, Vietnam', area: 'Hải Châu',
         priceVnd: 95000, priceNoteVi: '80.000 – 110.000đ / người', priceNoteEn: '80,000 – 110,000 VND / person',
         highlightVi: 'Bánh xèo vỏ giòn rụm, nem lụi nướng than chấm nước lèo gan đậu phộng béo thơm',
         highlightEn: 'Sizzling crispy Vietnamese pancakes & lemongrass pork skewers',
@@ -200,7 +209,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-fd-6', category: 'food', lat: 16.0512, lng: 108.2462,
         nameVi: 'Bikini Bottom Express (An Thượng)', nameEn: 'Bikini Bottom Express',
-        address: '49 An Thượng 2, Mỹ An, Ngũ Hành Sơn, Đà Nẵng', area: 'Phố Tây An Thượng',
+        address: '49 An Thượng 2, Mỹ An, Ngũ Hành Sơn, Đà Nẵng', addressEn: '49 An Thuong 2 Street, My An Ward, Ngu Hanh Son District, Da Nang, Vietnam', area: 'Phố Tây An Thượng',
         priceVnd: 150000, priceNoteVi: '120.000 – 180.000đ / người', priceNoteEn: '120,000 – 180,000 VND / person',
         highlightVi: 'Brunch kiểu Âu, burger & sinh tố nhiệt đới sát bãi biển Mỹ An',
         highlightEn: 'All-day brunch, smashed burgers & tropical smoothies near My An Beach',
@@ -210,7 +219,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-py-1', category: 'play', lat: 16.0592, lng: 108.2478,
         nameVi: 'Bãi biển Mỹ Khê', nameEn: 'My Khe Beach',
-        address: 'Đường Võ Nguyên Giáp, Sơn Trà, Đà Nẵng', area: 'Biển Mỹ Khê',
+        address: 'Đường Võ Nguyên Giáp, Sơn Trà, Đà Nẵng', addressEn: 'Vo Nguyen Giap Street, Son Tra District, Da Nang, Vietnam', area: 'Biển Mỹ Khê',
         priceVnd: 0, priceNoteVi: 'Miễn phí (ghế dù ~50.000đ)', priceNoteEn: 'Free (lounger ~50,000 VND)',
         highlightVi: 'Tắm biển sáng sớm, chèo SUP đón bình minh hoặc tản bộ cát mịn lúc hoàng hôn',
         highlightEn: 'Early morning swim, sunrise SUP paddling & golden-hour beach walk',
@@ -220,7 +229,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-py-2', category: 'play', lat: 16.0611, lng: 108.2275,
         nameVi: 'Cầu Rồng & Chợ đêm Sơn Trà', nameEn: 'Dragon Bridge & Son Tra Night Market',
-        address: 'Đầu cầu Rồng phía Đông, An Hải Tây, Sơn Trà, Đà Nẵng', area: 'Sông Hàn',
+        address: 'Đầu cầu Rồng phía Đông, An Hải Tây, Sơn Trà, Đà Nẵng', addressEn: 'East Dragon Bridge, An Hai Tay Ward, Son Tra District, Da Nang, Vietnam', area: 'Sông Hàn',
         priceVnd: 100000, priceNoteVi: 'Miễn phí tham quan (ăn vặt ~100.000đ)', priceNoteEn: 'Free entry (street snacks ~100,000 VND)',
         highlightVi: 'Ngắm cầu Rồng phun lửa/nước (21:00 T6–CN) & dạo chợ đêm ăn vặt, mua quà',
         highlightEn: 'Watch Dragon Bridge fire/water show (21:00 Fri–Sun) & browse night stalls',
@@ -230,7 +239,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-py-3', category: 'play', lat: 16.1003, lng: 108.2775,
         nameVi: 'Bán đảo Sơn Trà & Chùa Linh Ứng', nameEn: 'Son Tra Peninsula & Linh Ung Pagoda',
-        address: 'Bãi Bụt, Hoàng Sa, Thọ Quang, Sơn Trà, Đà Nẵng', area: 'Sơn Trà',
+        address: 'Bãi Bụt, Hoàng Sa, Thọ Quang, Sơn Trà, Đà Nẵng', addressEn: 'Bai But, Hoang Sa Road, Tho Quang Ward, Son Tra District, Da Nang, Vietnam', area: 'Sơn Trà',
         priceVnd: 0, priceNoteVi: 'Miễn phí tham quan (xe máy/taxi ~180.000đ khứ hồi)', priceNoteEn: 'Free entry (round-trip ride ~180,000 VND)',
         highlightVi: 'Chiêm bái tượng Quan Âm cao 67m, ngắm toàn cảnh vịnh Đà Nẵng từ trên cao',
         highlightEn: '67m Lady Buddha statue & panoramic coastal overlook of Da Nang Bay',
@@ -240,7 +249,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-py-4', category: 'play', lat: 16.0029, lng: 108.2634,
         nameVi: 'Danh thắng Ngũ Hành Sơn', nameEn: 'Marble Mountains (Ngu Hanh Son)',
-        address: '81 Huyền Trân Công Chúa, Hòa Hải, Ngũ Hành Sơn, Đà Nẵng', area: 'Ngũ Hành Sơn',
+        address: '81 Huyền Trân Công Chúa, Hòa Hải, Ngũ Hành Sơn, Đà Nẵng', addressEn: '81 Huyen Tran Cong Chua Street, Hoa Hai Ward, Ngu Hanh Son District, Da Nang, Vietnam', area: 'Ngũ Hành Sơn',
         priceVnd: 70000, priceNoteVi: 'Vé 40.000đ + thang máy 30.000đ', priceNoteEn: 'Entry 40,000 + lift 30,000 VND',
         highlightVi: 'Khám phá động Huyền Không, chùa Tam Thai và làng đá mỹ nghệ Non Nước',
         highlightEn: 'Explore Huyen Khong Cave, Tam Thai Pagoda & marble carving village',
@@ -250,7 +259,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-py-5', category: 'play', lat: 16.0680, lng: 108.2244,
         nameVi: 'Chợ Hàn (Đặc sản & Quà)', nameEn: 'Han Market (Local Specialties)',
-        address: '119 Trần Phú, Hải Châu 1, Hải Châu, Đà Nẵng', area: 'Hải Châu',
+        address: '119 Trần Phú, Hải Châu 1, Hải Châu, Đà Nẵng', addressEn: '119 Tran Phu Street, Hai Chau 1 Ward, Hai Chau District, Da Nang, Vietnam', area: 'Hải Châu',
         priceVnd: 250000, priceNoteVi: 'Dự trù mua quà ~250.000đ', priceNoteEn: 'Souvenir budget ~250,000 VND',
         highlightVi: 'Mua mực rim me, chả bò Đà Nẵng, trà sâm dứa và áo dài may lấy liền',
         highlightEn: 'Shop tamarind glazed squid, Da Nang beef sausage & pandan tea',
@@ -260,7 +269,7 @@ const DA_NANG_CORE = [
     {
         id: 'pl-py-6', category: 'play', lat: 15.9977, lng: 107.9881,
         nameVi: 'Sun World Bà Nà Hills (Cầu Vàng)', nameEn: 'Sun World Ba Na Hills & Golden Bridge',
-        address: 'Thôn An Sơn, Hòa Ninh, Hòa Vang, Đà Nẵng', area: 'Hòa Vang (ngoại ô)',
+        address: 'Thôn An Sơn, Hòa Ninh, Hòa Vang, Đà Nẵng', addressEn: 'An Son Village, Hoa Ninh Commune, Hoa Vang District, Da Nang, Vietnam', area: 'Hòa Vang (ngoại ô)',
         priceVnd: 950000, priceNoteVi: 'Vé cáp treo ~950.000đ / người lớn', priceNoteEn: 'Cable car ticket ~950,000 VND / adult',
         highlightVi: 'Check-in Cầu Vàng trên mây, Làng Pháp, vườn hoa Le Jardin và Fantasy Park',
         highlightEn: 'Golden Bridge in the clouds, French Village & alpine cable car',
@@ -461,11 +470,14 @@ function buildDemoPlaces(input, hotelPerNight) {
 
     const core = DA_NANG_CORE.map((item, idx) => {
         const hl = isEn ? item.highlightEn : item.highlightVi;
+        const addrEn = item.addressEn || `${item.address}, Vietnam`;
         return {
             id: item.id,
             name: isEn ? item.nameEn : item.nameVi,
             category: item.category,
-            address: item.address,
+            address: isEn ? addrEn : item.address,
+            addressEn: addrEn,
+            addressVi: item.address,
             area: item.area,
             lat: item.lat,
             lng: item.lng,
@@ -479,7 +491,12 @@ function buildDemoPlaces(input, hotelPerNight) {
             durationMin: item.durationMin,
             recommendedPeriod: item.recommendedPeriod,
             selected: item.selected,
-            day: Math.min(days, item.day)
+            day: Math.min(days, item.day),
+            bilingual: {
+                name: { vi: item.nameVi, en: item.nameEn },
+                area: { vi: item.area, en: item.area },
+                address: { vi: item.address, en: addrEn }
+            }
         };
     });
 

@@ -49,9 +49,7 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
     }
 
     while (activeToasts.length >= MAX_TOASTS) {
-        const oldest = activeToasts[0];
-        if (oldest) dismiss(oldest);
-        else break;
+        dismiss(activeToasts[0]);
     }
 
     const itemDiv = document.createElement('div');

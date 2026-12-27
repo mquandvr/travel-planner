@@ -143,25 +143,15 @@ function syncAttributes(existing: Element, next: Element, extraPreserved?: Set<s
     }
 }
 
-function canReuseNode(existing: Node, next: Node): boolean {
+function canReuseUnkeyedNode(existing: Node, next: Node): boolean {
     if (existing.nodeType !== next.nodeType) return false;
     if (existing.nodeType === 1) {
         const exEl = existing as Element;
         const nxEl = next as Element;
         if (exEl.tagName !== nxEl.tagName) return false;
-        const exKey = getNodeKey(exEl);
-        const nxKey = getNodeKey(nxEl);
-        if (exKey && nxKey) return exKey === nxKey;
-        return !exKey && !nxKey;
+        return !getNodeKey(exEl);
     }
     return true;
-}
-
-function shouldSkipSubtree(el: Element, options?: MorphOptions): boolean {
-    if (SKIP_CHILDREN_TAGS.has(el.tagName)) return true;
-    if (el.getAttribute('data-preserve-node') === '1') return true;
-    if (options?.shouldSkipChildren?.(el)) return true;
-    return false;
 }
 
 function morphNode(existing: Node, next: Node, options?: MorphOptions, extraPreserved?: Set<string>): void {
@@ -171,7 +161,7 @@ function morphNode(existing: Node, next: Node, options?: MorphOptions, extraPres
         }
         return;
     }
-    if (existing.nodeType !== 1 || next.nodeType !== 1) return;
+    if (existing.nodeType !== 1) return;
 
     const exEl = existing as Element;
     const nxEl = next as Element;
@@ -209,7 +199,7 @@ function morphNode(existing: Node, next: Node, options?: MorphOptions, extraPres
 
     syncAttributes(exEl, nxEl, extraPreserved);
 
-    if (shouldSkipSubtree(exEl, options)) return;
+    if (options?.shouldSkipChildren?.(exEl)) return;
     if (exEl.tagName === 'TEXTAREA') return;
 
     morphChildrenInternal(exEl, nxEl, options, extraPreserved);
@@ -241,7 +231,7 @@ function morphChildrenInternal(
             if (keyed && keyed.parentNode === targetParent) {
                 match = keyed;
             }
-        } else if (cursor && canReuseNode(cursor, nextChild)) {
+        } else if (cursor && canReuseUnkeyedNode(cursor, nextChild)) {
             match = cursor;
         }
 

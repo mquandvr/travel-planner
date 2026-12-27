@@ -1,6 +1,7 @@
 import {
     initProgressiveImageLoader, reapplyImagePreferences, registerCommonNotifier,
-    registerTripMediaGallery, registerTripSkeletonPlayer, setImageLoadTimeoutMs, setImageQualityMode
+    registerTripMediaGallery, registerTripPlaceActions, registerTripPlaceCard,
+    registerTripSkeletonPlayer, setImageLoadTimeoutMs, setImageQualityMode
 } from '../common';
 import { applyLanguage, currentLang, registerAppShell } from '../core';
 import { showToast } from '../features/notifications';
@@ -37,6 +38,8 @@ export function boot(): void {
     registerPageTools();
     registerTripSkeletonPlayer();
     registerTripMediaGallery();
+    registerTripPlaceActions();
+    registerTripPlaceCard();
     registerCommonNotifier(showToast);
     S.uiPrefs = loadUiPreferences();
     setImageQualityMode(S.uiPrefs.imageQuality);

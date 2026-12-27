@@ -2,17 +2,20 @@ import {
     TILE_SIZE,
     bindMapLinkClusters,
     buildCopyAddressText,
+    buildCopyAddressToastMessage,
     copyButtonWithFeedback,
+    getDisplayAddress,
+    getDisplayPlaceName,
     normalizeMediaTopic,
     renderCloseButton,
     renderCopyAddressButton as renderCommonCopyAddressButton,
-    renderMapLinkCluster,
     renderTripMediaGallery,
+    renderTripPlaceActions,
     renderVerifiedBadge,
     latLngToWorld,
     type MapLinksInput
 } from '../../../common';
-import { currentLang, escapeHtml, isOfflineOrDataSaverMode, sanitizeAddressText, t } from '../../../core';
+import { currentLang, escapeHtml, isOfflineOrDataSaverMode, t } from '../../../core';
 import type { OptimizedDayRoute, PlaceCategory, TripPlace } from '../../../core';
 import { checkOpeningStatus, formatLocalClockNote, formatMapLocalClock, getDestinationTimeZone } from '../../itinerary/domain/timezone-hours.helper';
 import { enrichPlaceMeta, getPlaceCategoryIcon, getPlaceImages } from '../../itinerary/domain/place-media.helper';
@@ -65,19 +68,9 @@ export function renderCopyAddressButton(copyText: string): string {
 export function renderDirectionsGroup(
     opts: MapLinksInput & { variant?: 'card' | 'popup' | 'inline-link'; copyText?: string }
 ): string {
-    return renderMapLinkCluster({
-        ...opts,
-        labels: {
-            openMap: t('place.openMapMenu'),
-            directionsLabel: t('tl.directions'),
-            amap: t('place.openAmap'),
-            amapShort: t('place.openAmapShort'),
-            googleMaps: t('place.openGoogleMaps'),
-            appleMaps: t('place.openAppleMaps'),
-            moreMaps: t('place.moreMaps'),
-            copyBtn: t('res.copyBtn'),
-            copyTip: t('res.copyAddrTip')
-        }
+    return renderTripPlaceActions({
+        place: opts,
+        variant: opts.variant === 'popup' ? 'popup' : (opts.variant === 'inline-link' ? 'inline' : 'card')
     });
 }
 
@@ -88,7 +81,7 @@ export function copyAddressWithFeedback(btn: HTMLButtonElement): void {
         text,
         copiedLabel: t('res.copiedShort'),
         defaultLabel: t('res.copyBtn'),
-        successMsg: t('res.copiedAddr'),
+        successMsg: buildCopyAddressToastMessage(text, currentLang()),
         resetMs: 1500
     });
 }
@@ -124,13 +117,27 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
     const clockNote = destCity ? formatMapLocalClock(destCity, lang) : '';
     const clockTitle = destCity ? formatLocalClockNote(destCity, lang) : '';
     const catIcon = hasPhoto ? '' : getPlaceCategoryIcon(focused.category);
-    const displayAddr = sanitizeAddressText(focused.address || focused.area, destCity);
+    const popupPlace = {
+        name: focused.name,
+        address: focused.address,
+        addressEn: focused.addressEn,
+        addressVi: focused.addressVi,
+        addressLocal: focused.addressLocal,
+        area: focused.area,
+        destination: destCity,
+        lat: focused.lat,
+        lng: focused.lng,
+        googlePlaceId: focused.googlePlaceId,
+        bilingual: focused.bilingual
+    };
+    const displayName = getDisplayPlaceName(popupPlace, lang);
+    const displayAddr = getDisplayAddress(popupPlace, lang);
     return `
-    <aside class="tp-map-popup" role="dialog" aria-label="${escapeHtml(focused.name)}">
+    <aside class="tp-map-popup" role="dialog" aria-label="${escapeHtml(displayName)}">
         ${renderTripMediaGallery({
             topic: mediaTopic,
             images: popupImages,
-            alt: focused.name,
+            alt: displayName,
             activeIndex: safeIdx,
             aspect: '16/9',
             variant: 'popup',
@@ -140,7 +147,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
             topicLabel: t(`media.topic.${mediaTopic}`),
             prevLabel: t('map.prevPhoto'),
             nextLabel: t('map.nextPhoto'),
-            thumbsAriaLabel: focused.name,
+            thumbsAriaLabel: displayName,
             prevButtonId: 'btn-popup-img-prev',
             nextButtonId: 'btn-popup-img-next'
         })}
@@ -151,7 +158,7 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
                 <span class="tp-open-badge ${statusCls}">${escapeHtml(status.label)}</span>
                 ${renderCloseButton({ id: 'btn-map-close-popup', ariaLabel: t('btn.close'), className: 'tp-map-popup-close', isCompact: true })}
             </div>
-            <h4>${escapeHtml(focused.name)}</h4>
+            <h4>${escapeHtml(displayName)}</h4>
             ${meta.hasRating ? `
                 <div class="tp-popup-rating tp-mono">
                     <strong>${escapeHtml(meta.ratingText)}</strong>
@@ -191,8 +198,13 @@ export function renderTripMapPopup(focused: TripPlace, destCity: string, isOffli
             <div class="tp-map-popup-meta">
                 <span class="tp-mono">${escapeHtml(focused.priceNote)}</span>
                 <div class="tp-map-popup-actions">
-                    ${focused.sourceLink && /^https?:\/\/.+/i.test(focused.sourceLink.trim()) ? `<a class="tp-source-link-btn" href="${escapeHtml(focused.sourceLink.trim())}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>` : ''}
-                    ${renderDirectionsGroup({ name: focused.name, address: displayAddr, lat: focused.lat, lng: focused.lng, destination: destCity, copyText: buildCopyAddressText(focused.name, displayAddr), variant: 'popup' })}
+                    ${renderTripPlaceActions({
+                        place: popupPlace,
+                        variant: 'popup',
+                        extraButtonsHtml: focused.sourceLink && /^https?:\/\/.+/i.test(focused.sourceLink.trim())
+                            ? [`<a class="tp-source-link-btn" href="${escapeHtml(focused.sourceLink.trim())}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>`]
+                            : []
+                    })}
                 </div>
             </div>
         </div>

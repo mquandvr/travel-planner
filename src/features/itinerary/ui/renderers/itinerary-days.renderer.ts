@@ -1,9 +1,13 @@
-import { formatFullAddress, formatVnd, renderSafeImage } from '../../../../common';
+import {
+    formatVnd, getDisplayAddress, getDisplayPlaceName, getTopicPlaceholderDataUri,
+    normalizeMediaTopic, renderSafeImage, renderTripPlaceActions, renderTripSkeletonPlayer
+} from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../../core';
-import { buildCopyAddressText, renderDirectionsGroup } from '../../../map';
+import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { type PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
+import { normalizeEntityNameKey, resolveItemDisplayImage } from '../../domain/place-media.helper';
 import { buildPeriodSummarySlots, getOutdoorActivityWeatherAlert } from '../../domain/weather-advisory.helper';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.api';
@@ -56,7 +60,9 @@ export function renderDaysTab(
     const destTz = getDestinationTimeZone(destCity);
     const budgetReport = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
     const placeById = new Map((plan.places || []).map(p => [p.id, p]));
-    const placeByName = new Map((plan.places || []).map(p => [p.name.trim().toLowerCase(), p]));
+    const placeByName = new Map((plan.places || []).map(p => [normalizeEntityNameKey(p.name), p]));
+    const cacheLookup = (name: string, dest?: string) => findCachedPlaceImageUrlSync(name, dest);
+    let hasRenderedFirstThumb = false;
     const visibleDays = activeDay === 0 ? plan.itinerary : plan.itinerary.filter(d => d.day === activeDay);
 
     const dayTotalCost = (dayNum: number, fallback?: number) => {
@@ -148,7 +154,7 @@ export function renderDaysTab(
                         <ol class="tp-vtimeline">
                             ${day.blocks.map((b, blockIdx) => {
                                 const linkedPlace = (b.placeId ? placeById.get(b.placeId) : undefined)
-                                    || placeByName.get(b.place.trim().toLowerCase());
+                                    || placeByName.get(normalizeEntityNameKey(b.place));
                                 const focusId = linkedPlace?.id || b.placeId
                                     || (typeof b.lat === 'number' && typeof b.lng === 'number' && Number.isFinite(b.lat) && Number.isFinite(b.lng)
                                         ? `tl-blk-${day.day}-${blockIdx}`
@@ -158,7 +164,18 @@ export function renderDaysTab(
                                 const startClock = formatShortClock(b.startTime || b.time);
                                 const endClock = b.endTime ? formatShortClock(b.endTime) : '';
                                 const timeLabel = endClock ? `${escapeHtml(startClock)}<span class="tp-vtl-end-time">${escapeHtml(endClock)}</span>` : escapeHtml(startClock);
-                                const stopImage = b.imageUrl || b.images?.[0] || linkedPlace?.imageUrl || linkedPlace?.images?.[0] || '';
+                                const stopImage = resolveItemDisplayImage(b, plan, cacheLookup);
+                                const stopTopic = normalizeMediaTopic(linkedPlace?.category || b.category || 'play');
+                                const fallbackThumb = `<img class="tp-vtl-thumb is-fallback is-loaded is-instant" src="${escapeHtml(getTopicPlaceholderDataUri(stopTopic))}" alt="${escapeHtml(b.place)}" width="56" height="56" data-no-progressive-img="1" data-topic-placeholder="${escapeHtml(stopTopic)}">`;
+                                const isFirstThumb = Boolean(stopImage && !hasRenderedFirstThumb);
+                                if (isFirstThumb) hasRenderedFirstThumb = true;
+                                const thumbHtml = stopImage
+                                    ? `<span class="tp-vtl-thumb-frame tp-img-skeleton">${renderTripSkeletonPlayer({ aspect: '1/1', variant: 'thumb', isHidden: false })}${renderSafeImage({
+                                        src: stopImage, alt: b.place, className: 'tp-vtl-thumb', width: 56, height: 56,
+                                        loading: 'eager', fetchPriority: isFirstThumb ? 'high' : undefined,
+                                        emptyHtml: fallbackThumb, topic: linkedPlace?.category || b.category || 'play', placeName: b.place
+                                    })}</span>`
+                                    : `<span class="tp-vtl-thumb-frame is-fallback">${fallbackThumb}</span>`;
                                 const rawSourceLink = b.sourceLink || linkedPlace?.sourceLink || '';
                                 const stopSourceLink = /^https?:\/\/.+/i.test(rawSourceLink.trim()) ? rawSourceLink.trim() : '';
                                 const openHoursRaw = b.openHours || linkedPlace?.openHours;
@@ -169,17 +186,25 @@ export function renderDaysTab(
                                 const compactCost = typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0
                                     ? formatCompactVnd(b.estimatedCostVnd, lang)
                                     : (b.costNote && !/chưa có giá|chưa nêu|tùy món/i.test(b.costNote) ? b.costNote : '');
-                                const addrText = formatFullAddress({
-                                    address: b.address || linkedPlace?.address,
-                                    area: b.area || linkedPlace?.area,
+                                const blockPlaceInput = {
                                     name: b.place,
-                                    destination: destCity
-                                });
-                                const copyText = buildCopyAddressText(b.place, addrText);
+                                    address: b.address || linkedPlace?.address,
+                                    addressEn: b.addressEn || linkedPlace?.addressEn,
+                                    addressVi: b.addressVi || linkedPlace?.addressVi,
+                                    addressLocal: b.addressLocal || linkedPlace?.addressLocal,
+                                    area: b.area || linkedPlace?.area,
+                                    destination: destCity,
+                                    lat: b.lat ?? linkedPlace?.lat,
+                                    lng: b.lng ?? linkedPlace?.lng,
+                                    googlePlaceId: b.googlePlaceId || linkedPlace?.googlePlaceId,
+                                    bilingual: linkedPlace?.bilingual
+                                };
+                                const displayPlaceName = getDisplayPlaceName(blockPlaceInput, lang);
+                                const addrText = getDisplayAddress(blockPlaceInput, lang);
                                 const isFocused = Boolean(focusedPlaceId && focusId && focusId === focusedPlaceId);
 
                                 return `
-                                <li class="tp-vtl-item is-readonly${isFocused ? ' is-selected is-map-focused' : ''}"${focusId ? ` data-tl-place-id="${escapeHtml(focusId)}"` : ''} data-tl-time="${escapeHtml(b.time)}" data-tl-name="${escapeHtml(b.place)}">
+                                <li class="tp-vtl-item is-readonly${isFocused ? ' is-selected is-map-focused' : ''}"${focusId ? ` data-tl-place-id="${escapeHtml(focusId)}"` : ''} data-tl-time="${escapeHtml(b.time)}" data-tl-name="${escapeHtml(displayPlaceName)}">
                                     <time class="tp-vtl-time-col tp-mono">${timeLabel}</time>
                                     <div class="tp-vtl-axis" aria-hidden="true">
                                         <span class="tp-vtl-dot"></span>
@@ -189,9 +214,7 @@ export function renderDaysTab(
                                         <div class="tp-vtl-body-flex">
                                             <div class="tp-vtl-body-main">
                                                 <div class="tp-vtl-head-row">
-                                                    ${focusId
-                                                        ? `<button type="button" class="tp-slot-focus-title" data-tl-focus-id="${escapeHtml(focusId)}">${escapeHtml(b.place)}</button>`
-                                                        : `<strong class="tp-slot-title-static">${escapeHtml(b.place)}</strong>`}
+                                                    <strong class="tp-slot-title-static">${escapeHtml(displayPlaceName)}</strong>
                                                 </div>
                                                 ${(durationLabel || bufferLabel || compactCost) ? `
                                                     <div class="tp-vtl-meta-row">
@@ -208,13 +231,17 @@ export function renderDaysTab(
                                                     </div>
                                                 </div>
                                             </div>
-                                            ${stopImage ? renderSafeImage({
-                                                src: stopImage, alt: b.place, className: 'tp-vtl-thumb', width: 56, height: 56, emptyHtml: ''
-                                            }) : ''}
+                                            ${thumbHtml}
                                         </div>
                                         <div class="tp-vtl-actions-row">
-                                            ${renderDirectionsGroup({ name: b.place, address: addrText, lat: b.lat, lng: b.lng, destination: destCity, copyText, variant: 'card' })}
-                                            ${stopSourceLink ? `<a class="tp-source-link-btn" href="${escapeHtml(stopSourceLink)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>` : ''}
+                                            ${renderTripPlaceActions({
+                                                place: blockPlaceInput,
+                                                variant: 'card',
+                                                locateAction: focusId ? { attrName: 'data-tl-focus-id', value: focusId } : undefined,
+                                                extraButtonsHtml: stopSourceLink
+                                                    ? [`<a class="tp-source-link-btn" href="${escapeHtml(stopSourceLink)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(t('tl.sourceLinkBtn'))}</a>`]
+                                                    : []
+                                            })}
                                         </div>
                                     </div>
                                 </li>`;
@@ -222,9 +249,6 @@ export function renderDaysTab(
                         </ol>
                     </article>`;
                 }).join('')}
-                <div class="tp-tl-bottom-cta">
-                    <button type="button" class="btn btn-accent tp-tl-save-cta" data-tl-save-plan="1">${escapeHtml(t('tl.savePlanCta'))}</button>
-                </div>
             </div>
 
             <aside class="tp-timeline-map-col tp-tl-map-flush" aria-label="${escapeHtml(t('res.routeMapTitle'))}">

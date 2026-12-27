@@ -172,7 +172,16 @@
         width: 32px;
     }
 
-    /* Day Builder (Step 3) Mobile List | Map Switcher */
+    /* Day Builder & Category Pickers (<= 900px Tablet/Mobile): 1-col list when map is hidden */
+    .tp-atlas-frame {
+        grid-template-columns: 1fr;
+    }
+
+    .tp-atlas-sidebar {
+        border-right: none;
+        height: auto;
+    }
+
     .tp-tab-panel:not(.is-mobile-map-mode) .tp-atlas-canvas {
         display: none;
     }

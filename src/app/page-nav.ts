@@ -50,7 +50,7 @@ export function getActiveTripToolsContext(): ActiveTripToolsContext {
     if (typeof activeView?.getTripToolsContext === 'function') {
         return activeView.getTripToolsContext();
     }
-    return { hasTrip: false, routeLabel: '', isEditingTripBar: false };
+    return { hasTrip: false, routeLabel: '', isEditingTripBar: false, notebookScope: 'all' };
 }
 
 export function syncToolsPageView(): void {

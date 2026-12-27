@@ -18,6 +18,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { ROOT } = require('./checks/check-common');
 const { runRulesCheck } = require('./checks/check-rules');
+const { runDocsCheck } = require('./checks/check-docs');
 const { runPatternsCheck } = require('./checks/check-patterns');
 const { runCleanOopCheck } = require('./checks/check-clean-oop');
 const { runDepsCheck } = require('./checks/check-deps');
@@ -196,6 +197,7 @@ async function runAll(argv = process.argv.slice(2)) {
 
     const staticSteps = [
         wrapStaticStep('check-rules', () => runRulesCheck()),
+        wrapStaticStep('check-docs', () => runDocsCheck()),
         wrapStaticStep('check-patterns', () => runPatternsCheck()),
         wrapStaticStep('check-clean-oop', () => runCleanOopCheck()),
         wrapStaticStep('check-deps', () => runDepsCheck()),

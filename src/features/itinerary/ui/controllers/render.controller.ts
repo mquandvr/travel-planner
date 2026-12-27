@@ -1,11 +1,8 @@
 import { morphElementFromHtml } from '../../../../common';
-import { filterAndSortHotels, HotelMapElement } from '../../../hotel';
-import { buildTrainStationMapData } from '../../../transport';
-import { TripMapElement } from '../../../map';
 import { enhanceCustomSelects } from '../../../../components/app-select';
 import { syncGliders } from '../../../../core/ui/glider.helper';
 import { renderInlineWeatherBar } from '../renderers/itinerary-weather.renderer';
-import type { TripPlanTabsElement } from '../elements/trip-plan-tabs';
+import type { TripHeaderBarElement } from '../elements/trip-header-bar';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
 import {
     activateKeepAlivePane, markTabsDirty, resetKeepAliveState, resolveEffectiveTab,
@@ -13,6 +10,11 @@ import {
 } from './keep-alive.helper';
 import { syncCollapsedFilterClass } from '../bindings/filter-collapse.helper';
 import { logPerfPatch, logTabSwitch } from '../../../../services/test-telemetry.service';
+import {
+    captureActiveMapViewportsForView,
+    syncHotelMapForView,
+    syncTripAndTimelineMapsForView
+} from './render-maps.helper';
 
 export type DirtyTabScope = 'all' | 'active' | 'none' | TabKey[];
 
@@ -118,7 +120,6 @@ export class RenderMethods {
                 focusEl?.focus({ preventScroll: true });
             }
         } else {
-            // Fast Keep-Alive Path: pure attribute toggle (0 DOM childList mutations)
             syncShellChrome(this, effectiveTab);
             const activePane = activateKeepAlivePane(tabPanelEl, effectiveTab);
             syncCollapsedFilterClass(this, effectiveTab, activePane);
@@ -128,8 +129,8 @@ export class RenderMethods {
             }
         }
 
-        const planTabs = this.querySelector<TripPlanTabsElement>('trip-plan-tabs');
-        planTabs?.syncWeatherHtml?.(renderInlineWeatherBar(this._plan, this._isWeatherLoading));
+        const headerBar = this.querySelector<TripHeaderBarElement>('trip-header-bar');
+        headerBar?.syncWeatherHtml?.(renderInlineWeatherBar(this._plan, this._isWeatherLoading));
         this.syncBudgetRail(effectiveTab);
         this.syncDialogsHost(effectiveTab);
         syncGliders(this);
@@ -143,26 +144,7 @@ export class RenderMethods {
     }
 
     captureActiveMapViewports(this: ItineraryViewElement): void {
-        const curHotelMap = this.querySelector<HotelMapElement>('#el-hotel-map');
-        if (curHotelMap && this._hotelDestKey && this._activeTab === 'hotels') {
-            const vp = curHotelMap.getViewportState();
-            if (vp.lat !== 0 || vp.lng !== 0) {
-                this._hotelMapView = {
-                    destinationKey: this._hotelDestKey,
-                    lat: vp.lat,
-                    lng: vp.lng,
-                    zoom: vp.zoom,
-                    isAreaDirty: vp.isAreaDirty
-                };
-            }
-        }
-        const curTripMap = this.querySelector<TripMapElement>('#el-trip-map');
-        if (curTripMap && (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play')) {
-            const vp = curTripMap.getViewportState();
-            if (vp.lat !== 0 || vp.lng !== 0) {
-                this._tripMapView = vp;
-            }
-        }
+        captureActiveMapViewportsForView(this);
     }
 
     syncBudgetRail(this: ItineraryViewElement, effectiveTab: TabKey): void {
@@ -182,7 +164,7 @@ export class RenderMethods {
     syncDialogsHost(this: ItineraryViewElement, effectiveTab: TabKey): void {
         const hostEl = this.querySelector<HTMLElement>('.tp-dialogs-host, #tp-dialogs-host');
         if (!hostEl) return;
-        const hasOpenDialog = Boolean(this._galleryHotelId || this._isAddPlaceOpen || this._isNotebookOpen || this._isBudgetDialogOpen);
+        const hasOpenDialog = Boolean(this._galleryHotelId || this._isAddPlaceOpen || this._isNotebookOpen || this._isBudgetDialogOpen || this._isWeatherDialogOpen);
         const nextHtml = hasOpenDialog ? this.buildDialogsHtml(effectiveTab) : '';
         if (this._lastDialogsHash !== nextHtml) {
             this._lastDialogsHash = nextHtml;
@@ -198,100 +180,17 @@ export class RenderMethods {
     }
 
     syncHotelMapElement(this: ItineraryViewElement): void {
-        if (!this._plan || this._activeTab !== 'hotels' || !this._shouldShowHotelMap) return;
-        const mapEl = this.querySelector<HotelMapElement>('#el-hotel-map');
-        if (!mapEl) return;
-        const destCtx = this.resolveDestinationCoords();
-        const regionHotels = this._hotelCache.getHotelsInActiveBounds();
-        const visible = filterAndSortHotels(regionHotels, this._hotelFilter);
-        const guests = Math.max(1, (this._plan.request.adults || 1) + (this._plan.request.children || 0));
-        const divisor = this._priceMode === 'perPerson' ? guests : 1;
-        const preservedView = (this._hotelMapView && this._hotelMapView.destinationKey === destCtx.key)
-            ? this._hotelMapView
-            : null;
-        mapEl.setHotels(visible, this._focusedHotelId, !preservedView, divisor, destCtx, preservedView);
-        if (!preservedView) {
-            const vp = mapEl.getViewportState();
-            this._hotelMapView = { destinationKey: destCtx.key, lat: vp.lat, lng: vp.lng, zoom: vp.zoom, isAreaDirty: false };
-            const stageElement = mapEl.querySelector<HTMLElement>('.tp-hmap-stage');
-            if (this._hotelCache.getActiveBounds() === null && stageElement && stageElement.getBoundingClientRect().width > 120) {
-                const initBounds = mapEl.getBounds();
-                this._hotelCache.setActiveBounds(initBounds);
-                this._hotelCache.upsertHotels([], initBounds);
-            }
-        }
-        requestAnimationFrame(() => mapEl.invalidateSize());
+        syncHotelMapForView(this);
     }
 
     syncGalleryDialog(this: ItineraryViewElement): void {
-        (['#tp-hotel-gallery-dialog', '#tp-add-place-dialog', '#tp-notebook-bridge-dialog', '#tp-budget-fs-dialog'] as const).forEach(sel => {
+        (['#tp-hotel-gallery-dialog', '#tp-add-place-dialog', '#tp-notebook-bridge-dialog', '#tp-budget-fs-dialog', '#tp-wx-fs-dialog'] as const).forEach(sel => {
             const dlg = this.querySelector<HTMLDialogElement>(sel);
             if (dlg && !dlg.open) dlg.showModal();
         });
     }
 
     syncMapElement(this: ItineraryViewElement): void {
-        const destCtx = this.resolveDestinationCoords();
-        if (this._activeTab === 'flights' && this._activeTransportMode === 'train' && this._focusedTrainId && this._plan) {
-            const trainMap = this.querySelector<TripMapElement>('#el-train-route-map');
-            if (!trainMap) return;
-            const list = this._activeFlightLeg === 'return' ? (this._plan.returnTrains || []) : (this._plan.trains || []);
-            const tr = list.find(item => item.id === this._focusedTrainId);
-            const mapData = tr ? buildTrainStationMapData(tr, this._plan) : null;
-            if (!tr || !mapData) return;
-            trainMap.setMapData({
-                tripId: this._plan.id, places: mapData.places, routes: mapData.routes, activeDay: 1,
-                focusedPlaceId: mapData.focusedPlaceId, destinationKey: `train-${tr.id}`,
-                destinationCity: this._plan.request.destination, destLat: mapData.destLat, destLng: mapData.destLng
-            }, true);
-            requestAnimationFrame(() => trainMap.invalidateSize());
-            return;
-        }
-        if (this._activeTab === 'map' || this._activeTab === 'food' || this._activeTab === 'play') {
-            const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
-            if (!mapEl) return;
-            const preservedTripView = (this._tripMapView && this._tripMapView.destinationKey === destCtx.key) ? this._tripMapView : null;
-            const mapPlaces = (this._activeTab === 'food' || this._activeTab === 'play')
-                ? this.getPlaces().filter(p => p.category === this._activeTab)
-                : this.getPlaces();
-            const mapRoutes = this._activeTab === 'map' ? this._routes : [];
-            mapEl.setMapData({
-                tripId: this._plan?.id, places: mapPlaces, routes: mapRoutes,
-                activeDay: this._activeTab === 'map' ? this._mapDay : 0, focusedPlaceId: this._focusedPlaceId,
-                destinationKey: destCtx.key, destinationCity: this._plan?.request.destination || '',
-                destLat: destCtx.lat, destLng: destCtx.lng
-            }, !this._focusedPlaceId && !preservedTripView, preservedTripView);
-            requestAnimationFrame(() => mapEl.invalidateSize());
-            return;
-        }
-        if (this._activeTab === 'days') {
-            const tlMap = this.querySelector<TripMapElement>('#el-timeline-map');
-            if (!tlMap) return;
-            const basePlaces = this.getPlaces();
-            const seenIds = new Set(basePlaces.map(p => p.id));
-            const extraPlaces = [...basePlaces];
-            for (const day of this._plan?.itinerary || []) {
-                day.blocks.forEach((b, blockIdx) => {
-                    if (typeof b.lat !== 'number' || typeof b.lng !== 'number' || !Number.isFinite(b.lat) || !Number.isFinite(b.lng)) return;
-                    const id = b.placeId || `tl-blk-${day.day}-${blockIdx}`;
-                    if (seenIds.has(id)) return;
-                    seenIds.add(id);
-                    extraPlaces.push({
-                        id, name: b.place, category: b.category || 'play', address: b.address || this._plan?.request.destination || '',
-                        area: this._plan?.request.destination || '', lat: b.lat, lng: b.lng, priceVnd: b.estimatedCostVnd || 0,
-                        priceNote: b.costNote || '', highlight: b.dishOrActivity || b.detail || '', openHours: b.openHours,
-                        signatureItems: b.signatureItems, imageUrl: b.imageUrl, images: b.images, sourceLink: b.sourceLink,
-                        dataOrigin: b.dataOrigin, verifiedSource: b.verifiedSource, transportHint: b.transport || '',
-                        durationMin: b.durationMin || 60, recommendedPeriod: 'morning', selected: true, day: day.day, days: [day.day]
-                    });
-                });
-            }
-            tlMap.setMapData({
-                tripId: this._plan?.id, places: extraPlaces, routes: this._routes, activeDay: this._activeDay,
-                focusedPlaceId: this._tlFocusedPlaceId, destinationKey: destCtx.key,
-                destinationCity: this._plan?.request.destination || '', destLat: destCtx.lat, destLng: destCtx.lng
-            }, !this._tlFocusedPlaceId);
-            requestAnimationFrame(() => tlMap.invalidateSize());
-        }
+        syncTripAndTimelineMapsForView(this);
     }
 }

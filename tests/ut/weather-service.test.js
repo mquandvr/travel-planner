@@ -78,7 +78,7 @@ test('renderSafeWeatherIcon renders multicolor SVGs for all simulated patterns, 
     assert.equal(wxRenderer.renderSafeWeatherIcon(null), '');
 });
 
-test('renderInlineWeatherBar renders interactive popover with temp chart, humidity/wind, seasonal/live badges & packing tips', () => {
+test('renderInlineWeatherBar renders compact trip-header trigger and renderWeatherFullscreenDialog renders full-page 100dvh view', () => {
     const basePlan = {
         id: 'wx-plan', mode: 'live', createdAt: '', headline: '', summary: '', notebookSummary: '',
         request: {
@@ -91,9 +91,12 @@ test('renderInlineWeatherBar renders interactive popover with temp chart, humidi
         budget: { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] }, checklist: [], sources: []
     };
     const emptyHtml = wxRenderer.renderInlineWeatherBar(basePlan, true);
-    assert.ok(emptyHtml.includes('tp-wx-inline-host') && emptyHtml.includes('is-loading') && !emptyHtml.includes('tp-wx-popover'));
+    assert.ok(emptyHtml.includes('tp-wx-inline-host') && emptyHtml.includes('is-loading') && emptyHtml.includes('btn-open-weather-fs'));
+    assert.equal(wxRenderer.renderWeatherFullscreenDialog(false, basePlan, false), '');
+    const emptyDialog = wxRenderer.renderWeatherFullscreenDialog(true, basePlan, true);
+    assert.ok(emptyDialog.includes('tp-wx-fs-dialog') && emptyDialog.includes('tp-wx-fs-empty') && emptyDialog.includes('btn-wx-fs-close') && emptyDialog.includes('is-loading'));
 
-    const richHtml = wxRenderer.renderInlineWeatherBar({
+    const richPlan = {
         ...basePlan,
         weather: {
             updatedAt: '2026-12-26T00:00:00Z', mode: 'live',
@@ -106,26 +109,35 @@ test('renderInlineWeatherBar renders interactive popover with temp chart, humidi
                 ]
             }
         }
-    }, false);
-    assert.ok(richHtml.includes('5–14°C') && richHtml.includes('20%') && richHtml.includes('tp-wx-bar-track') && richHtml.includes('tp-wx-packing-box') && richHtml.includes('is-live'));
+    };
+    const richTrigger = wxRenderer.renderInlineWeatherBar(richPlan, false);
+    assert.ok(richTrigger.includes('5–14°C') && richTrigger.includes('20%') && richTrigger.includes('Ho Chi Minh City 29°C → Thượng Hải 5–14°C'));
+    const richDialog = wxRenderer.renderWeatherFullscreenDialog(true, richPlan, false);
+    assert.ok(richDialog.includes('<trip-fullscreen-view') && richDialog.includes('tp-wx-fs-cities') && richDialog.includes('tp-wx-bar-track') && richDialog.includes('tp-wx-packing-box') && richDialog.includes('is-live') && richDialog.includes('16 km/h'));
 
-    const histHtml = wxRenderer.renderInlineWeatherBar({
+    const histPlan = {
         ...basePlan,
         weather: {
             updatedAt: '2026-12-26T00:00:00Z', mode: 'historical',
             origin: { city: 'TP. Hồ Chí Minh', avgMinC: 24, avgMaxC: 32, historicalNote: '', rainyDaysHint: '', days: [{ date: '2027-02-06', minC: 24, maxC: 32, rainProb: 10, condition: 'Nắng', icon: 'sun', source: 'seasonal' }] },
             destination: { city: 'Đà Nẵng', avgMinC: 19, avgMaxC: 25, currentTempC: 23, historicalNote: '', rainyDaysHint: '', days: [] }
         }
-    });
-    assert.ok(histHtml.includes('23°C') && histHtml.includes('is-seasonal') && histHtml.includes('btn-refresh-weather'));
+    };
+    const histTrigger = wxRenderer.renderInlineWeatherBar(histPlan);
+    assert.ok(histTrigger.includes('23°C') && histTrigger.includes('10%'));
+    const histDialog = wxRenderer.renderWeatherFullscreenDialog(true, histPlan);
+    assert.ok(histDialog.includes('23°C') && histDialog.includes('is-seasonal') && histDialog.includes('btn-refresh-weather') && !histDialog.includes('tp-wx-fs-days'));
 
-    const noDaysHtml = wxRenderer.renderInlineWeatherBar({
+    const noDaysPlan = {
         ...basePlan,
         weather: {
             updatedAt: '2026-12-26T00:00:00Z', mode: 'seasonal',
             origin: { city: '', avgMinC: 20, avgMaxC: 26, historicalNote: '', rainyDaysHint: '', days: [] },
             destination: { city: '', avgMinC: 20, avgMaxC: 26, historicalNote: '', rainyDaysHint: '', days: [] }
         }
-    });
-    assert.ok(noDaysHtml.includes('tp-wx-popover') && !noDaysHtml.includes('tp-wx-pill-rain'));
+    };
+    const noDaysTrigger = wxRenderer.renderInlineWeatherBar(noDaysPlan);
+    assert.ok(noDaysTrigger.includes('btn-open-weather-fs') && !noDaysTrigger.includes('tp-wx-pill-rain'));
+    const noDaysDialog = wxRenderer.renderWeatherFullscreenDialog(true, noDaysPlan);
+    assert.ok(noDaysDialog.includes('tp-wx-fs-dialog') && noDaysDialog.includes('is-seasonal'));
 });

@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures/v8-coverage.fixture';
 import { STORAGE_KEY, mockExternalNetwork } from './fixtures/trip-fixtures';
+import { assertPlaceActionsInScope, installClipboardSpy } from './fixtures/place-actions-audit.helper';
 import {
     assertCleanViewport,
     buildMockHotelsResponse,
@@ -38,6 +39,7 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             weatherWindow: journey.weatherWindow
         }));
 
+        await installClipboardSpy(page);
         await mockExternalNetwork(page);
         await page.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
         await context.route('**/api/map-tile/**', route => route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG }));
@@ -128,22 +130,23 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             }
             const selectHotelBtn = page.locator('page-planner [data-select-hotel-id]').first();
             await selectHotelBtn.click();
-            const copyBtn = page.locator('page-planner [data-keep-alive-tab="hotels"] [data-copy-addr]').first();
-            if (await copyBtn.count() > 0 && await copyBtn.isVisible()) {
-                await copyBtn.click();
-            }
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', 'journey-hotels', { shouldCheckPopoverClamp: true });
             await assertCleanViewport(page, 'planner-hotels');
 
             await page.locator('page-planner #tp-tab-food').click();
             const foodPickBtn = page.locator('page-planner [data-keep-alive-tab="food"] [data-place-pick]').first();
             await foodPickBtn.waitFor({ state: 'visible', timeout: 10_000 });
             await foodPickBtn.click();
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="food"] trip-place-card', 'journey-food');
             await assertCleanViewport(page, 'planner-food');
 
             await page.locator('page-planner #tp-tab-play').click();
             const playPickBtn = page.locator('page-planner [data-keep-alive-tab="play"] [data-place-pick]').first();
             await playPickBtn.waitFor({ state: 'visible', timeout: 10_000 });
             await playPickBtn.click();
+            await expect(playPickBtn).toHaveClass(/btn-accent/);
+            await expect(playPickBtn).toHaveClass(/is-selected/);
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="play"] trip-place-card', 'journey-play');
             await assertCleanViewport(page, 'planner-play');
 
             // Step 5: Build Schedule (route optimization) -> Apply into <page-itinerary>
@@ -152,6 +155,7 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             await assertCleanViewport(page, 'planner-map');
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
+            await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
             await assertCleanViewport(page, 'itinerary-days');
 
             // Stage 3: Verify persisted trip data, exact budget math, addresses, geo bounds, weather & images
@@ -161,6 +165,7 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
                 const newest = list[0] ?? null;
                 const brokenImgs = Array.from(document.querySelectorAll<HTMLImageElement>('page-itinerary img'))
                     .filter(img => {
+                        if (img.classList.contains('tp-map-tile') && img.hidden && !img.getAttribute('src')) return false;
                         const src = img.getAttribute('src') || '';
                         if (src.startsWith('data:image/svg+xml')) return false;
                         return img.complete && img.naturalWidth === 0;
@@ -206,7 +211,14 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
                 }
             }
 
-            // Weather sanity check (if weather payload is present)
+            // Weather sanity check & full-page weather dialog inside <trip-header-bar>
+            const wxBtn = page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger');
+            if (await wxBtn.isVisible()) {
+                await wxBtn.click();
+                await page.locator('page-itinerary #tp-wx-fs-dialog').waitFor({ state: 'visible' });
+                await page.locator('page-itinerary #tp-wx-fs-dialog #btn-wx-fs-close').click();
+                await page.locator('page-itinerary #tp-wx-fs-dialog').waitFor({ state: 'hidden' });
+            }
             if (trip.weather?.destination) {
                 const w = trip.weather.destination;
                 if (typeof w.avgMinC === 'number' && typeof w.avgMaxC === 'number') {

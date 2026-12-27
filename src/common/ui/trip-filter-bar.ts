@@ -22,7 +22,6 @@ export class TripFilterBarElement extends BaseElement {
 
     public syncFadeMask(): void {
         const strip = this.getScrollStrip();
-        if (!strip) return;
         strip.classList.toggle('has-scroll-left', strip.scrollLeft > 4);
         strip.classList.toggle('has-scroll-right', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 4);
     }

@@ -72,6 +72,8 @@ export function compactTripForTightBudget(trip: TripPlan): TripPlan {
         sources: [],
         flights: (trip.flights || []).slice(0, 1).map(f => ({ ...f, reason: '', badge: '' })),
         ...(trip.returnFlights ? { returnFlights: trip.returnFlights.slice(0, 1).map(f => ({ ...f, reason: '', badge: '' })) } : {}),
+        ...(trip.trains ? { trains: trip.trains.slice(0, 1).map(tr => ({ ...tr, reason: '', badge: '' })) } : {}),
+        ...(trip.returnTrains ? { returnTrains: trip.returnTrains.slice(0, 1).map(tr => ({ ...tr, reason: '', badge: '' })) } : {}),
         hotels: (trip.hotels || []).slice(0, 1).map(h => ({ ...h, reason: '', highlights: h.highlights.slice(0, 2) })),
         places: (trip.places || []).slice(0, 20).map(p => ({ ...p, highlight: '', transportHint: '' })),
         itinerary: (trip.itinerary || []).map(day => ({
@@ -84,6 +86,8 @@ export function compactTripForTightBudget(trip: TripPlan): TripPlan {
                 tip: '',
                 ...(b.placeId ? { placeId: b.placeId } : {}),
                 ...(b.category ? { category: b.category } : {}),
+                ...(b.addressEn ? { addressEn: b.addressEn } : {}),
+                ...(b.googlePlaceId ? { googlePlaceId: b.googlePlaceId } : {}),
                 ...(typeof b.estimatedCostVnd === 'number' ? { estimatedCostVnd: b.estimatedCostVnd } : {}),
                 ...(typeof b.lat === 'number' ? { lat: b.lat } : {}),
                 ...(typeof b.lng === 'number' ? { lng: b.lng } : {})

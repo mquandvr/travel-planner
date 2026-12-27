@@ -1,59 +1,36 @@
-import type { HotelOption, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
+import { preloadImageUrls } from '../../../../common';
+import type { PlaceCategory } from '../../../../core';
 import { isOfflineOrDataSaverMode } from '../../../../core';
+import { normalizeEntityNameKey } from '../../domain/place-media.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
+import {
+    MIN_GALLERY_PHOTOS,
+    applyResolvedPlacePhotos,
+    buildEnrichImageTasks,
+    collectPlanPreloadImageUrls,
+    countRealPhotos
+} from './place-image-sync.helper';
+
+export { collectPlanPreloadImageUrls };
 
 const inFlightPlans = new WeakMap<ItineraryViewElement, number>();
-const MIN_GALLERY_PHOTOS = 3;
+const ENRICH_CONCURRENCY = 5;
+const FLUSH_DEBOUNCE_MS = 120;
 
-function countRealPhotos(item: { imageUrl?: string; images?: string[] }): number {
-    const seen = new Set<string>();
-    const list = [item.imageUrl, ...(item.images || [])];
-    for (const raw of list) {
-        const clean = String(raw || '').trim();
-        if (/^(https?:\/\/|blob:)/i.test(clean)) seen.add(clean);
-    }
-    return seen.size;
-}
-
-function mergeUrls(existing: { imageUrl?: string; images?: string[] }, added: string[]): string[] {
-    const realExisting = [existing.imageUrl, ...(existing.images || [])]
-        .map(u => String(u || '').trim())
-        .filter(u => /^(https?:\/\/|blob:)/i.test(u));
-    return [...new Set([...realExisting, ...added])];
-}
-
-function applyResolvedPlacePhotos(
-    plan: TripPlan,
+function commitResolvedBatch(
+    view: ItineraryViewElement,
     placePhotosById: Map<string, string[]>,
-    hotelPhotosById: Map<string, string[]>
-): TripPlan {
-    const nextPlaces: TripPlace[] = (plan.places || []).map(p => {
-        const urls = placePhotosById.get(p.id);
-        if (!urls || urls.length === 0) return p;
-        const merged = mergeUrls(p, urls);
-        return { ...p, imageUrl: merged[0], images: merged };
-    });
-    const nextHotels: HotelOption[] = (plan.hotels || []).map(h => {
-        const urls = hotelPhotosById.get(h.id);
-        if (!urls || urls.length === 0) return h;
-        const merged = mergeUrls(h, urls);
-        return { ...h, imageUrl: merged[0], images: merged };
-    });
-    const nextItinerary = (plan.itinerary || []).map(day => ({
-        ...day,
-        blocks: (day.blocks || []).map(b => {
-            const urls = b.placeId ? placePhotosById.get(b.placeId) : undefined;
-            if (!urls || urls.length === 0) return b;
-            const merged = mergeUrls(b, urls);
-            return { ...b, imageUrl: merged[0], images: merged };
-        })
-    }));
-    return {
-        ...plan,
-        places: nextPlaces,
-        hotels: nextHotels,
-        itinerary: nextItinerary
-    };
+    hotelPhotosById: Map<string, string[]>,
+    blockPhotosByName: Map<string, string[]>
+): void {
+    if (!view._plan) return;
+    if (placePhotosById.size === 0 && hotelPhotosById.size === 0 && blockPhotosByName.size === 0) return;
+    const updated = applyResolvedPlacePhotos(view._plan, placePhotosById, hotelPhotosById, blockPhotosByName);
+    if (hotelPhotosById.size > 0) view._hotelCache.syncFromPlanHotels(updated.hotels);
+    const urls = collectPlanPreloadImageUrls(updated);
+    if (urls.length > 0) preloadImageUrls(urls);
+    view.persistPlan(updated);
+    view.renderView();
 }
 
 export async function enrichMissingPlanImages(
@@ -61,25 +38,17 @@ export async function enrichMissingPlanImages(
     preferredCategory?: PlaceCategory | 'all'
 ): Promise<void> {
     if (!view._plan || isOfflineOrDataSaverMode()) return;
-    const startPlanId = view._plan.id;
-    const dest = view._plan.request.destination || '';
+    const plan = view._plan;
+    const startPlanId = plan.id;
+    const dest = plan.request.destination || '';
     const seq = (inFlightPlans.get(view) || 0) + 1;
     inFlightPlans.set(view, seq);
 
-    const allPlaces = view.getPlaces();
-    const missingPlaces = allPlaces.filter(p => countRealPhotos(p) < MIN_GALLERY_PHOTOS);
-    const missingHotels = (view._plan.hotels || []).filter(h => countRealPhotos(h) < MIN_GALLERY_PHOTOS);
-    if (missingPlaces.length === 0 && missingHotels.length === 0) return;
+    preloadImageUrls(collectPlanPreloadImageUrls(plan));
+    const tasks = buildEnrichImageTasks(plan, view.getPlaces(), preferredCategory);
+    if (tasks.length === 0) return;
 
-    const prioritizedPlaces = [...missingPlaces].sort((a, b) => {
-        const aPref = preferredCategory && preferredCategory !== 'all' && a.category === preferredCategory ? 0 : 1;
-        const bPref = preferredCategory && preferredCategory !== 'all' && b.category === preferredCategory ? 0 : 1;
-        if (aPref !== bPref) return aPref - bPref;
-        return (b.selected ? 1 : 0) - (a.selected ? 1 : 0);
-    }).slice(0, 20);
-
-    const prioritizedHotels = missingHotels.slice(0, 12);
-
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
     try {
         const [{ resolvePlaceRealImage }, { resolveHotelImageFromWikimedia }] = await Promise.all([
             import('../../../../services/place-image.helper'),
@@ -88,57 +57,53 @@ export async function enrichMissingPlanImages(
 
         const placePhotosById = new Map<string, string[]>();
         const hotelPhotosById = new Map<string, string[]>();
+        const blockPhotosByName = new Map<string, string[]>();
+        const queue = [...tasks];
+        let hasPendingFlush = false;
 
-        const placeQueue = [...prioritizedPlaces];
-        const hotelQueue = [...prioritizedHotels];
-
-        const runPlaceWorker = async () => {
-            while (placeQueue.length > 0) {
-                if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
-                const p = placeQueue.shift();
-                if (!p) break;
-                const res = await resolvePlaceRealImage({
-                    name: p.name,
-                    destination: dest,
-                    category: p.category,
-                    lat: p.lat,
-                    lng: p.lng,
-                    highlight: p.highlight,
-                    signatureItems: p.signatureItems
-                });
-                if (res?.urls.length) placePhotosById.set(p.id, res.urls);
+        const clearFlushTimer = () => {
+            if (flushTimer !== null) {
+                clearTimeout(flushTimer);
+                flushTimer = null;
             }
         };
 
-        const runHotelWorker = async () => {
-            while (hotelQueue.length > 0) {
+        const flushIfCurrent = () => {
+            clearFlushTimer();
+            if (!hasPendingFlush || !view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
+            hasPendingFlush = false;
+            commitResolvedBatch(view, placePhotosById, hotelPhotosById, blockPhotosByName);
+        };
+
+        const schedulePriorityFlush = () => {
+            if (flushTimer !== null) return;
+            flushTimer = setTimeout(() => { flushIfCurrent(); }, FLUSH_DEBOUNCE_MS);
+        };
+
+        const runWorker = async () => {
+            while (queue.length > 0) {
                 if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
-                const h = hotelQueue.shift();
-                if (!h) break;
-                const res = await resolveHotelImageFromWikimedia({
-                    name: h.name,
-                    destination: dest,
-                    lat: h.lat,
-                    lng: h.lng
-                });
-                if (res?.urls.length) hotelPhotosById.set(h.id, res.urls);
+                const task = queue.shift()!;
+                const res = task.kind === 'hotel'
+                    ? await resolveHotelImageFromWikimedia({ name: task.name, destination: dest, lat: task.lat, lng: task.lng })
+                    : await resolvePlaceRealImage({
+                        name: task.name, destination: dest, category: task.category,
+                        lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
+                    });
+                if (!res?.urls.length) continue;
+                if (task.kind === 'hotel') hotelPhotosById.set(task.id, res.urls);
+                else if (task.kind === 'place') placePhotosById.set(task.id, res.urls);
+                else blockPhotosByName.set(normalizeEntityNameKey(task.name), res.urls);
+                hasPendingFlush = true;
+                preloadImageUrls(res.urls.slice(0, 1));
+                if (task.priority === 0) schedulePriorityFlush();
             }
         };
 
-        await Promise.all([
-            ...Array.from({ length: Math.min(4, placeQueue.length) }, () => runPlaceWorker()),
-            ...Array.from({ length: Math.min(3, hotelQueue.length) }, () => runHotelWorker())
-        ]);
-
-        if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
-        if (placePhotosById.size === 0 && hotelPhotosById.size === 0) return;
-
-        const updated = applyResolvedPlacePhotos(view._plan, placePhotosById, hotelPhotosById);
-        if (hotelPhotosById.size > 0) view._hotelCache.syncFromPlanHotels(updated.hotels);
-        view.persistPlan(updated);
-        view.recomputeRoutes();
-        view.renderView();
+        await Promise.all(Array.from({ length: Math.min(ENRICH_CONCURRENCY, queue.length) }, () => runWorker()));
+        flushIfCurrent();
     } catch {
+        if (flushTimer !== null) clearTimeout(flushTimer);
         // Non-blocking background enrichment.
     }
 }
@@ -149,27 +114,31 @@ export async function enrichSinglePlaceImage(
 ): Promise<void> {
     if (!view._plan || !placeId || isOfflineOrDataSaverMode()) return;
     const startPlanId = view._plan.id;
-    const target = view.getPlaces().find(p => p.id === placeId);
-    if (!target || countRealPhotos(target) >= MIN_GALLERY_PHOTOS) return;
+    const targetPlace = view.getPlaces().find(p => p.id === placeId);
+    const targetHotel = !targetPlace ? (view._plan.hotels || []).find(h => h.id === placeId) : undefined;
+    if (targetPlace && countRealPhotos(targetPlace) >= MIN_GALLERY_PHOTOS) return;
+    if (targetHotel && countRealPhotos(targetHotel) >= MIN_GALLERY_PHOTOS) return;
+    if (!targetPlace && !targetHotel) return;
 
     try {
-        const { resolvePlaceRealImage } = await import('../../../../services/place-image.helper');
-        const res = await resolvePlaceRealImage({
-            name: target.name,
-            destination: view._plan.request.destination || '',
-            category: target.category,
-            lat: target.lat,
-            lng: target.lng,
-            highlight: target.highlight,
-            signatureItems: target.signatureItems
-        });
-        if (!res?.urls.length || !view._plan || view._plan.id !== startPlanId) return;
-
-        const map = new Map<string, string[]>([[placeId, res.urls]]);
-        const updated = applyResolvedPlacePhotos(view._plan, map, new Map());
-        view.persistPlan(updated);
-        view.recomputeRoutes();
-        view.renderView();
+        const dest = view._plan.request.destination || '';
+        const placeMap = new Map<string, string[]>();
+        const hotelMap = new Map<string, string[]>();
+        if (targetHotel) {
+            const { resolveHotelImageFromWikimedia } = await import('../../../hotel/infrastructure/hotel-wikimedia-image.helper');
+            const res = await resolveHotelImageFromWikimedia({ name: targetHotel.name, destination: dest, lat: targetHotel.lat, lng: targetHotel.lng });
+            if (!res?.urls.length || !view._plan || view._plan.id !== startPlanId) return;
+            hotelMap.set(placeId, res.urls);
+        } else if (targetPlace) {
+            const { resolvePlaceRealImage } = await import('../../../../services/place-image.helper');
+            const res = await resolvePlaceRealImage({
+                name: targetPlace.name, destination: dest, category: targetPlace.category,
+                lat: targetPlace.lat, lng: targetPlace.lng, highlight: targetPlace.highlight, signatureItems: targetPlace.signatureItems
+            });
+            if (!res?.urls.length || !view._plan || view._plan.id !== startPlanId) return;
+            placeMap.set(placeId, res.urls);
+        }
+        commitResolvedBatch(view, placeMap, hotelMap, new Map());
     } catch {
         // Keep UI responsive on network error.
     }

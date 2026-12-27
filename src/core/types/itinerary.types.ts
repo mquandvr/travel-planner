@@ -19,6 +19,10 @@ export interface TripPlace {
     name: string;
     category: PlaceCategory;
     address: string;
+    addressEn?: string;
+    addressVi?: string;
+    addressLocal?: string;
+    googlePlaceId?: string;
     area: string;
     lat: number;
     lng: number;
@@ -118,6 +122,10 @@ export interface ItineraryBlock {
     placeId?: string;
     area?: string;
     address?: string;
+    addressEn?: string;
+    addressVi?: string;
+    addressLocal?: string;
+    googlePlaceId?: string;
     openHours?: string;
     signatureItems?: string[];
     imageUrl?: string;
@@ -135,6 +143,7 @@ export interface ItineraryBlock {
     lng?: number;
     detail: string;
     tip: string;
+    bilingual?: PlaceBilingualFields;
 }
 
 export interface ItineraryDay {

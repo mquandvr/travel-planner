@@ -92,7 +92,6 @@ export function formatLegDate(isoDate: string): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
     if (!m) return isoDate || '';
     const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    if (Number.isNaN(dt.getTime())) return isoDate;
     const locale = currentLang() === 'en' ? 'en-US' : 'vi-VN';
     return new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).format(dt);
 }

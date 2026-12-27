@@ -5,7 +5,8 @@ import {
 import type { PlaceCategory, TripPlace } from '../core';
 import { isOfflineOrDataSaverMode } from '../core';
 import {
-    clearPlaceImageCache, readPlaceImageCache, stableHash, writePlaceImageCache, type PlaceImageSource
+    buildPlaceImageCacheKey, clearPlaceImageCache, findCachedPlaceImageUrlSync,
+    readPlaceImageCache, stableHash, writePlaceImageCache, type PlaceImageSource
 } from './place-image-cache.helper';
 import {
     fetchMapillaryStreetPhoto, fetchWikidataP18Image, fetchWikimediaCommonsByTitle, fetchWikipediaPageImage,
@@ -14,7 +15,8 @@ import {
 
 export type { ImageRelevanceScore, PlaceImageEntityProfile, PlaceImageSource, WikimediaFileMeta };
 export {
-    clearPlaceImageCache, extractFoodSearchKeyword, isAcceptableRealPhotoUrl,
+    buildPlaceImageCacheKey, clearPlaceImageCache, extractFoodSearchKeyword,
+    findCachedPlaceImageUrlSync, isAcceptableRealPhotoUrl,
     isContradictingImageUrlForPlace, scoreImageRelevance, stableHash
 };
 
@@ -39,6 +41,8 @@ export interface PlaceImageResolveOptions {
     nowFn?: () => number;
     mapillaryToken?: string;
     targetCount?: number;
+    concurrency?: number;
+    onItemResolved?: (place: TripPlace, resolution: PlaceImageResolution) => void;
 }
 
 function cleanPrimaryName(raw: string): string {
@@ -66,8 +70,14 @@ export async function resolvePlaceRealImage(input: PlaceImageQuery, opts: PlaceI
     const now = (opts.nowFn || (() => Date.now()))();
     const targetCount = Math.max(1, Math.min(8, opts.targetCount ?? TARGET_GALLERY_PHOTOS));
     const tags = input.osmTags || {};
-    const coordKey = Number.isFinite(input.lat) && Number.isFinite(input.lng) ? `${Number(input.lat).toFixed(4)},${Number(input.lng).toFixed(4)}` : '';
-    const cacheKey = [input.category || 'play', input.name.trim().toLowerCase(), (input.destination || '').trim().toLowerCase(), coordKey, tags.image || '', tags.wikimedia_commons || '', tags.wikipedia || '', tags.wikidata || ''].join('|');
+    const cacheKey = buildPlaceImageCacheKey({
+        category: input.category,
+        name: input.name,
+        destination: input.destination,
+        lat: input.lat,
+        lng: input.lng,
+        osmTags: tags
+    });
     const cached = await readPlaceImageCache(cacheKey, now);
     if (cached) {
         const cachedUrls = (Array.isArray(cached.urls) && cached.urls.length > 0 ? cached.urls : [cached.url])
@@ -216,20 +226,21 @@ export async function enrichPlacesWithRealImages(
     const queue = [...targets];
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
-            const place = queue.shift();
-            if (!place) break;
+            const place = queue.shift()!;
             const resolved = await resolvePlaceRealImage({
                 name: place.name, destination, category: place.category, lat: place.lat, lng: place.lng,
                 highlight: place.highlight, signatureItems: place.signatureItems,
                 osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
             }, opts);
             if (resolved?.urls.length) {
-                const merged = [...new Set([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...resolved.urls])];
+                const merged = [...new Set([...place.images.filter(u => /^https?:\/\//i.test(u)), ...resolved.urls])];
                 place.imageUrl = merged[0];
                 place.images = merged;
+                opts.onItemResolved?.(place, resolved);
             }
         }
     };
-    await Promise.all(Array.from({ length: Math.min(4, targets.length) }, () => worker()));
+    const concurrency = Math.max(1, Math.min(6, opts.concurrency ?? 5));
+    await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, () => worker()));
     return out;
 }

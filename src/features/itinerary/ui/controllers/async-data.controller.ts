@@ -1,8 +1,8 @@
-import { currentLang, hasStreetAddress, t } from '../../../../core';
-import type { HotelOption, TripPlan } from '../../../../core';
+import { importWithChunkRecovery } from '../../../../common';
+import { currentLang, t } from '../../../../core';
+import type { BilingualHotelRecord, HotelOption } from '../../../../core';
 import { fetchTripWeatherApi } from '../../infrastructure/weather.api';
 import { fetchHotelsInBounds, type MapBounds } from '../../infrastructure/osm-places.api';
-import { reverseGeocodeCoordinate } from '../../infrastructure/osm-reverse-geocode.service';
 import { ensureVariedTripWeather } from '../../domain/weather-simulation.helper';
 import { findCityEntry } from '../../../trip-form';
 import { HotelMapElement } from '../../../hotel';
@@ -13,8 +13,8 @@ import {
     mapHotelRecordToOption
 } from '../../../../services/bilingual-catalog.service';
 import { reconcileAndUpsertPlaces, type IncomingPlaceData } from '../../../../services/place-reconcile.service';
-import type { BilingualHotelRecord } from '../../../../core';
 import type { ItineraryViewElement } from '../itinerary-view.element';
+import { enrichHotelAddressForView, enrichPlaceAddressForView } from './address-enrichment.helper';
 
 export class AsyncDataMethods {
     async searchHotelsInMapBounds(this: ItineraryViewElement, bounds: MapBounds): Promise<void> {
@@ -54,21 +54,15 @@ export class AsyncDataMethods {
             const res = await fetchHotelsInBounds(bounds, this._plan.request.destination, nights, rooms, currentLang(), ctrl?.signal);
             if (seq !== this._areaSearchSeq || res.isAborted) return;
             if (!this._plan || this._plan.id !== startPlanId) return;
-            if (res.isTooWide) {
-                showToast(t('hotel.areaZoomWide'), 'warn');
-                return;
-            }
-            if (res.isUnavailable) {
-                showToast(t('hotel.areaUnavailable'), 'warn');
-                return;
-            }
-            if (!res.isOk || res.hotels.length === 0) {
-                showToast(t('hotel.areaNoResults'), 'info');
-                return;
-            }
+            if (res.isTooWide) { showToast(t('hotel.areaZoomWide'), 'warn'); return; }
+            if (res.isUnavailable) { showToast(t('hotel.areaUnavailable'), 'warn'); return; }
+            if (!res.isOk || res.hotels.length === 0) { showToast(t('hotel.areaNoResults'), 'info'); return; }
             let areaHotels = res.hotels;
             try {
-                const { enrichHotelsWithWikimediaImages } = await import('../../../hotel/infrastructure/hotel-wikimedia-image.helper');
+                const { enrichHotelsWithWikimediaImages } = await importWithChunkRecovery(
+                    'hotel-wikimedia-image.helper',
+                    () => import('../../../hotel/infrastructure/hotel-wikimedia-image.helper')
+                );
                 areaHotels = await enrichHotelsWithWikimediaImages(
                     areaHotels,
                     this._plan.request.destination,
@@ -83,24 +77,13 @@ export class AsyncDataMethods {
             const incoming: IncomingPlaceData[] = areaHotels
                 .filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng))
                 .map(h => ({
-                    id: h.id,
-                    name: h.name,
-                    area: h.area,
-                    address: h.address,
-                    description: h.reason,
-                    lat: h.lat!,
-                    lng: h.lng!,
-                    stars: h.stars,
+                    id: h.id, name: h.name, area: h.area, address: h.address,
+                    description: h.reason, lat: h.lat!, lng: h.lng!, stars: h.stars,
                     rating: parseFloat(String(h.rating || '8.6')) || 8.6,
-                    estimatedNightlyVnd: h.estimatedNightlyVnd,
-                    imageUrl: h.imageUrl,
-                    propertyType: h.propertyType,
-                    amenities: h.amenities,
-                    freeCancellation: h.freeCancellation,
-                    breakfastIncluded: h.breakfastIncluded,
-                    hasPool: h.hasPool,
-                    nearBeach: h.nearBeach,
-                    hasBidet: h.hasBidet
+                    estimatedNightlyVnd: h.estimatedNightlyVnd, imageUrl: h.imageUrl,
+                    propertyType: h.propertyType, amenities: h.amenities,
+                    freeCancellation: h.freeCancellation, breakfastIncluded: h.breakfastIncluded,
+                    hasPool: h.hasPool, nearBeach: h.nearBeach, hasBidet: h.hasBidet
                 }));
             const destName = this._plan.request.destination;
             const reconciled = await reconcileAndUpsertPlaces('hotels', destName, incoming);
@@ -122,11 +105,7 @@ export class AsyncDataMethods {
             this._hotelCache.upsertHotels(reconciledOpts, bounds);
             const allCached = this._hotelCache.getAllCached();
             this._hotelPage = 1;
-            this.persistPlan({
-                ...this._plan,
-                updatedAt: new Date().toISOString(),
-                hotels: allCached
-            });
+            this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), hotels: allCached });
             if (this._hotelMapView) {
                 this._hotelMapView = { ...this._hotelMapView, isAreaDirty: false };
             }
@@ -143,117 +122,11 @@ export class AsyncDataMethods {
     }
 
     async enrichPlaceAddress(this: ItineraryViewElement, placeId: string): Promise<void> {
-        if (!this._plan || !placeId) return;
-        const startPlanId = this._plan.id;
-        const dest = this._plan.request.destination || '';
-        const target = this.getPlaces().find(p => p.id === placeId);
-        if (!target || !Number.isFinite(target.lat) || !Number.isFinite(target.lng)) return;
-        if (hasStreetAddress(target.address, dest)) return;
-
-        const resolved = await reverseGeocodeCoordinate(target.lat, target.lng, {
-            destination: dest,
-            lang: currentLang()
-        });
-        if (!resolved || !resolved.address || !this._plan || this._plan.id !== startPlanId) return;
-        if (resolved.address === target.address) return;
-
-        const nextArea = resolved.area || target.area || dest;
-        const nextPlaces = this.getPlaces().map(p => (
-            p.id === placeId ? { ...p, address: resolved.address, area: nextArea } : p
-        ));
-        const normName = target.name.trim().toLowerCase();
-        const nextHotels = target.category === 'hotel'
-            ? this._plan.hotels.map(h => (
-                (`pl-ht-${h.id}` === placeId || h.name.trim().toLowerCase() === normName)
-                    ? { ...h, address: resolved.address, area: nextArea }
-                    : h
-            ))
-            : this._plan.hotels;
-        if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-
-        const nextItinerary = this._plan.itinerary.map(day => ({
-            ...day,
-            blocks: day.blocks.map(b => (
-                b.placeId === placeId ? { ...b, address: resolved.address } : b
-            ))
-        }));
-        const updated: TripPlan = {
-            ...this._plan,
-            updatedAt: new Date().toISOString(),
-            places: nextPlaces,
-            hotels: nextHotels,
-            itinerary: nextItinerary
-        };
-        this.persistPlan(updated);
-        this.recomputeRoutes();
-        this.renderView();
-
-        if (target.category === 'hotel' || target.category === 'food' || target.category === 'play') {
-            const col = target.category === 'hotel' ? 'hotels' : (target.category === 'food' ? 'dining' : 'attractions');
-            void reconcileAndUpsertPlaces(col, dest, [{
-                id: target.id,
-                name: target.name,
-                area: nextArea,
-                address: resolved.address,
-                lat: target.lat,
-                lng: target.lng
-            }]).catch(() => undefined);
-        }
+        return enrichPlaceAddressForView(this, placeId);
     }
 
     async enrichHotelAddress(this: ItineraryViewElement, hotelId: string): Promise<void> {
-        if (!this._plan || !hotelId) return;
-        const startPlanId = this._plan.id;
-        const dest = this._plan.request.destination || '';
-        const target = this._plan.hotels.find(h => h.id === hotelId)
-            || this._hotelCache.getAllCached().find(h => h.id === hotelId);
-        if (!target || !Number.isFinite(target.lat) || !Number.isFinite(target.lng)) return;
-        if (hasStreetAddress(target.address, dest)) return;
-
-        const resolved = await reverseGeocodeCoordinate(target.lat!, target.lng!, {
-            destination: dest,
-            lang: currentLang()
-        });
-        if (!resolved || !resolved.address || !this._plan || this._plan.id !== startPlanId) return;
-        if (resolved.address === target.address) return;
-
-        const nextArea = resolved.area || target.area || dest;
-        const nextHotels = this._plan.hotels.map(h => (
-            h.id === hotelId ? { ...h, address: resolved.address, area: nextArea } : h
-        ));
-        this._hotelCache.syncFromPlanHotels(nextHotels);
-        const normName = target.name.trim().toLowerCase();
-        const nextPlaces = this.getPlaces().map(p => (
-            p.category === 'hotel' && (p.id === `pl-ht-${hotelId}` || p.name.trim().toLowerCase() === normName)
-                ? { ...p, address: resolved.address, area: nextArea }
-                : p
-        ));
-        const nextItinerary = this._plan.itinerary.map(day => ({
-            ...day,
-            blocks: day.blocks.map(b => (
-                (b.placeId === `pl-ht-${hotelId}` || b.place.trim().toLowerCase() === normName)
-                    ? { ...b, address: resolved.address }
-                    : b
-            ))
-        }));
-        this.persistPlan({
-            ...this._plan,
-            updatedAt: new Date().toISOString(),
-            hotels: nextHotels,
-            places: nextPlaces,
-            itinerary: nextItinerary
-        });
-        this.recomputeRoutes();
-        this.renderView();
-
-        void reconcileAndUpsertPlaces('hotels', dest, [{
-            id: target.id,
-            name: target.name,
-            area: nextArea,
-            address: resolved.address,
-            lat: target.lat!,
-            lng: target.lng!
-        }]).catch(() => undefined);
+        return enrichHotelAddressForView(this, hotelId);
     }
 
     async refreshWeather(this: ItineraryViewElement, shouldNotify: boolean): Promise<void> {

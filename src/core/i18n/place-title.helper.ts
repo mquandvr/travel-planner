@@ -2,7 +2,7 @@ import type { LangCode } from '../types/models';
 import { hasStreetAddress, sanitizeAddressText, sanitizeAreaText } from './address.helper';
 import { stripDiacritics } from './bilingual.helper';
 
-const PROTECTED_BRANDS = ['McDonald', 'MacBook', 'iPhone', 'iPad', 'YouTube', 'TikTok', 'eSIM', 'WiFi'];
+const PROTECTED_BRANDS = ['InterContinental', 'McDonald', 'MacBook', 'iPhone', 'iPad', 'YouTube', 'TikTok', 'eSIM', 'WiFi'];
 
 const COUNTRY_RULES: Array<[RegExp, string, string]> = [
     [/\b(shanghai|thuong hai|beijing|bac kinh|guangzhou|quang chau|shenzhen|tham quyen|chengdu|thanh do|chongqing|trung khanh|hangzhou|hang chau|xi'?an|tay an|suzhou|to chau|nanjing|nam kinh|kunming|con minh|lijiang|le giang|zhangjiajie|truong gia gioi|guilin|que lam|sanya|tam a|xiamen|ha mon|harbin|cap nhi tan)\b/i, 'Trung Quốc', 'China'],
@@ -17,7 +17,15 @@ const COUNTRY_RULES: Array<[RegExp, string, string]> = [
     [/\b(hong kong|hongkong|macau|ma cao)\b/i, 'Hồng Kông', 'Hong Kong'],
     [/\b(paris|lyon|nice)\b/i, 'Pháp', 'France'],
     [/\b(london|edinburgh|manchester)\b/i, 'Vương quốc Anh', 'United Kingdom'],
-    [/\b(sydney|melbourne|brisbane|perth)\b/i, 'Úc', 'Australia']
+    [/\b(sydney|melbourne|brisbane|perth)\b/i, 'Úc', 'Australia'],
+    [/\b(new york|los angeles|san francisco|las vegas|chicago|seattle)\b/i, 'Mỹ', 'United States'],
+    [/\b(frankfurt|munich|berlin)\b/i, 'Đức', 'Germany'],
+    [/\b(dubai|abu dhabi)\b/i, 'UAE', 'United Arab Emirates'],
+    [/\b(doha)\b/i, 'Qatar', 'Qatar'],
+    [/\b(istanbul)\b/i, 'Thổ Nhĩ Kỳ', 'Turkey'],
+    [/\b(phnom penh|siem reap)\b/i, 'Campuchia', 'Cambodia'],
+    [/\b(vientiane|vieng chan|luang prabang)\b/i, 'Lào', 'Laos'],
+    [/\b(manila|cebu)\b/i, 'Philippines', 'Philippines']
 ];
 
 export function formatPlaceTitle(rawTitle: string | undefined | null): string {

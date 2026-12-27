@@ -57,19 +57,11 @@ export class TripEditMethods {
 
         const nextOrigin = resolveValidCity(rawOrigin, this._plan.request.origin, currentLang());
         const nextDest = resolveValidCity(rawDest, this._plan.request.destination, currentLang());
-        const departInput = parsedDep || this._plan.request.departDate;
-        const returnInput = parsedRet || this._plan.request.returnDate;
+        const departInput = parsedDep;
+        const returnInput = parsedRet;
         const adults = Math.max(1, Math.min(12, Math.round(parsedAdults)));
         const children = Math.max(0, Math.min(8, Math.round(Number(childrenEl?.value ?? 0) || 0)));
-
         const nextDays = calcDaysBetween(departInput, returnInput);
-        if (!departInput || !returnInput || nextDays < 1) {
-            if (inlineForm) {
-                applyFieldErrors(inlineForm, [{ el: retDispEl, message: t('res.inlineInvalidDate') }], { shouldScroll: true, shouldFocus: true });
-            }
-            showToast(t('res.inlineInvalidDate'), 'warn');
-            return false;
-        }
         this._inlineCal = { ...this._inlineCal, isOpen: false };
 
         const sameCity = (a: string, b: string): boolean => {
@@ -178,7 +170,7 @@ export class TripEditMethods {
         };
         const syncedItinerary = buildItineraryFromRoutes(basePlan, routes, currentLang()).map((d, idx) => ({
             ...d,
-            date: Number.isFinite(startMs) ? new Date(startMs + idx * 86400000).toISOString().slice(0, 10) : d.date
+            date: new Date(startMs + idx * 86400000).toISOString().slice(0, 10)
         }));
         const updated = this.recalcFlightHotelBudget({
             ...basePlan,

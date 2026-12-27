@@ -1,17 +1,13 @@
 import {
     CLOSE_ICON_SVG,
-    formatFullAddress,
-    renderActionCluster,
     renderFilterChipGroup,
     renderFilterSummaryBar,
-    renderSafeImage,
-    renderVerifiedBadge
+    renderTripPlaceCard
 } from '../../../../common';
 import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
 import type { FoodSubCategory, PlaySubCategory, TripPlace, TripPlan } from '../../../../core';
 import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
-import { buildCopyAddressText, renderCopyAddressButton } from '../../../map';
-import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
+import { enrichPlaceMeta } from '../../domain/place-media.helper';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import type { PlaceHoursFilter } from './itinerary-map-tab.renderer';
@@ -76,10 +72,10 @@ export function renderPlaceCategoryPickerTab(
     const subById = new Map(stepPlaces.map(p => [p.id, isFood ? classifyFoodSubCategory(p) : classifyPlaySubCategory(p)]));
 
     const openNowCount = stepPlaces.filter(p => {
-        const st = statusById.get(p.id);
-        return st && (st.code === 'open' || st.code === 'closing_soon' || st.code === 'open_24h');
+        const st = statusById.get(p.id)!;
+        return st.code === 'open' || st.code === 'closing_soon' || st.code === 'open_24h';
     }).length;
-    const lateNightCount = stepPlaces.filter(p => statusById.get(p.id)?.isLateNight).length;
+    const lateNightCount = stepPlaces.filter(p => statusById.get(p.id)!.isLateNight).length;
     const countSub = (key: string) => key === 'all' ? stepPlaces.length : stepPlaces.filter(p => subById.get(p.id) === key).length;
 
     const subChipItems = isFood
@@ -101,10 +97,10 @@ export function renderPlaceCategoryPickerTab(
     const filteredPlaces = stepPlaces.filter(p => {
         if (subFilter !== 'all' && subById.get(p.id) !== subFilter) return false;
         if (hoursFilter === 'open_now') {
-            const st = statusById.get(p.id);
-            if (!st || (st.code !== 'open' && st.code !== 'closing_soon' && st.code !== 'open_24h')) return false;
+            const st = statusById.get(p.id)!;
+            if (st.code !== 'open' && st.code !== 'closing_soon' && st.code !== 'open_24h') return false;
         } else if (hoursFilter === 'late_night') {
-            if (!statusById.get(p.id)?.isLateNight) return false;
+            if (!statusById.get(p.id)!.isLateNight) return false;
         }
         if (!q) return true;
         const catalogRec = isFood
@@ -181,10 +177,10 @@ export function renderPlaceCategoryPickerTab(
                         const isPicked = place.selected || getPlaceDays(place, totalDays).length > 0;
                         const isFocused = focusedPlaceId === place.id;
                         const rowCls = ['tp-place-row', isPicked ? 'is-selected' : '', isFocused ? 'is-focused' : ''].filter(Boolean).join(' ');
-                        const openSt = statusById.get(place.id);
-                        const statusCls = openSt?.code === 'open' || openSt?.code === 'open_24h' ? 'is-open'
-                            : openSt?.code === 'closing_soon' ? 'is-closing' : openSt?.code === 'closed' ? 'is-closed' : 'is-unknown';
-                        const subKey = subById.get(place.id) || '';
+                        const openSt = statusById.get(place.id)!;
+                        const statusCls = openSt.code === 'open' || openSt.code === 'open_24h' ? 'is-open'
+                            : openSt.code === 'closing_soon' ? 'is-closing' : openSt.code === 'closed' ? 'is-closed' : 'is-unknown';
+                        const subKey = subById.get(place.id)!;
                         const subLabelKey = subKey === 'specialty' ? 'food.subSpecialty'
                             : subKey === 'restaurant' ? 'food.subRestaurant'
                                 : subKey === 'cafe' ? 'food.subCafe'
@@ -192,43 +188,44 @@ export function renderPlaceCategoryPickerTab(
                                         : subKey === 'entertainment' ? 'play.subEntertainment'
                                             : 'play.subCulture';
                         const meta = enrichPlaceMeta(place, lang);
-                        const displayAddr = formatFullAddress({ address: place.address, area: place.area, name: place.name, destination: destCity });
+                        const placeInput = {
+                            name: place.name, address: place.address, addressEn: place.addressEn,
+                            addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area,
+                            destination: destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId,
+                            bilingual: place.bilingual
+                        };
                         return `
                         <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}">
-                            <trip-item-card kind="${stepKind}" data-item-id="${escapeHtml(place.id)}" selected="${isPicked ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
-                            <div class="tp-place-row-content">
-                                <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
-                                    <span class="tp-place-row-main">
-                                        ${renderSafeImage({
-                                            src: meta.coverUrl, alt: place.name, className: 'tp-place-thumb', width: 44, height: 44,
-                                            emptyHtml: `<span class="tp-place-thumb tp-place-thumb-empty" aria-hidden="true">${getPlaceCategoryIcon(place.category)}</span>`
-                                        })}
-                                        <span class="tp-place-row-info">
-                                            <span class="tp-place-row-top">
-                                                <strong class="tp-place-name">${escapeHtml(place.name)}</strong>
-                                                ${renderVerifiedBadge(place.verifiedSource, t('nb.verifiedBadge'))}
-                                            </span>
-                                            <span class="tp-place-row-sub">
-                                                <span class="tp-cat-pill is-${place.category}">${escapeHtml(t(subLabelKey))}</span>
-                                                ${openSt && openSt.code !== 'unknown' ? `<span class="tp-open-badge ${statusCls}">${escapeHtml(openSt.label)}</span>` : ''}
-                                                ${place.priceNote ? `<span class="tp-mono tp-place-price">${escapeHtml(place.priceNote)}</span>` : ''}
-                                            </span>
-                                            <span class="tp-place-row-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</span>
-                                        </span>
-                                    </span>
-                                </button>
-                                <div class="tp-place-row-controls">
-                                    <button type="button" class="btn btn-sm tp-place-pick-btn${isPicked ? ' is-picked' : ''}" data-place-pick="${escapeHtml(place.id)}" aria-pressed="${isPicked ? 'true' : 'false'}">
-                                        ${escapeHtml(t(isPicked ? `${prefix}.btnPicked` : `${prefix}.btnPick`))}
-                                    </button>
-                                    ${renderActionCluster([
-                                        renderCopyAddressButton(buildCopyAddressText(place.name, displayAddr)),
+                            ${renderTripPlaceCard({
+                                id: place.id,
+                                kind: stepKind,
+                                category: place.category,
+                                place: placeInput,
+                                lang,
+                                isSelected: isPicked,
+                                isFocused,
+                                coverUrl: meta.coverUrl,
+                                categoryBadgeLabel: t(subLabelKey),
+                                verifiedSource: place.verifiedSource,
+                                openStatusLabel: openSt.code !== 'unknown' ? openSt.label : undefined,
+                                openStatusClass: statusCls,
+                                priceNote: place.priceNote,
+                                actions: {
+                                    variant: 'compact',
+                                    selectAction: {
+                                        attrName: 'data-place-pick',
+                                        value: place.id,
+                                        label: t(isPicked ? `${prefix}.btnPicked` : `${prefix}.btnPick`),
+                                        isSelected: isPicked,
+                                        extraClass: 'tp-place-pick-btn'
+                                    },
+                                    locateAction: { attrName: 'data-place-focus', value: place.id },
+                                    extraButtonsHtml: [
                                         `<button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>`,
                                         `<button type="button" class="tp-place-del-btn tp-close-btn is-compact" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}" title="${escapeHtml(t('map.removeCustomAria'))}">${CLOSE_ICON_SVG}</button>`
-                                    ], { className: 'tp-place-row-btns' })}
-                                </div>
-                            </div>
-                            </trip-item-card>
+                                    ]
+                                }
+                            })}
                         </li>`;
                     }).join('')}
                 </ul>

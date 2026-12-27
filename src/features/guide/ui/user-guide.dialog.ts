@@ -30,18 +30,17 @@ const GUIDE_STATE: GuideState = {
 };
 
 function updateOverlayPosition(): void {
-    if (!GUIDE_STATE.rootEl || !GUIDE_STATE.spotlightEl || !GUIDE_STATE.cardEl) return;
     positionGuideOverlay(
-        GUIDE_STATE.rootEl,
-        GUIDE_STATE.spotlightEl,
-        GUIDE_STATE.cardEl,
+        GUIDE_STATE.rootEl!,
+        GUIDE_STATE.spotlightEl!,
+        GUIDE_STATE.cardEl!,
         GUIDE_STATE.tab,
         GUIDE_STATE.tourSteps[GUIDE_STATE.stepIndex]
     );
 }
 
 function schedulePositionUpdate(): void {
-    if (!GUIDE_STATE.rootEl || GUIDE_STATE.rafId) return;
+    if (GUIDE_STATE.rafId) return;
     GUIDE_STATE.rafId = requestAnimationFrame(() => {
         GUIDE_STATE.rafId = 0;
         updateOverlayPosition();
@@ -74,18 +73,17 @@ function advanceTourFromSpotlight(): void {
 }
 
 function handleTargetDocumentClick(e: MouseEvent): void {
-    if (!GUIDE_STATE.rootEl || GUIDE_STATE.tab !== 'tour') return;
+    if (GUIDE_STATE.tab !== 'tour') return;
     const eventTarget = e.target as Node | null;
-    if (!eventTarget || GUIDE_STATE.cardEl?.contains(eventTarget)) return;
+    if (!eventTarget || GUIDE_STATE.cardEl!.contains(eventTarget)) return;
     const activeStep = GUIDE_STATE.tourSteps[GUIDE_STATE.stepIndex];
-    const targetElement = activeStep ? resolveVisibleTourTarget(activeStep.selectors) : null;
+    const targetElement = resolveVisibleTourTarget(activeStep.selectors);
     if (targetElement && (eventTarget === targetElement || targetElement.contains(eventTarget))) {
         advanceTourFromSpotlight();
     }
 }
 
 function handleKeyDown(e: KeyboardEvent): void {
-    if (!GUIDE_STATE.rootEl) return;
     if (e.key === 'Escape') {
         e.preventDefault();
         closeUserGuide();
@@ -107,9 +105,9 @@ function handleKeyDown(e: KeyboardEvent): void {
 }
 
 function bindCardEvents(): void {
-    if (!GUIDE_STATE.cardEl) return;
+    const cardEl = GUIDE_STATE.cardEl!;
 
-    GUIDE_STATE.cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-tab]').forEach(btn => {
+    cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-tab]').forEach(btn => {
         btn.addEventListener('click', () => {
             const nextTab = btn.dataset.guideTab as GuideTab;
             if (nextTab === 'screens' || nextTab === 'tour' || nextTab === 'tips') {
@@ -123,7 +121,7 @@ function bindCardEvents(): void {
         });
     });
 
-    GUIDE_STATE.cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-screen]').forEach(btn => {
+    cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-screen]').forEach(btn => {
         btn.addEventListener('click', () => {
             const screenId = btn.dataset.guideScreen as GuideScreenId;
             if (GUIDE_SCREENS.some(s => s.id === screenId)) {
@@ -133,7 +131,7 @@ function bindCardEvents(): void {
         });
     });
 
-    GUIDE_STATE.cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-jump]').forEach(btn => {
+    cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-jump]').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = Number(btn.dataset.guideJump);
             if (Number.isInteger(idx) && idx >= 0 && idx < GUIDE_STATE.tourSteps.length) {
@@ -143,7 +141,7 @@ function bindCardEvents(): void {
         });
     });
 
-    GUIDE_STATE.cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-act]').forEach(btn => {
+    cardEl.querySelectorAll<HTMLButtonElement>('[data-guide-act]').forEach(btn => {
         btn.addEventListener('click', () => {
             const act = btn.dataset.guideAct;
             if (act === 'close') closeUserGuide();
@@ -156,13 +154,13 @@ function bindCardEvents(): void {
 }
 
 function renderAndPosition(shouldScrollTarget = false): void {
-    if (!GUIDE_STATE.cardEl) return;
+    const cardEl = GUIDE_STATE.cardEl!;
     if (GUIDE_STATE.settleTimer) {
         window.clearTimeout(GUIDE_STATE.settleTimer);
         GUIDE_STATE.settleTimer = 0;
     }
 
-    GUIDE_STATE.cardEl.innerHTML = renderGuideCardHtml(
+    cardEl.innerHTML = renderGuideCardHtml(
         GUIDE_STATE.tab,
         GUIDE_STATE.tourSteps,
         GUIDE_STATE.stepIndex,
@@ -172,11 +170,11 @@ function renderAndPosition(shouldScrollTarget = false): void {
     bindCardEvents();
 
     if (shouldScrollTarget && GUIDE_STATE.tab === 'screens') {
-        GUIDE_STATE.cardEl.querySelector<HTMLElement>('.tp-guide-screen-pill.is-active')
+        cardEl.querySelector<HTMLElement>('.tp-guide-screen-pill.is-active')
             ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     } else if (shouldScrollTarget && GUIDE_STATE.tab === 'tour') {
         const activeStep = GUIDE_STATE.tourSteps[GUIDE_STATE.stepIndex];
-        const targetElement = activeStep ? resolveVisibleTourTarget(activeStep.selectors) : null;
+        const targetElement = resolveVisibleTourTarget(activeStep.selectors);
         if (targetElement && typeof targetElement.scrollIntoView === 'function') {
             targetElement.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center', inline: 'nearest' });
             GUIDE_STATE.settleTimer = window.setTimeout(() => {

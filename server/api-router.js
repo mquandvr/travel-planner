@@ -41,7 +41,7 @@ function readJsonBody(req) {
     });
 }
 
-async function handleMapTile(res, urlPath) {
+async function handleMapTile(req, res, urlPath) {
     const m = /^\/api\/map-tile\/(\d{1,2})\/(\d+)\/(\d+)\.png$/.exec(urlPath);
     if (!m) {
         res.writeHead(400);
@@ -55,7 +55,9 @@ async function handleMapTile(res, urlPath) {
         res.end('Invalid zoom level');
         return true;
     }
-    const cacheKey = `${z}/${x}/${y}`;
+    const parsedUrl = new URL(req.url || urlPath, 'http://localhost');
+    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'vi';
+    const cacheKey = `${lang}/${z}/${x}/${y}`;
     if (TILE_CACHE.has(cacheKey)) {
         res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
         res.end(TILE_CACHE.get(cacheKey));
@@ -64,10 +66,16 @@ async function handleMapTile(res, urlPath) {
     const tileCtrl = new AbortController();
     const tileTimer = setTimeout(() => tileCtrl.abort(), 5000);
     try {
-        let tileRes = await fetch(`https://mt1.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}&hl=vi`, {
+        let tileRes = await fetch(`https://mt1.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}&hl=${lang}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
             signal: tileCtrl.signal
         });
+        if (!tileRes.ok) {
+            tileRes = await fetch(`https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`, {
+                headers: { 'User-Agent': 'TravelPlannerLocalApp/1.0 (+https://localhost)' },
+                signal: tileCtrl.signal
+            });
+        }
         if (!tileRes.ok) {
             tileRes = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, {
                 headers: { 'User-Agent': 'TravelPlannerLocalApp/1.0 (+https://localhost)' },
@@ -100,7 +108,7 @@ async function handleApi(req, res, urlPath) {
     const config = getServerConfig();
 
     if (req.method === 'GET' && urlPath.startsWith('/api/map-tile/')) {
-        return handleMapTile(res, urlPath);
+        return handleMapTile(req, res, urlPath);
     }
 
     if (req.method === 'GET' && urlPath === '/api/weather') {

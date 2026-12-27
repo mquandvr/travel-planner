@@ -23,9 +23,8 @@ export function normalizeClockTime(val: unknown): string | undefined {
 }
 
 function addMinutesToClock(startTime: string, durationMin: number): string {
-    const match = CLOCK_HHMM_RE.exec(startTime);
-    if (!match) return startTime;
-    const total = (Number(match[1]) * 60 + Number(match[2]) + Math.max(0, Math.round(durationMin))) % (24 * 60);
+    const [h, m] = startTime.split(':').map(Number);
+    const total = (h * 60 + m + Math.max(0, Math.round(durationMin))) % (24 * 60);
     const hh = String(Math.floor(total / 60)).padStart(2, '0');
     const mm = String(total % 60).padStart(2, '0');
     return `${hh}:${mm}`;
@@ -211,7 +210,7 @@ export function sanitizeItineraryDaysWithWarnings(rawDays: unknown): SanitizedIt
                 const amenities = amenitiesParsed && (amenitiesParsed.vi?.length || amenitiesParsed.en?.length) ? amenitiesParsed : undefined;
                 const rawRating = Number(s.rating);
                 const stop: NotebookItineraryStopRecord = {
-                    id: cleanText(s.id) || makeFallbackId(`nb-stop-d${dayNum}`, name.en || name.vi || '', j),
+                    id: cleanText(s.id) || makeFallbackId(`nb-stop-d${dayNum}`, name.en!, j),
                     refItemId: cleanText(s.refItemId ?? s.placeId) || undefined,
                     category, subCategory, period, startTime, endTime, durationMin, bufferMin,
                     dataOrigin: cleanText(s.dataOrigin) || undefined,

@@ -114,6 +114,7 @@ async function applyPreferences(page: Page, lang: 'vi' | 'en', scheme: 'light' |
 test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight', () => {
     test.beforeEach(async ({ context, page }) => {
         await context.clearCookies();
+        await context.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
         await page.addInitScript(() => {
             if (!sessionStorage.getItem('__tp_e2e_cleaned')) {
                 localStorage.clear();
@@ -246,7 +247,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await applyPreferences(page, 'vi', 'light');
         await openFirstTripFromHistory(page, 'edit');
 
-        await page.locator('[data-open-notebook="flights"]').first().click();
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('page-tools:not([hidden]) [data-open-notebook="flights"]').first().click();
         await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
         await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('overpass-api.de');
         await expect(page.locator('#tp-nb-prompt1-preview')).toContainText('nominatim.openstreetmap.org');
@@ -341,7 +343,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
 
         // Import a food spot pointing at the hanging image URL
         await page.locator('#tp-tab-food').click();
-        await page.locator('[data-open-notebook="foods"]').click();
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('page-tools:not([hidden]) [data-open-notebook="foods"]').click();
         await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
         await page.locator('#tp-nb-json-input').fill(JSON.stringify({
             foods: [{
@@ -402,7 +405,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         // NotebookLM file upload guards (non-.json, >2MB, valid .json)
         await page.locator('#btn-nav-planner').click();
         await page.locator('#tp-tab-flights').waitFor({ state: 'visible' });
-        await page.locator('[data-open-notebook="flights"]').first().click();
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('page-tools:not([hidden]) [data-open-notebook="flights"]').first().click();
         await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
         await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
 
@@ -518,7 +522,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await openFirstTripFromHistory(page, 'edit');
 
         // Open NotebookLM modal and test Food & Play scope + Lite/Full/Budget presets
-        await page.locator('[data-open-notebook="flights"]').first().click();
+        await page.locator('#btn-nav-tools').click();
+        await page.locator('page-tools:not([hidden]) [data-open-notebook="flights"]').first().click();
         await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'visible' });
         await page.locator('[data-nb-scope="food_play"]').click();
         await page.locator('[data-nb-detail="budget"]').click();

@@ -86,6 +86,10 @@ export interface HotelOption {
     stars: string;
     area: string;
     address?: string;
+    addressEn?: string;
+    addressVi?: string;
+    addressLocal?: string;
+    googlePlaceId?: string;
     distanceNote?: string;
     rating: string;
     ratingLabel?: string;

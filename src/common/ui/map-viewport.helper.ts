@@ -74,7 +74,6 @@ export function bindMapPanGesture(stage: HTMLElement, opts: MapPanGestureOptions
 
     stage.addEventListener('pointerup', e => {
         if (!isDragging || e.pointerId !== activePointerId) return;
-        const isPreviouslyDragging = isDragging;
         const hasMovedBefore = hasMoved;
         const finalDx = dragDx;
         const finalDy = dragDy;
@@ -87,13 +86,11 @@ export function bindMapPanGesture(stage: HTMLElement, opts: MapPanGestureOptions
         for (const layerElement of opts.getPanLayers()) {
             layerElement.style.transform = '';
         }
-        if (isPreviouslyDragging && hasMovedBefore) {
+        if (hasMovedBefore) {
             opts.onPanCommit(finalDx, finalDy);
             return;
         }
-        if (isPreviouslyDragging && !hasMovedBefore) {
-            opts.onTapWithoutMove?.(e);
-        }
+        opts.onTapWithoutMove?.(e);
     }, listenerOpts);
 
     stage.addEventListener('pointercancel', e => {

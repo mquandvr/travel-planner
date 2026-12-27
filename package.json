@@ -22,6 +22,7 @@
     "check:fast": "node scripts/check-all.js --fast",
     "check:live": "node scripts/check-all.js --live",
     "check:rules": "node scripts/checks/check-rules.js",
+    "check:docs": "node scripts/checks/check-docs.js",
     "check:patterns": "node scripts/checks/check-patterns.js",
     "check:tokens": "node scripts/checks/check-css-tokens.js",
     "check:dead": "node scripts/checks/check-dead-code.js",

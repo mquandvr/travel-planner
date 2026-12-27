@@ -51,8 +51,8 @@ export function resolvePreferredWikiThumbWidth(quality: ImageQualityPreset): num
 const WIKIMEDIA_VALID_STEPS = [20, 40, 60, 120, 250, 330, 500, 960, 1280] as const;
 
 function snapWikimediaStepWidth(targetWidth: number): number {
-    for (const step of WIKIMEDIA_VALID_STEPS) {
-        if (step >= targetWidth) return step;
+    for (let i = 0; i < WIKIMEDIA_VALID_STEPS.length - 1; i++) {
+        if (WIKIMEDIA_VALID_STEPS[i] >= targetWidth) return WIKIMEDIA_VALID_STEPS[i];
     }
     return 1280;
 }

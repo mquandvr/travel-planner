@@ -1,7 +1,4 @@
-import {
-    bindPopoverDismiss, lsGet, registerTripFilterBar, registerTripFullscreenView,
-    registerTripItemCard, registerTripMediaGallery, registerTripSkeletonPlayer
-} from '../../../common';
+import { bindPopoverDismiss, lsGet } from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../core';
 import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
@@ -21,35 +18,20 @@ import { syncGliders } from '../../../core/ui/glider.helper';
 import { localizePlanFromCatalog } from '../../../services/bilingual-catalog.service';
 import { buildItineraryFromRoutes } from '../domain/route-optimizer';
 import { formatCompactLocalClock, formatLocalClockNote } from '../domain/timezone-hours.helper';
-import { PlanStateMethods } from './controllers/plan-state.controller';
-import { SearchMethods } from './controllers/search.controller';
-import { AsyncDataMethods } from './controllers/async-data.controller';
-import { RenderMethods } from './controllers/render.controller';
-import { MarkupMethods } from './controllers/markup.controller';
-import { CalendarMethods } from './controllers/calendar.controller';
-import { TripMergeMethods } from './controllers/trip-merge.controller';
-import { TripEditMethods } from './controllers/trip-edit.controller';
-import { BindCoreMethods } from './bindings/bind-core';
-import { BindFlightsMethods } from './bindings/bind-flights';
-import { BindHotelsMethods } from './bindings/bind-hotels';
-import { BindHotelFiltersMethods } from './bindings/bind-hotel-filters';
-import { BindTimelineMethods } from './bindings/bind-timeline';
-import { BindPlacesMethods } from './bindings/bind-places';
-import { BindAddPlaceSearchMethods } from './bindings/bind-add-place-search';
-import { BindAddPlaceMethods } from './bindings/bind-add-place';
-import { BindNotebookMethods } from './bindings/bind-notebook';
-import { registerLiveClock, type LiveClockElement } from './elements/live-clock';
-import { registerBudgetSummary } from './elements/budget-summary';
-import { registerMapPanel } from './elements/map-panel';
-import { registerTripHeaderBar } from './elements/trip-header-bar';
+import { type LiveClockElement } from './elements/live-clock';
+import { type TripHeaderBarElement } from './elements/trip-header-bar';
 import { renderInlineWeatherBar } from './renderers/itinerary-weather.renderer';
-import { registerTripPlanTabs, type TripPlanTabsElement } from './elements/trip-plan-tabs';
-import { registerSelectionSummaryStrip } from './elements/selection-summary-strip';
-import { markTabsDirty, resetScopedAbort } from './controllers/keep-alive.helper';
+import { markTabsDirty, resetScopedAbort, resolveEffectiveTab, resolveHeaderNotebookScope } from './controllers/keep-alive.helper';
+import {
+    applyItineraryViewMixins,
+    registerItinerarySubElements,
+    type ItineraryViewMixins
+} from './itinerary-view.mixins';
 
 export type TabKey = 'flights' | 'hotels' | 'food' | 'play' | 'days' | 'map' | 'budget' | 'sources';
 
 export type TripToolAction =
+    | 'trip-notebook'
     | 'trip-edit'
     | 'trip-save'
     | 'trip-visa-pdf'
@@ -64,6 +46,7 @@ export interface ActiveTripToolsContext {
     hasTrip: boolean;
     routeLabel: string;
     isEditingTripBar: boolean;
+    notebookScope: NotebookScope;
 }
 
 export interface AddPlaceUi {
@@ -97,6 +80,7 @@ class ItineraryViewBase extends CoreElement {
     _tlBudgetSide: BudgetPanelSide = ItineraryViewBase.loadBudgetSide();
     _isBudgetRailCollapsed: boolean = ItineraryViewBase.loadBudgetRailCollapsed();
     _isBudgetDialogOpen = false;
+    _isWeatherDialogOpen = false;
     _tlMobilePane: TimelineMobilePane = 'schedule';
     _focusedPlaceId: string | null = null;
     _routes: OptimizedDayRoute[] = [];
@@ -168,13 +152,12 @@ class ItineraryViewBase extends CoreElement {
     }
 
     public getTripToolsContext(this: ItineraryViewElement): ActiveTripToolsContext {
-        if (!this._plan) {
-            return { hasTrip: false, routeLabel: '', isEditingTripBar: false };
-        }
+        if (!this._plan) return { hasTrip: false, routeLabel: '', isEditingTripBar: false, notebookScope: 'all' };
         return {
             hasTrip: true,
             routeLabel: `${this._plan.request.origin} → ${this._plan.request.destination}`,
-            isEditingTripBar: this._isEditingTripBar
+            isEditingTripBar: this._isEditingTripBar,
+            notebookScope: resolveHeaderNotebookScope(resolveEffectiveTab(this))
         };
     }
 
@@ -201,10 +184,7 @@ class ItineraryViewBase extends CoreElement {
         this._hotelCache.syncFromPlanHotels(this._plan.hotels || []);
         this.recomputeRoutes();
         if (this._routes.length > 0) {
-            this._plan = {
-                ...this._plan,
-                itinerary: buildItineraryFromRoutes(this._plan, this._routes, lang)
-            };
+            this._plan = { ...this._plan, itinerary: buildItineraryFromRoutes(this._plan, this._routes, lang) };
         }
         markTabsDirty(this, 'all');
         this._lastRailHash = '';
@@ -212,9 +192,7 @@ class ItineraryViewBase extends CoreElement {
         this.renderView();
     }
 
-    protected template(this: ItineraryViewElement): string {
-        return this.buildMarkup();
-    }
+    protected template(this: ItineraryViewElement): string { return this.buildMarkup(); }
 
     protected onMount(this: ItineraryViewElement): void {
         const viewScope = this.getAttribute('view-scope');
@@ -222,8 +200,8 @@ class ItineraryViewBase extends CoreElement {
         else if (viewScope === 'planner') { this._viewMode = 'workspace'; }
         if (this._plan) {
             this.renderView();
-            const planTabs = this.querySelector<TripPlanTabsElement>('trip-plan-tabs');
-            planTabs?.syncWeatherHtml?.(renderInlineWeatherBar(this._plan, this._isWeatherLoading));
+            const headerBar = this.querySelector<TripHeaderBarElement>('trip-header-bar');
+            headerBar?.syncWeatherHtml?.(renderInlineWeatherBar(this._plan, this._isWeatherLoading));
         } else {
             this.bindShellEvents();
         }
@@ -235,7 +213,7 @@ class ItineraryViewBase extends CoreElement {
         if (!this._detachPopoverDismiss) {
             this._detachPopoverDismiss = bindPopoverDismiss(
                 this,
-                'details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-wx-pop[open], details.tp-pop-menu[open], details.tp-more-menu[open]'
+                'details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open]'
             );
         }
     }
@@ -254,7 +232,7 @@ class ItineraryViewBase extends CoreElement {
     }
 }
 
-export type ItineraryViewElement = ItineraryViewBase & PlanStateMethods & SearchMethods & AsyncDataMethods & RenderMethods & MarkupMethods & CalendarMethods & TripMergeMethods & TripEditMethods & BindCoreMethods & BindFlightsMethods & BindHotelsMethods & BindHotelFiltersMethods & BindTimelineMethods & BindPlacesMethods & BindAddPlaceSearchMethods & BindAddPlaceMethods & BindNotebookMethods;
+export type ItineraryViewElement = ItineraryViewBase & ItineraryViewMixins;
 
 export const ItineraryViewElement = ItineraryViewBase as unknown as {
     new (): ItineraryViewElement;
@@ -262,29 +240,9 @@ export const ItineraryViewElement = ItineraryViewBase as unknown as {
     prototype: ItineraryViewElement;
 };
 
-function applyMixins(target: { prototype: object }, sources: Array<{ prototype: object }>): void {
-    for (const src of sources) {
-        for (const key of Object.getOwnPropertyNames(src.prototype)) {
-            if (key === 'constructor') continue;
-            const desc = Object.getOwnPropertyDescriptor(src.prototype, key);
-            if (desc) Object.defineProperty(target.prototype, key, desc);
-        }
-    }
-}
-
-applyMixins(ItineraryViewBase, [PlanStateMethods, SearchMethods, AsyncDataMethods, RenderMethods, MarkupMethods, CalendarMethods, TripMergeMethods, TripEditMethods, BindCoreMethods, BindFlightsMethods, BindHotelsMethods, BindHotelFiltersMethods, BindTimelineMethods, BindPlacesMethods, BindAddPlaceSearchMethods, BindAddPlaceMethods, BindNotebookMethods]);
+applyItineraryViewMixins(ItineraryViewBase);
 
 export function registerItineraryViewElement(): void {
-    registerTripFullscreenView();
-    registerTripItemCard();
-    registerTripFilterBar();
-    registerTripSkeletonPlayer();
-    registerTripMediaGallery();
-    registerLiveClock();
-    registerBudgetSummary();
-    registerMapPanel();
-    registerTripHeaderBar();
-    registerTripPlanTabs();
-    registerSelectionSummaryStrip();
+    registerItinerarySubElements();
     defineElement('tp-itinerary-view', ItineraryViewBase);
 }

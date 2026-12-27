@@ -90,10 +90,11 @@ test('currency, datetime, address, and map-links formatters work consistently', 
 
     const fullAddr = common.formatFullAddress({
         address: '12 Nanjing East Rd, Huangpu, Shanghai',
-        destination: 'Thượng Hải'
+        destination: 'Thượng Hải',
+        lang: 'en'
     });
-    assert.equal(fullAddr, '12 Nanjing East Rd, Huangpu, Shanghai');
-    assert.equal(common.buildCopyAddressText('The Bund', 'Shanghai'), 'The Bund - Shanghai');
+    assert.equal(fullAddr, '12 Nanjing East Rd, Huangpu, Shanghai, China');
+    assert.equal(common.buildCopyAddressText('The Bund', 'Shanghai'), 'The Bund, Shanghai, China');
 
     const cnLinks = common.buildMapLinks({
         name: 'The Bund',

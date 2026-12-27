@@ -4,7 +4,7 @@ import {
     enumerateTilesForBounds,
     latLngToTileXY
 } from './map-tile-bounds.helper';
-import type { GeoBounds, LatLngPoint, TileCoord } from './map-tile-bounds.helper';
+import type { GeoBounds, LatLngPoint, MapTileLang, TileCoord } from './map-tile-bounds.helper';
 
 export const OVERVIEW_PRECACHE_ZOOMS: readonly number[] = [11, 12, 13];
 export const DETAIL_PRECACHE_ZOOMS: readonly number[] = [14, 15, 16];
@@ -36,7 +36,8 @@ export function computeParentTileLookup(
     z: number,
     x: number,
     y: number,
-    deltaZ: number
+    deltaZ: number,
+    lang?: MapTileLang
 ): ParentTileLookup | null {
     if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     if (deltaZ < 1 || z - deltaZ < 0) return null;
@@ -51,7 +52,7 @@ export function computeParentTileLookup(
         parentZ,
         parentX,
         parentY,
-        parentKey: buildTileKey(parentZ, parentX, parentY),
+        parentKey: buildTileKey(parentZ, parentX, parentY, lang),
         deltaZ,
         cropX: offsetX * cropSize,
         cropY: offsetY * cropSize,
@@ -64,11 +65,12 @@ export function findNearestParentLookupInIndex(
     z: number,
     x: number,
     y: number,
-    maxDepth = DEFAULT_OVERZOOM_MAX_DEPTH
+    maxDepth = DEFAULT_OVERZOOM_MAX_DEPTH,
+    lang?: MapTileLang
 ): ParentTileLookup | null {
     const limit = Math.min(z, Math.max(1, Math.floor(maxDepth)));
     for (let deltaZ = 1; deltaZ <= limit; deltaZ++) {
-        const lookup = computeParentTileLookup(z, x, y, deltaZ);
+        const lookup = computeParentTileLookup(z, x, y, deltaZ, lang);
         if (!lookup) break;
         const size = cachedSizes.get(lookup.parentKey);
         if (size !== undefined && size > 0) return lookup;
@@ -126,8 +128,6 @@ export function enumerateSmartTripTiles(
         const overviewCap = Math.min(cap, Math.max(24, Math.floor(cap * 0.4)));
         const overviewTiles = enumerateTilesForBounds(overviewBounds, overviewZooms, overviewCap);
         for (const tk of overviewTiles) {
-            if (out.length >= cap) return out;
-            if (seen.has(tk.key)) continue;
             seen.add(tk.key);
             out.push(tk);
         }

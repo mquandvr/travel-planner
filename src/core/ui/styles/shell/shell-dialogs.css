@@ -1,4 +1,9 @@
 @media (width <= 920px) {
+    html {
+        overflow-y: auto;
+        scrollbar-gutter: auto;
+    }
+
     html,
     body {
         touch-action: pan-y;

@@ -62,7 +62,7 @@ export class BindHotelFiltersMethods {
                 else cur.delete(eKey);
                 this._hotelFilter = { ...this._hotelFilter, extraPerks: [...cur] };
                 this._hotelPage = 1;
-                this.renderView('#tp-hotel-extra-pop > summary', false, 'active');
+                this.renderView(undefined, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
@@ -84,7 +84,7 @@ export class BindHotelFiltersMethods {
                 const preset = (btn.dataset.hotelBudgetPreset || 'all') as HotelBudgetPreset;
                 this._hotelFilter = { ...this._hotelFilter, budgetPreset: preset, minPriceM: '', maxPriceM: '' };
                 this._hotelPage = 1;
-                this.renderView('#tp-hotel-budget-pop > summary', false, 'active');
+                this.renderView(undefined, false, 'active');
             }, { signal: this.getBindSignal() });
         });
 
@@ -131,7 +131,7 @@ export class BindHotelFiltersMethods {
                 });
                 this.persistPlan(nextPlan);
             }
-            this.renderView('#tp-hotel-room-pop > summary');
+            this.renderView(undefined);
         }, { signal: this.getBindSignal() });
 
         root.querySelector<HTMLSelectElement>('#tp-hotel-bed-select')?.addEventListener('change', e => {

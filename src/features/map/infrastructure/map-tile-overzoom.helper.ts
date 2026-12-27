@@ -3,7 +3,7 @@ import {
     findNearestParentLookupInIndex
 } from '../domain/map-smart-tiles.helper';
 import type { ParentTileLookup } from '../domain/map-smart-tiles.helper';
-import { buildTileKey } from '../domain/map-tile-bounds.helper';
+import { buildTileKey, type MapTileLang } from '../domain/map-tile-bounds.helper';
 
 export interface ResolvedTileResult {
     url: string;
@@ -24,12 +24,9 @@ function revokeIfBlobUrl(url: string): void {
 
 function storeOverzoomUrl(key: string, url: string): void {
     if (overzoomUrlMap.size >= MAX_OVERZOOM_CACHE_ENTRIES) {
-        const oldestKey = overzoomUrlMap.keys().next().value;
-        if (oldestKey !== undefined) {
-            const oldUrl = overzoomUrlMap.get(oldestKey);
-            if (oldUrl) revokeIfBlobUrl(oldUrl);
-            overzoomUrlMap.delete(oldestKey);
-        }
+        const oldestKey = overzoomUrlMap.keys().next().value!;
+        revokeIfBlobUrl(overzoomUrlMap.get(oldestKey)!);
+        overzoomUrlMap.delete(oldestKey);
     }
     overzoomUrlMap.set(key, url);
 }
@@ -85,6 +82,7 @@ async function cropBlobOnCanvas(
     let srcW = tileSize;
     let srcH = tileSize;
 
+    let outUrl: string | null = null;
     try {
         if (typeof createImageBitmap === 'function') {
             try {
@@ -109,25 +107,25 @@ async function cropBlobOnCanvas(
         canvasCanvas.width = tileSize;
         canvasCanvas.height = tileSize;
         const ctx = canvasCanvas.getContext('2d');
-        if (!ctx) return null;
+        if (ctx) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
 
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+            const sx = lookup.cropX * srcW;
+            const sy = lookup.cropY * srcH;
+            const sw = Math.max(1, lookup.cropSize * srcW);
+            const sh = Math.max(1, lookup.cropSize * srcH);
 
-        const sx = lookup.cropX * srcW;
-        const sy = lookup.cropY * srcH;
-        const sw = Math.max(1, lookup.cropSize * srcW);
-        const sh = Math.max(1, lookup.cropSize * srcH);
-
-        ctx.drawImage(source, sx, sy, sw, sh, 0, 0, tileSize, tileSize);
-        return await canvasToObjectUrl(canvasCanvas);
-    } catch {
-        return null;
-    } finally {
-        if (bitmap && typeof bitmap.close === 'function') {
-            try { bitmap.close(); } catch { /* ignore */ }
+            ctx.drawImage(source, sx, sy, sw, sh, 0, 0, tileSize, tileSize);
+            outUrl = await canvasToObjectUrl(canvasCanvas);
         }
+    } catch {
+        outUrl = null;
     }
+    if (bitmap && typeof bitmap.close === 'function') {
+        try { bitmap.close(); } catch { /* ignore */ }
+    }
+    return outUrl;
 }
 
 export async function renderOverzoomTileUrl(
@@ -162,13 +160,14 @@ export async function resolveOverzoomTile(
     z: number,
     x: number,
     y: number,
-    maxDepth = DEFAULT_OVERZOOM_MAX_DEPTH
+    maxDepth = DEFAULT_OVERZOOM_MAX_DEPTH,
+    lang?: MapTileLang
 ): Promise<ResolvedTileResult | null> {
-    const lookup = findNearestParentLookupInIndex(keySizeMap, z, x, y, maxDepth);
+    const lookup = findNearestParentLookupInIndex(keySizeMap, z, x, y, maxDepth, lang);
     if (!lookup) return null;
     const parentBlob = await readTileBlob(lookup.parentZ, lookup.parentX, lookup.parentY);
     if (!parentBlob) return null;
-    const url = await renderOverzoomTileUrl(buildTileKey(z, x, y), parentBlob, lookup);
+    const url = await renderOverzoomTileUrl(buildTileKey(z, x, y, lang), parentBlob, lookup);
     if (!url) return null;
     return { url, isOverzoomed: true, parentZ: lookup.parentZ, deltaZ: lookup.deltaZ };
 }

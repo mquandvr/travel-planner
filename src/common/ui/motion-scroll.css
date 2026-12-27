@@ -62,9 +62,13 @@
     animation: tp-backdrop-out 180ms ease-in forwards;
 }
 
-.tp-map-popup,
-.tp-dir-more[open] > .tp-dir-popover,
-.tp-pop-menu[open] > .tp-pop-menu-body,
+.tp-map-popup {
+    animation: tp-spring-in 260ms var(--ease-apple-spring, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
+    transform-origin: bottom right;
+}
+
+.tp-dir-more[open] > .tp-dir-popover:not(.is-clamped),
+.tp-pop-menu[open] > .tp-pop-menu-body:not(.is-clamped),
 .tp-cselect-wrap.is-open > .tp-cselect-menu {
     animation: tp-spring-in 260ms var(--ease-apple-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
     transform-origin: bottom right;
@@ -158,6 +162,13 @@
     /* stylelint-disable-next-line property-no-vendor-prefix */
     -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 24px), transparent 100%);
     mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 24px), transparent 100%);
+}
+
+/* Remove fade mask while a filter popover or custom select is open so mask-image never creates a stacking context trapping fixed overlays */
+.tp-hotel-filters:has(details[open], .tp-cselect-wrap.is-open) {
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-mask-image: none;
+    mask-image: none;
 }
 
 /* Mobile horizontal filter pill comfortable sizing & anti-truncation */

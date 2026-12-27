@@ -363,8 +363,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('page-itinerary [data-price-mode="perPerson"]').click();
         await page.locator('page-itinerary [data-price-mode="group"]').click();
         await page.locator('page-itinerary [data-check-id="ck-1"]').check();
-        await page.locator('page-itinerary #tp-wx-pop > summary').click();
-        await page.locator('page-itinerary #tp-wx-pop > summary').click();
+        await page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger').click();
+        await page.locator('page-itinerary #tp-wx-fs-dialog #btn-wx-fs-close').click();
 
         // Enable data-saver (inside unified Tools page) & real offline reload
         await page.locator('#btn-nav-tools').click();

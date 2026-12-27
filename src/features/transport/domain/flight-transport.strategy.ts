@@ -68,7 +68,7 @@ function searchFlights(criteria: TransportSearchCriteria): TransportSearchResult
         const cabin = criteria.cabin ? defaultCabin : (i % 6 === 5 ? 'Business' : (i % 5 === 4 ? 'Premium Economy' : 'Economy'));
         const itemMult = criteria.cabin ? cabinMult : getCabinMultiplier(cabin).mult;
         const factor = isRet ? 0.94 * retFactor : depFactor;
-        const numVal = Number(s[2].split(' ')[1] || 200) + (isRet ? 1 : 0);
+        const numVal = Number(s[2].split(' ')[1]) + (isRet ? 1 : 0);
         const times = isRet ? RETURN_TIMES[i % RETURN_TIMES.length] : [s[4], s[5]];
         const oLabel = isRet ? `${dest} (${destSeed.iata})` : `${orig} (${origSeed.iata})`;
         const dLabel = isRet ? `${orig} (${origSeed.iata})` : `${dest} (${destSeed.iata})`;

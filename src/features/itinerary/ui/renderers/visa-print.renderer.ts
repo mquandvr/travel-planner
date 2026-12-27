@@ -41,7 +41,7 @@ export function renderVisaSheetMarkup(doc: VisaItineraryDoc): string {
         </tr>`).join('');
 
     return `
-    <article class="tp-visa-sheet" lang="${isBi ? 'en' : 'en'}">
+    <article class="tp-visa-sheet" lang="en">
         <header class="tp-visa-doc-head">
             <h1>${escapeHtml(doc.title)}</h1>
             <p class="tp-visa-doc-sub">${escapeHtml(doc.subtitle)}</p>

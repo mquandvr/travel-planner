@@ -79,6 +79,13 @@ export {
     formatHotelFallbackAddress,
     type HotelAddressFallbackInput
 } from './place-title.helper';
+export {
+    hasNonLatinScript,
+    transliterateCjkSegment,
+    formatLocalizedPlaceName,
+    formatLocalizedLocationText,
+    extractLocalizedOsmName
+} from './place-localization.helper';
 
 export function applyLanguage(lang: LangCode = _lang): void {
     _lang = lang;

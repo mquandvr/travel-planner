@@ -1,0 +1,146 @@
+import type { HotelOption, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
+import { normalizeEntityNameKey, resolveItemDisplayImage } from '../../domain/place-media.helper';
+
+export const MIN_GALLERY_PHOTOS = 3;
+
+export interface EnrichTask {
+    kind: 'place' | 'hotel' | 'block';
+    id: string;
+    name: string;
+    category?: PlaceCategory;
+    lat?: number;
+    lng?: number;
+    highlight?: string;
+    signatureItems?: string[];
+    priority: number;
+}
+
+export function countRealPhotos(item: { imageUrl?: string; images?: string[] }): number {
+    const seen = new Set<string>();
+    for (const raw of [item.imageUrl, ...(item.images || [])]) {
+        const clean = String(raw || '').trim();
+        if (/^(https?:\/\/|blob:)/i.test(clean)) seen.add(clean);
+    }
+    return seen.size;
+}
+
+export function mergePhotoUrls(existing: { imageUrl?: string; images?: string[] }, added: string[]): string[] {
+    const realExisting = [existing.imageUrl, ...(existing.images || [])]
+        .map(u => String(u || '').trim())
+        .filter(u => /^(https?:\/\/|blob:)/i.test(u));
+    return [...new Set([...realExisting, ...added])];
+}
+
+export function applyResolvedPlacePhotos(
+    plan: TripPlan,
+    placePhotosById: Map<string, string[]>,
+    hotelPhotosById: Map<string, string[]>,
+    blockPhotosByName: Map<string, string[]> = new Map()
+): TripPlan {
+    const placePhotosByName = new Map<string, string[]>();
+    const nextPlaces: TripPlace[] = (plan.places || []).map(p => {
+        const urls = placePhotosById.get(p.id);
+        const merged = urls?.length ? mergePhotoUrls(p, urls) : mergePhotoUrls(p, []);
+        if (merged.length > 0) {
+            const nameKey = normalizeEntityNameKey(p.name);
+            if (nameKey) placePhotosByName.set(nameKey, merged);
+        }
+        return urls?.length ? { ...p, imageUrl: merged[0], images: merged } : p;
+    });
+    const hotelPhotosByName = new Map<string, string[]>();
+    const nextHotels: HotelOption[] = (plan.hotels || []).map(h => {
+        const urls = hotelPhotosById.get(h.id);
+        const merged = urls?.length ? mergePhotoUrls(h, urls) : mergePhotoUrls(h, []);
+        if (merged.length > 0) {
+            const nameKey = normalizeEntityNameKey(h.name);
+            if (nameKey) hotelPhotosByName.set(nameKey, merged);
+        }
+        return urls?.length ? { ...h, imageUrl: merged[0], images: merged } : h;
+    });
+    const nextItinerary = (plan.itinerary || []).map(day => ({
+        ...day,
+        blocks: (day.blocks || []).map(b => {
+            const nameKey = normalizeEntityNameKey(b.place);
+            const urls = (b.placeId ? placePhotosById.get(b.placeId) : undefined)
+                || (b.placeId ? hotelPhotosById.get(b.placeId) : undefined)
+                || (nameKey ? placePhotosByName.get(nameKey) : undefined)
+                || (nameKey ? hotelPhotosByName.get(nameKey) : undefined)
+                || (nameKey ? blockPhotosByName.get(nameKey) : undefined);
+            if (!urls?.length) return b;
+            const merged = mergePhotoUrls(b, urls);
+            return { ...b, imageUrl: merged[0], images: merged };
+        })
+    }));
+    return { ...plan, places: nextPlaces, hotels: nextHotels, itinerary: nextItinerary };
+}
+
+export function collectPlanPreloadImageUrls(plan: TripPlan | null): string[] {
+    if (!plan) return [];
+    const seen = new Set<string>();
+    const add = (url: string) => {
+        if (url && /^https?:\/\//i.test(url)) seen.add(url);
+    };
+    for (const day of plan.itinerary || []) {
+        for (const b of day.blocks || []) add(resolveItemDisplayImage(b, plan));
+    }
+    for (const h of plan.hotels || []) add(resolveItemDisplayImage(h, plan));
+    for (const p of plan.places || []) add(resolveItemDisplayImage(p, plan));
+    return [...seen];
+}
+
+export function buildEnrichImageTasks(
+    plan: TripPlan,
+    allPlaces: TripPlace[],
+    preferredCategory?: PlaceCategory | 'all'
+): EnrichTask[] {
+    const timelineKeys = new Set<string>();
+    for (const day of plan.itinerary || []) {
+        for (const b of day.blocks || []) {
+            if (b.placeId) timelineKeys.add(b.placeId);
+            const nameKey = normalizeEntityNameKey(b.place);
+            if (nameKey) timelineKeys.add(nameKey);
+        }
+    }
+
+    const tasks: EnrichTask[] = [];
+    for (const h of plan.hotels || []) {
+        if (countRealPhotos(h) >= MIN_GALLERY_PHOTOS) continue;
+        const isTimelineHotel = h.selected || timelineKeys.has(h.id) || timelineKeys.has(normalizeEntityNameKey(h.name));
+        tasks.push({
+            kind: 'hotel', id: h.id, name: h.name, category: 'hotel',
+            lat: h.lat, lng: h.lng, priority: isTimelineHotel ? 0 : 2
+        });
+    }
+    for (const p of allPlaces) {
+        if (countRealPhotos(p) >= MIN_GALLERY_PHOTOS) continue;
+        const isTimelinePlace = p.selected || timelineKeys.has(p.id) || timelineKeys.has(normalizeEntityNameKey(p.name));
+        const isPrefCat = Boolean(preferredCategory && preferredCategory !== 'all' && p.category === preferredCategory);
+        tasks.push({
+            kind: 'place', id: p.id, name: p.name, category: p.category,
+            lat: p.lat, lng: p.lng, highlight: p.highlight, signatureItems: p.signatureItems,
+            priority: isTimelinePlace ? 0 : (isPrefCat ? 1 : 3)
+        });
+    }
+
+    const placeIds = new Set((plan.places || []).map(p => p.id));
+    const placeNames = new Set((plan.places || []).map(p => normalizeEntityNameKey(p.name)));
+    const hotelIds = new Set((plan.hotels || []).map(h => h.id));
+    const hotelNames = new Set((plan.hotels || []).map(h => normalizeEntityNameKey(h.name)));
+    const seenBlockNames = new Set<string>();
+    for (const day of plan.itinerary || []) {
+        for (const b of day.blocks || []) {
+            if (countRealPhotos(b) >= 1) continue;
+            const nameKey = normalizeEntityNameKey(b.place);
+            if (!nameKey || seenBlockNames.has(nameKey)) continue;
+            if ((b.placeId && (placeIds.has(b.placeId) || hotelIds.has(b.placeId))) || placeNames.has(nameKey) || hotelNames.has(nameKey)) continue;
+            seenBlockNames.add(nameKey);
+            tasks.push({
+                kind: 'block', id: b.placeId || nameKey, name: b.place, category: b.category || 'play',
+                lat: b.lat, lng: b.lng, highlight: b.dishOrActivity || b.detail, signatureItems: b.signatureItems,
+                priority: 0
+            });
+        }
+    }
+    tasks.sort((a, b) => a.priority - b.priority);
+    return tasks;
+}

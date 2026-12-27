@@ -1,27 +1,29 @@
 import {
     CLOSE_ICON_SVG,
-    formatFullAddress,
-    renderActionCluster,
+    getDisplayPlaceName,
     renderDaySelectorPills,
     renderFilterChipGroup,
     renderFilterSummaryBar,
-    renderSafeImage,
-    renderVerifiedBadge
+    renderTripPlaceCard
 } from '../../../../common';
-import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
-import type { OptimizedDayRoute, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
-import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
+import { currentLang, escapeHtml, t } from '../../../../core';
+import type { OptimizedDayRoute, TripPlace, TripPlan } from '../../../../core';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
-import { enrichPlaceMeta, getPlaceCategoryIcon } from '../../domain/place-media.helper';
-import { buildCopyAddressText, DAY_COLORS, renderCopyAddressButton } from '../../../map';
+import { enrichPlaceMeta } from '../../domain/place-media.helper';
+import { DAY_COLORS } from '../../../map';
+import {
+    dayColorFor,
+    filterMapTabPlaces,
+    renderMapAtlasHeader,
+    renderMapDayRouteOptions,
+    renderMapRouteSummaryStrip,
+    type PlaceFilter,
+    type PlaceHoursFilter
+} from './itinerary-map-tab-sections.renderer';
 
-export function dayColorFor(day: number): string {
-    return DAY_COLORS[(Math.max(1, day || 1) - 1) % DAY_COLORS.length];
-}
-
-export type PlaceFilter = 'selected' | 'all' | PlaceCategory;
-export type PlaceHoursFilter = 'all' | 'open_now' | 'late_night';
+export { dayColorFor };
+export type { PlaceFilter, PlaceHoursFilter };
 
 export interface MapPlannerTabOptions {
     activeDay: number;
@@ -68,39 +70,7 @@ export function renderMapPlannerTab(
     ]).filter(cat => cat.key === 'all' || cat.key === 'selected' || cat.count > 0);
 
     const q = searchQuery.trim();
-    const bilingualCatalog = q ? getCachedBilingualCatalog() : null;
-    const filteredPlaces = places.filter(p => {
-        if (activeCategory === 'selected' && !p.selected) return false;
-        if (activeCategory !== 'all' && activeCategory !== 'selected' && p.category !== activeCategory) return false;
-        if (hoursFilter === 'open_now') {
-            const st = statusById.get(p.id);
-            if (!st || (st.code !== 'open' && st.code !== 'closing_soon' && st.code !== 'open_24h')) return false;
-        } else if (hoursFilter === 'late_night') {
-            if (!statusById.get(p.id)?.isLateNight) return false;
-        }
-        if (!q) return true;
-        const dineRec = bilingualCatalog?.dining.find(d => d.id === p.id);
-        const attrRec = bilingualCatalog?.attractions.find(a => a.id === p.id);
-        return matchesBilingualQuery(q, [
-            p.name,
-            p.area,
-            p.address,
-            p.highlight,
-            p.signatureItems || [],
-            dineRec?.name,
-            dineRec?.area,
-            dineRec?.address,
-            dineRec?.description,
-            dineRec?.specialty,
-            dineRec?.tags,
-            attrRec?.name,
-            attrRec?.area,
-            attrRec?.address,
-            attrRec?.description,
-            attrRec?.tags
-        ]);
-    });
-
+    const filteredPlaces = filterMapTabPlaces(places, { activeCategory, hoursFilter, query: q, statusById });
     const activeRoute = activeDay > 0 ? routes.find(r => r.day === activeDay) : null;
     const visibleRoutes = activeRoute ? [activeRoute] : routes;
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
@@ -115,43 +85,8 @@ export function renderMapPlannerTab(
 
     return `
     <div class="tp-atlas-workspace">
-        <header class="tp-atlas-bar">
-            <div class="tp-day-pills" role="group" aria-label="${escapeHtml(t('map.dayFilterAria'))}">
-                <button type="button" class="tp-pill${activeDay === 0 ? ' is-active' : ''}" data-map-day="0">${escapeHtml(t('res.allDays'))}</button>
-                ${routes.map(r => {
-                    const dc = dayColorFor(r.day);
-                    return `
-                    <button type="button" class="tp-pill has-day-color${activeDay === r.day ? ' is-active' : ''}" data-map-day="${r.day}" style="--day-color:${dc};">
-                        ${escapeHtml(t('res.dayPrefix'))} ${r.day} (${r.stops.length})
-                    </button>`;
-                }).join('')}
-            </div>
-
-            <div class="tp-atlas-bar-right">
-                <button type="button" class="btn btn-sm" id="btn-map-optimize">${escapeHtml(t('map.btnOptimize'))}</button>
-                <button type="button" class="btn btn-accent btn-sm" id="btn-map-apply">${escapeHtml(t('map.btnApplyDays'))}</button>
-            </div>
-        </header>
-
-        ${activeDay > 0 ? `
-            <div class="tp-day-route-opts">
-                <label class="tp-day-opt-field">
-                    <span>${escapeHtml(t('map.startPointLabel'))} (${escapeHtml(t('res.dayPrefix'))} ${activeDay})</span>
-                    <select id="tp-day-start-select" class="tp-day-start-select">
-                        <option value="">${escapeHtml(t('map.startAuto'))}</option>
-                        ${selectedPlaces.map(sp => `
-                            <option value="${escapeHtml(sp.id)}"${dayPref.startPlaceId === sp.id ? ' selected' : ''}>
-                                ${escapeHtml(sp.name)} (${escapeHtml(t(`map.cat.${sp.category}`))})
-                            </option>
-                        `).join('')}
-                    </select>
-                </label>
-                <label class="tp-check tp-day-opt-check">
-                    <input type="checkbox" id="tp-day-return-hotel"${dayPref.returnToHotel ? ' checked' : ''}>
-                    <span>${escapeHtml(t('map.returnToHotel'))}</span>
-                </label>
-            </div>
-        ` : ''}
+        ${renderMapAtlasHeader(routes, activeDay)}
+        ${renderMapDayRouteOptions(activeDay, selectedPlaces, dayPref)}
 
         <div class="tp-atlas-frame">
             <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">
@@ -212,49 +147,44 @@ export function renderMapPlannerTab(
                         const statusCls = openSt?.code === 'open' || openSt?.code === 'open_24h' ? 'is-open'
                             : openSt?.code === 'closing_soon' ? 'is-closing' : openSt?.code === 'closed' ? 'is-closed' : 'is-unknown';
                         const meta = enrichPlaceMeta(place, lang);
-                        const displayAddr = formatFullAddress({ address: place.address, area: place.area, name: place.name, destination: destCity });
+                        const placeInput = {
+                            name: place.name, address: place.address, addressEn: place.addressEn,
+                            addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area,
+                            destination: destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId,
+                            bilingual: place.bilingual
+                        };
+                        const displayName = getDisplayPlaceName(placeInput, lang);
                         return `
                         <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}"${placeColor ? ` style="--day-color:${placeColor};"` : ''}>
-                            <trip-item-card kind="place" data-item-id="${escapeHtml(place.id)}" selected="${isSelectedAny ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
-                            <label class="tp-place-check-wrap">
-                                <input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${isCheckedForView ? ' checked' : ''}
-                                    aria-label="${escapeHtml(place.name)}">
-                            </label>
-                            <div class="tp-place-row-content">
-                                <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(place.id)}">
-                                    <span class="tp-place-row-main">
-                                        ${renderSafeImage({
-                                            src: meta.coverUrl, alt: place.name, className: 'tp-place-thumb', width: 44, height: 44,
-                                            emptyHtml: `<span class="tp-place-thumb tp-place-thumb-empty" aria-hidden="true">${getPlaceCategoryIcon(place.category)}</span>`
-                                        })}
-                                        <span class="tp-place-row-info">
-                                            <span class="tp-place-row-top">
-                                                <strong class="tp-place-name">${escapeHtml(place.name)}</strong>
-                                                ${renderVerifiedBadge(place.verifiedSource, t('nb.verifiedBadge'))}
-                                            </span>
-                                            <span class="tp-place-row-sub">
-                                                <span class="tp-cat-pill is-${place.category}">${escapeHtml(t(`map.cat.${place.category}`))}</span>
-                                                ${openSt && openSt.code !== 'unknown' ? `<span class="tp-open-badge ${statusCls}">${escapeHtml(openSt.label)}</span>` : ''}
-                                                ${place.priceNote ? `<span class="tp-mono tp-place-price">${escapeHtml(place.priceNote)}</span>` : ''}
-                                            </span>
-                                            <span class="tp-place-row-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</span>
-                                        </span>
-                                    </span>
-                                </button>
-                                <div class="tp-place-row-controls">
-                                    ${renderDaySelectorPills({
-                                        placeId: place.id, placeName: place.name, totalDays, assignedDays,
-                                        dayColors: DAY_COLORS, dayShort, label: t('map.dayAssignLabel'),
-                                        ariaLabel: t('map.assignDayAria'), dayTitlePrefix: t('res.dayPrefix')
-                                    })}
-                                    ${renderActionCluster([
-                                        renderCopyAddressButton(buildCopyAddressText(place.name, displayAddr)),
-                                        `<button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(place.name)}">✎</button>`,
-                                        `<button type="button" class="tp-place-del-btn tp-close-btn is-compact" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(place.name)}" title="${escapeHtml(t('map.removeCustomAria'))}">${CLOSE_ICON_SVG}</button>`
-                                    ], { className: 'tp-place-row-btns' })}
-                                </div>
-                            </div>
-                            </trip-item-card>
+                            ${renderTripPlaceCard({
+                                id: place.id,
+                                kind: 'place',
+                                category: place.category,
+                                place: placeInput,
+                                lang,
+                                isSelected: isSelectedAny,
+                                isFocused,
+                                coverUrl: meta.coverUrl,
+                                categoryBadgeLabel: t(`map.cat.${place.category}`),
+                                verifiedSource: place.verifiedSource,
+                                openStatusLabel: openSt && openSt.code !== 'unknown' ? openSt.label : undefined,
+                                openStatusClass: statusCls,
+                                priceNote: place.priceNote,
+                                leadingHtml: `<label class="tp-place-check-wrap"><input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${isCheckedForView ? ' checked' : ''} aria-label="${escapeHtml(displayName)}"></label>`,
+                                controlsLeadingHtml: renderDaySelectorPills({
+                                    placeId: place.id, placeName: displayName, totalDays, assignedDays,
+                                    dayColors: DAY_COLORS, dayShort, label: t('map.dayAssignLabel'),
+                                    ariaLabel: t('map.assignDayAria'), dayTitlePrefix: t('res.dayPrefix')
+                                }),
+                                actions: {
+                                    variant: 'compact',
+                                    locateAction: { attrName: 'data-place-focus', value: place.id },
+                                    extraButtonsHtml: [
+                                        `<button type="button" class="tp-place-edit-btn" data-place-edit="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.editPlaceAria'))}: ${escapeHtml(displayName)}">✎</button>`,
+                                        `<button type="button" class="tp-place-del-btn tp-close-btn is-compact" data-place-remove="${escapeHtml(place.id)}" aria-label="${escapeHtml(t('map.removeCustomAria'))}: ${escapeHtml(displayName)}" title="${escapeHtml(t('map.removeCustomAria'))}">${CLOSE_ICON_SVG}</button>`
+                                    ]
+                                }
+                            })}
                         </li>`;
                     }).join('')}
                 </ul>
@@ -267,30 +197,6 @@ export function renderMapPlannerTab(
             </div>
         </div>
 
-        ${visibleRoutes.length > 0 ? `
-            <section class="tp-route-strip" aria-label="${escapeHtml(t('map.routeSummaryTitle'))}">
-                ${visibleRoutes.map(r => {
-                    const dc = dayColorFor(r.day);
-                    return `
-                    <article class="tp-route-row" style="--day-color:${dc};">
-                        <div class="tp-route-row-meta">
-                            <span class="tp-route-day-pill tp-mono">${escapeHtml(t('res.dayPrefix'))} ${r.day}</span>
-                            <span class="tp-muted tp-mono">${r.stops.length} ${escapeHtml(t('map.stopsUnit'))} · ${r.totalDistanceKm} km · ~${r.totalDurationMin} ${escapeHtml(t('map.minUnit'))}</span>
-                        </div>
-                        <ol class="tp-route-chain">
-                            ${r.stops.map((s, idx) => `
-                                <li>
-                                    <button type="button" class="tp-route-stop-btn" data-place-focus="${escapeHtml(s.id)}">
-                                        <span class="tp-route-idx tp-mono">${idx + 1}</span>
-                                        <span>${escapeHtml(s.name)}</span>
-                                    </button>
-                                    ${idx < r.legs.length ? `<span class="tp-route-arrow tp-mono" aria-hidden="true">→ ${r.legs[idx].distanceKm} km</span>` : ''}
-                                </li>
-                            `).join('')}
-                        </ol>
-                    </article>`;
-                }).join('')}
-            </section>
-        ` : ''}
+        ${renderMapRouteSummaryStrip(visibleRoutes, lang)}
     </div>`;
 }

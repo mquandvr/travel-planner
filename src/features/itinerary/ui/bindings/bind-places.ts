@@ -1,16 +1,12 @@
-import { copyToClipboard } from '../../../../common';
-import { currentLang, t } from '../../../../core';
+import { t } from '../../../../core';
 import type { TripPlan } from '../../../../core';
-import { exportPlanToMarkdown } from '../../domain/itinerary-export';
-import { buildGoogleSheetsTsv, buildGoogleSheetXlsx } from '../../domain/itinerary-export';
-import { serializeSingleTripExport } from '../../../trip-history';
 import { getPlaceDays } from '../../domain/route-optimizer';
-import { syncHotelSelectionFromPlaces } from '../../domain/hotel-place-sync.helper';
 import { type PlaceFilter, type PlaceHoursFilter } from '../renderers/itinerary-map-tab.renderer';
 import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
 import { enrichMissingPlanImages, enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement, TripToolAction } from '../itinerary-view.element';
+import { applyPlaceDaysUpdate, executeTripToolAction } from './trip-tool-actions.helper';
 
 export class BindPlacesMethods {
     bindPlacesMap(this: ItineraryViewElement): void {
@@ -38,31 +34,16 @@ export class BindPlacesMethods {
             input.addEventListener('change', () => {
                 if (!this._plan) return;
                 const id = input.dataset.placeToggle;
-                const places = this.getPlaces();
-                const target = places.find(p => p.id === id);
-                if (!target) return;
+                const target = this.getPlaces().find(p => p.id === id);
+                if (!id || !target) return;
                 const maxDays = Math.max(1, this._plan.request.days || 1);
                 const curDays = getPlaceDays(target, maxDays);
-                let nextDays: number[];
-                if (this._mapDay > 0) {
-                    nextDays = input.checked
+                const nextDays = this._mapDay > 0
+                    ? (input.checked
                         ? [...new Set([...curDays, this._mapDay])].sort((a, b) => a - b)
-                        : curDays.filter(d => d !== this._mapDay);
-                } else {
-                    nextDays = input.checked ? [Math.min(maxDays, Math.max(1, target.day || 1))] : [];
-                }
-                const isNextSelected = nextDays.length > 0;
-                const nextPlaces = places.map(p => (p.id === id
-                    ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
-                    : p));
-                const stayNights = Math.max(1, (this._plan.request.days || 2) - 1);
-                const stayRooms = Math.max(1, this._plan.request.hotelRooms || 1);
-                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected, stayNights, stayRooms);
-                if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-                if (!isNextSelected && this._focusedPlaceId === target.id) this._focusedPlaceId = null;
-                this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
-                this.renderView(`[data-place-toggle="${id}"]`);
-                if (isNextSelected && id) void this.enrichPlaceAddress(id);
+                        : curDays.filter(d => d !== this._mapDay))
+                    : (input.checked ? [Math.min(maxDays, Math.max(1, target.day || 1))] : []);
+                applyPlaceDaysUpdate(this, id, nextDays, `[data-place-toggle="${id}"]`);
             }, { signal: this.getBindSignal() });
         });
 
@@ -78,25 +59,14 @@ export class BindPlacesMethods {
                 if (!this._plan) return;
                 const id = btn.dataset.placeDayChip;
                 const dayNum = Math.max(1, Number(btn.dataset.dayNum || 1));
-                const places = this.getPlaces();
-                const target = places.find(p => p.id === id);
-                if (!target) return;
+                const target = this.getPlaces().find(p => p.id === id);
+                if (!id || !target) return;
                 const maxDays = Math.max(1, this._plan.request.days || 1);
                 const curDays = getPlaceDays(target, maxDays);
                 const nextDays = curDays.includes(dayNum)
                     ? curDays.filter(d => d !== dayNum)
                     : [...curDays, dayNum].sort((a, b) => a - b);
-                const isNextSelected = nextDays.length > 0;
-                const nextPlaces = places.map(p => (p.id === id
-                    ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays }
-                    : p));
-                const stayNights = Math.max(1, (this._plan.request.days || 2) - 1);
-                const stayRooms = Math.max(1, this._plan.request.hotelRooms || 1);
-                const nextHotels = syncHotelSelectionFromPlaces(this._plan.hotels, target, isNextSelected, stayNights, stayRooms);
-                if (nextHotels !== this._plan.hotels) this._hotelCache.syncFromPlanHotels(nextHotels);
-                this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
-                this.renderView(`[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
-                if (isNextSelected && id) void this.enrichPlaceAddress(id);
+                applyPlaceDaysUpdate(this, id, nextDays, `[data-place-day-chip="${id}"][data-day-num="${dayNum}"]`);
             }, { signal: this.getBindSignal() });
         });
 
@@ -186,99 +156,7 @@ export class BindPlacesMethods {
     }
 
     public async runTripToolAction(this: ItineraryViewElement, action: TripToolAction): Promise<void> {
-        if (!this._plan) return;
-        if (action === 'trip-edit') {
-            this._isEditingTripBar = !this._isEditingTripBar;
-            this.renderView();
-            this.invalidateVisibleMaps();
-            if (this._isEditingTripBar) {
-                requestAnimationFrame(() => {
-                    this.querySelector<HTMLElement>('.tp-hero-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                });
-            }
-            return;
-        }
-        if (action === 'trip-save') {
-            this.saveCurrentPlan();
-            return;
-        }
-        if (action === 'trip-copy-md') {
-            await copyToClipboard(exportPlanToMarkdown(this._plan), {
-                successMsg: t('toast.copiedMd'),
-                errorMsg: t('toast.copyFailed')
-            });
-            return;
-        }
-        if (action === 'trip-visa-pdf') {
-            try {
-                const picked = this._plan.hotels.filter(h => h.selected);
-                for (const h of picked.slice(0, 2)) await this.enrichHotelAddress(h.id);
-                if (!this._plan) return;
-                const { openVisaPdfPreview } = await import('../visa-export.lazy');
-                openVisaPdfPreview(this._plan);
-            } catch {
-                showToast(t('visa.toastExportFailed'), 'error');
-            }
-            return;
-        }
-        if (action === 'trip-visa-docx') {
-            try {
-                const picked = this._plan.hotels.filter(h => h.selected);
-                for (const h of picked.slice(0, 2)) await this.enrichHotelAddress(h.id);
-                if (!this._plan) return;
-                const { downloadVisaDocx } = await import('../visa-export.lazy');
-                downloadVisaDocx(this._plan);
-            } catch {
-                showToast(t('visa.toastExportFailed'), 'error');
-            }
-            return;
-        }
-        if (action === 'trip-offline-pkg') {
-            showToast(t('io.offlinePackSaving'), 'info');
-            try {
-                const { downloadTripOfflinePackage } = await import('../../../../services/offline-package.service');
-                const summary = await downloadTripOfflinePackage(this._plan);
-                showToast(
-                    `${t('io.offlinePackSaved')} (${summary.imageCount} img, ${summary.tileCount} tiles, ${summary.routeStopCount} stops)`,
-                    'success'
-                );
-            } catch {
-                showToast(t('io.offlinePackFailed'), 'error');
-            }
-            return;
-        }
-        if (action === 'trip-gsheet') {
-            const bytes = buildGoogleSheetXlsx(this._plan, currentLang());
-            const blob = new Blob([bytes.buffer as ArrayBuffer], {
-                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            });
-            const url = URL.createObjectURL(blob);
-            const downloadAnchorElement = document.createElement('a');
-            downloadAnchorElement.href = url;
-            downloadAnchorElement.download = `du-hi-${this._plan.request.departDate || 'sheet'}.xlsx`;
-            downloadAnchorElement.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            const tsv = buildGoogleSheetsTsv(this._plan, currentLang());
-            void copyToClipboard(tsv);
-            window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
-            showToast(t('toast.openedGSheets'), 'success');
-            return;
-        }
-        if (action === 'trip-export-json') {
-            const json = serializeSingleTripExport(this._plan);
-            const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const downloadAnchorElement = document.createElement('a');
-            downloadAnchorElement.href = url;
-            downloadAnchorElement.download = `trip-${this._plan.request.departDate || 'plan'}.json`;
-            downloadAnchorElement.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            showToast(t('toast.exportedJson'), 'success');
-            return;
-        }
-        if (action === 'trip-print') {
-            window.print();
-        }
+        return executeTripToolAction(this, action);
     }
 
     bindExport(this: ItineraryViewElement): void {

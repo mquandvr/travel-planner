@@ -81,16 +81,6 @@ export class BindTimelineMethods {
             }
         }, { signal: this.getBindSignal() });
 
-        root.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
-            const placeId = li.dataset.tlPlaceId || null;
-            if (!placeId) return;
-            li.addEventListener('click', e => {
-                const targetElement = e.target as HTMLElement | null;
-                if (targetElement?.closest('a, button, summary, details, input')) return;
-                focusTimelinePlace(placeId, true);
-            }, { signal: this.getBindSignal() });
-        });
-
         bindSafeImages(root);
         bindDirectionsClusters(root, true);
     }

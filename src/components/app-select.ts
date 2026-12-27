@@ -1,4 +1,4 @@
-import { BACK_ARROW_ICON_SVG } from '../common';
+import { BACK_ARROW_ICON_SVG, clearAnchoredPopoverPosition, positionAnchoredElement } from '../common';
 import { escapeHtml, t } from '../core';
 
 function closeAllSelectMenus(except?: HTMLElement): void {
@@ -8,7 +8,10 @@ function closeAllSelectMenus(except?: HTMLElement): void {
         const triggerButton = wrap.querySelector<HTMLButtonElement>('.tp-cselect-trigger');
         const menuElement = wrap.querySelector<HTMLElement>('.tp-cselect-menu');
         triggerButton?.setAttribute('aria-expanded', 'false');
-        if (menuElement) menuElement.hidden = true;
+        if (menuElement) {
+            clearAnchoredPopoverPosition(menuElement);
+            menuElement.hidden = true;
+        }
     });
 }
 
@@ -159,6 +162,14 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
             wrapDiv.classList.toggle('is-open', isNextActive);
             triggerButton.setAttribute('aria-expanded', isNextActive ? 'true' : 'false');
             menuDiv.hidden = !isNextActive;
+            if (isNextActive && typeof window !== 'undefined' && window.innerWidth >= 768) {
+                positionAnchoredElement(triggerButton, menuDiv, window, {
+                    preferredAlign: 'left',
+                    shouldMatchAnchorMinWidth: true
+                });
+            } else {
+                clearAnchoredPopoverPosition(menuDiv);
+            }
         };
 
         triggerButton.addEventListener('click', () => toggleMenu());

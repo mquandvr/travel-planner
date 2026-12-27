@@ -1,5 +1,5 @@
 import { bindMapPanGesture, bindSafeImages, morphElementFromHtml, worldToLatLng } from '../../../common';
-import { defineElement, escapeHtml, t } from '../../../core';
+import { currentLang, defineElement, escapeHtml, formatLocalizedLocationText, formatLocalizedPlaceName, t } from '../../../core';
 import { getPlaceDays } from '../../itinerary/domain/route-optimizer';
 import { getPlaceImages } from '../../itinerary/domain/place-media.helper';
 import { TripMapBase } from './trip-map.base';
@@ -45,10 +45,11 @@ export class TripMapElement extends TripMapBase {
         }
         this.bindEvents(signal);
         const isOfflineMode = isLowBandwidthOrOffline();
-        void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq);
+        void hydrateMapTileImages(this, isOfflineMode, () => this._renderSeq === seq, currentLang());
     }
 
     protected buildMarkup(): string {
+        const lang = currentLang();
         const isOfflineMode = isLowBandwidthOrOffline();
         const hasBrowserOnline = isBrowserOnline();
         const shouldUseOfflineSvgFallback = isOfflineMode && this._offlineState.isCacheChecked && !this._offlineState.cachedRange;
@@ -98,16 +99,18 @@ export class TripMapElement extends TripMapBase {
             const isPreview = assignedDays.length === 0;
             const pinDay = this._data.activeDay > 0 ? this._data.activeDay : (assignedDays[0] || place.day || 1);
             const dayColor = isPreview ? 'var(--brand-600)' : DAY_COLORS[(Math.max(1, pinDay) - 1) % DAY_COLORS.length];
+            const displayName = formatLocalizedPlaceName(place.name, lang, place.bilingual?.name);
+            const displayArea = formatLocalizedLocationText(place.area, lang, place.bilingual?.area);
             return `
                 <button type="button"
                     class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}${isPreview ? ' is-preview' : ''}"
                     data-pin-id="${escapeHtml(place.id)}"
-                    data-pin-name="${escapeHtml(place.name)}"
-                    aria-label="${escapeHtml(badge ? `${badge} ${place.name} — ${place.area}` : `${place.name} — ${place.area}`)}"
+                    data-pin-name="${escapeHtml(displayName)}"
+                    aria-label="${escapeHtml(badge ? `${badge} ${displayName} — ${displayArea}` : `${displayName} — ${displayArea}`)}"
                     style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};">
                     <span class="tp-map-pin-icon">${categoryIconSvg(place.category)}</span>
                     ${badge ? `<span class="tp-map-pin-badge tp-mono" aria-hidden="true">${escapeHtml(badge)}</span>` : ''}
-                    <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(place.name)}</span>
+                    <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(displayName)}</span>
                 </button>`;
         }).join('');
 
@@ -125,8 +128,8 @@ export class TripMapElement extends TripMapBase {
 
         return `
         <div class="tp-map-card">
-            <div class="tp-map-stage${this._mapStyle === 'minimal' ? ' is-minimal' : ''}" role="region" aria-label="${escapeHtml(t('map.stageAria'))}">
-                <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, isOfflineMode, TILE_SIZE)}</div>
+            <div class="tp-map-stage${this._mapStyle === 'minimal' ? ' is-minimal' : ''}" data-map-lang="${lang}" role="region" aria-label="${escapeHtml(t('map.stageAria'))}">
+                <div class="tp-map-tiles">${buildTileLayerMarkup(centerWorld, z, this._width, this._height, isOfflineMode, TILE_SIZE, lang)}</div>
                 <svg class="tp-map-svg" viewBox="0 0 ${this._width} ${this._height}" width="${this._width}" height="${this._height}" aria-hidden="true">
                     ${polylinesHtml}
                 </svg>
@@ -143,7 +146,7 @@ export class TripMapElement extends TripMapBase {
                     <span class="tp-legend-item"><i class="tp-legend-dot is-hotel"></i>${escapeHtml(t('map.cat.hotel'))}</span>
                     <span class="tp-legend-item"><i class="tp-legend-dot is-food"></i>${escapeHtml(t('map.cat.food'))}</span>
                     <span class="tp-legend-item"><i class="tp-legend-dot is-play"></i>${escapeHtml(t('map.cat.play'))}</span>
-                    <span class="tp-map-attrib">© OpenStreetMap contributors</span>
+                    <span class="tp-map-attrib">© Map · ${lang.toUpperCase()}</span>
                 </div>
                 ${popupHtml}
             </div>

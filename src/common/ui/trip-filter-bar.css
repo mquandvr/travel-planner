@@ -239,10 +239,4 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
         margin-bottom: 4px;
         gap: 0;
     }
-
-    /* Ensure open fullscreen popovers/selects inside horizontal strips are never clipped */
-    .tp-hotel-filters:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open),
-    .tp-flight-filter-row:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open) {
-        overflow: visible;
-    }
 }

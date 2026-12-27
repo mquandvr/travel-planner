@@ -1,0 +1,121 @@
+/* Unified Light-DOM <trip-place-actions> & <trip-place-card> controls */
+
+trip-place-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    position: relative;
+}
+
+trip-place-actions.is-compact {
+    gap: 4px;
+}
+
+trip-place-actions.is-popup {
+    flex-wrap: wrap;
+}
+
+.tp-btn-locate-map {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--surface-200);
+    background: var(--white);
+    color: var(--surface-700);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.tp-btn-locate-map:hover {
+    background: var(--surface-100);
+    border-color: var(--brand-500);
+    color: var(--brand-700);
+}
+
+.tp-btn-locate-map:focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+}
+
+/* Uniform moss-green selected CTA across all tabs & iOS sticky hover protection */
+trip-place-actions .btn.tp-pa-select-btn.is-selected,
+trip-place-actions .btn.tp-pa-select-btn.is-selected:hover:not(:disabled),
+trip-place-actions .btn.tp-pa-select-btn.is-selected:focus-visible:not(:disabled) {
+    background: var(--brand-600);
+    border-color: var(--brand-600);
+    color: #fff;
+}
+
+html body[data-color-scheme="dark"] trip-place-actions .btn.tp-pa-select-btn.is-selected,
+html body[data-color-scheme="dark"] trip-place-actions .btn.tp-pa-select-btn.is-selected:hover:not(:disabled),
+html body[data-color-scheme="dark"] trip-place-actions .btn.tp-pa-select-btn.is-selected:focus-visible:not(:disabled) {
+    background: var(--brand-600);
+    border-color: var(--brand-500);
+    color: #fff;
+}
+
+/* Compact visual size (32-36px) with >= 44x44px invisible touch hit area */
+trip-place-actions .tp-btn-copy-addr,
+trip-place-actions .tp-btn-locate-map,
+trip-place-actions .tp-btn-map-open {
+    position: relative;
+}
+
+trip-place-actions .tp-btn-copy-addr::after,
+trip-place-actions .tp-btn-locate-map::after,
+trip-place-actions .tp-btn-map-open::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+}
+
+/* Compact list rows (Food/Play/Step 5): icon-only map trigger keeps row single-line */
+trip-place-actions.is-compact .tp-btn-map-open {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+    gap: 0;
+}
+
+trip-place-actions.is-compact .tp-btn-map-open .tp-map-open-label,
+trip-place-actions.is-compact .tp-btn-map-open .tp-map-open-caret {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (width <= 768px) {
+    trip-place-actions .tp-btn-locate-map {
+        min-width: 36px;
+        min-height: 36px;
+        width: 36px;
+        height: 36px;
+    }
+
+    trip-place-actions.is-compact .tp-btn-map-open {
+        min-width: 36px;
+        min-height: 36px;
+        width: 36px;
+        height: 36px;
+    }
+
+    trip-place-actions .tp-btn-copy-addr::after,
+    trip-place-actions .tp-btn-locate-map::after,
+    trip-place-actions .tp-btn-map-open::after {
+        inset: -4px -2px;
+    }
+}

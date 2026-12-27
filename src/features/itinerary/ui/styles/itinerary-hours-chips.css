@@ -260,8 +260,7 @@
     .tp-tabs-group-main,
     .tp-tabs-tools { flex-wrap: nowrap; flex-shrink: 0; }
 
-    .tp-tabs-right-cluster { width: 100%; margin-left: 0; flex-shrink: 1; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 6px; }
-    .tp-inline-wx-slot { flex: 0 0 auto; min-width: 0; }
+    .tp-tabs-right-cluster { width: 100%; margin-left: 0; flex-shrink: 1; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; }
 }
 
 @media (width <= 767px) {

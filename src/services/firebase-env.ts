@@ -58,10 +58,6 @@ const BUILD_PROXY_PROD = typeof __TP_CLOUD_PROXY_URL__ !== 'undefined' && String
     ? String(__TP_CLOUD_PROXY_URL__).trim()
     : DEFAULT_CLOUD_PROXY_URL;
 
-const BUILD_PROXY_TEST = typeof __TP_CLOUD_PROXY_URL_TEST__ !== 'undefined' && String(__TP_CLOUD_PROXY_URL_TEST__ || '').trim()
-    ? String(__TP_CLOUD_PROXY_URL_TEST__).trim()
-    : BUILD_PROXY_PROD;
-
 const RAW_PROD_OVERRIDES = typeof __TP_FIREBASE_CONFIG_PROD__ !== 'undefined'
     ? parseJsonConfig(__TP_FIREBASE_CONFIG_PROD__)
     : {};
@@ -94,7 +90,7 @@ export const firebaseConfigProd: FirebaseAppConfig = {
 export const firebaseConfigTest: FirebaseAppConfig = hasDedicatedTestFirebaseConfig(RAW_TEST_OVERRIDES, firebaseConfigProd)
     ? {
         projectId: String(RAW_TEST_OVERRIDES.projectId).trim(),
-        databaseUrl: String(RAW_TEST_OVERRIDES.databaseUrl || BUILD_PROXY_TEST).trim(),
+        databaseUrl: String(RAW_TEST_OVERRIDES.databaseUrl).trim(),
         apiKey: RAW_TEST_OVERRIDES.apiKey,
         authDomain: RAW_TEST_OVERRIDES.authDomain,
         storageBucket: RAW_TEST_OVERRIDES.storageBucket,
@@ -154,19 +150,18 @@ let _runtimeState: FirebaseRuntimeState | null = null;
 let _initPromise: Promise<FirebaseRuntimeState> | null = null;
 
 function resolveGlobalCompatAdapter(): FirestorePersistenceAdapter | null {
-    const g = typeof globalThis !== 'undefined'
-        ? (globalThis as unknown as {
-            firebase?: {
-                apps?: unknown[];
-                initializeApp?: (cfg: FirebaseAppConfig) => unknown;
-                firestore?: () => { enablePersistence?: (opts?: { synchronizeTabs?: boolean }) => Promise<void> };
-            };
-        })
-        : null;
-    if (!g?.firebase || typeof g.firebase.initializeApp !== 'function') return null;
+    const g = globalThis as unknown as {
+        firebase?: {
+            apps?: unknown[];
+            initializeApp?: (cfg: FirebaseAppConfig) => unknown;
+            firestore?: () => { enablePersistence?: (opts?: { synchronizeTabs?: boolean }) => Promise<void> };
+        };
+    };
+    if (!g.firebase || typeof g.firebase.initializeApp !== 'function') return null;
+    const fb = g.firebase;
     return {
-        initializeApp: cfg => (g.firebase?.apps?.length ? g.firebase.apps[0] : g.firebase?.initializeApp?.(cfg)),
-        getFirestore: () => g.firebase?.firestore?.() ?? {}
+        initializeApp: cfg => (fb.apps?.length ? fb.apps[0] : fb.initializeApp?.(cfg)),
+        getFirestore: () => fb.firestore?.() ?? {}
     };
 }
 

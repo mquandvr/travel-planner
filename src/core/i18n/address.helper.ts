@@ -79,7 +79,7 @@ export function sanitizeAddressText(raw: string | undefined, destination = ''): 
         .filter(seg => !isSyntheticZoneLabel(seg, dest));
 
     if (segments.length === 0) return dest;
-    return dedupeParts(segments).join(', ') || dest;
+    return dedupeParts(segments).join(', ');
 }
 
 export function hasStreetAddress(address: string | undefined, destination = ''): boolean {

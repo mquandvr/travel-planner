@@ -14,7 +14,8 @@ const {
 } = require('./check-common');
 
 const ALLOWED_EXTERNAL_HOSTS = ['overpass-api.de', 'nominatim.openstreetmap.org'];
-const SRP_WARN_LINES = 350;
+const SRP_WARN_LINES = 270;
+const SRP_MAX_LINES = 300;
 
 function scanSourceContent(rel, raw, findings) {
     const isCss = rel.endsWith('.css');
@@ -35,8 +36,12 @@ function scanSourceContent(rel, raw, findings) {
     if (isTs) {
         const lines = raw.split(/\r?\n/).length;
         const isPureLocaleOrData = rel.endsWith('template_data.js') || rel.startsWith('src/core/i18n/locales/') || rel.endsWith('.data.ts');
-        if (lines > SRP_WARN_LINES && !isPureLocaleOrData) {
-            add('warn', 'srp-file-size', `File has ${lines} lines (> ${SRP_WARN_LINES}); consider splitting by SRP.`);
+        if (!isPureLocaleOrData) {
+            if (lines > SRP_MAX_LINES) {
+                add('error', 'srp-file-size-max', `File has ${lines} lines (> ${SRP_MAX_LINES}); split by SRP to stay within the hard ceiling.`);
+            } else if (lines > SRP_WARN_LINES) {
+                add('warn', 'srp-file-size', `File has ${lines} lines (> ${SRP_WARN_LINES}); consider splitting by SRP.`);
+            }
         }
 
         // 1. Forbidden browser dialogs

@@ -21,18 +21,16 @@ function wText(text: string, opts: { isBold?: boolean; isItalic?: boolean; size?
 
 function wPara(
     runs: string,
-    opts: { align?: 'left' | 'center' | 'right'; before?: number; after?: number; shouldKeepNext?: boolean; borderBottom?: string } = {}
+    opts: { align?: 'left' | 'center' | 'right'; before?: number; after: number; shouldKeepNext?: boolean; borderBottom?: string }
 ): string {
     const pPr: string[] = [];
     if (opts.align) pPr.push(`<w:jc w:val="${opts.align}"/>`);
-    if (opts.before !== undefined || opts.after !== undefined) {
-        pPr.push(`<w:spacing w:before="${opts.before ?? 0}" w:after="${opts.after ?? 60}" w:line="260" w:lineRule="auto"/>`);
-    }
+    pPr.push(`<w:spacing w:before="${opts.before ?? 0}" w:after="${opts.after}" w:line="260" w:lineRule="auto"/>`);
     if (opts.shouldKeepNext) pPr.push('<w:shouldKeepNext/>');
     if (opts.borderBottom) {
         pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="${opts.borderBottom}"/></w:pBdr>`);
     }
-    return `<w:p>${pPr.length ? `<w:pPr>${pPr.join('')}</w:pPr>` : ''}${runs}</w:p>`;
+    return `<w:p><w:pPr>${pPr.join('')}</w:pPr>${runs}</w:p>`;
 }
 
 function wCell(
@@ -100,7 +98,7 @@ function buildDocumentXml(doc: VisaItineraryDoc): string {
         infoRow(isBi ? 'Purpose / Mục đích' : 'Purpose of Visit', doc.purposeLabel, isBi ? 'Prepared Date / Ngày lập' : 'Prepared Date', doc.generatedDate),
         infoRow(isBi ? 'Full Name / Họ và tên' : 'Full Name (Passport)', doc.applicant.fullName || '____________________________', isBi ? 'Passport No. / Số hộ chiếu' : 'Passport Number', doc.applicant.passportNumber || '____________________________'),
         wRow([
-            wCell(wPara(wText(isBi ? 'Phone / Email' : 'Phone / Email', { isBold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[0], { fill: 'F1F5F9' }),
+            wCell(wPara(wText('Phone / Email', { isBold: true, size: 18, color: '1E293B' }), { after: 0 }), infoWidths[0], { fill: 'F1F5F9' }),
             wCell(wPara(wText(doc.applicant.contact || '____________________________________________________________', { size: 18 }), { after: 0 }), infoWidths[1] + infoWidths[2] + infoWidths[3], { span: 3 })
         ])
     ]));

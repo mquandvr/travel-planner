@@ -1,0 +1,86 @@
+# Shared Catalog — Single Source of Truth (`docs/shared-catalog.md`)
+
+> **Mandatory Rule:** Before writing any new helper, formatter, network wrapper, or reusable UI element, search this catalog and reuse the existing primitive. Duplicating address formatting, `navigator.clipboard.writeText`, or `google.com/maps` URL builders outside `src/common/` is forbidden (enforced by `scripts/checks/check-patterns.js`).
+
+## 1. Data, Network & Clipboard (`src/common/data/`)
+
+| Module | Key Exports | Use For |
+| :--- | :--- | :--- |
+| `src/common/data/storage.helper.ts` | `lsGet`, `lsSet`, `lsRemove`, `lsGetJson`, `lsSetJson`, `lsReadTtlBagEntry`, `lsWriteTtlBagEntry`, `openIndexedDb`, `runIndexedDbRead`, `runIndexedDbCursor`, `runIndexedDbWrite` | Safe `localStorage` / TTL cache & `IndexedDB` transactions |
+| `src/common/data/network.helper.ts` | `withAbortTimeout`, `fetchWithTimeout`, `fetchWithMirrorFallback` | External HTTP fetches with fail-fast timeout & mirror fallback |
+| `src/common/data/clipboard.helper.ts` | `registerCommonNotifier`, `copyToClipboard`, `copyButtonWithFeedback` | Clipboard copy with `execCommand('copy')` fallback & toast feedback |
+| `src/common/data/chunk-recovery.helper.ts` | `importWithChunkRecovery`, `recoverChunkFromManifest` | Global stale-chunk recovery via `./chunk-manifest.json` (`cache: 'no-store'`) |
+
+## 2. Address, English Copy & Map Links (`src/common/`)
+
+| Module | Key Exports | Invariant |
+| :--- | :--- | :--- |
+| `src/common/place-address-service.ts` | `toCanonicalEnglishText`, `getEnglishPlaceName`, `getEnglishFullAddress`, `getDisplayPlaceName`, `getDisplayAddress`, `getCopyableEnglishAddress`, `isChinaDestination`, `buildGoogleMapsUrl`, `buildAmapUrl`, `buildAppleMapsUrl`, `buildGeoUri`, `buildPlaceMapLinks`, `buildCopyAddressToastMessage`, `copyPlaceEnglishAddress` | **Canonical Single Source of Truth.** Copy Address in **VI or EN** always copies English `<English Place Name>, <Full English Street Address, District, City, Country>`. Every Google Maps URL uses `buildGoogleMapsUrl()` (`https://www.google.com/maps/search/?api=1&query=<encoded English name, address>[&query_place_id=...]`), never bare `(lat, lng)` when name/address exists, opened with `target="_blank" rel="noopener noreferrer"`. |
+| `src/common/place-address.data.ts` | Backing address/region normalization tables | Pure data consumed by `place-address-service.ts` |
+| `src/common/formatters/address.helper.ts` | Address formatting delegation | Delegates to `place-address-service.ts` |
+| `src/common/formatters/map-links.helper.ts` | Map link builder delegation | Delegates to `place-address-service.ts` |
+| `src/common/formatters/currency.helper.ts` | Currency formatting helpers | Consistent `tabular-nums` currency display |
+| `src/common/formatters/datetime.helper.ts` | Date/time formatting helpers | Locale-aware date & duration strings |
+
+## 3. Shared UI Helpers (`src/common/ui/`)
+
+| Module | Key Exports | Responsibility |
+| :--- | :--- | :--- |
+| `src/common/ui/dom-morph.helper.ts` | `morphElementFromHtml`, `morphChildren` | Fine-grained Light-DOM patching (preserves focus & `<textarea>`) |
+| `src/common/ui/popover-menu.ts` | `computeClampedPopoverPosition`, `positionAnchoredElement`, `positionAnchoredPopover`, `clearAnchoredPopoverPosition`, `renderPopoverMenu`, `bindPopoverDismiss` | Clamps anchored popovers, selects, city comboboxes & desktop filter popovers within `[12px, viewport - 12px]`, auto-flips top/bottom, tracks `scroll`/`resize` (skips mobile `< 768px` fullscreen filter/select sheets) |
+| `src/common/ui/image-progressive-loader.ts` | `DEFAULT_IMAGE_LOAD_TIMEOUT_MS`, `enhanceImageElement`, `initProgressiveImageLoader`, `preloadImageUrls`, `reapplyImagePreferences`, `setImageQualityMode`, `setImageLoadTimeoutMs`, `isFailedImageUrl`, `markFailedImageUrl`, `isTimedOutImageUrl`, `markTimedOutImageUrl` | Progressive loading (`skeleton -> verified image -> topic fallback`) with timeout, failure cache, and eager background `new Image()` preload for finite itinerary URLs (state/DOM helpers in `src/common/ui/image-progressive-state.helper.ts`) |
+| `src/common/ui/image-fallback.helper.ts` | `normalizeMediaTopic`, `getTopicPlaceholderDataUri`, `getFallbackImageDataUri`, `isFallbackDataUri`, `resolveFallbackKind`, `shouldSkipProgressiveImage`, `isAboveTheFoldLcpImage`, `getDestinationCoverDataUri`, `PLACEHOLDER_SVG_SPRITE` | Topic-matched inline SVG fallbacks & LQIP helpers |
+| `src/common/ui/image-url-optimizer.helper.ts` | Image URL normalization & sizing helpers | Lightweight `.webp` / thumbnail URL selection |
+| `src/common/ui/place-image-relevance.helper.ts` | Entity relevance scoring (paired with `src/common/ui/place-image-relevance.data.ts`) | Rejects unrelated/signage stock images |
+| `src/common/ui/safe-image.ts` | Safe image markup & fallback binding (`data-topic`, `data-place-name`, optional `fetchPriority`) | Locked `aspect-ratio` (`CLS = 0.00`), eager timeline priority, & entity-aware progressive relevance checks |
+| `src/common/ui/map-viewport.helper.ts` | `TILE_SIZE`, `latLngToWorld`, `worldToLatLng`, `bindMapPanGesture` | Map projection & pan gesture (prevents stacked listeners); hover popups stay click-only (`tp-trip-map`, `tp-hotel-map`) |
+| `src/common/ui/drag-scroll.helper.ts` | Horizontal drag-scroll helper | Smooth chip/pill strip dragging |
+| `src/common/ui/action-cluster.ts` | Shared action button cluster | Consistent spacing & tap targets |
+| `src/common/ui/day-selector-pills.ts` | Shared day selector strip (`N1..Nn`) | Reusable across planner & itinerary |
+| `src/common/ui/filter-chip-group.ts` | Shared filter chip row | Keeps default filter `<= 1` horizontal row |
+
+## 4. Shared Custom Elements (Light-DOM)
+
+| Tag | Source | Scope |
+| :--- | :--- | :--- |
+| `<trip-place-actions>` | `src/common/ui/trip-place-actions.ts` | Unified Copy English Address, Map dropdown (`Google Maps`/Amap/Apple/Geo), Focus & Edit/Delete actions |
+| `<trip-place-card>` | `src/common/ui/trip-place-card.ts` | Unified place card layout across Hotels, Food, Play, Step 5 Map, Timeline |
+| `<trip-media-gallery>` | `src/common/ui/trip-media-gallery.ts` | Progressive media gallery with topic fallback |
+| `<trip-item-card>` | `src/common/ui/trip-item-card.ts` | Generic selectable list card primitive |
+| `<trip-filter-bar>` | `src/common/ui/trip-filter-bar.ts` | Compact filter toolbar + collapsible secondary drawer |
+| `<trip-fullscreen-view>` | `src/common/ui/trip-fullscreen-view.ts` | Mobile (`< 768px`) `100dvh` sheet with `← Back` (`>= 44×44px`) |
+| `<trip-skeleton-player>` | `src/common/ui/trip-skeleton-player.ts` | Skeleton loading indicator |
+| `<app-shell>` | `src/core/ui/app-shell.ts` | Top-level app shell |
+| `<app-router>` | `src/app/pages/app-router.element.ts` | 4-page Keep-Alive router |
+| `<app-bottom-nav>`, `<app-bottom-sheet>`, `<app-intent-panel>`, `<app-loading-stage>`, `<app-offline-banner>`, `<app-scraper-stage>` | `src/components/` | App-wide shell primitives |
+| `<tp-toast>` | `src/features/notifications/toast.element.ts` | Toast notification stack (`#toast-stack`, max 3) |
+| `<tp-import-progress>` | `src/features/notebook-bridge/ui/import-progress.element.ts` | Non-blocking background import/hydration progress pill |
+| `<trip-header-bar>`, `<trip-plan-tabs>`, `<selection-summary-strip>`, `<budget-summary>`, `<live-clock>`, `<map-panel>` | `src/features/itinerary/ui/elements/` | Itinerary/planner chrome primitives |
+
+## 5. Core i18n, Motion & Localization (`src/core/`)
+
+- `src/core/ui/glider.helper.ts` — `syncGliders()` sliding pill indicator for nav, price-mode toggle, and tabs.
+- `src/core/i18n/index.ts` — `t()`, `currentLang()`, `vi`/`en` dictionaries (`src/core/i18n/locales/vi.ts`, `src/core/i18n/locales/en.ts`).
+- `src/core/i18n/place-title.helper.ts` — Protected brand names & country rules.
+- `src/core/i18n/place-localization.helper.ts` — CJK transliteration & bilingual place name formatting.
+- `src/core/i18n/bilingual.helper.ts` & `src/core/i18n/address.helper.ts` — Bilingual label & address helpers.
+
+## 6. Shared Infrastructure Services (`src/services/`)
+
+| Module | Responsibility |
+| :--- | :--- |
+| `src/services/db.service.ts` | Trips `IndexedDB` persistence + cross-tab sync |
+| `src/services/cloud-db.service.ts` | Cloud sync (`pushTripsToCloud`, `pullTripsFromCloud`) |
+| `src/services/cloud-payload.helper.ts` & `src/services/cloud-payload-entities.helper.ts` | Cloud URL sanitization, heavy-field stripping & entity preservation (`addressEn`, `addressVi`, `addressLocal`, `googlePlaceId`, `bilingual`) |
+| `src/services/cloud-payload-budget.helper.ts` | Payload size accounting, batching & compaction (including `trains`/`returnTrains`) |
+| `src/services/firebase-env.ts` | `prod` / `test` environment isolation |
+| `src/services/offline-package.service.ts` & `src/services/offline-package-storage.helper.ts` | Offline bundle download/hydrate/cleanup, IndexedDB storage & blob-to-https restoration |
+| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages` with configurable `concurrency` 4–6 & `onItemResolved`) |
+| `src/services/place-image-providers.helper.ts` | Wikimedia Commons, Wikidata `P18`, Wikipedia, Mapillary providers |
+| `src/services/place-image-cache.helper.ts` | Image cache (`buildPlaceImageCacheKey`, `findCachedPlaceImageUrlSync`) & offline blob storage |
+| `src/services/place-reconcile.service.ts` & `src/services/place-reconcile.merge.helper.ts` | Spatial/name deduplication & place record merge |
+| `src/services/bilingual-catalog.service.ts` & `src/services/bilingual-record-mappers.helper.ts` & `src/services/bilingual-store.service.ts` | Dynamic bilingual catalog cache, record mappers & collection store |
+| `src/services/test-telemetry.service.ts` | `[TEST-TELEMETRY]` structured logger (disabled in Production) |
+| `src/services/ux.service.ts` | `prefersReducedMotion`, `runViewTransition`, `hapticTap`, wake lock, intent state |
+
+> Barrel re-export: `src/common/index.ts` exposes the public `src/common/` API.

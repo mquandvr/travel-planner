@@ -57,7 +57,7 @@ function buildCitySimulatedWeather(
 
     const allPatterns = isEn ? WEATHER_PATTERNS_EN : WEATHER_PATTERNS_VI;
     const avgTemp = (baseMin + baseMax) / 2;
-    const suitablePatterns = allPatterns.filter(p => {
+    const patterns = allPatterns.filter(p => {
         if (isTropical && (p.id === 'sleet' || p.id === 'light-snow' || p.id === 'heavy-snow' || p.id === 'freezing-wind')) {
             return false;
         }
@@ -65,7 +65,6 @@ function buildCitySimulatedWeather(
         const isPassMax = p.maxBaseTemp === undefined || avgTemp <= p.maxBaseTemp;
         return isPassMin && isPassMax;
     });
-    const patterns = suitablePatterns.length > 0 ? suitablePatterns : allPatterns.slice(0, 6);
 
     const days: DailyWeatherSummary[] = dates.map((date, idx) => {
         const seed = hashSeed(`${city.toLowerCase()}|${date}|${idx}`);
@@ -171,12 +170,11 @@ function varyFlatCityReport(report: CityWeatherReport, dates: string[], lang: La
     const baseRain = report.days[0]?.rainProb ?? 20;
 
     const avgTemp = (baseMin + baseMax) / 2;
-    const suitablePatterns = allPatterns.filter(p => {
+    const patterns = allPatterns.filter(p => {
         const isPassMin = p.minBaseTemp === undefined || avgTemp >= p.minBaseTemp;
         const isPassMax = p.maxBaseTemp === undefined || avgTemp <= p.maxBaseTemp;
         return isPassMin && isPassMax;
     });
-    const patterns = suitablePatterns.length > 0 ? suitablePatterns : allPatterns.slice(0, 6);
 
     const variedDays: DailyWeatherSummary[] = dates.map((date, idx) => {
         const seed = hashSeed(`${report.city.toLowerCase()}|${date}|${idx}`);

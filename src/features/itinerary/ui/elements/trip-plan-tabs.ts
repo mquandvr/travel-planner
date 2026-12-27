@@ -21,7 +21,6 @@ export class TripPlanTabsElement extends BaseElement {
         'budget-amount', 'budget-label', 'budget-open', 'budget-tooltip'
     ];
 
-    private _lastWeatherHtml = '';
     private _lastCenteredTab = '';
 
     protected override onMount(): void {
@@ -66,7 +65,6 @@ export class TripPlanTabsElement extends BaseElement {
                     </div>
                 </div>
                 <div class="tp-tabs-right-cluster">
-                    <div class="tp-inline-wx-slot" data-bind="inline-wx" hidden></div>
                     <budget-summary>
                         <button type="button" class="tp-budget-pill-toggle" id="btn-toggle-budget-rail" aria-expanded="true">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
@@ -110,27 +108,6 @@ export class TripPlanTabsElement extends BaseElement {
         });
     }
 
-    public syncWeatherHtml(html: string): void {
-        this.ensureStructure();
-        const slotEl = this.querySelector<HTMLElement>('[data-bind="inline-wx"]');
-        if (!slotEl) return;
-        const hasContent = Boolean(html.trim());
-        slotEl.hidden = !hasContent;
-        if (!hasContent) return;
-        if (this._lastWeatherHtml !== html) {
-            this._lastWeatherHtml = html;
-            morphElementFromHtml(slotEl, html);
-            if (this.closest('[hidden]')) {
-                const suffix = this.getAttribute('view-mode') === 'timeline' ? 'timeline' : 'planner';
-                slotEl.querySelectorAll<HTMLElement>('[id]').forEach(el => {
-                    if (!el.id || el.id.endsWith(`--bg-${suffix}`)) return;
-                    el.dataset.pageCanonId = el.id;
-                    el.id = `${el.id}--bg-${suffix}`;
-                });
-            }
-        }
-    }
-
     public syncDisplay(): void {
         this.ensureStructure();
         const viewMode = this.getAttribute('view-mode') || 'workspace';
@@ -169,9 +146,6 @@ export class TripPlanTabsElement extends BaseElement {
         });
         const nextBtn = this.querySelector<HTMLButtonElement>('.tp-tabs-scroll-hint');
         if (nextBtn && scrollNextAria) this.toggleAttr(nextBtn, 'aria-label', true, scrollNextAria);
-
-        const wxSlot = this.querySelector<HTMLElement>('[data-bind="inline-wx"]');
-        if (wxSlot) wxSlot.hidden = !this._lastWeatherHtml;
 
         let labels: Record<string, TabLabelEntry> = {};
         try {

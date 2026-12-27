@@ -38,7 +38,7 @@ test('buildAppleMapsUrl encodes query and attaches ll coords when available', ()
     const url = mapLinks.buildAppleMapsUrl('Senso-ji', 'Asakusa, Tokyo', 35.7148, 139.7967);
     assert.equal(
         url,
-        'https://maps.apple.com/?q=Senso-ji%2C%20Asakusa%2C%20Tokyo&ll=35.7148,139.7967'
+        'https://maps.apple.com/?q=Senso-ji%2C%20Asakusa%2C%20Tokyo%2C%20Japan&ll=35.7148,139.7967'
     );
 });
 
