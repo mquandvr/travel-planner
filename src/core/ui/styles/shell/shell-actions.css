@@ -60,6 +60,7 @@ body[data-color-scheme="dark"] .tp-env-badge {
 
 .tp-guide-trigger {
     position: relative;
+    appearance: none;
     height: 36px;
     min-height: 36px;
     padding: 0 8px;
@@ -72,6 +73,7 @@ body[data-color-scheme="dark"] .tp-env-badge {
     font-weight: 700;
     gap: 4px;
     white-space: nowrap;
+    transition: color 120ms var(--ease-ios), transform 80ms var(--ease-ios);
 }
 
 .tp-guide-trigger::after {

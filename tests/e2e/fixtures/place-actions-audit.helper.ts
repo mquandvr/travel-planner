@@ -37,11 +37,13 @@ export function assertCanonicalEnglishAddress(text: string, label: string): void
     expect(BARE_COORDS_RE.test(text.trim()), `${label}: copied address "${text}" must not be bare lat,lng`).toBe(false);
 }
 
+const HOTEL_GMAPS_RE = /^https:\/\/www\.google\.com\/maps\/search\/([^/?#]+)(?:\/@-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?,16z)?\/data=!3m1!4b1!4m8!2m7!5m5!5m4!1s(\d{4}-\d{2}-\d{2})!2i(\d+)!4m1!1i(\d+)!6e3!5m1!1e4$/;
+
 export async function assertPlaceActionsInScope(
     page: Page,
     scopeSelector: string,
     label: string,
-    opts: { shouldCheckPopoverClamp?: boolean } = {}
+    opts: { shouldCheckPopoverClamp?: boolean; expectHotelStayUrl?: boolean } = {}
 ): Promise<string> {
     const actionsRoot = page.locator(`${scopeSelector} trip-place-actions`).first();
     await actionsRoot.waitFor({ state: 'visible', timeout: 8_000 });
@@ -62,7 +64,7 @@ export async function assertPlaceActionsInScope(
         expect(spyState.last, `${label}: clipboard writeText must match canonical English address`).toBe(expectedAttr);
     }
 
-    const gmapsLink = actionsRoot.locator('a[href*="google.com/maps/search/?api=1&query="]').first();
+    const gmapsLink = actionsRoot.locator('a[href*="google.com/maps/search/"]').first();
     await expect(gmapsLink, `${label}: Google Maps link must exist in <trip-place-actions>`).toHaveCount(1);
     const href = (await gmapsLink.getAttribute('href')) || '';
     const rel = (await gmapsLink.getAttribute('rel')) || '';
@@ -71,9 +73,19 @@ export async function assertPlaceActionsInScope(
     expect(rel, `${label}: Google Maps link must include noopener noreferrer`).toContain('noopener');
     expect(rel, `${label}: Google Maps link must include noreferrer`).toContain('noreferrer');
 
-    const parsed = new URL(href);
-    const query = parsed.searchParams.get('query') || '';
-    assertCanonicalEnglishAddress(query, `${label} Google Maps query`);
+    const hotelMatch = HOTEL_GMAPS_RE.exec(href);
+    if (opts.expectHotelStayUrl === true || (opts.expectHotelStayUrl === undefined && hotelMatch)) {
+        expect(hotelMatch, `${label}: hotel Google Maps href "${href}" must pin checkIn/nights/guests`).not.toBeNull();
+        const query = decodeURIComponent(hotelMatch![1]);
+        assertCanonicalEnglishAddress(query, `${label} Google Maps hotel query`);
+        expect(Number(hotelMatch![3]), `${label}: hotel nights must be >= 1`).toBeGreaterThanOrEqual(1);
+        expect(Number(hotelMatch![4]), `${label}: hotel guests must be >= 1`).toBeGreaterThanOrEqual(1);
+    } else {
+        expect(href, `${label}: standard place Google Maps href must use ?api=1&query=`).toContain('google.com/maps/search/?api=1&query=');
+        const parsed = new URL(href);
+        const query = parsed.searchParams.get('query') || '';
+        assertCanonicalEnglishAddress(query, `${label} Google Maps query`);
+    }
 
     if (opts.shouldCheckPopoverClamp) {
         const details = actionsRoot.locator('details.tp-dir-more').first();
@@ -85,8 +97,8 @@ export async function assertPlaceActionsInScope(
             const vp = page.viewportSize() ?? { width: 1440, height: 900 };
             expect(popBox, `${label}: map popover must be visible when opened`).not.toBeNull();
             if (popBox) {
-                expect(popBox.x, `${label}: popover left (${popBox.x}) clipped`).toBeGreaterThanOrEqual(8);
-                expect(popBox.x + popBox.width, `${label}: popover right (${popBox.x + popBox.width}) exceeds viewport ${vp.width}`).toBeLessThanOrEqual(vp.width - 8);
+                expect(popBox.x, `${label}: popover left (${popBox.x}) clipped (< 12px)`).toBeGreaterThanOrEqual(12);
+                expect(popBox.x + popBox.width, `${label}: popover right (${popBox.x + popBox.width}) exceeds viewport ${vp.width} - 12`).toBeLessThanOrEqual(vp.width - 12 + 0.5);
             }
             await summary.click();
         }

@@ -125,6 +125,26 @@ export function sampleJourney(seed: number): SampledJourney {
     };
 }
 
+export function resolveDefaultJourneySeeds(baseSeed: number): Array<{ label: string; seed: number }> {
+    const start = Math.max(1, Math.floor(Math.abs(baseSeed)) || 1001);
+    let roadRailSeed = 0;
+    let intlSeed = 0;
+    for (let offset = 0; offset < 500 && (!roadRailSeed || !intlSeed); offset++) {
+        const candidate = start + offset;
+        const j = sampleJourney(candidate);
+        if (j.origin.name === j.destination.name) continue;
+        if (!roadRailSeed && j.routeGroup === 'road-rail' && !j.destination.hasAirport) {
+            roadRailSeed = candidate;
+        } else if (!intlSeed && (j.routeGroup === 'regional-asia' || j.routeGroup === 'global')) {
+            intlSeed = candidate;
+        }
+    }
+    return [
+        { label: `road-rail seed=${roadRailSeed || 1002}`, seed: roadRailSeed || 1002 },
+        { label: `intl seed=${intlSeed || 1007}`, seed: intlSeed || 1007 }
+    ];
+}
+
 export function buildMockHotelsResponse(journey: SampledJourney) {
     const dest = journey.destination;
     return {

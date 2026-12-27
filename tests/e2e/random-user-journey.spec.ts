@@ -10,6 +10,7 @@ import {
     computeExpectedBudgetVnd,
     hasJammedPascalCase,
     isWithinDestinationBounds,
+    resolveDefaultJourneySeeds,
     sampleJourney,
     toDdMmYyyy,
     type PersistedTripAudit
@@ -22,11 +23,14 @@ const TINY_PNG = Buffer.from(
 
 test.describe('E2E Random User Journey Audit (A → Z)', () => {
     const envSeed = process.env.TEST_SEED ? Number.parseInt(process.env.TEST_SEED, 10) : NaN;
-    const titleSeedLabel = Number.isFinite(envSeed) ? `seed=${envSeed}` : 'random-seed';
+    const journeyCases = Number.isFinite(envSeed)
+        ? [{ label: `seed=${envSeed}`, seed: envSeed }]
+        : resolveDefaultJourneySeeds(20261227);
 
-    test(`audits full random journey (${titleSeedLabel})`, async ({ page, context }) => {
-        const activeSeed = Number.isFinite(envSeed) ? envSeed : Math.floor(Date.now() % 1_000_000);
-        const journey = sampleJourney(activeSeed);
+    for (const journeyCase of journeyCases) {
+    test(`audits full random journey (${journeyCase.label})`, async ({ page, context }) => {
+        const journey = sampleJourney(journeyCase.seed);
+        expect(journey.origin.name, 'Origin and destination must differ').not.toBe(journey.destination.name);
         console.log('[RANDOM-JOURNEY-AUDIT]', JSON.stringify({
             seed: journey.seed,
             routeGroup: journey.routeGroup,
@@ -157,7 +161,23 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
             await assertItineraryDailyPriceSync(page, `random-journey-seed-${journey.seed}`);
+            expect(await page.locator('page-itinerary [data-tl-save-plan]').count(), 'Timeline must auto-save without bottom Save CTA').toBe(0);
+            const isCompactView = (page.viewportSize()?.width ?? 1440) <= 920;
+            const tlCardTitle = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-slot-title-static').first();
+            await tlCardTitle.click();
+            if (isCompactView) {
+                await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+            } else {
+                await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
+            }
             await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
+            const tlFocusPinBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
+            await tlFocusPinBtn.click();
+            await page.locator('page-itinerary #el-timeline-map .tp-map-popup').first().waitFor({ state: 'visible', timeout: 8_000 });
+            expect(await page.locator('page-itinerary #el-timeline-map [data-pin-id]').count(), 'Timeline map must render destination pins').toBeGreaterThan(0);
+            if (isCompactView) {
+                await page.locator('page-itinerary [data-tl-pane="schedule"]').click();
+            }
             await assertCleanViewport(page, 'itinerary-days');
 
             // Stage 3: Verify persisted trip data, exact budget math, addresses, geo bounds, weather & images
@@ -258,6 +278,7 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             await expect(savedCard).toContainText(journey.destination.name);
             await savedCard.locator('[data-timeline-id]').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
+            expect(page.url(), 'Opening trip timeline must route directly to #timeline').toContain('#timeline');
             await assertCleanViewport(page, 'itinerary-reopened');
         } finally {
             if (createdTripId) await cleanupTripById(page, createdTripId);
@@ -269,4 +290,5 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
         expect(consoleErrors, `console.error: ${consoleErrors.join(' | ')}`).toEqual([]);
         expect(consoleWarnings, `console.warn: ${consoleWarnings.join(' | ')}`).toEqual([]);
     });
+    }
 });

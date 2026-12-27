@@ -17,14 +17,17 @@ test.describe('Origin & Destination Smart Combobox (Multi-Platform × VI/EN × L
     test.use({ serviceWorkers: 'block' });
 
     test.beforeEach(async ({ page }) => {
+        await page.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
         await mockExternalNetwork(page);
     });
 
     for (const { lang, scheme } of VARIANTS) {
         test(`grouped dropdown, accent-free/IATA/airport search, road hub badge & 0 overflow (${lang}/${scheme})`, async ({ page, v8Coverage }) => {
             const consoleErrors: string[] = [];
+            const consoleWarnings: string[] = [];
             page.on('console', msg => {
                 if (msg.type() === 'error') consoleErrors.push(msg.text());
+                if (msg.type() === 'warning') consoleWarnings.push(msg.text());
             });
             page.on('pageerror', err => consoleErrors.push(err.message));
 
@@ -120,6 +123,7 @@ test.describe('Origin & Destination Smart Combobox (Multi-Platform × VI/EN × L
             expect(postMetrics.badgeRight, 'IATA badge must not overlap dropdown toggle button').toBeLessThanOrEqual(postMetrics.toggleLeft + 1);
             expect(postMetrics.scrollW).toBeLessThanOrEqual(postMetrics.innerW + 1);
             expect(consoleErrors).toEqual([]);
+            expect(consoleWarnings, `Console warnings: ${consoleWarnings.join(' | ')}`).toEqual([]);
 
             await v8Coverage();
         });

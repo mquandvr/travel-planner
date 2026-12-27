@@ -72,7 +72,7 @@
 - **Isolation & Lighthouse:** `beforeEach` clears cookies/`localStorage` once per context (guarded via `sessionStorage` so seeded trips survive reloads) and mocks external networks + context-level `**/api/map-tile/**` & `**/api/weather**` (intercepting SW fetches). Lighthouse runs with `workers: 1` (target `100/100`, `CLS = 0.00`).
 - **Required E2E Suites:**
   - `tests/e2e/full-site-audit.spec.ts` — All 4 Keep-Alive pages + primary controls + English copy & Google Maps URL checks.
-  - `tests/e2e/random-user-journey.spec.ts` — `@e2e-user-journey-audit` across `>= 2` distinct random route seeds (`origin !== destination`, including road-only `hasAirport: false`).
+  - `tests/e2e/random-user-journey.spec.ts` — `@e2e-user-journey-audit` auto-runs `2` deterministic route seeds by default (`road-rail` with `hasAirport: false` + international via `resolveDefaultJourneySeeds()`, override with `TEST_SEED`), verifying `0 ₫` delta, auto-save (no bottom Save CTA), pin-only map focus, and direct `#timeline` reopen.
   - `tests/e2e/no-full-rerender.spec.ts` — Keep-Alive zero DOM churn (`added === 0 && removed === 0` on tab switch).
   - `tests/e2e/viewport-budget.spec.ts` — Mobile chrome `<= 42%`, chip row count, fixed overlap checks.
 - **Hard Failure Conditions:** Any `console.error`, `console.warn` (including `Large payload warning`), `pageerror`, `weberror`, `HTTP >= 400`, or horizontal overflow (`scrollWidth > clientWidth`) **FAILS** the audit.

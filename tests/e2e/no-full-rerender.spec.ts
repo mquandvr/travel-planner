@@ -40,14 +40,17 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
         });
         await mockExternalNetwork(page);
+        await page.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
         await page.route('**/api/map-tile/**', route => route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG }));
     });
 
     for (const { lang, scheme } of VARIANTS) {
         test(`preserves shell, keep-alive panes (0 MutationObserver churn), and mobile full-screen views (${lang}/${scheme})`, async ({ page }) => {
             const consoleErrors: string[] = [];
+            const consoleWarnings: string[] = [];
             page.on('console', msg => {
                 if (msg.type() === 'error') consoleErrors.push(msg.text());
+                if (msg.type() === 'warning') consoleWarnings.push(msg.text());
             });
             page.on('pageerror', err => consoleErrors.push(err.message));
 
@@ -511,6 +514,7 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             const cls = await page.evaluate(() => (window as unknown as { tpClsScore: number }).tpClsScore || 0);
             expect(cls, `CLS should stay ~0 (got ${cls})`).toBeLessThanOrEqual(0.01);
             expect(consoleErrors, `Console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
+            expect(consoleWarnings, `Console warnings: ${consoleWarnings.join(' | ')}`).toEqual([]);
         });
     }
 });

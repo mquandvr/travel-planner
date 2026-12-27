@@ -255,7 +255,7 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             expect(hotelCheck.hasLocalizedCommunity, 'CJK district 王府井社区 must be localized').toBe(true);
             expect(hotelCheck.firstLoc.toLowerCase(), 'Hotel address must be enriched beyond bare city').not.toBe('shanghai');
             expect(hotelCheck.firstCopy).toContain('Metropolo Nanjing Hotel The Bund');
-            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', `hotels-${lang}-${scheme}`, { shouldCheckPopoverClamp: true });
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', `hotels-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: true });
 
             // Verify clicking Hotel filter keeps header visible and stable without clipping/overflow
             const headerBeforeFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
@@ -289,13 +289,13 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 const foodSidebar = await page.locator('page-planner [data-keep-alive-tab="food"] .tp-atlas-sidebar').boundingBox();
                 expect(foodFrame && foodSidebar && foodSidebar.width >= foodFrame.width * 0.85, `Tablet/Mobile Food list must span full width (got ${Math.round(foodSidebar?.width ?? 0)}/${Math.round(foodFrame?.width ?? 0)})`).toBe(true);
             }
-            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="food"] trip-place-card', `food-${lang}-${scheme}`, { shouldCheckPopoverClamp: true });
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="food"] trip-place-card', `food-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: false });
 
             // Verify Play tab localized name + selected button active teal color (not gray/disabled) + map lang attribute
             await page.locator('page-planner #tp-tab-play').click();
             const playPickBtn = page.locator('page-planner [data-keep-alive-tab="play"] [data-place-pick]').first();
             await playPickBtn.waitFor({ state: 'visible' });
-            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="play"] trip-place-card', `play-${lang}-${scheme}`);
+            await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="play"] trip-place-card', `play-${lang}-${scheme}`, { expectHotelStayUrl: false });
             if ((await playPickBtn.getAttribute('aria-pressed')) !== 'true') await playPickBtn.click();
             await playPickBtn.hover().catch(() => {});
             const playCheck = await page.evaluate(() => {
@@ -415,8 +415,10 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await tlTitle.click();
             if (isCompact) {
                 await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+            } else {
+                await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
             }
-            await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true });
+            await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: false });
             const tlFocusBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
             await tlFocusBtn.click();
             if (isCompact) {
@@ -462,14 +464,20 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await page.locator('page-trips:not([hidden]) .tp-hist-card').first().waitFor({ state: 'visible' });
             await assertCleanLayout(page, `page-trips-return-${lang}-${scheme}`);
 
-            const telemetryEvents = await page.evaluate(() => {
-                const snap = (window as unknown as { tpTestTelemetry?: { entries: Array<{ event: string }> } }).tpTestTelemetry;
-                return [...new Set((snap?.entries || []).map(e => e.event))];
+            const telemetrySnap = await page.evaluate(() => {
+                const snap = (window as unknown as { tpTestTelemetry?: { entries: Array<{ event: string }>; warnings: string[]; errors: string[] } }).tpTestTelemetry;
+                return {
+                    events: [...new Set((snap?.entries || []).map(e => e.event))],
+                    warnings: [...(snap?.warnings || [])],
+                    errors: [...(snap?.errors || [])]
+                };
             });
-            expect(telemetryEvents).toContain('page:enter');
-            expect(telemetryEvents).toContain('tab:switch');
-            expect(telemetryEvents).toContain('net:chunk');
-            expect(telemetryEvents).toContain('perf:patch');
+            expect(telemetrySnap.events).toContain('page:enter');
+            expect(telemetrySnap.events).toContain('tab:switch');
+            expect(telemetrySnap.events).toContain('net:chunk');
+            expect(telemetrySnap.events).toContain('perf:patch');
+            expect(telemetrySnap.warnings, `[TEST-TELEMETRY] warnings: ${telemetrySnap.warnings.join(' | ')}`).toEqual([]);
+            expect(telemetrySnap.errors, `[TEST-TELEMETRY] errors: ${telemetrySnap.errors.join(' | ')}`).toEqual([]);
 
             expect(httpErrors, `HTTP >= 400 errors: ${httpErrors.join(' | ')}`).toEqual([]);
             expect(pageErrors, `Uncaught pageerrors: ${pageErrors.join(' | ')}`).toEqual([]);
