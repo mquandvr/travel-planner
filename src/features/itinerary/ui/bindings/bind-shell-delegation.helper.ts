@@ -1,10 +1,15 @@
-import { lsSet } from '../../../../common';
+import { lsSet, type SplitSurfaceId } from '../../../../common';
 import { bindAutoClearErrors, clearFieldError } from '../../../../core';
+import { type HotelRatingFilter } from '../../../hotel';
 import { type PriceDisplayMode } from '../../../transport';
 import { bindCityComboboxes, findCityEntry } from '../../../trip-form';
 import { hapticTap } from '../../../../services/ux.service';
 import type { NotebookScope } from '../../../notebook-bridge';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
+import {
+    closePlaceDetailDrawer, enterSplitMapSurface, exitSplitMapSurface,
+    handleAreaPillSelection, openPlaceDetailDrawer, toggleSplitListCollapse
+} from './bind-split-drawer.helper';
 import type { ItineraryViewElement, TabKey, TripToolAction } from '../itinerary-view.element';
 
 export function toggleBudgetRail(view: ItineraryViewElement): void {
@@ -27,9 +32,109 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         if (tab) collapseTabFiltersAndFocus(view, tab, pane);
     }, { signal });
 
+    view.addEventListener('tp:drawer-close', () => {
+        closePlaceDetailDrawer(view);
+    }, { signal });
+
+    view.addEventListener('tp:drawer-view-map', e => {
+        const detail = (e as CustomEvent<{ locateId?: string; surface?: SplitSurfaceId }>).detail;
+        closePlaceDetailDrawer(view);
+        if (detail?.surface) {
+            enterSplitMapSurface(view, detail.surface, detail.locateId);
+        }
+    }, { signal });
+
     view.addEventListener('click', e => {
         const target = e.target as HTMLElement | null;
         if (!target) return;
+
+        const enterMapBtn = target.closest<HTMLButtonElement>('[data-enter-split-map]');
+        if (enterMapBtn) {
+            const surface = enterMapBtn.dataset.enterSplitMap as SplitSurfaceId | undefined;
+            if (surface) enterSplitMapSurface(view, surface);
+            return;
+        }
+
+        const exitMapBtn = target.closest<HTMLButtonElement>('[data-exit-split-map]');
+        if (exitMapBtn) {
+            const surface = exitMapBtn.dataset.exitSplitMap as SplitSurfaceId | undefined;
+            if (surface) exitSplitMapSurface(view, surface);
+            return;
+        }
+
+        const collapseMapBtn = target.closest<HTMLButtonElement>('[data-toggle-split-collapse]');
+        if (collapseMapBtn) {
+            const surface = collapseMapBtn.dataset.toggleSplitCollapse as SplitSurfaceId | undefined;
+            if (surface) toggleSplitListCollapse(view, surface);
+            return;
+        }
+
+        const areaBtn = target.closest<HTMLButtonElement>('[data-map-area-pill]');
+        if (areaBtn) {
+            const surface = (areaBtn.dataset.areaSurface || view._activeTab) as SplitSurfaceId;
+            const lat = areaBtn.dataset.areaLat ? Number(areaBtn.dataset.areaLat) : undefined;
+            const lng = areaBtn.dataset.areaLng ? Number(areaBtn.dataset.areaLng) : undefined;
+            handleAreaPillSelection(view, surface, areaBtn.dataset.mapAreaPill || '', lat, lng);
+            return;
+        }
+
+        const placeDetailBtn = target.closest<HTMLButtonElement>('[data-open-detail-place]');
+        if (placeDetailBtn) {
+            const id = placeDetailBtn.dataset.openDetailPlace || '';
+            const surface = (placeDetailBtn.dataset.detailSurface || (view._activeTab === 'food' || view._activeTab === 'play' ? view._activeTab : 'map')) as 'food' | 'play' | 'map';
+            if (id) openPlaceDetailDrawer(view, { kind: 'place', id, surface });
+            return;
+        }
+
+        const tlDetailTrigger = target.closest<HTMLElement>('[data-open-detail-tl-day]');
+        if (tlDetailTrigger && !target.closest('a, button, summary, details, trip-place-actions')) {
+            const dayNum = Number(tlDetailTrigger.dataset.openDetailTlDay || 0);
+            const blockIdx = Number(tlDetailTrigger.dataset.openDetailTlIdx || 0);
+            if (dayNum > 0) openPlaceDetailDrawer(view, { kind: 'timeline-block', dayNum, blockIdx, surface: 'days' });
+            return;
+        }
+
+        const placeRatingBtn = target.closest<HTMLButtonElement>('[data-place-rating]');
+        if (placeRatingBtn) {
+            view._placeMinRating = Number(placeRatingBtn.dataset.placeRating || 0);
+            view.renderView(undefined, false, 'active');
+            return;
+        }
+
+        const hotelRatingChip = target.closest<HTMLButtonElement>('[data-hotel-rating-chip]');
+        if (hotelRatingChip) {
+            const val = (hotelRatingChip.dataset.hotelRatingChip || 'all') as HotelRatingFilter;
+            const next: HotelRatingFilter = view._hotelFilter.minRating === val ? 'all' : val;
+            view._hotelFilter = { ...view._hotelFilter, minRating: next };
+            view._hotelPage = 1;
+            view.renderView(undefined, false, 'active');
+            return;
+        }
+
+        const drawerCta = target.closest<HTMLButtonElement>('[data-drawer-primary-cta]');
+        if (drawerCta && view._plan) {
+            const hotelId = drawerCta.dataset.selectHotelId;
+            if (hotelId) {
+                const nextHotels = view._plan.hotels.map(h => ({ ...h, selected: h.id === hotelId ? !h.selected : false }));
+                view._hotelCache.syncFromPlanHotels(nextHotels);
+                view.persistPlan(view.recalcFlightHotelBudget({ ...view._plan, updatedAt: new Date().toISOString(), hotels: nextHotels }));
+                view.renderView('#btn-detail-drawer-close', false, 'all');
+                return;
+            }
+            const placeId = drawerCta.dataset.placePick;
+            if (placeId) {
+                const places = view.getPlaces();
+                const hit = places.find(p => p.id === placeId);
+                if (hit) {
+                    const maxDays = Math.max(1, view._plan.request.days || 1);
+                    const isNextSelected = !hit.selected;
+                    const nextDays = isNextSelected ? (hit.days?.length ? hit.days : [Math.min(maxDays, Math.max(1, hit.day || 1))]) : [];
+                    view.syncPlacesAndItinerary(places.map(p => (p.id === placeId ? { ...p, selected: isNextSelected, day: nextDays[0] || p.day || 1, days: nextDays } : p)));
+                    view.renderView('#btn-detail-drawer-close', false, 'all');
+                }
+                return;
+            }
+        }
 
         const expandBtn = target.closest<HTMLButtonElement>('[data-expand-filters]');
         if (expandBtn) {

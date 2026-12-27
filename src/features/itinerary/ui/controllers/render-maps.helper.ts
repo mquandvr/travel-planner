@@ -1,4 +1,4 @@
-import { buildHotelStayContext } from '../../../../common';
+import { buildHotelStayContext, matchesSelectedAreaKey } from '../../../../common';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { filterAndSortHotels, HotelMapElement } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
@@ -30,12 +30,14 @@ export function captureActiveMapViewportsForView(view: ItineraryViewElement): vo
 }
 
 export function syncHotelMapForView(view: ItineraryViewElement): void {
-    if (!view._plan || view._activeTab !== 'hotels' || !view._shouldShowHotelMap) return;
+    if (!view._plan || view._activeTab !== 'hotels') return;
     const mapEl = view.querySelector<HotelMapElement>('#el-hotel-map');
     if (!mapEl) return;
     const destCtx = { ...view.resolveDestinationCoords(), hotelStay: buildHotelStayContext(view._plan.request) };
     const regionHotels = view._hotelCache.getHotelsInActiveBounds();
-    const visible = filterAndSortHotels(regionHotels, view._hotelFilter);
+    const activeArea = view._activeAreaBySurface?.hotels || '';
+    const visible = filterAndSortHotels(regionHotels, view._hotelFilter)
+        .filter(h => matchesSelectedAreaKey(h.area, activeArea));
     const guests = Math.max(1, (view._plan.request.adults || 1) + (view._plan.request.children || 0));
     const divisor = view._priceMode === 'perPerson' ? guests : 1;
     const preservedView = (view._hotelMapView && view._hotelMapView.destinationKey === destCtx.key)
@@ -76,15 +78,21 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
         const mapEl = view.querySelector<TripMapElement>('#el-trip-map');
         if (!mapEl) return;
         const preservedTripView = (view._tripMapView && view._tripMapView.destinationKey === destCtx.key) ? view._tripMapView : null;
-        const mapPlaces = (view._activeTab === 'food' || view._activeTab === 'play')
+        const activeArea = view._activeAreaBySurface?.[view._activeTab] || '';
+        const isPriceSurface = view._activeTab === 'food' || view._activeTab === 'play';
+        const guests = Math.max(1, Number(view._plan?.request.adults || 1) + Number(view._plan?.request.children || 0));
+        const mapPlaces = (isPriceSurface
             ? view.getPlaces().filter(p => p.category === view._activeTab)
-            : view.getPlaces();
+            : view.getPlaces()
+        ).filter(p => matchesSelectedAreaKey(p.area, activeArea));
         const mapRoutes = view._activeTab === 'map' ? view._routes : [];
         mapEl.setMapData({
             tripId: view._plan?.id, places: mapPlaces, routes: mapRoutes,
             activeDay: view._activeTab === 'map' ? view._mapDay : 0, focusedPlaceId: view._focusedPlaceId,
             destinationKey: destCtx.key, destinationCity: view._plan?.request.destination || '',
-            destLat: destCtx.lat, destLng: destCtx.lng
+            destLat: destCtx.lat, destLng: destCtx.lng,
+            pinMode: isPriceSurface ? 'price' : 'order',
+            priceMultiplier: view._priceMode === 'perPerson' ? 1 : guests
         }, !view._focusedPlaceId && !preservedTripView, preservedTripView);
         requestAnimationFrame(() => mapEl.invalidateSize());
         return;

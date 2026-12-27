@@ -227,13 +227,7 @@
 }
 
 .tp-hotels-split.has-map {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
-    gap: 0;
-    align-items: stretch;
-    border: 1px solid var(--surface-200);
-    border-radius: var(--radius-md);
-    background: var(--card-bg);
-    overflow: hidden;
+    display: block;
 }
 
 .tp-hotels-split.has-map .tp-hotels-list-col {

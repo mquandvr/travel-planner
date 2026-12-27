@@ -165,11 +165,15 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             const isCompactView = (page.viewportSize()?.width ?? 1440) <= 920;
             const tlCardTitle = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-slot-title-static').first();
             await tlCardTitle.click();
+            const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');
+            await expect(tlDrawer).toBeVisible();
             if (isCompactView) {
                 await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
             } else {
                 await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
             }
+            await tlDrawer.locator('#btn-detail-drawer-close').click();
+            await expect(tlDrawer).toBeHidden();
             await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
             const tlFocusPinBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
             await tlFocusPinBtn.click();

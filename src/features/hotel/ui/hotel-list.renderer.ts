@@ -1,10 +1,19 @@
-import { formatVnd, getDisplayPlaceName, renderCloseButton, renderTripMediaGallery } from '../../../common';
+import {
+    extractQuickAreaPills,
+    formatVnd,
+    getDisplayPlaceName,
+    matchesSelectedAreaKey,
+    renderCloseButton,
+    renderSplitMapOverlayChrome,
+    renderTripMediaGallery
+} from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
 import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
+import { renderHotelListSidebar } from './hotel-sidebar.renderer';
 import { renderHotelToolbar } from './hotel-toolbar.renderer';
 
 export type {
@@ -68,6 +77,8 @@ export interface HotelsSectionOptions {
     isHotelsLoading?: boolean;
     focusedHotelId?: string | null;
     shouldShowHotelMap?: boolean;
+    isSplitCollapsed?: boolean;
+    activeArea?: string;
     priceMode?: 'group' | 'perPerson';
     regionHotels?: HotelOption[];
     outOfBoundsSelected?: HotelOption[];
@@ -78,16 +89,21 @@ export function renderHotelsSection(
     state: HotelFilterState,
     opts: HotelsSectionOptions = {}
 ): string {
+    const lang = currentLang();
     const activePhotoByHotel = opts.activePhotoByHotel ?? {};
     const hotelPage = opts.hotelPage ?? 1;
     const isHotelsLoading = opts.isHotelsLoading ?? false;
     const focusedHotelId = opts.focusedHotelId ?? null;
     const shouldShowHotelMap = opts.shouldShowHotelMap ?? true;
+    const isSplitCollapsed = Boolean(opts.isSplitCollapsed);
+    const activeArea = opts.activeArea ?? '';
     const priceMode = opts.priceMode ?? 'group';
     const regionHotels = opts.regionHotels;
     const outOfBoundsSelected = opts.outOfBoundsSelected ?? [];
     const allHotels = regionHotels ?? plan.hotels ?? [];
-    const visibleHotels = filterAndSortHotels(allHotels, state);
+    const areaPills = extractQuickAreaPills(allHotels, activeArea, lang);
+    const visibleHotels = filterAndSortHotels(allHotels, state)
+        .filter(h => matchesSelectedAreaKey(h.area, activeArea));
     const groupedHotels = groupHotelsByAddress(visibleHotels, plan.request?.destination || '');
     const guests = Math.max(1, Number(plan.request?.adults || 1) + Number(plan.request?.children || 0));
     const scaleHotelPrice = (vnd: number) => (priceMode === 'perPerson' ? Math.round(vnd / guests) : vnd);
@@ -108,7 +124,7 @@ export function renderHotelsSection(
                     return `
                     <li class="tp-hotel-pinned-oob-item">
                         <div class="tp-hotel-pinned-oob-info">
-                            <strong>${escapeHtml(getDisplayPlaceName({ name: ph.name, bilingual: ph.bilingual }, currentLang()))}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
+                            <strong>${escapeHtml(getDisplayPlaceName({ name: ph.name, bilingual: ph.bilingual }, lang))}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
                             ${stayTotal > 0 ? `<span class="tp-mono tp-price">${escapeHtml(formatVnd(scaleHotelPrice(stayTotal)))}</span>` : ''}
                         </div>
                         <div class="tp-hotel-pinned-oob-actions">
@@ -121,6 +137,32 @@ export function renderHotelsSection(
         </aside>` : '';
 
     const cardCtx = { activePhotoByHotel, focusedHotelId, shouldShowHotelMap, priceMode, nights, rooms, scaleHotelPrice };
+    const listInnerHtml = `
+        ${pinnedOobHtml}
+        ${visibleHotels.length === 0 ? `
+            <div class="tp-empty-card">
+                <p class="tp-muted">${escapeHtml(t('hotel.emptyFilter'))}</p>
+                <button type="button" class="btn btn-sm" id="btn-hotel-reset-filter">${escapeHtml(t('hotel.resetFilter'))}</button>
+            </div>
+        ` : `
+            <div class="tp-hotel-list">
+                ${pagedGroups.map(group => renderHotelGroupCard(group, plan, cardCtx)).join('')}
+            </div>
+            ${hasMoreHotels ? `
+                <div class="tp-hotel-lazy-sentinel" id="tp-hotel-load-sentinel" data-hotel-next-page="${hotelPage + 1}">
+                    <button type="button" class="btn btn-sm" data-hotel-page="${hotelPage + 1}">
+                        ${escapeHtml(t('flight.nextPage'))} (${visibleGroupCount}/${groupedHotels.length})
+                    </button>
+                </div>
+            ` : ''}
+        `}`;
+
+    const surfaceCls = [
+        'tp-hotels-split tp-results-region tp-split-surface',
+        shouldShowHotelMap ? 'has-map is-split-map' : 'is-list-mode',
+        isSplitCollapsed && shouldShowHotelMap ? 'is-list-collapsed' : '',
+        isHotelsLoading ? 'is-loading-locked' : ''
+    ].filter(Boolean).join(' ');
 
     return `
     <section class="tp-group" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
@@ -135,32 +177,39 @@ export function renderHotelsSection(
                     cancel-event="tp:cancel-hotel-search"></app-scraper-stage>
             </div>` : ''}
 
-        <div class="tp-hotels-split tp-results-region${shouldShowHotelMap ? ' has-map' : ''}${isHotelsLoading ? ' is-loading-locked' : ''}" aria-busy="${isHotelsLoading ? 'true' : 'false'}">
-            <div class="tp-hotels-list-col">
-                ${pinnedOobHtml}
-                ${visibleHotels.length === 0 ? `
-                    <div class="tp-empty-card">
-                        <p class="tp-muted">${escapeHtml(t('hotel.emptyFilter'))}</p>
-                        <button type="button" class="btn btn-sm" id="btn-hotel-reset-filter">${escapeHtml(t('hotel.resetFilter'))}</button>
-                    </div>
-                ` : `
-                    <div class="tp-hotel-list">
-                        ${pagedGroups.map(group => renderHotelGroupCard(group, plan, cardCtx)).join('')}
-                    </div>
-                    ${hasMoreHotels ? `
-                        <div class="tp-hotel-lazy-sentinel" id="tp-hotel-load-sentinel" data-hotel-next-page="${hotelPage + 1}">
-                            <button type="button" class="btn btn-sm" data-hotel-page="${hotelPage + 1}">
-                                ${escapeHtml(t('flight.nextPage'))} (${visibleGroupCount}/${groupedHotels.length})
-                            </button>
-                        </div>
-                    ` : ''}
-                `}
-            </div>
+        <div class="${surfaceCls}" data-split-surface="hotels" aria-busy="${isHotelsLoading ? 'true' : 'false'}">
             ${shouldShowHotelMap ? `
-                <aside class="tp-hotels-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
+                <div class="tp-split-grid">
+                    <div class="tp-hotels-list-col tp-split-list-col">${listInnerHtml}</div>
+                    <aside class="tp-hotels-map-col tp-split-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
+                        ${renderSplitMapOverlayChrome({
+                            surface: 'hotels',
+                            closeLabel: t('map.closeMap'),
+                            collapseLabel: t('map.collapseList'),
+                            expandLabel: t('map.expandList'),
+                            isListCollapsed: isSplitCollapsed,
+                            areaPills,
+                            areaAriaLabel: t('map.areaPillsAria'),
+                            allAreasLabel: t('map.allAreas')
+                        })}
+                        <tp-hotel-map id="el-hotel-map"></tp-hotel-map>
+                    </aside>
+                </div>
+            ` : `
+                <div class="tp-list-desktop-grid">
+                    ${renderHotelListSidebar({
+                        destination: plan.request.destination,
+                        allHotels,
+                        visibleCount: visibleHotels.length,
+                        state,
+                        areaPills
+                    })}
+                    <div class="tp-hotels-list-col">${listInnerHtml}</div>
+                </div>
+                <aside class="tp-hotels-map-col tp-split-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
                     <tp-hotel-map id="el-hotel-map"></tp-hotel-map>
                 </aside>
-            ` : ''}
+            `}
         </div>
     </section>`;
 }

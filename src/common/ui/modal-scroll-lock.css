@@ -1,0 +1,29 @@
+/* Standardized Modal Background Scroll Lock CSS (0 CLS, no html/body overflow mutation) */
+
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.tp-drawer-scroll-body,
+.tp-nb-body,
+.tp-add-body,
+.tp-budget-fs-body,
+.tp-wx-fs-body,
+.tp-dup-dialog,
+.tp-gallery-shell,
+.tp-mobile-map-sheet-body {
+    overscroll-behavior: contain;
+}
+
+page-trips:has(dialog[open]),
+page-planner:has(dialog[open]),
+page-itinerary:has(dialog[open]),
+page-tools:has(dialog[open]),
+.tp-keep-alive-pane:has(dialog[open]) {
+    contain: none;
+}

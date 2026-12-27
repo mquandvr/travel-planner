@@ -1,4 +1,4 @@
-import { morphElementFromHtml } from '../../../../common';
+import { morphElementFromHtml, openModalDialogWithScrollLock } from '../../../../common';
 import { enhanceCustomSelects } from '../../../../components/app-select';
 import { syncGliders } from '../../../../core/ui/glider.helper';
 import { renderInlineWeatherBar } from '../renderers/itinerary-weather.renderer';
@@ -9,6 +9,7 @@ import {
     syncActivePaneIds, syncShellChrome
 } from './keep-alive.helper';
 import { syncCollapsedFilterClass } from '../bindings/filter-collapse.helper';
+import { closeMobileMapSheet } from '../bindings/bind-split-drawer.helper';
 import { toggleBudgetRail } from '../bindings/bind-shell-delegation.helper';
 import { logPerfPatch, logTabSwitch } from '../../../../services/test-telemetry.service';
 import {
@@ -27,6 +28,7 @@ export class RenderMethods {
             return;
         }
         const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        closeMobileMapSheet(this);
         this._activeTab = nextTab;
         this._focusedPlaceId = null;
         this._tripMapView = null;
@@ -169,7 +171,10 @@ export class RenderMethods {
     syncDialogsHost(this: ItineraryViewElement, effectiveTab: TabKey): void {
         const hostEl = this.querySelector<HTMLElement>('.tp-dialogs-host, #tp-dialogs-host');
         if (!hostEl) return;
-        const hasOpenDialog = Boolean(this._galleryHotelId || this._isAddPlaceOpen || this._isNotebookOpen || this._isBudgetDialogOpen || this._isWeatherDialogOpen);
+        const hasOpenDialog = Boolean(
+            this._galleryHotelId || this._isAddPlaceOpen || this._isNotebookOpen
+            || this._isBudgetDialogOpen || this._isWeatherDialogOpen || this._detailDrawerTarget
+        );
         const nextHtml = hasOpenDialog ? this.buildDialogsHtml(effectiveTab) : '';
         if (this._lastDialogsHash !== nextHtml) {
             this._lastDialogsHash = nextHtml;
@@ -189,9 +194,17 @@ export class RenderMethods {
     }
 
     syncGalleryDialog(this: ItineraryViewElement): void {
-        (['#tp-hotel-gallery-dialog', '#tp-add-place-dialog', '#tp-notebook-bridge-dialog', '#tp-budget-fs-dialog', '#tp-wx-fs-dialog'] as const).forEach(sel => {
+        const dialogConfigs: ReadonlyArray<readonly [string, string]> = [
+            ['#tp-hotel-gallery-dialog', '.tp-gallery-shell'],
+            ['#tp-add-place-dialog', '.tp-add-body'],
+            ['#tp-notebook-bridge-dialog', '.tp-nb-body'],
+            ['#tp-budget-fs-dialog', '.tp-budget-fs-body'],
+            ['#tp-wx-fs-dialog', '.tp-wx-fs-body'],
+            ['#tp-place-detail-drawer', '.tp-drawer-scroll-body']
+        ];
+        dialogConfigs.forEach(([sel, scrollSelector]) => {
             const dlg = this.querySelector<HTMLDialogElement>(sel);
-            if (dlg && !dlg.open) dlg.showModal();
+            if (dlg) openModalDialogWithScrollLock(dlg, { scrollContainerSelector: scrollSelector });
         });
     }
 

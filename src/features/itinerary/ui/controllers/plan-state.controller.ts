@@ -9,6 +9,7 @@ import { HotelMapElement } from '../../../hotel';
 import { localizePlanFromCatalog, syncDynamicBilingualCatalog } from '../../../../services/bilingual-catalog.service';
 import { toDestinationKey } from '../../../../services/bilingual-store.service';
 import { enrichMissingPlanImages } from './place-image-sync.controller';
+import { closeMobileMapSheet } from '../bindings/bind-split-drawer.helper';
 import { markTabsDirty, resetKeepAliveState } from './keep-alive.helper';
 import {
     buildInitialFlightFilter,
@@ -51,6 +52,9 @@ export class PlanStateMethods {
         this._tripMapView = null;
         this._activePhotoByHotel = {}; this._galleryHotelId = null; this._galleryIdx = 0;
         this._isAddPlaceOpen = false; this._editingPlaceId = null; this._isEditingTripBar = false;
+        this._detailDrawerTarget = null; this._placeMinRating = 0;
+        this._activeAreaBySurface = { hotels: '', food: '', play: '', map: '', days: '' };
+        closeMobileMapSheet(this);
         this._tlMobilePane = 'schedule'; this._collapsedFilterTabs?.clear();
     }
 

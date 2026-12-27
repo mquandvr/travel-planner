@@ -1,4 +1,4 @@
-import { bindPopoverDismiss, lsGet } from '../../../common';
+import { bindPopoverDismiss, lsGet, type SplitSurfaceId } from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../core';
 import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
@@ -10,6 +10,7 @@ import { type CalendarViewState } from '../../trip-form';
 import { type BudgetPanelSide, type TimelineMobilePane } from './renderers/itinerary-days.renderer';
 import { type PlaceFilter, type PlaceHoursFilter } from './renderers/itinerary-map-tab.renderer';
 import { type FoodSubFilter, type PlaySubFilter } from './renderers/place-category-picker.renderer';
+import type { DetailDrawerTarget } from '../domain/place-detail.helper';
 import type {
     NotebookDetailLevel, NotebookHydrationProgress, NotebookImportMode,
     NotebookModalTab, NotebookProgressDefaultMode, NotebookScope, NotebookValidationReport
@@ -22,6 +23,7 @@ import { type LiveClockElement } from './elements/live-clock';
 import { type TripHeaderBarElement } from './elements/trip-header-bar';
 import { renderInlineWeatherBar } from './renderers/itinerary-weather.renderer';
 import { markTabsDirty, resetScopedAbort, resolveEffectiveTab, resolveHeaderNotebookScope } from './controllers/keep-alive.helper';
+import { closeMobileMapSheet } from './bindings/bind-split-drawer.helper';
 import {
     applyItineraryViewMixins,
     registerItinerarySubElements,
@@ -96,7 +98,14 @@ class ItineraryViewBase extends CoreElement {
     _hotelPage = 1;
     _isHotelsLoading = false;
     _focusedHotelId: string | null = null;
-    _shouldShowHotelMap = true;
+    _shouldShowHotelMap = false;
+    _splitMapOpen: Record<SplitSurfaceId, boolean> = { hotels: false, food: false, play: false, map: true, days: true };
+    _splitListCollapsed: Record<SplitSurfaceId, boolean> = { hotels: false, food: false, play: false, map: false, days: false };
+    _activeAreaBySurface: Record<SplitSurfaceId, string> = { hotels: '', food: '', play: '', map: '', days: '' };
+    _placeMinRating = 0;
+    _detailDrawerTarget: DetailDrawerTarget | null = null;
+    _mobileMapSheetSurface: SplitSurfaceId | null = null;
+    _mobileMapReturnParent: HTMLElement | null = null;
     _priceMode: PriceDisplayMode = 'group';
     _inlineCal: CalendarViewState = { isOpen: false, picking: 'depart', viewYear: new Date().getFullYear(), viewMonth: new Date().getMonth() };
     _activePhotoByHotel: Record<string, number> = {};
@@ -219,6 +228,7 @@ class ItineraryViewBase extends CoreElement {
     }
 
     public disconnectedCallback(this: ItineraryViewElement): void {
+        closeMobileMapSheet(this);
         this.abortPendingSearches();
         this._eventsAbort?.abort(); this._eventsAbort = null;
         this._shellAbort?.abort(); this._shellAbort = null;

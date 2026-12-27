@@ -30,6 +30,8 @@ export interface StayTabViewOptions {
     isHotelsLoading: boolean;
     focusedHotelId: string | null;
     shouldShowHotelMap: boolean;
+    isSplitCollapsed?: boolean;
+    activeArea?: string;
     priceMode: PriceDisplayMode;
     activeFlightLeg: FlightLegTab;
     regionHotels?: HotelOption[];
@@ -117,7 +119,9 @@ export function renderHotelsStep(plan: TripPlan, opts: Partial<StayTabViewOption
                 hotelPage: opts.hotelPage || 1,
                 isHotelsLoading: Boolean(opts.isHotelsLoading),
                 focusedHotelId: opts.focusedHotelId ?? null,
-                shouldShowHotelMap: opts.shouldShowHotelMap !== false,
+                shouldShowHotelMap: Boolean(opts.shouldShowHotelMap),
+                isSplitCollapsed: Boolean(opts.isSplitCollapsed),
+                activeArea: opts.activeArea || '',
                 priceMode: opts.priceMode || 'group',
                 regionHotels: opts.regionHotels,
                 outOfBoundsSelected: opts.outOfBoundsSelected || []

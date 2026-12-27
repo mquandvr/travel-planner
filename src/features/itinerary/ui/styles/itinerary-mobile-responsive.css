@@ -182,7 +182,7 @@
         height: auto;
     }
 
-    .tp-tab-panel:not(.is-mobile-map-mode) .tp-atlas-canvas {
+    .tp-tab-panel:not(.is-mobile-map-mode) .tp-split-surface:not(.is-split-map) .tp-atlas-canvas {
         display: none;
     }
 

@@ -233,6 +233,30 @@ html body[data-color-scheme="dark"] .tp-map-stage.is-minimal .tp-map-tiles {
     box-shadow: var(--focus-ring);
 }
 
+.tp-map-pin.is-price-pill {
+    width: auto;
+    height: auto;
+    min-width: 44px;
+    padding: 3px 9px;
+    border-radius: var(--radius-full);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    border: 1.5px solid var(--surface-300);
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.tp-map-pin.is-price-pill.is-selected,
+.tp-map-pin.is-price-pill.is-focused {
+    background: var(--brand-600);
+    border-color: #fff;
+    color: #fff;
+}
+
+.tp-split-map-col .tp-map-controls {
+    top: 56px;
+}
+
 @media (width <= 920px) {
     .tp-map-ctrl {
         width: 40px;

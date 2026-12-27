@@ -5,6 +5,7 @@ import { type TimelineMobilePane } from '../renderers/itinerary-days.renderer';
 import { showToast } from '../../../notifications';
 import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import { collapseTabFiltersAndFocus } from './filter-collapse.helper';
+import { enterSplitMapSurface } from './bind-split-drawer.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class BindTimelineMethods {
@@ -65,7 +66,14 @@ export class BindTimelineMethods {
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 const placeId = btn.dataset.tlFocusId || null;
-                if (placeId) focusTimelinePlace(placeId, true);
+                if (!placeId) return;
+                if (typeof window !== 'undefined' && window.innerWidth >= 768 && !this._splitMapOpen.days) {
+                    enterSplitMapSurface(this, 'days', placeId);
+                    void this.enrichPlaceAddress(placeId);
+                    void enrichSinglePlaceImage(this, placeId);
+                    return;
+                }
+                focusTimelinePlace(placeId, true);
             }, { signal: this.getBindSignal() });
         });
 

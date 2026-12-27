@@ -1,4 +1,4 @@
-import { renderFilterChipGroup, renderFilterSummaryBar, renderFullscreenPopoverView } from '../../../common';
+import { renderFilterChipGroup, renderFilterSummaryBar, renderFullscreenPopoverView, renderMobileMapChip } from '../../../common';
 import { currentLang, escapeHtml, t } from '../../../core';
 import type { HotelOption, TripPlan } from '../../../core';
 import { classifyHotelPropType, matchesQuickFlag } from './hotel-filters.helper';
@@ -212,7 +212,7 @@ export function renderHotelFilterChips(plan: TripPlan, state: HotelFilterState, 
         ariaLabel: t('hotel.quickFilterAria'),
         listClass: 'tp-cat-filters',
         chipClass: 'tp-cat-btn',
-        trailingHtml: renderFullscreenPopoverView({
+        trailingHtml: renderMobileMapChip({ surface: 'hotels', label: t('map.showOnMap') }) + renderFullscreenPopoverView({
             id: 'tp-hotel-extra-pop',
             triggerClass: `tp-cat-btn tp-pop-trigger${extraCount > 0 ? ' is-active' : ''}`,
             triggerHtml: `<span>${escapeHtml(t('hotel.extraPerksBtn'))}${extraCount > 0 ? ` (${extraCount})` : ' (+)'}</span>`,

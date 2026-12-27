@@ -101,6 +101,12 @@ export abstract class HotelMapBase extends CoreElement {
         this._zoom = zoom;
     }
 
+    public panToCoords(lat: number, lng: number, zoom = 14): void {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        this.setView(lat, lng, Math.max(this._zoom, zoom));
+        this.renderView();
+    }
+
     public invalidateSize(_options: { pan?: boolean } = { pan: false }): void {
         if (this._isDragging) return;
         const prevW = this._width;

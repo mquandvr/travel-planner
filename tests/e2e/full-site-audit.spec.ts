@@ -258,13 +258,15 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', `hotels-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: true });
 
             // Verify clicking Hotel filter keeps header visible and stable without clipping/overflow
+            const budgetPopSummary = page.locator('page-planner #tp-hotel-budget-pop > summary');
+            await budgetPopSummary.scrollIntoViewIfNeeded();
             const headerBeforeFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
-            await page.locator('page-planner #tp-hotel-budget-pop > summary').click();
+            await budgetPopSummary.click();
             await expect(page.locator('page-planner #tp-hotel-budget-pop')).toHaveAttribute('open', '');
             if (vp.width < 768) {
                 await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
             } else {
-                await page.locator('page-planner #tp-hotel-budget-pop > summary').click();
+                await budgetPopSummary.click();
             }
             const headerAfterFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
             expect(headerAfterFilter && headerBeforeFilter && Math.abs(headerAfterFilter.y - headerBeforeFilter.y) <= 2, 'Header bar must stay at stable Y after opening/closing hotel filter').toBe(true);
@@ -409,15 +411,19 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 expect(itineraryChrome.h, `Itinerary sticky header (${itineraryChrome.h}px) must stay <= 42% of ${itineraryChrome.innerH}px`).toBeLessThanOrEqual(Math.round(itineraryChrome.innerH * 0.42));
             }
 
-            // Verify no bottom Save button on <page-itinerary>, card-body click stays on schedule, and only explicit pin button locates on map
+            // Verify no bottom Save button on <page-itinerary>, card-body click opens Detail Drawer without jumping map, and only explicit pin button locates on map
             expect(await page.locator('page-itinerary [data-tl-save-plan]').count(), 'Timeline must not show bottom Save button').toBe(0);
             const tlTitle = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-slot-title-static').first();
             await tlTitle.click();
+            const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');
+            await expect(tlDrawer).toBeVisible();
             if (isCompact) {
                 await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
             } else {
                 await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
             }
+            await tlDrawer.locator('#btn-detail-drawer-close').click();
+            await expect(tlDrawer).toBeHidden();
             await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: false });
             const tlFocusBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
             await tlFocusBtn.click();

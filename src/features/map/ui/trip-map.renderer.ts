@@ -33,6 +33,19 @@ export interface TripMapData {
     destinationCity?: string;
     destLat?: number;
     destLng?: number;
+    pinMode?: 'order' | 'price';
+    priceMultiplier?: number;
+}
+
+export function formatMapPricePill(priceVnd: number, lang: 'vi' | 'en'): string {
+    if (!Number.isFinite(priceVnd) || priceVnd <= 0) {
+        return lang === 'en' ? 'Free' : 'Miễn phí';
+    }
+    if (priceVnd >= 1_000_000) {
+        const m = priceVnd / 1_000_000;
+        return `${m >= 10 ? Math.round(m) : m.toFixed(1).replace(/\.0$/, '')}tr`;
+    }
+    return `${Math.max(1, Math.round(priceVnd / 1000))}k`;
 }
 
 

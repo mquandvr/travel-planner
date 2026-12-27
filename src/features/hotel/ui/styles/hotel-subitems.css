@@ -202,7 +202,7 @@ html body[data-color-scheme="dark"] .tp-gf-sort-tab.is-active {
         order: -1;
     }
 
-    .tp-tab-panel:not(.is-mobile-map-mode) .tp-hotels-map-col {
+    .tp-tab-panel:not(.is-mobile-map-mode) .tp-split-surface:not(.is-split-map) .tp-hotels-map-col {
         display: none;
     }
 

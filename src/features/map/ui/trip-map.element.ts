@@ -11,7 +11,7 @@ import {
 import { renderOfflineRouteSchematic } from './offline-schematic.renderer';
 import {
     DAY_COLORS, TILE_SIZE, bindDirectionsClusters, categoryIconSvg,
-    closeOpenDirectionMenus, isLowBandwidthOrOffline,
+    closeOpenDirectionMenus, formatMapPricePill, isLowBandwidthOrOffline,
     latLngToWorld, renderTripMapPopup
 } from './trip-map.renderer';
 
@@ -81,11 +81,13 @@ export class TripMapElement extends TripMapBase {
         for (const r of visibleRoutes) {
             r.stops.forEach((s, idx) => {
                 if (!stopOrderMap.has(s.id)) {
-                    stopOrderMap.set(s.id, this._data.activeDay > 0 ? String(idx + 1) : `D${r.day}`);
+                    stopOrderMap.set(s.id, this._data.activeDay > 0 ? `#${idx + 1}` : `D${r.day}`);
                 }
             });
         }
 
+        const isPricePinMode = this._data.pinMode === 'price';
+        const priceMult = Math.max(1, Number(this._data.priceMultiplier || 1));
         const focused = this.findFocusedPlace();
         const selectedPins = this.visibleSelectedPlaces();
         const pins = focused && Number.isFinite(focused.lat) && Number.isFinite(focused.lng) && !selectedPins.some(p => p.id === focused.id)
@@ -96,22 +98,17 @@ export class TripMapElement extends TripMapBase {
             const badge = stopOrderMap.get(place.id) || '';
             const isFocused = this._data.focusedPlaceId === place.id;
             const assignedDays = getPlaceDays(place);
-            const isPreview = assignedDays.length === 0;
+            const isSelectedPin = Boolean(place.selected || assignedDays.length > 0);
+            const isPreview = !isSelectedPin;
             const pinDay = this._data.activeDay > 0 ? this._data.activeDay : (assignedDays[0] || place.day || 1);
             const dayColor = isPreview ? 'var(--brand-600)' : DAY_COLORS[(Math.max(1, pinDay) - 1) % DAY_COLORS.length];
             const displayName = formatLocalizedPlaceName(place.name, lang, place.bilingual?.name);
             const displayArea = formatLocalizedLocationText(place.area, lang, place.bilingual?.area);
-            return `
-                <button type="button"
-                    class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}${isPreview ? ' is-preview' : ''}"
-                    data-pin-id="${escapeHtml(place.id)}"
-                    data-pin-name="${escapeHtml(displayName)}"
-                    aria-label="${escapeHtml(badge ? `${badge} ${displayName} — ${displayArea}` : `${displayName} — ${displayArea}`)}"
-                    style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};">
-                    <span class="tp-map-pin-icon">${categoryIconSvg(place.category)}</span>
-                    ${badge ? `<span class="tp-map-pin-badge tp-mono" aria-hidden="true">${escapeHtml(badge)}</span>` : ''}
-                    <span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(displayName)}</span>
-                </button>`;
+            if (isPricePinMode) {
+                const pillPrice = formatMapPricePill((place.priceVnd || 0) * priceMult, lang);
+                return `<button type="button" class="tp-map-pin is-price-pill is-${place.category}${isSelectedPin ? ' is-selected' : ''}${isFocused ? ' is-focused' : ''}" data-pin-id="${escapeHtml(place.id)}" data-pin-name="${escapeHtml(displayName)}" aria-label="${escapeHtml(`${displayName} — ${pillPrice}`)}" style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};"><span class="tp-map-pill-text tp-mono">${escapeHtml(pillPrice)}</span><span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(displayName)}</span></button>`;
+            }
+            return `<button type="button" class="tp-map-pin is-${place.category}${isFocused ? ' is-focused' : ''}${isPreview ? ' is-preview' : ''}" data-pin-id="${escapeHtml(place.id)}" data-pin-name="${escapeHtml(displayName)}" aria-label="${escapeHtml(badge ? `${badge} ${displayName} — ${displayArea}` : `${displayName} — ${displayArea}`)}" style="left:${pos.x}px;top:${pos.y}px;--day-color:${dayColor};"><span class="tp-map-pin-icon">${categoryIconSvg(place.category)}</span>${badge ? `<span class="tp-map-pin-badge tp-mono" aria-hidden="true">${escapeHtml(badge)}</span>` : ''}<span class="tp-map-pin-tip" aria-hidden="true">${escapeHtml(displayName)}</span></button>`;
         }).join('');
 
         const destCity = this._data.destinationCity || focused?.area || '';

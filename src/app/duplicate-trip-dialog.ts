@@ -1,3 +1,4 @@
+import { openModalDialogWithScrollLock, releaseModalScrollLock } from '../common';
 import { escapeHtml, formatDateDdMmYyyy, t } from '../core';
 import type { TripPlan } from '../core';
 
@@ -25,6 +26,7 @@ export function askDuplicateTripAction(dup: TripPlan): Promise<'overwrite' | 'ne
         const finish = (choice: 'overwrite' | 'new' | 'cancel') => {
             if (isSettled) return;
             isSettled = true;
+            releaseModalScrollLock(dialogDialog);
             if (dialogDialog.open) dialogDialog.close();
             dialogDialog.remove();
             resolve(choice);
@@ -43,10 +45,6 @@ export function askDuplicateTripAction(dup: TripPlan): Promise<'overwrite' | 'ne
             });
         });
         document.body.appendChild(dialogDialog);
-        if (typeof dialogDialog.showModal === 'function') {
-            dialogDialog.showModal();
-        } else {
-            dialogDialog.setAttribute('open', 'true');
-        }
+        openModalDialogWithScrollLock(dialogDialog);
     });
 }

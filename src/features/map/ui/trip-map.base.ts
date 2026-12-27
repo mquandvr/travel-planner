@@ -56,6 +56,12 @@ export abstract class TripMapBase extends CoreElement {
         this._zoom = zoom;
     }
 
+    public panToCoords(lat: number, lng: number, zoom = 14): void {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        this.setView(lat, lng, Math.max(this._zoom, zoom));
+        this.renderView();
+    }
+
     public closePopup(shouldRender = false): void {
         closeOpenDirectionMenus(this);
         if (!this._data.focusedPlaceId) return;
@@ -211,7 +217,10 @@ export abstract class TripMapBase extends CoreElement {
     }
 
     protected visibleSelectedPlaces(): TripPlace[] {
-        const { places, routes, activeDay } = this._data;
+        const { places, routes, activeDay, pinMode } = this._data;
+        if (pinMode === 'price') {
+            return places.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+        }
         if (activeDay > 0) {
             const route = routes.find(r => r.day === activeDay);
             return route && route.stops.length > 0 ? route.stops : places.filter(p => getPlaceDays(p).includes(activeDay));

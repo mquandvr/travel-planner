@@ -210,6 +210,10 @@ body[data-color-scheme="dark"] .tp-vtl-line {
     overflow: hidden;
 }
 
+.tp-vtl-detail-trigger {
+    cursor: pointer;
+}
+
 .tp-vtl-head-row .tp-slot-focus-title:focus-visible {
     outline: 2px solid var(--brand-500);
     outline-offset: 2px;

@@ -27,3 +27,6 @@ export * from './ui/trip-item-card';
 export * from './ui/trip-filter-bar';
 export * from './ui/trip-skeleton-player';
 export * from './ui/trip-media-gallery';
+export * from './ui/modal-scroll-lock.helper';
+export * from './ui/split-map-shell.helper';
+export * from './ui/trip-place-detail-drawer';

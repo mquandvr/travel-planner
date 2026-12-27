@@ -12,6 +12,8 @@ export interface TripPlaceCardOptions {
     category: string;
     place: PlaceAddressInput;
     lang?: LangCode;
+    layout?: 'compact' | 'rich';
+    surface?: 'hotels' | 'food' | 'play' | 'map' | 'days';
     isSelected: boolean;
     isFocused: boolean;
     coverUrl?: string;
@@ -19,6 +21,9 @@ export interface TripPlaceCardOptions {
     verifiedSource?: string;
     openStatusLabel?: string;
     openStatusClass?: string;
+    ratingText?: string;
+    ratingScale?: '10' | '5';
+    highlightText?: string;
     priceNote?: string;
     leadingHtml?: string;
     controlsLeadingHtml?: string;
@@ -27,35 +32,42 @@ export interface TripPlaceCardOptions {
 
 export function renderTripPlaceCard(opts: TripPlaceCardOptions): string {
     const lang = opts.lang ?? currentLang();
+    const layout = opts.layout ?? 'compact';
+    const isRich = layout === 'rich';
     const displayName = getDisplayPlaceName(opts.place, lang);
     const displayAddr = getDisplayAddress(opts.place, lang);
     const topic = normalizeMediaTopic(opts.category);
     const hasCover = Boolean(String(opts.coverUrl || '').trim());
-    const fallbackImg = `<img class="tp-place-thumb is-fallback is-loaded is-instant" src="${escapeHtml(getTopicPlaceholderDataUri(topic))}" alt="${escapeHtml(displayName)}" width="44" height="44" data-no-progressive-img="1" data-topic-placeholder="${escapeHtml(topic)}">`;
+    const imgW = isRich ? 148 : 44;
+    const imgH = isRich ? 104 : 44;
+    const fallbackImg = `<img class="tp-place-thumb is-fallback is-loaded is-instant" src="${escapeHtml(getTopicPlaceholderDataUri(topic))}" alt="${escapeHtml(displayName)}" width="${imgW}" height="${imgH}" data-no-progressive-img="1" data-topic-placeholder="${escapeHtml(topic)}">`;
     const mediaHtml = hasCover
-        ? `<span class="tp-place-thumb-frame tp-img-skeleton">${renderTripSkeletonPlayer({ aspect: '16/9', variant: 'thumb', isHidden: false })}${renderSafeImage({
+        ? `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} tp-img-skeleton">${renderTripSkeletonPlayer({ aspect: isRich ? '16/10' : '1/1', variant: 'thumb', isHidden: false })}${renderSafeImage({
             src: opts.coverUrl,
             alt: displayName,
             className: 'tp-place-thumb',
-            width: 44,
-            height: 44,
+            width: imgW,
+            height: imgH,
             emptyHtml: fallbackImg,
             topic: opts.category,
             placeName: opts.place.name || displayName
         })}</span>`
-        : `<span class="tp-place-thumb-frame is-fallback">${fallbackImg}</span>`;
+        : `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} is-fallback">${fallbackImg}</span>`;
+    const scoreSuffix = opts.ratingScale === '10' ? '/10' : '/5';
+    const surfaceAttr = opts.surface ? ` data-detail-surface="${escapeHtml(opts.surface)}"` : '';
 
     return `
-    <trip-place-card kind="${escapeHtml(opts.kind)}" data-item-id="${escapeHtml(opts.id)}" selected="${opts.isSelected ? 'true' : 'false'}" focused="${opts.isFocused ? 'true' : 'false'}">
+    <trip-place-card kind="${escapeHtml(opts.kind)}" layout="${escapeHtml(layout)}" data-item-id="${escapeHtml(opts.id)}" selected="${opts.isSelected ? 'true' : 'false'}" focused="${opts.isFocused ? 'true' : 'false'}">
     <trip-item-card kind="${escapeHtml(opts.kind)}" data-item-id="${escapeHtml(opts.id)}" selected="${opts.isSelected ? 'true' : 'false'}" focused="${opts.isFocused ? 'true' : 'false'}">
         ${opts.leadingHtml || ''}
-        <div class="tp-place-row-content">
-            <button type="button" class="tp-place-row-btn" data-place-focus="${escapeHtml(opts.id)}">
-                <span class="tp-place-row-main">
+        <div class="tp-place-row-content${isRich ? ' is-rich' : ''}">
+            <button type="button" class="tp-place-row-btn" data-open-detail-place="${escapeHtml(opts.id)}"${surfaceAttr}>
+                <span class="tp-place-row-main${isRich ? ' is-rich' : ''}">
                     ${mediaHtml}
                     <span class="tp-place-row-info">
                         <span class="tp-place-row-top">
                             <strong class="tp-place-name">${escapeHtml(displayName)}</strong>
+                            ${opts.ratingText ? `<span class="tp-place-rating-pill tp-mono">★ ${escapeHtml(opts.ratingText)}<small>${scoreSuffix}</small></span>` : ''}
                             ${renderVerifiedBadge(opts.verifiedSource, t('nb.verifiedBadge'))}
                         </span>
                         <span class="tp-place-row-sub">
@@ -64,6 +76,7 @@ export function renderTripPlaceCard(opts: TripPlaceCardOptions): string {
                             ${opts.priceNote ? `<span class="tp-mono tp-place-price">${escapeHtml(opts.priceNote)}</span>` : ''}
                         </span>
                         <span class="tp-place-row-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</span>
+                        ${isRich && opts.highlightText ? `<span class="tp-place-row-hl">${escapeHtml(opts.highlightText)}</span>` : ''}
                     </span>
                 </span>
             </button>

@@ -1,7 +1,7 @@
 import {
     registerTripFilterBar, registerTripFullscreenView, registerTripItemCard,
     registerTripMediaGallery, registerTripPlaceActions, registerTripPlaceCard,
-    registerTripSkeletonPlayer
+    registerTripPlaceDetailDrawer, registerTripSkeletonPlayer
 } from '../../../common';
 import { PlanStateMethods } from './controllers/plan-state.controller';
 import { SearchMethods } from './controllers/search.controller';
@@ -71,6 +71,7 @@ export function registerItinerarySubElements(): void {
     registerTripMediaGallery();
     registerTripPlaceActions();
     registerTripPlaceCard();
+    registerTripPlaceDetailDrawer();
     registerLiveClock();
     registerBudgetSummary();
     registerMapPanel();

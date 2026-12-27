@@ -1,6 +1,8 @@
-import { formatVnd } from '../../../../common';
+import { formatVnd, renderPlaceDetailDrawerMarkup } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
+import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+import { buildPlaceDetailViewModel } from '../../domain/place-detail.helper';
 import { renderAddPlaceDialog } from '../renderers/add-place-dialog.renderer';
 import {
     renderBudgetChecklistRail,
@@ -35,7 +37,10 @@ export class MarkupMethods {
             return renderDaysTab(plan, this._activeDay, this._tlFocusedPlaceId, {
                 routes: this._routes,
                 priceMode: this._priceMode,
-                mobilePane: this._tlMobilePane === 'map' ? 'map' : 'schedule'
+                mobilePane: this._tlMobilePane === 'map' ? 'map' : 'schedule',
+                isSplitMap: this._splitMapOpen.days,
+                isSplitCollapsed: this._splitListCollapsed.days,
+                activeArea: this._activeAreaBySurface.days
             });
         }
         if (effectiveTab === 'food' || effectiveTab === 'play') {
@@ -43,7 +48,12 @@ export class MarkupMethods {
                 subFilter: effectiveTab === 'food' ? this._foodSubFilter : this._playSubFilter,
                 focusedPlaceId: this._focusedPlaceId,
                 searchQuery: this._placeSearch,
-                hoursFilter: this._placeHoursFilter
+                hoursFilter: this._placeHoursFilter,
+                isSplitMap: this._splitMapOpen[effectiveTab],
+                isSplitCollapsed: this._splitListCollapsed[effectiveTab],
+                activeArea: this._activeAreaBySurface[effectiveTab],
+                minRating: this._placeMinRating,
+                priceMode: this._priceMode
             });
         }
         if (effectiveTab === 'map') {
@@ -52,78 +62,50 @@ export class MarkupMethods {
                 activeCategory: this._activeCategory,
                 focusedPlaceId: this._focusedPlaceId,
                 searchQuery: this._placeSearch,
-                hoursFilter: this._placeHoursFilter
+                hoursFilter: this._placeHoursFilter,
+                isSplitMap: this._splitMapOpen.map,
+                isSplitCollapsed: this._splitListCollapsed.map,
+                activeArea: this._activeAreaBySurface.map
             })}`;
         }
         if (effectiveTab === 'sources') {
             return renderSourcesTab(plan);
         }
         const stayOpts = {
-            flightFilter: this._flightFilter,
-            trainFilter: this._trainFilter,
-            activeTransportMode: this._activeTransportMode,
-            focusedTrainId: this._focusedTrainId,
-            expandedFlightId: this._expandedFlightId,
-            flightPage: this._flightPage,
-            isFlightsLoading: this._isFlightsLoading,
-            hotelFilter: this._hotelFilter,
-            activePhotoByHotel: this._activePhotoByHotel,
-            hotelPage: this._hotelPage,
-            isHotelsLoading: this._isHotelsLoading,
-            focusedHotelId: this._focusedHotelId,
-            shouldShowHotelMap: this._shouldShowHotelMap,
-            priceMode: this._priceMode,
-            activeFlightLeg: this._activeFlightLeg,
-            regionHotels: this._hotelCache.getHotelsInActiveBounds(),
-            outOfBoundsSelected: this._hotelCache.getSelectedOutsideActiveBounds()
+            flightFilter: this._flightFilter, trainFilter: this._trainFilter, activeTransportMode: this._activeTransportMode,
+            focusedTrainId: this._focusedTrainId, expandedFlightId: this._expandedFlightId, flightPage: this._flightPage,
+            isFlightsLoading: this._isFlightsLoading, hotelFilter: this._hotelFilter, activePhotoByHotel: this._activePhotoByHotel,
+            hotelPage: this._hotelPage, isHotelsLoading: this._isHotelsLoading, focusedHotelId: this._focusedHotelId,
+            shouldShowHotelMap: this._shouldShowHotelMap, isSplitCollapsed: this._splitListCollapsed.hotels,
+            activeArea: this._activeAreaBySurface.hotels, priceMode: this._priceMode, activeFlightLeg: this._activeFlightLeg,
+            regionHotels: this._hotelCache.getHotelsInActiveBounds(), outOfBoundsSelected: this._hotelCache.getSelectedOutsideActiveBounds()
         };
-        return effectiveTab === 'flights'
-            ? renderFlightsStep(plan, stayOpts)
-            : renderHotelsStep(plan, stayOpts);
+        return effectiveTab === 'flights' ? renderFlightsStep(plan, stayOpts) : renderHotelsStep(plan, stayOpts);
     }
 
     buildBudgetRailHtml(this: ItineraryViewElement, _effectiveTab: TabKey): string {
-        if (!this._plan || this._isBudgetRailCollapsed) return '';
-        return renderBudgetChecklistRail(this._plan, this._routes, this._priceMode);
+        return (!this._plan || this._isBudgetRailCollapsed) ? '' : renderBudgetChecklistRail(this._plan, this._routes, this._priceMode);
     }
 
     buildDialogsHtml(this: ItineraryViewElement, effectiveTab: TabKey): string {
         const plan = this._plan;
         if (!plan) return '';
-        const galleryHtml = renderHotelGalleryDialog(
-            this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null,
-            this._galleryIdx
-        );
-        const defaultAddCat = effectiveTab === 'play'
-            ? 'play'
-            : effectiveTab === 'food'
-                ? 'food'
-                : (this._activeCategory === 'all' || this._activeCategory === 'selected' ? 'food' : this._activeCategory);
-        const addPlaceHtml = renderAddPlaceDialog(
-            this._isAddPlaceOpen,
-            defaultAddCat,
-            plan.request.days,
-            this._mapDay > 0 ? this._mapDay : 1,
-            this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null,
-            plan.request.destination
-        );
+        const galleryHtml = renderHotelGalleryDialog(this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null, this._galleryIdx);
+        const defaultAddCat = effectiveTab === 'play' ? 'play' : effectiveTab === 'food' ? 'food' : (this._activeCategory === 'all' || this._activeCategory === 'selected' ? 'food' : this._activeCategory);
+        const addPlaceHtml = renderAddPlaceDialog(this._isAddPlaceOpen, defaultAddCat, plan.request.days, this._mapDay > 0 ? this._mapDay : 1, this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null, plan.request.destination);
         const notebookHtml = renderNotebookBridgeDialog({
-            isOpen: this._isNotebookOpen,
-            scope: this._notebookScope,
-            detailLevel: this._notebookDetailLevel,
-            activeTab: this._notebookTab,
-            importMode: this._notebookImportMode,
-            progressDefault: this._notebookProgressDefault,
-            isSampleVisible: this._isNotebookSampleVisible,
-            isHydrating: this._isNotebookHydrating,
-            rawJsonText: this._notebookJsonText,
-            validation: this._notebookValidation,
-            progress: this._notebookProgress,
+            isOpen: this._isNotebookOpen, scope: this._notebookScope, detailLevel: this._notebookDetailLevel,
+            activeTab: this._notebookTab, importMode: this._notebookImportMode, progressDefault: this._notebookProgressDefault,
+            isSampleVisible: this._isNotebookSampleVisible, isHydrating: this._isNotebookHydrating,
+            rawJsonText: this._notebookJsonText, validation: this._notebookValidation, progress: this._notebookProgress,
             context: this.getNotebookPromptContext()
         });
         const budgetDialogHtml = renderBudgetFullscreenDialog(this._isBudgetDialogOpen, plan, this._routes, this._priceMode);
         const weatherDialogHtml = renderWeatherFullscreenDialog(this._isWeatherDialogOpen, plan, this._isWeatherLoading);
-        return `${galleryHtml}${addPlaceHtml}${notebookHtml}${budgetDialogHtml}${weatherDialogHtml}`;
+        const detailModel = this._detailDrawerTarget
+            ? buildPlaceDetailViewModel(this._detailDrawerTarget, plan, this._routes, this._priceMode, currentLang(), (name, dest) => findCachedPlaceImageUrlSync(name, dest))
+            : null;
+        return `${galleryHtml}${addPlaceHtml}${notebookHtml}${budgetDialogHtml}${weatherDialogHtml}${renderPlaceDetailDrawerMarkup(detailModel)}`;
     }
 
     buildMarkup(this: ItineraryViewElement): string {

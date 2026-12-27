@@ -60,7 +60,7 @@ test('keep-alive.helper covers tab resolution, notebook scopes, dirty tracking, 
 
     assert.equal(keepAlive.shouldShowMobileMapControl({ _viewMode: 'timeline' }, 'map'), false);
     assert.equal(keepAlive.shouldShowMobileMapControl({ _viewMode: 'workspace', _shouldShowHotelMap: true }, 'hotels'), true);
-    assert.equal(keepAlive.shouldShowMobileMapControl({ _viewMode: 'workspace', _shouldShowHotelMap: false }, 'hotels'), false);
+    assert.equal(keepAlive.shouldShowMobileMapControl({ _viewMode: 'workspace', _shouldShowHotelMap: false }, 'hotels'), true);
 
     const viewState = { _viewMode: 'workspace', _activeTab: 'food', _dirtyTabs: new Set(), _mountedTabs: new Set(['food']), _paneAborts: new Map([['food', new AbortController()]]) };
     keepAlive.markTabsDirty({}); // no _dirtyTabs -> no-op

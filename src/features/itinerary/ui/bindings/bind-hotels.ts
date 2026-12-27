@@ -2,15 +2,15 @@ import { type MapBounds } from '../../infrastructure/osm-places.api';
 import { filterAndSortHotels, HOTELS_PER_PAGE } from '../../../hotel';
 import { HotelMapElement } from '../../../hotel';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
+import { enterSplitMapSurface, exitSplitMapSurface, openPlaceDetailDrawer } from './bind-split-drawer.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class BindHotelsMethods {
     bindHotelList(this: ItineraryViewElement): void {
         const root = this.getBindRoot();
         root.querySelector('#btn-toggle-hotel-map')?.addEventListener('click', () => {
-            this._shouldShowHotelMap = !this._shouldShowHotelMap;
-            this.renderView('#btn-toggle-hotel-map', false, 'active');
-            if (this._shouldShowHotelMap) this.invalidateVisibleMaps();
+            if (this._shouldShowHotelMap) exitSplitMapSurface(this, 'hotels');
+            else enterSplitMapSurface(this, 'hotels');
         }, { signal: this.getBindSignal() });
 
         root.querySelectorAll<HTMLButtonElement>('[data-hotel-page]').forEach(btn => {
@@ -45,10 +45,14 @@ export class BindHotelsMethods {
 
         const focusHotelCard = (id: string) => {
             this._focusedHotelId = id;
-            root.querySelector<HotelMapElement>('#el-hotel-map')?.focusHotel(id);
-            root.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
-                card.classList.toggle('is-map-focused', card.dataset.hotelCardId === id);
-            });
+            if (!this._shouldShowHotelMap || (typeof window !== 'undefined' && window.innerWidth < 768)) {
+                enterSplitMapSurface(this, 'hotels', id);
+            } else {
+                root.querySelector<HotelMapElement>('#el-hotel-map')?.focusHotel(id);
+                root.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
+                    card.classList.toggle('is-map-focused', card.dataset.hotelCardId === id);
+                });
+            }
             void this.enrichHotelAddress(id);
         };
 
@@ -57,8 +61,9 @@ export class BindHotelsMethods {
             if (!id) return;
             card.addEventListener('click', e => {
                 const targetElement = e.target as HTMLElement | null;
-                if (targetElement?.closest('a, button, summary, details, input')) return;
-                focusHotelCard(id);
+                if (targetElement?.closest('a, button, summary, details, input, trip-place-actions')) return;
+                openPlaceDetailDrawer(this, { kind: 'hotel', id, surface: 'hotels' });
+                void this.enrichHotelAddress(id);
             }, { signal: this.getBindSignal() });
         });
 

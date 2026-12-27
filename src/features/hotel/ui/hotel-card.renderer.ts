@@ -149,7 +149,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
             <div class="tp-hotel-title-row">
                 <div>
                     <h3 class="tp-hotel-name-h">${escapeHtml(displayName)}${h.stars ? ` <span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''} ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}</h3>
-                    ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p>${renderTripPlaceActions({ place: leadPlace, variant: 'compact' })}</div>` : ''}
+                    ${fullAddr ? `<div class="tp-hotel-addr-row"><p class="tp-hotel-loc" title="${escapeHtml(fullAddr)}">📍 ${escapeHtml(fullAddr)}</p><div class="tp-hotel-compact-actions">${renderTripPlaceActions({ place: leadPlace, hotelStay, variant: 'compact', locateAction: { attrName: 'data-focus-hotel-map', value: h.id } })}</div></div>` : ''}
                     ${dist ? `<p class="tp-hotel-dist">${escapeHtml(dist)}</p>` : ''}
                 </div>
                 ${h.rating && h.rating !== '—' ? `<div class="tp-hotel-score-box"><span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span></div>` : ''}

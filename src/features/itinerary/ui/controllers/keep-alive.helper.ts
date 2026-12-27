@@ -43,7 +43,7 @@ export function shouldShowMobileMapControl(view: ItineraryViewElement, effective
     return effectiveTab === 'food'
         || effectiveTab === 'play'
         || effectiveTab === 'map'
-        || (effectiveTab === 'hotels' && view._shouldShowHotelMap);
+        || effectiveTab === 'hotels';
 }
 
 export function markTabsDirty(

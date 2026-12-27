@@ -20,3 +20,6 @@
 @import url("./core/ui/styles/shell/shell-offline-switch.css");
 @import url("./app/pages/page-tools.css");
 @import url("./common/ui/trip-fullscreen-view.css");
+@import url("./common/ui/modal-scroll-lock.css");
+@import url("./common/ui/split-map-shell.css");
+@import url("./common/ui/trip-place-detail-drawer.css");

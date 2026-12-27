@@ -1,6 +1,7 @@
 import {
-    formatVnd, getDisplayAddress, getDisplayPlaceName, getTopicPlaceholderDataUri,
-    normalizeMediaTopic, renderSafeImage, renderTripPlaceActions, renderTripSkeletonPlayer
+    extractQuickAreaPills, formatVnd, getDisplayAddress, getDisplayPlaceName,
+    getTopicPlaceholderDataUri, normalizeMediaTopic, renderSafeImage, renderSplitMapOverlayChrome,
+    renderTripPlaceActions, renderTripSkeletonPlayer
 } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../../core';
@@ -13,16 +14,14 @@ import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezon
 import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
 import { dayColorFor } from './itinerary-map-tab.renderer';
+import { renderSurfaceListSidebar } from './surface-sidebar.renderer';
 
 export { renderChecklistCard, renderBudgetChecklistRail, renderBudgetFullscreenDialog, renderBudgetBreakdownCard, renderSourcesTab, type BudgetPanelSide } from './itinerary-sections.renderer';
 export { renderFlightsStep, renderHotelsStep, renderMissingPrereqNote, type StaySubTab, type StayTabViewOptions } from './itinerary-stay-steps.renderer';
 
 const PIN_ICON_SVG = `<svg class="tp-vtl-pin-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
-function formatShortClock(rawTime: string): string {
-    const trimmed = String(rawTime || '').trim();
-    return trimmed.replace(/^0(\d:\d\d)/, '$1');
-}
+function formatShortClock(rawTime: string): string { return String(rawTime || '').trim().replace(/^0(\d:\d\d)/, '$1'); }
 
 function formatDurationLabel(durationMin: number): string {
     if (!durationMin || durationMin <= 0) return '';
@@ -34,18 +33,10 @@ function formatDurationLabel(durationMin: number): string {
 }
 
 function renderStopCostHtml(costEntry: { kind: string; stopCostVnd: number }, costNote?: string): string {
-    if (costEntry.kind === 'activity') {
-        return `<span class="tp-vtl-cost tp-mono" data-block-cost-vnd="${costEntry.stopCostVnd}">${escapeHtml(formatVnd(costEntry.stopCostVnd))}</span>`;
-    }
-    if (costEntry.kind === 'included_hotel') {
-        return `<span class="tp-vtl-cost-note" data-cost-kind="included-hotel">${escapeHtml(t('tl.includedInHotel'))}</span>`;
-    }
-    if (costEntry.kind === 'included_transport') {
-        return `<span class="tp-vtl-cost-note" data-cost-kind="included-transport">${escapeHtml(t('tl.includedInTransport'))}</span>`;
-    }
-    return costNote && /miễn phí|free/i.test(costNote)
-        ? `<span class="tp-vtl-cost-note" data-cost-kind="free">${escapeHtml(t('tl.freeLabel'))}</span>`
-        : '';
+    if (costEntry.kind === 'activity') return `<span class="tp-vtl-cost tp-mono" data-block-cost-vnd="${costEntry.stopCostVnd}">${escapeHtml(formatVnd(costEntry.stopCostVnd))}</span>`;
+    if (costEntry.kind === 'included_hotel') return `<span class="tp-vtl-cost-note" data-cost-kind="included-hotel">${escapeHtml(t('tl.includedInHotel'))}</span>`;
+    if (costEntry.kind === 'included_transport') return `<span class="tp-vtl-cost-note" data-cost-kind="included-transport">${escapeHtml(t('tl.includedInTransport'))}</span>`;
+    return costNote && /miễn phí|free/i.test(costNote) ? `<span class="tp-vtl-cost-note" data-cost-kind="free">${escapeHtml(t('tl.freeLabel'))}</span>` : '';
 }
 
 export type TimelineMobilePane = 'schedule' | 'map';
@@ -58,25 +49,33 @@ export function renderDaysTab(
         routes?: OptimizedDayRoute[];
         priceMode?: PriceDisplayMode;
         mobilePane?: TimelineMobilePane;
+        isSplitMap?: boolean;
+        isSplitCollapsed?: boolean;
+        activeArea?: string;
     } = {}
 ): string {
     const lang = currentLang();
     const routes = opts.routes || [];
     const priceMode = opts.priceMode || 'group';
     const mobilePane = opts.mobilePane === 'map' ? 'map' : 'schedule';
+    const isSplitMap = opts.isSplitMap !== false;
+    const isSplitCollapsed = Boolean(opts.isSplitCollapsed);
+    const activeArea = opts.activeArea || '';
     const destCity = plan.request.destination;
     const destTz = getDestinationTimeZone(destCity);
     const budgetReport = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
     const placeById = new Map((plan.places || []).map(p => [p.id, p]));
     const placeByName = new Map((plan.places || []).map(p => [normalizeEntityNameKey(p.name), p]));
+    const areaPills = extractQuickAreaPills(plan.places || [], activeArea, lang);
     const cacheLookup = (name: string, dest?: string) => findCachedPlaceImageUrlSync(name, dest);
     let hasRenderedFirstThumb = false;
     const visibleDays = activeDay === 0 ? plan.itinerary : plan.itinerary.filter(d => d.day === activeDay);
 
     const dayTotalCost = (dayNum: number): number => budgetReport.daySchedules[dayNum].dayTotalVnd;
+    const surfaceCls = ['tp-tab-stack tp-tl-readonly-wrap tp-split-surface', isSplitMap ? 'is-split-map' : 'is-list-mode', isSplitCollapsed && isSplitMap ? 'is-list-collapsed' : ''].filter(Boolean).join(' ');
 
     return `
-    <div class="tp-tab-stack tp-tl-readonly-wrap">
+    <div class="${surfaceCls}" data-split-surface="days">
         <trip-filter-bar active-value="${activeDay}">
         <div class="tp-day-pills tp-tl-day-strip" role="group" aria-label="${escapeHtml(t('res.tabDays'))}">
             ${plan.itinerary.map(d => {
@@ -103,8 +102,15 @@ export function renderDaysTab(
             <button type="button" role="tab" class="tp-tl-mob-tab${mobilePane === 'map' ? ' is-active' : ''}" aria-selected="${mobilePane === 'map' ? 'true' : 'false'}" data-tl-pane="map">${escapeHtml(t('tl.viewMapTab'))}</button>
         </div>
 
-        <div class="tp-tl-main-pair is-mob-${mobilePane}">
-            <div class="tp-days-list tp-tl-scroll-col">
+        <div class="tp-tl-main-pair is-mob-${mobilePane}${isSplitMap ? ' tp-split-grid' : ' tp-list-desktop-grid'}">
+            ${!isSplitMap ? renderSurfaceListSidebar({
+                surface: 'days', destination: destCity, countLabel: `${plan.itinerary.length} ${t('res.metaDays')}`, popularItems: [], areaPills,
+                categoryItems: [
+                    { label: t('tl.totalShort'), dataAttr: 'data-day-filter', value: '0', isActive: activeDay === 0 },
+                    ...plan.itinerary.map(d => ({ label: `${t('res.dayPrefix')} ${d.day}`, count: d.blocks.length, dataAttr: 'data-day-filter', value: String(d.day), isActive: activeDay === d.day }))
+                ]
+            }) : ''}
+            <div class="tp-days-list tp-tl-scroll-col${isSplitMap ? ' tp-split-list-col' : ''}">
                 ${visibleDays.map(day => {
                     const dayWx = findDayWeather(plan.weather, day.date);
                     const dc = dayColorFor(day.day);
@@ -214,7 +220,7 @@ export function renderDaysTab(
                                         <span class="tp-vtl-line"></span>
                                     </div>
                                     <div class="tp-vtl-content">
-                                        <div class="tp-vtl-body-flex">
+                                        <div class="tp-vtl-body-flex tp-vtl-detail-trigger" data-open-detail-tl-day="${day.day}" data-open-detail-tl-idx="${blockIdx}">
                                             <div class="tp-vtl-body-main">
                                                 <div class="tp-vtl-head-row">
                                                     <strong class="tp-slot-title-static">${escapeHtml(displayPlaceName)}</strong>
@@ -249,7 +255,12 @@ export function renderDaysTab(
                 }).join('')}
             </div>
 
-            <aside class="tp-timeline-map-col tp-tl-map-flush" aria-label="${escapeHtml(t('res.routeMapTitle'))}">
+            <aside class="tp-timeline-map-col tp-tl-map-flush tp-split-map-col" aria-label="${escapeHtml(t('res.routeMapTitle'))}">
+                ${isSplitMap ? renderSplitMapOverlayChrome({
+                    surface: 'days', closeLabel: t('map.closeMap'), collapseLabel: t('map.collapseList'),
+                    expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, areaPills,
+                    areaAriaLabel: t('map.areaPillsAria'), allAreasLabel: t('map.allAreas')
+                }) : ''}
                 <tp-trip-map id="el-timeline-map"></tp-trip-map>
             </aside>
         </div>

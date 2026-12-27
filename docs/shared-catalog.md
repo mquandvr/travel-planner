@@ -35,7 +35,9 @@
 | `src/common/ui/place-image-relevance.helper.ts` | Entity relevance scoring (paired with `src/common/ui/place-image-relevance.data.ts`) | Rejects unrelated/signage stock images |
 | `src/common/ui/safe-image.ts` | Safe image markup & fallback binding (`data-topic`, `data-place-name`, optional `fetchPriority`) | Locked `aspect-ratio` (`CLS = 0.00`), eager timeline priority, & entity-aware progressive relevance checks |
 | `src/common/ui/map-viewport.helper.ts` | `TILE_SIZE`, `latLngToWorld`, `worldToLatLng`, `bindMapPanGesture` | Map projection & pan gesture (prevents stacked listeners); hover popups stay click-only (`tp-trip-map`, `tp-hotel-map`) |
-| `src/common/ui/drag-scroll.helper.ts` | Horizontal drag-scroll helper | Smooth chip/pill strip dragging |
+| `src/common/ui/drag-scroll.helper.ts` | Horizontal drag-scroll helper (`.tp-map-area-pills`, chip rows, tabs) | Smooth chip/pill strip dragging |
+| `src/common/ui/modal-scroll-lock.helper.ts` | `acquireModalScrollLock`, `releaseModalScrollLock`, `openModalDialogWithScrollLock`, `shouldPreventModalScrollEvent`, `getModalScrollLockCount`, `resetModalScrollLock` | Stack/refCount background scroll lock (`0` CLS, never mutates `html`/`body` overflow/position; CSS `overscroll-behavior: contain` + `dialog::backdrop { overflow: hidden }` + `wheel`/`touchmove` boundary guard for WebKit/Chromium) |
+| `src/common/ui/split-map-shell.helper.ts` | `extractQuickAreaPills`, `matchesSelectedAreaKey`, `renderMapPreviewSidebarCard`, `renderSplitMapOverlayChrome`, `renderMobileMapChip`, `renderMobileMapSheetDialog` | Unified 3-tier List Mode sidebar preview, Split Map overlay controls (`<` collapse, SVG `Close map`, Quick Area Pills), and `< 768px` fullscreen `<dialog>` map sheet |
 | `src/common/ui/action-cluster.ts` | Shared action button cluster | Consistent spacing & tap targets |
 | `src/common/ui/day-selector-pills.ts` | Shared day selector strip (`N1..Nn`) | Reusable across planner & itinerary |
 | `src/common/ui/filter-chip-group.ts` | Shared filter chip row | Keeps default filter `<= 1` horizontal row |
@@ -45,7 +47,8 @@
 | Tag | Source | Scope |
 | :--- | :--- | :--- |
 | `<trip-place-actions>` | `src/common/ui/trip-place-actions.ts` | Unified Copy English Address, Map dropdown (`Google Maps`/Amap/Apple/Geo with optional `hotelStay` check-in/nights/guests pinning), Focus & Edit/Delete actions |
-| `<trip-place-card>` | `src/common/ui/trip-place-card.ts` | Unified place card layout across Hotels, Food, Play, Step 5 Map, Timeline |
+| `<trip-place-card>` | `src/common/ui/trip-place-card.ts` | Unified place card layout (`rich` list & `compact` split) across Hotels, Food, Play, Step 5 Map, Timeline |
+| `<trip-place-detail-drawer>` | `src/common/ui/trip-place-detail-drawer.ts` & `.renderer.ts` | Native `<dialog>` slide-over detail drawer (`min(920px, 78vw)` desktop, `100dvh` mobile) with Bento gallery, Haversine nearby list, Sticky Action Card, and Modal Scroll Lock |
 | `<trip-media-gallery>` | `src/common/ui/trip-media-gallery.ts` | Progressive media gallery with topic fallback |
 | `<trip-item-card>` | `src/common/ui/trip-item-card.ts` | Generic selectable list card primitive |
 | `<trip-filter-bar>` | `src/common/ui/trip-filter-bar.ts` | Compact filter toolbar + collapsible secondary drawer |

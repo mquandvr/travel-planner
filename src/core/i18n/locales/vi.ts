@@ -935,5 +935,20 @@ export const VI_DICT: Record<string, string> = {
     'filter.badgeBtn': 'Bộ lọc',
     'filter.summaryAll': 'Đang hiển thị tất cả',
     'filter.summaryApplied': 'Đang lọc',
-    'filter.searchBtn': 'Tìm'
+    'filter.searchBtn': 'Tìm',
+    'map.showOnMap': 'Hiển thị trên bản đồ',
+    'map.closeMap': 'Đóng bản đồ',
+    'map.collapseList': 'Thu gọn danh sách',
+    'map.expandList': 'Mở rộng danh sách',
+    'map.areaPillsAria': 'Khu vực nổi bật trên bản đồ',
+    'map.allAreas': 'Tất cả khu vực',
+    'map.sidebarPopular': 'Bộ lọc nhanh',
+    'map.sidebarCategory': 'Phân loại',
+    'map.sidebarRating': 'Điểm đánh giá',
+    'map.sidebarAreas': 'Khu vực',
+    'drawer.viewOnMap': 'Xem trên bản đồ',
+    'drawer.nearbyTitle': 'Xem xung quanh đây',
+    'drawer.nearbyEmpty': 'Chưa có địa điểm lân cận có tọa độ trong lịch trình.',
+    'drawer.reviewsTitle': 'Đánh giá nổi bật',
+    'drawer.amenitiesTitle': 'Tiện ích & điểm nổi bật'
 };

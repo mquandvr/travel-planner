@@ -1,4 +1,4 @@
-/* Standardized Light-DOM <trip-place-card> media aspect lock & tabular-nums */
+/* Standardized Light-DOM <trip-place-card> media aspect lock, rich horizontal variant & tabular-nums */
 
 trip-place-card {
     display: contents;
@@ -18,10 +18,37 @@ trip-place-card {
     background: var(--surface-100);
 }
 
+.tp-place-thumb-frame.is-rich {
+    width: 148px;
+    height: 104px;
+    aspect-ratio: 16 / 11;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-200);
+}
+
 .tp-place-thumb-frame .tp-place-thumb {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.tp-place-rating-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 1px;
+    padding: 2px 7px;
+    border-radius: var(--radius-xs);
+    background: var(--brand-soft);
+    color: var(--brand-700);
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.tp-place-rating-pill small {
+    font-size: 0.64rem;
+    opacity: 0.8;
 }
 
 .tp-vtl-thumb-frame {
@@ -49,4 +76,12 @@ trip-place-card {
 trip-place-card .tp-place-price {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+@media (width <= 640px) {
+    .tp-place-thumb-frame.is-rich {
+        width: 84px;
+        height: 84px;
+        aspect-ratio: 1 / 1;
+    }
 }

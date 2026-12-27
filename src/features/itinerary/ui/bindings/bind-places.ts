@@ -6,6 +6,7 @@ import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
 import { enrichMissingPlanImages, enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement, TripToolAction } from '../itinerary-view.element';
+import { enterSplitMapSurface } from './bind-split-drawer.helper';
 import { applyPlaceDaysUpdate, executeTripToolAction } from './trip-tool-actions.helper';
 
 export class BindPlacesMethods {
@@ -75,10 +76,17 @@ export class BindPlacesMethods {
                 const id = btn.dataset.placeFocus;
                 if (!id) return;
                 this._focusedPlaceId = id;
+                const surface = this._activeTab === 'food' || this._activeTab === 'play' ? this._activeTab : 'map';
                 if (typeof window !== 'undefined' && window.innerWidth <= 900 && !this._isMobileMapMode) {
-                    this._isMobileMapMode = true;
-                    this.renderView(undefined, false, 'none');
-                    requestAnimationFrame(() => { this.syncMapElement(); this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id); });
+                    if (window.innerWidth < 768) {
+                        enterSplitMapSurface(this, surface, id);
+                    } else {
+                        this._isMobileMapMode = true;
+                        this.renderView(undefined, false, 'none');
+                        requestAnimationFrame(() => { this.syncMapElement(); this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id); });
+                    }
+                } else if (!this._splitMapOpen[surface]) {
+                    enterSplitMapSurface(this, surface, id);
                 } else {
                     root.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
                         row.classList.toggle('is-focused', row.querySelector<HTMLElement>('[data-place-focus]')?.dataset.placeFocus === id);

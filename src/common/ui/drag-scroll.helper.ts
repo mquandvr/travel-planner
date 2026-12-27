@@ -6,6 +6,7 @@ export const DEFAULT_DRAG_SCROLL_SELECTORS = [
     '.tp-tabs',
     '.tp-day-pills',
     '.tp-hotel-filters',
+    '.tp-map-area-pills',
     '.chip-row'
 ].join(', ');
 

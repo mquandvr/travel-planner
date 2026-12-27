@@ -935,5 +935,20 @@ export const EN_DICT: Record<string, string> = {
     'filter.badgeBtn': 'Filters',
     'filter.summaryAll': 'Showing all',
     'filter.summaryApplied': 'Filtered',
-    'filter.searchBtn': 'Find'
+    'filter.searchBtn': 'Find',
+    'map.showOnMap': 'Show on map',
+    'map.closeMap': 'Close map',
+    'map.collapseList': 'Collapse list',
+    'map.expandList': 'Expand list',
+    'map.areaPillsAria': 'Quick area filters on map',
+    'map.allAreas': 'All areas',
+    'map.sidebarPopular': 'Quick filters',
+    'map.sidebarCategory': 'Category',
+    'map.sidebarRating': 'Rating',
+    'map.sidebarAreas': 'Areas',
+    'drawer.viewOnMap': 'View on map',
+    'drawer.nearbyTitle': 'Explore nearby',
+    'drawer.nearbyEmpty': 'No nearby mapped places in this itinerary yet.',
+    'drawer.reviewsTitle': 'Highlighted reviews',
+    'drawer.amenitiesTitle': 'Amenities & highlights'
 };
