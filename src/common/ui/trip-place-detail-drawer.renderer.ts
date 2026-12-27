@@ -4,7 +4,7 @@ import { getDisplayAddress, getDisplayPlaceName, type PlaceAddressInput } from '
 import { renderVerifiedBadge } from './action-cluster';
 import { normalizeMediaTopic } from './image-fallback.helper';
 import { renderAdaptiveDialogCloseButton } from './trip-fullscreen-view';
-import { renderTripMediaGallery } from './trip-media-gallery.renderer';
+import { renderTripMediaGallery, sanitizeGalleryImages } from './trip-media-gallery.renderer';
 import { renderTripPlaceActions } from './trip-place-actions';
 
 export interface DrawerNearbyItem {
@@ -87,15 +87,19 @@ const PIN_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" str
 
 function renderBentoGalleryHtml(model: PlaceDetailDrawerModel, displayName: string): string {
     const topic = normalizeMediaTopic(model.category);
-    const images = model.images.slice(0, 5);
+    const allImages = sanitizeGalleryImages(model.images || [], 20);
+    const shownImages = allImages.slice(0, 5);
+    const count = shownImages.length;
+    const extraCount = Math.max(0, allImages.length - 5);
     const mainGallery = renderTripMediaGallery({
         topic,
-        images,
+        images: allImages,
         alt: displayName,
         activeIndex: 0,
         aspect: '16/10',
         variant: 'dialog',
-        maxThumbs: 5,
+        maxThumbs: Math.max(1, allImages.length),
+        hideThumbs: true,
         noPhotoLabel: model.labels.noPhotoLabel,
         loadingLabel: model.labels.loadingPhotoLabel,
         topicLabel: model.labels.topicLabel,
@@ -103,19 +107,24 @@ function renderBentoGalleryHtml(model: PlaceDetailDrawerModel, displayName: stri
         nextLabel: model.labels.nextPhotoLabel,
         thumbsAriaLabel: displayName
     });
-    const sideImages = images.slice(1, 5);
-    if (sideImages.length === 0) {
-        return `<div class="tp-drawer-bento is-single">${mainGallery}</div>`;
+    if (count <= 1) {
+        return `<div class="tp-drawer-bento is-single is-count-1">${mainGallery}</div>`;
     }
+    const sideImages = shownImages.slice(1);
+    const moreLabel = model.lang === 'en' ? 'photos' : 'ảnh';
     return `
-    <div class="tp-drawer-bento">
+    <div class="tp-drawer-bento is-count-${count}">
         <div class="tp-drawer-bento-hero">${mainGallery}</div>
-        <div class="tp-drawer-bento-grid">
-            ${sideImages.map((url, idx) => `
-                <button type="button" class="tp-drawer-bento-tile" data-drawer-bento-idx="${idx + 1}" aria-label="${escapeHtml(displayName)} #${idx + 2}">
+        <div class="tp-drawer-bento-grid is-tiles-${sideImages.length}">
+            ${sideImages.map((url, idx) => {
+                const isWideTop = count === 4 && idx === 0;
+                const isLastMore = extraCount > 0 && idx === sideImages.length - 1;
+                return `
+                <button type="button" class="tp-drawer-bento-tile${isWideTop ? ' is-span-wide' : ''}" data-drawer-bento-idx="${idx + 1}" aria-label="${escapeHtml(displayName)} #${idx + 2}">
                     <img src="${escapeHtml(url)}" alt="${escapeHtml(displayName)}" width="320" height="200" loading="lazy" decoding="async">
-                </button>
-            `).join('')}
+                    ${isLastMore ? `<span class="tp-drawer-bento-more tp-mono">+${extraCount} ${escapeHtml(moreLabel)}</span>` : ''}
+                </button>`;
+            }).join('')}
         </div>
     </div>`;
 }

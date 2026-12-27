@@ -148,6 +148,34 @@ export function renderHotelToolbar(opts: RenderHotelToolbarOptions): string {
     `;
 }
 
+export function renderHotelSplitCompactHeader(opts: RenderHotelToolbarOptions): string {
+    const { plan, state, allHotels, visibleCount, rooms, isHotelsLoading } = opts;
+    const summary = buildHotelFilterSummary(state, visibleCount, allHotels.length);
+    const budgetPreset = state.budgetPreset || 'all'; const minRating = state.minRating || 'all'; const bedType = state.bedType || 'any';
+    return `<div class="tp-split-sticky-bar tp-hotel-split-head">
+            <div class="tp-place-search-row">
+                <input type="search" id="tp-hotel-search" class="tp-hotel-search tp-place-search"
+                    value="${escapeHtml(state.query || '')}" placeholder="${escapeHtml(t('hotel.searchCombinedPh'))}" aria-label="${escapeHtml(t('hotel.searchCombinedPh'))}">
+                <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary" id="btn-search-hotels"${isHotelsLoading ? ' disabled' : ''}>${escapeHtml(t('filter.searchBtn'))}</button>
+                ${renderFullscreenPopoverView({
+                    id: 'tp-hotel-split-filter-pop',
+                    triggerClass: `tp-cat-btn tp-pop-trigger${summary.count > 0 ? ' is-active' : ''}`,
+                    triggerHtml: `<span>${escapeHtml(t('filter.badgeBtn'))}${summary.count > 0 ? ` (${summary.count})` : ''}</span>`,
+                    title: t('hotel.lblBudget'), backLabel: t('btn.back'), doneLabel: t('btn.applyFilter'), bodyClass: 'tp-pop-wide',
+                    bodyHtml: `<div class="tp-pop-presets">${([
+                        { id: 'all', label: t('hotel.budgetAll') }, { id: 'under1', label: t('form.budgetUnder1m') },
+                        { id: '1to2', label: t('form.budget1to2m') }, { id: '2to35', label: t('form.budget2to35m') }, { id: 'over35', label: t('form.budgetOver35m') }
+                    ] as const).map(p => `<button type="button" class="tp-cat-btn${budgetPreset === p.id ? ' is-active' : ''}" data-hotel-budget-preset="${p.id}">${escapeHtml(p.label)}</button>`).join('')}</div>
+                    <label class="tp-pop-field"><span>${escapeHtml(t('hotel.lblRating'))}</span><select id="tp-hotel-rating-select"><option value="all"${minRating === 'all' ? ' selected' : ''}>${escapeHtml(t('hotel.ratingAll'))}</option><option value="8.0"${minRating === '8.0' ? ' selected' : ''}>${escapeHtml(t('hotel.rating80'))}</option><option value="8.5"${minRating === '8.5' ? ' selected' : ''}>${escapeHtml(t('hotel.rating85'))}</option><option value="9.0"${minRating === '9.0' ? ' selected' : ''}>${escapeHtml(t('hotel.rating90'))}</option></select></label>
+                    <label class="tp-pop-field"><span>${escapeHtml(t('form.hotelRooms'))}</span><input type="number" id="tp-hotel-rooms-input" min="1" max="10" value="${rooms}"></label>
+                    <label class="tp-pop-field"><span>${escapeHtml(t('form.hotelBedType'))}</span><select id="tp-hotel-bed-select"><option value="any"${bedType === 'any' ? ' selected' : ''}>${escapeHtml(t('form.bedAny'))}</option><option value="double"${bedType === 'double' ? ' selected' : ''}>${escapeHtml(t('hotel.bedDouble'))}</option><option value="twin"${bedType === 'twin' ? ' selected' : ''}>${escapeHtml(t('hotel.bedTwin'))}</option><option value="king_twin"${bedType === 'king_twin' ? ' selected' : ''}>${escapeHtml(t('hotel.bedKingTwin'))}</option></select></label>
+                    <label class="tp-pop-field"><span>${escapeHtml(t('hotel.lblSort'))}</span><select id="tp-hotel-sort"><option value="recommended"${state.sort === 'recommended' ? ' selected' : ''}>${escapeHtml(t('hotel.sortRecommended'))}</option><option value="priceAsc"${state.sort === 'priceAsc' ? ' selected' : ''}>${escapeHtml(t('hotel.sortPriceAsc'))}</option><option value="ratingDesc"${state.sort === 'ratingDesc' ? ' selected' : ''}>${escapeHtml(t('hotel.sortRatingDesc'))}</option></select></label>`
+                })}
+            </div>
+            <div class="tp-single-chip-row">${renderHotelFilterChips(plan, state, allHotels)}</div>
+        </div>`;
+}
+
 export function renderHotelFilterChips(plan: TripPlan, state: HotelFilterState, allHotels: HotelOption[]): string {
     const countStar = (k: '3' | '4' | '5') =>
         allHotels.filter(h => String(h.stars || '').includes(k)).length;

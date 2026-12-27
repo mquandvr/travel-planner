@@ -166,10 +166,6 @@ body[data-color-scheme="dark"] .tp-vtl-transit-cost {
 }
 
 @media (width <= 1279px) {
-    .tp-btn-swap-budget {
-        display: none;
-    }
-
     .tp-workspace-layout,
     .tp-workspace-layout.is-rail-left,
     .tp-workspace-main,

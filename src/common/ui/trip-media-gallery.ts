@@ -237,8 +237,9 @@ export class TripMediaGalleryElement extends BaseElement {
         if (this._state === 'fallback') return;
         const validIndices = this._slides.map((s, i) => (s.status !== 'fallback' ? i : -1)).filter(i => i >= 0);
         const shouldShowMulti = validIndices.length > 1;
+        const isThumbsHidden = this.getAttribute('data-hide-thumbs') === '1';
         const thumbs = this.querySelector<HTMLElement>('[data-mg-thumbs]');
-        if (thumbs) thumbs.hidden = !shouldShowMulti;
+        if (thumbs) thumbs.hidden = isThumbsHidden || !shouldShowMulti;
         this.querySelectorAll<HTMLElement>('[data-mg-prev], [data-mg-next], [data-mg-count]').forEach(el => { el.hidden = !shouldShowMulti; });
         const visiblePos = Math.max(1, validIndices.indexOf(this._activeIdx) + 1);
         const countEl = this.querySelector<HTMLElement>('[data-mg-count]');

@@ -35,16 +35,26 @@ html body[data-color-scheme="dark"] .tp-fs-back-btn {
 }
 
 dialog.tp-budget-fs-dialog {
-    width: min(620px, calc(100vw - 24px)); max-height: 88vh; padding: 0;
-    border: 1px solid var(--surface-300); border-radius: var(--radius-lg);
+    position: fixed; inset: 0 0 0 auto; width: min(460px, 90vw); max-width: none;
+    height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0;
+    border: none; border-left: 1px solid var(--surface-300);
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
     background: var(--card-bg); color: var(--surface-900);
-    box-shadow: 0 24px 60px rgb(15 23 42 / 28%); overflow: hidden;
+    box-shadow: -16px 0 48px rgb(15 23 42 / 24%); overflow: hidden; overscroll-behavior: contain;
 }
-dialog.tp-budget-fs-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+
+dialog.tp-budget-fs-dialog.is-side-left {
+    inset: 0 auto 0 0; border-left: none; border-right: 1px solid var(--surface-300);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    box-shadow: 16px 0 48px rgb(15 23 42 / 24%);
+}
+dialog.tp-budget-fs-dialog::backdrop { background: rgb(15 23 42 / 52%); overflow: hidden; overscroll-behavior: contain; }
 .tp-budget-fs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--surface-200); background: var(--card-bg); flex-shrink: 0; }
-.tp-budget-fs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tp-budget-fs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 
 @media (width <= 767px) {
+    .tp-btn-swap-budget { display: none; }
+
     /* Keep content column free of fixed-containing-block / z-index trapping on mobile so
        fullscreen filter overlays paint cleanly over header & bottom nav without mutating or hiding them */
     body[data-layout="topbar"] .tp-content-col,

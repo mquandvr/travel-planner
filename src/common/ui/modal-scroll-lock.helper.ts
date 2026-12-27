@@ -11,6 +11,7 @@ export interface ModalScrollLockOptions {
 interface ScrollLockEntry {
     element: HTMLElement;
     scrollSelector?: string;
+    hostPage: HTMLElement | null;
     onDialogClose?: () => void;
 }
 
@@ -160,10 +161,18 @@ function detachGlobalListeners(): void {
     window.removeEventListener('touchmove', handleTouchMoveGuard, { capture: true });
 }
 
+function resolveHostPage(element: HTMLElement): HTMLElement | null {
+    if (typeof element.closest !== 'function') return null;
+    return element.closest<HTMLElement>('page-trips, page-planner, page-itinerary, page-tools, .tp-keep-alive-pane');
+}
+
 function removeEntryAt(idx: number): void {
     const [removed] = activeLockStack.splice(idx, 1);
     if (removed?.onDialogClose) {
         removed.element.removeEventListener('close', removed.onDialogClose);
+    }
+    if (removed?.hostPage && !activeLockStack.some(entry => entry.hostPage === removed.hostPage)) {
+        removed.hostPage.classList?.remove('tp-has-open-modal');
     }
     if (activeLockStack.length === 0) {
         detachGlobalListeners();
@@ -180,9 +189,13 @@ export function acquireModalScrollLock(
         return () => releaseModalScrollLock(element);
     }
 
+    const hostPage = resolveHostPage(element);
+    if (hostPage) hostPage.classList?.add('tp-has-open-modal');
+
     const entry: ScrollLockEntry = {
         element,
-        scrollSelector: opts.scrollContainerSelector
+        scrollSelector: opts.scrollContainerSelector,
+        hostPage
     };
 
     if (isDialogElement(element)) {

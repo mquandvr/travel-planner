@@ -125,7 +125,7 @@ class ItineraryViewBase extends CoreElement {
     }
 
     static loadBudgetRailCollapsed(): boolean {
-        return lsGet('tp_tl_budget_collapsed_v1') === '1';
+        return true;
     }
     _onlineSearchTimer: number | null = null;
     _onlineSearchSeq = 0; _onlineSearchCtrl: AbortController | null = null;

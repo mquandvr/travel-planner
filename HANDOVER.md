@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 00:35 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất 3-Tier Display (Rich List ↔ Split Map + Slide-Over Detail Drawer) trên 5 bề mặt & Modal Background Scroll Lock`
+- **Cập nhật lần cuối:** `2026-12-28 06:46 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất khắc phục 4 lỗi UI/Layout sau khi lên Split-Map & Detail Drawer`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,21 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 13: Khắc phục 4 Lỗi UI/Layout Thực Tế (Detail Drawer Bento, Single Filter Surface, On-Demand Budget Drawer, Compact `#timeline` Sub-Bar) (`2026-12-28`, DONE)
+- **Bug 1 — Detail Drawer & Adaptive Bento Gallery (`modal-scroll-lock.helper.ts`, `modal-scroll-lock.css`, `trip-media-gallery.renderer.ts`, `trip-media-gallery.ts`, `trip-place-detail-drawer.renderer.ts`, `trip-place-detail-drawer.css`):**
+  - Thêm `.tp-has-open-modal { contain: none !important; }` quản lý theo stack/refCount trên Keep-Alive page cha, khóa chiều cao `100vh`/`100dvh` (`max-height: none`, `margin: 0`), giữ khóa cuộn nền `0` CLS và SVG close `>= 44×44px`.
+  - Hỗ trợ `hideThumbs` / `data-hide-thumbs="1"` ẩn thumbnail strip trùng lặp trong chế độ Bento; lưới Bento tự thích ứng `1`, `2`, `3`, `4` (`is-span-wide`), `5+` (badge `+N ảnh` / `+N photos`) với chiều cao khóa cứng `296px` trên desktop (`CLS = 0.00`).
+- **Bug 2 — Single Filter Surface (`hotel-list.renderer.ts`, `hotel-toolbar.renderer.ts`, `split-map-shell.css`):**
+  - Desktop `>= 1024px` `List Mode`: ẩn `.tp-hotel-filters` (Bước 2) và `.tp-atlas-side-head .tp-single-chip-row` (Bước 3/4/5) khi sidebar lọc dọc đang hiển thị.
+  - `Split Map Mode`: thêm `renderHotelSplitCompactHeader()` (gọn `<= 96px`, search + `Tìm` + popover `Bộ lọc` + 1 hàng chip cuộn ngang) bên trong `.tp-split-list-col`, không còn filter 3 tầng đè lên bản đồ; khóa chiều cao `Split Map` theo viewport `calc(100dvh - var(--tp-chrome-offset))`.
+- **Bug 3 — On-Demand Budget Slide-Over Drawer (`itinerary-view.element.ts`, `bind-shell-delegation.helper.ts`, `keep-alive.helper.ts`, `markup.controller.ts`, `itinerary-sections.renderer.ts`, `trip-fullscreen-view.css`, `itinerary-timeline.css`):**
+  - `loadBudgetRailCollapsed()` mặc định `true` (đóng sẵn trên mọi màn hình Step 2–5 và `#timeline`); bấm `#btn-toggle-budget-rail` mở `#tp-budget-fs-dialog` dạng slide-over full-height (`min(460px, 90vw)` desktop/tablet kèm `#btn-swap-budget-side` Trái/Phải; `100dvh` mobile).
+- **Bug 4 — Compact Single-Row `#timeline` Sub-Bar (`itinerary-menus.css`, `itinerary-hours-chips.css`):**
+  - Desktop & Tablet (`>= 768px`): `Lịch trình theo ngày` / `Cẩm nang & Nguồn` thu gọn vừa chữ (`inline-flex; width: fit-content`, giữ `.tp-glider-pill`) cùng hàng ngang với 1 pill `Ngân sách & Checklist` bên phải; Mobile (`< 768px`) xuống hàng gọn trong ngân sách `<= 42%` (`<= 340px`).
+- **Tests, Browser QA & Reverse-Sync Docs:**
+  - Cập nhật `tests/ut/modal-scroll-lock.test.js`, `tests/ut/split-map-and-detail-drawer.test.js`, `tests/ut/split-drawer-element-and-bindings.test.js`, `tests/ut/branch-batch-1a-toolbar-docx-weather.test.js`, `tests/e2e/full-site-audit.spec.ts`, `tests/e2e/random-user-journey.spec.ts`, `tests/e2e/no-full-rerender.spec.ts`, `tests/e2e/split-map-drawer-scroll-lock.spec.ts` (khóa `getBoundingClientRect()` cho cả 4 lỗi).
+  - Reverse-sync `docs/architecture.md`, `docs/domain-flows.md`, `docs/shared-catalog.md`.
 
 ### Phiên 12: 3 Tầng Hiển Thị (Rich List ↔ Split Map + Slide-Over Detail Drawer) Trên 5 Bề Mặt & Khóa Cuộn Nền Popup (`2026-12-28`, DONE)
 - **Modal Background Scroll Lock (`0` CLS — `modal-scroll-lock.helper.ts`, `modal-scroll-lock.css`):**
@@ -80,15 +95,15 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-28 00:35 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-28 06:46 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs`/`check:patterns`/`check:i18n`/`check:deps` `0/0`; startup **`190 KB raw / 40.1 KB gz <= 550 KB`** |
-| `npm run test:coverage` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`exit code 0`, `0` `/* node:coverage disable */`) |
-| `npm run build:web` | **PASS** | `dist-web/` built (`prod-0ca6e74065`) |
-| Playwright E2E 3-Platform (5 suites) | **PASS (`40/40`)** | `full-site-audit`, `random-user-journey`, `no-full-rerender`, `viewport-budget`, `split-map-drawer-scroll-lock` trên `1440×900`, `834×1194`, `375×812` (`VI/EN × Light/Dark`): `0` err/warn, `0px` overflow, `window.scrollY delta === 0` |
-| Browser QA (`http://localhost:3739`) | **PASS** | Xác minh trực tiếp Desktop & Mobile Light/Dark: Hotels Split Map `1002px` (`640px` map / `1000px` collapsed), `<` cách offline pill `33px`, Drawer `44×44px` SVG close, Mobile fullscreen Map Sheet `97.6×44px` Back, `0` console error |
+| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs`/`check:patterns`/`check:i18n`/`check:deps` `0/0`; `check:rules` `0 err / 10 warn`; startup **`190.1 KB raw / 40.1 KB gz <= 550 KB`** |
+| `npm run test:coverage` & `npm run test:coverage:domain` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`exit code 0`, `0` `/* node:coverage disable */`) |
+| `npm run build:web` | **PASS** | `dist-web/` built (`prod-57f86cac7d`) |
+| Playwright E2E 3-Platform (5 suites) | **PASS (`40/40`)** | `full-site-audit`, `random-user-journey`, `no-full-rerender`, `viewport-budget`, `split-map-drawer-scroll-lock` trên `1440×900`, `834×1194`, `375×812` (`VI/EN × Light/Dark`): `0` err/warn, `0px` overflow, toàn bộ `getBoundingClientRect()` Bug 1–4 PASS |
+| Browser QA (`http://localhost:3741`) | **PASS** | Xác minh Desktop `1440×900` & Mobile `375×812` Light/Dark: Detail Drawer `100dvh` Bento không ô rỗng/thumb strip thừa, Single Filter Surface (List & Split `<= 96px`), Budget Slide-Over đóng mặc định + đổi Trái/Phải, `#timeline` 1 hàng gọn (`152px`/`149px` + pill `287px`), `0` console error |
 
 ---
 

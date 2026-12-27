@@ -44,15 +44,20 @@ export function renderBudgetFullscreenDialog(
     isOpen: boolean,
     plan: TripPlan,
     routes: OptimizedDayRoute[] = [],
-    priceMode: PriceDisplayMode = 'group'
+    priceMode: PriceDisplayMode = 'group',
+    side: BudgetPanelSide = 'right'
 ): string {
     if (!isOpen) return '';
+    const safeSide: BudgetPanelSide = side === 'left' ? 'left' : 'right';
     return `
-    <dialog class="tp-budget-fs-dialog" id="tp-budget-fs-dialog" aria-labelledby="tp-budget-fs-title">
+    <dialog class="tp-budget-fs-dialog is-side-${safeSide}" id="tp-budget-fs-dialog" aria-labelledby="tp-budget-fs-title">
         <trip-fullscreen-view class="tp-budget-fs-view" mode="dialog" title="${escapeHtml(t('tl.budgetPanelTitle'))}" back-label="${escapeHtml(t('btn.back'))}">
             <header class="tp-budget-fs-head">
                 <h3 class="tp-fs-title" id="tp-budget-fs-title">${escapeHtml(t('tl.budgetPanelTitle'))}</h3>
-                ${renderAdaptiveDialogCloseButton({ id: 'btn-budget-fs-close', closeAriaLabel: t('btn.close'), backLabel: t('btn.back') })}
+                <div class="tp-budget-head-actions">
+                    <button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>
+                    ${renderAdaptiveDialogCloseButton({ id: 'btn-budget-fs-close', closeAriaLabel: t('btn.close'), backLabel: t('btn.back') })}
+                </div>
             </header>
             <div class="tp-budget-fs-body">
                 ${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: false, hasSideToggle: false, hasCollapseToggle: false })}

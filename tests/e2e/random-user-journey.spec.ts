@@ -254,17 +254,13 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
                 }
             }
 
-            // Open Budget & Checklist via full-width bar, then switch to Guide/Sources tab
-            const isSmallVp = (page.viewportSize()?.width ?? 1440) < 1280;
+            // Open Budget & Checklist Slide-Over Drawer (default closed), then switch to Guide/Sources tab
+            await expect(page.locator('page-itinerary #tp-budget-rail')).toBeHidden();
             await page.locator('page-itinerary #btn-toggle-budget-rail').click();
-            if (isSmallVp) {
-                await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'visible' });
-                await assertCleanViewport(page, 'itinerary-budget');
-                await page.locator('#btn-budget-fs-close').click();
-                await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'hidden' });
-            } else {
-                await assertCleanViewport(page, 'itinerary-budget');
-            }
+            await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'visible' });
+            await assertCleanViewport(page, 'itinerary-budget');
+            await page.locator('#btn-budget-fs-close').click();
+            await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'hidden' });
             await page.locator('page-itinerary #tp-tab-sources').click();
             await assertCleanViewport(page, 'itinerary-sources');
 

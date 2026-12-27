@@ -226,8 +226,23 @@ test('place-detail.helper builds synchronized view models across Hotel, Place, a
     assert.equal(hotelVm.externalLinks.length, 2);
     const hotelDrawerHtml = drawer.renderPlaceDetailDrawerMarkup(hotelVm);
     assert.ok(hotelDrawerHtml.includes('id="tp-place-detail-drawer"'));
-    assert.ok(hotelDrawerHtml.includes('tp-drawer-bento-grid'));
+    assert.ok(hotelDrawerHtml.includes('data-hide-thumbs="1"'));
+    assert.ok(!hotelDrawerHtml.includes('data-mg-thumbs="1"'));
     assert.ok(hotelDrawerHtml.includes('data-drawer-view-map="ht-1"'));
+
+    // Adaptive Bento gallery counts: 1, 2, 3, 4 (is-span-wide), 5, and 7 (+2 badge)
+    const mkImgs = n => Array.from({ length: n }, (_, i) => `https://upload.wikimedia.org/p${i}.jpg`);
+    assert.ok(drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(1) }).includes('is-count-1'));
+    assert.ok(drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(2) }).includes('is-count-2'));
+    assert.ok(drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(3) }).includes('is-count-3'));
+    const b4 = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(4) });
+    assert.ok(b4.includes('is-count-4') && b4.includes('is-span-wide'));
+    const b7 = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(7), lang: 'en' });
+    assert.ok(b7.includes('is-count-5') && b7.includes('+2 photos'));
+    const b7Vi = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(7), lang: 'vi' });
+    assert.ok(b7Vi.includes('+2 ảnh'));
+    const b0 = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: undefined });
+    assert.ok(b0.includes('is-count-1'));
 
     const placeVm = detail.buildPlaceDetailViewModel({ kind: 'place', id: 'pl-food-1', surface: 'food' }, SAMPLE_PLAN, SAMPLE_ROUTES, 'group', 'en');
     assert.equal(placeVm.ratingScale, '5');

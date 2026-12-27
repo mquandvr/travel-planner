@@ -24,6 +24,7 @@ page-trips:has(dialog[open]),
 page-planner:has(dialog[open]),
 page-itinerary:has(dialog[open]),
 page-tools:has(dialog[open]),
-.tp-keep-alive-pane:has(dialog[open]) {
-    contain: none;
+.tp-keep-alive-pane:has(dialog[open]),
+.tp-has-open-modal {
+    contain: none !important;
 }

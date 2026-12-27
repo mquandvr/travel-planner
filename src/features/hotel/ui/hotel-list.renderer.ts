@@ -14,7 +14,7 @@ import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './ho
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
 import { renderHotelListSidebar } from './hotel-sidebar.renderer';
-import { renderHotelToolbar } from './hotel-toolbar.renderer';
+import { renderHotelSplitCompactHeader, renderHotelToolbar } from './hotel-toolbar.renderer';
 
 export type {
     HotelStarFilter, HotelPropTypeFilter, HotelQuickFilter, HotelBudgetPreset,
@@ -164,9 +164,12 @@ export function renderHotelsSection(
         isHotelsLoading ? 'is-loading-locked' : ''
     ].filter(Boolean).join(' ');
 
+    const sectionCls = ['tp-group tp-hotel-section', shouldShowHotelMap ? 'is-split-map' : 'is-list-mode'].join(' ');
+    const splitHeaderHtml = renderHotelSplitCompactHeader({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap });
+
     return `
-    <section class="tp-group" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
-        ${renderHotelToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap })}
+    <section class="${sectionCls}" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
+        ${shouldShowHotelMap ? '' : renderHotelToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap })}
 
         ${isHotelsLoading ? `
             <div class="tp-inline-scraper-wrap">
@@ -180,7 +183,7 @@ export function renderHotelsSection(
         <div class="${surfaceCls}" data-split-surface="hotels" aria-busy="${isHotelsLoading ? 'true' : 'false'}">
             ${shouldShowHotelMap ? `
                 <div class="tp-split-grid">
-                    <div class="tp-hotels-list-col tp-split-list-col">${listInnerHtml}</div>
+                    <div class="tp-hotels-list-col tp-split-list-col">${splitHeaderHtml}${listInnerHtml}</div>
                     <aside class="tp-hotels-map-col tp-split-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
                         ${renderSplitMapOverlayChrome({
                             surface: 'hotels',

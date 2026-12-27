@@ -24,7 +24,7 @@ Key features: `hotel`, `map`, `transport`, `itinerary`, `trip-form`, `trip-histo
 | :--- | :--- | :--- |
 | Saved trips history | `<page-trips>` | `src/app/pages/page-trips.element.ts` |
 | 5-step planner (*1. Transport → 5. Schedule*) + Guide/Sources | `<page-planner>` | `src/app/pages/page-planner.element.ts` |
-| Final itinerary (2 full-width tabs: *Daily Schedule / Guide* + full-width *Budget & Checklist* bar below + inline weather) | `<page-itinerary>` | `src/app/pages/page-itinerary.element.ts` |
+| Final itinerary (compact single-row pill tabs: *Daily Schedule / Guide* + right-aligned *Budget & Checklist* pill + inline weather) | `<page-itinerary>` | `src/app/pages/page-itinerary.element.ts` |
 | Full-page preferences & quick tools | `<page-tools>` | `src/app/pages/page-tools.element.ts` |
 
 Keep-alive invariants:

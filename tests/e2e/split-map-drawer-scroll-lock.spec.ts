@@ -141,9 +141,13 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
             await page.locator('page-planner [data-keep-alive-tab="hotels"]:not([hidden]) .tp-hotel-card').first().waitFor({ state: 'visible' });
             if (isDesktop) {
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-list-sidebar')).toBeVisible();
+                // Bug 2 assertion: horizontal filter bar must be hidden when vertical sidebar is visible
+                await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-filters')).toBeHidden();
             } else if (isMobile) {
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-list-sidebar')).toBeHidden();
             }
+            // Bug 3 assertion: Budget Breakdown must NOT render open at bottom by default
+            await expect(page.locator('page-planner #tp-budget-rail')).toBeHidden();
 
             // Scroll background page down before opening Detail Drawer
             await page.evaluate(() => window.scrollTo(0, 220));
@@ -151,6 +155,21 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
             await hotelTrigger.click();
             const drawer = page.locator('page-planner #tp-place-detail-drawer');
             await expect(drawer).toBeVisible();
+            // Bug 1 assertions: full viewport height, contain: none on host page, no duplicate thumb strip
+            const drawerGeo = await page.evaluate(() => {
+                const dlg = document.querySelector<HTMLDialogElement>('page-planner #tp-place-detail-drawer');
+                const host = document.querySelector<HTMLElement>('page-planner');
+                const r = dlg?.getBoundingClientRect();
+                return {
+                    h: r?.height ?? 0,
+                    vpH: window.innerHeight,
+                    hostContain: host ? getComputedStyle(host).contain : '',
+                    hasThumbStrip: Boolean(dlg?.querySelector('.tp-mg-thumbs:not([hidden])'))
+                };
+            });
+            expect(Math.abs(drawerGeo.h - drawerGeo.vpH), 'Detail Drawer height must match 100% viewport').toBeLessThanOrEqual(1);
+            expect(drawerGeo.hostContain, 'Host page must use contain: none when modal dialog is open').toBe('none');
+            expect(drawerGeo.hasThumbStrip, 'Bento mode must hide duplicate thumbnail strip').toBe(false);
             await expect(drawer.locator('trip-media-gallery')).toBeVisible();
             await expect(drawer.locator('.tp-drawer-nearby-list')).toBeVisible();
             const closeBox = await drawer.locator('#btn-detail-drawer-close').boundingBox();
@@ -176,6 +195,11 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 await expect(closeMapBtn.locator('svg')).toHaveCount(1);
                 const mapColBoxBefore = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotels-map-col').boundingBox();
                 expect(mapColBoxBefore?.width ?? 0, 'Hotels Split Map column must not be squeezed (< 300px)').toBeGreaterThanOrEqual(isDesktop ? 420 : 300);
+                // Bug 2 assertion: Hotels Split Map uses compact left-column header <= 96px, zero full-width .tp-hotel-filters above grid
+                await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-filters')).toHaveCount(0);
+                const splitHeadBox = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-split-head').boundingBox();
+                expect(splitHeadBox?.height ?? 0, 'Hotels Split Map compact sticky header <= 96px').toBeGreaterThan(0);
+                expect(splitHeadBox?.height ?? 999, 'Hotels Split Map compact sticky header <= 96px').toBeLessThanOrEqual(96);
                 await page.locator('page-planner [data-keep-alive-tab="hotels"] [data-toggle-split-collapse]').click();
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-split-surface')).toHaveClass(/is-list-collapsed/);
                 const mapColBoxCollapsed = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotels-map-col').boundingBox();
@@ -188,6 +212,10 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
             for (const stepTab of ['food', 'play'] as const) {
                 await page.locator(`page-planner #tp-tab-${stepTab}`).click();
                 await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"]:not([hidden]) trip-place-card`).first().waitFor({ state: 'visible' });
+                if (isDesktop) {
+                    await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-list-sidebar`)).toBeVisible();
+                    await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-atlas-side-head .tp-single-chip-row`)).toBeHidden();
+                }
                 await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-open-detail-place]`).first().click();
                 await expect(drawer).toBeVisible();
                 await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-map-popup`)).toHaveCount(0);
@@ -215,6 +243,20 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
             await page.locator('page-planner [data-keep-alive-tab="map"]:not([hidden]) #btn-map-apply').waitFor({ state: 'visible' });
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
+
+            // Bug 3 & Bug 4 assertions on #timeline: Budget closed by default + compact single-row sub-bar
+            await expect(page.locator('page-itinerary #tp-budget-rail')).toBeHidden();
+            if (vp.width >= 768) {
+                const tlBar = await page.evaluate(() => {
+                    const grp = document.querySelector<HTMLElement>('page-itinerary .tp-tabs-group-main');
+                    const btn = document.querySelector<HTMLElement>('page-itinerary #btn-toggle-budget-rail');
+                    const gR = grp?.getBoundingClientRect();
+                    const bR = btn?.getBoundingClientRect();
+                    return { gW: gR?.width ?? 0, vpW: window.innerWidth, topDiff: Math.abs((gR?.top ?? 0) - (bR?.top ?? 0)) };
+                });
+                expect(tlBar.gW, '#timeline tab pills must be compact (< 50% viewport)').toBeLessThan(tlBar.vpW * 0.5);
+                expect(tlBar.topDiff, '#timeline tabs and budget pill must share the same row').toBeLessThanOrEqual(6);
+            }
 
             // Open Detail Drawer on #timeline block, verify scroll lock + close cleanly
             const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');

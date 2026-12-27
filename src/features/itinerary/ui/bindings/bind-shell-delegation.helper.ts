@@ -13,16 +13,9 @@ import {
 import type { ItineraryViewElement, TabKey, TripToolAction } from '../itinerary-view.element';
 
 export function toggleBudgetRail(view: ItineraryViewElement): void {
-    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
-        view._isBudgetDialogOpen = !view._isBudgetDialogOpen;
-        view.renderView(view._isBudgetDialogOpen ? '#btn-budget-fs-close' : '#btn-toggle-budget-rail', false, 'none');
-    } else {
-        view._isBudgetDialogOpen = false;
-        view._isBudgetRailCollapsed = !view._isBudgetRailCollapsed;
-        lsSet('tp_tl_budget_collapsed_v1', view._isBudgetRailCollapsed ? '1' : '0');
-        view.renderView('#btn-toggle-budget-rail', false, 'none');
-        requestAnimationFrame(() => view.invalidateVisibleMaps());
-    }
+    view._isBudgetRailCollapsed = true;
+    view._isBudgetDialogOpen = !view._isBudgetDialogOpen;
+    view.renderView(view._isBudgetDialogOpen ? '#btn-budget-fs-close' : '#btn-toggle-budget-rail', false, 'none');
 }
 
 export function bindShellDelegationForView(view: ItineraryViewElement, signal: AbortSignal): void {
@@ -199,10 +192,9 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         }
 
         if (target.closest('#btn-close-budget-rail')) {
+            view._isBudgetDialogOpen = false;
             view._isBudgetRailCollapsed = true;
-            lsSet('tp_tl_budget_collapsed_v1', '1');
             view.renderView('#btn-toggle-budget-rail', false, 'none');
-            requestAnimationFrame(() => view.invalidateVisibleMaps());
             return;
         }
 

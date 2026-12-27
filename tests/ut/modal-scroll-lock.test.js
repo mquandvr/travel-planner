@@ -96,6 +96,25 @@ test('modal-scroll-lock manages single and nested dialogs, refCount, and cleans 
     assert.equal(mod.getModalScrollLockCount(), 0);
     assert.equal(globalThis.window.listenerCount('wheel'), 0);
     assert.equal(globalThis.window.listenerCount('touchmove'), 0);
+
+    // Host page .tp-has-open-modal class ref-counting
+    const hostPage = new FakeNode('PAGE-PLANNER');
+    hostPage.classList = {
+        add(c) { hostPage._classes.add(c); },
+        remove(c) { hostPage._classes.delete(c); }
+    };
+    const dA = new FakeNode('DIALOG');
+    const dB = new FakeNode('DIALOG');
+    dA.closest = () => hostPage;
+    dB.closest = () => hostPage;
+    const relA = mod.openModalDialogWithScrollLock(dA);
+    assert.equal(hostPage._classes.has('tp-has-open-modal'), true);
+    const relB = mod.openModalDialogWithScrollLock(dB);
+    assert.equal(hostPage._classes.has('tp-has-open-modal'), true);
+    relA();
+    assert.equal(hostPage._classes.has('tp-has-open-modal'), true);
+    relB();
+    assert.equal(hostPage._classes.has('tp-has-open-modal'), false);
 });
 
 test('modal-scroll-lock blocks backdrop/outside wheel & boundary chaining while allowing inner vertical and horizontal scroll', () => {

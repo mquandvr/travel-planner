@@ -80,8 +80,19 @@
     overflow-y: auto; overscroll-behavior: contain;
 }
 
-.tp-split-sticky-bar { position: sticky; top: 0; z-index: 6; background: var(--card-bg); border-bottom: 1px solid var(--surface-200); padding: 8px 10px; }
-.tp-split-map-col { position: relative; min-width: 0; min-height: 540px; }
+.tp-split-sticky-bar { position: sticky; top: 0; z-index: 6; background: var(--card-bg); border-bottom: 1px solid var(--surface-200); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tp-split-sticky-bar .tp-single-chip-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.tp-split-sticky-bar .tp-single-chip-row::-webkit-scrollbar { display: none; }
+
+.tp-split-sticky-bar .tp-single-chip-row .tp-cat-filters,
+.tp-split-sticky-bar .tp-single-chip-row .tp-hours-filters { flex-wrap: nowrap; flex-shrink: 0; }
+
+.tp-split-sticky-bar .tp-cat-btn,
+.tp-split-sticky-bar .tp-hours-chip { white-space: nowrap; flex-shrink: 0; }
+.tp-hotel-split-head .tp-place-search-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tp-hotel-split-head .tp-hotel-search { flex: 1 1 auto; min-width: 0; height: 34px; }
+.tp-hotel-split-head .tp-filter-pop { flex-shrink: 0; }
+.tp-split-map-col { position: relative; min-width: 0; min-height: 460px; }
 .tp-split-map-col .tp-map-offline-bar { left: 58px; max-width: calc(100% - 210px); }
 
 .tp-split-collapse-btn {
@@ -150,6 +161,31 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
 .tp-mobile-map-sheet-stage .tp-map-card,
 .tp-mobile-map-sheet-stage .tp-map-stage,
 .tp-mobile-map-sheet-stage .tp-hmap-stage { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; }
+
+@media (width >= 1024px) {
+    .tp-hotel-section.is-list-mode > .tp-hotel-filters { display: none; }
+    .tp-split-surface.is-list-mode .tp-atlas-side-head .tp-single-chip-row { display: none; }
+}
+
+@media (width >= 768px) {
+    .tp-split-surface.is-split-map .tp-split-grid {
+        height: calc(100vh - var(--tp-chrome-offset, 184px));
+        height: calc(100dvh - var(--tp-chrome-offset, 184px));
+        min-height: 460px;
+    }
+
+    .is-timeline-view .tp-split-surface.is-split-map .tp-split-grid { --tp-chrome-offset: 210px; }
+    .tp-split-surface.is-split-map .tp-split-list-col { height: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+    .tp-split-surface.is-split-map .tp-split-map-col { height: 100%; min-height: 0; position: relative; top: 0; }
+
+    .tp-split-surface.is-split-map .tp-split-map-col map-panel,
+    .tp-split-surface.is-split-map .tp-split-map-col tp-trip-map,
+    .tp-split-surface.is-split-map .tp-split-map-col tp-hotel-map,
+    .tp-split-surface.is-split-map .tp-split-map-col .tp-hmap-shell,
+    .tp-split-surface.is-split-map .tp-split-map-col .tp-hmap-stage,
+    .tp-split-surface.is-split-map .tp-split-map-col .tp-map-card,
+    .tp-split-surface.is-split-map .tp-split-map-col .tp-map-stage { height: 100%; min-height: 0; }
+}
 
 @media (768px <= width <= 1023px) {
     .tp-split-surface.is-split-map .tp-split-grid { grid-template-columns: minmax(300px, 40%) minmax(0, 1fr); }

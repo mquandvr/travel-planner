@@ -217,11 +217,12 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             await page.locator('#tp-tab-food').click();
             await page.locator('[data-keep-alive-tab="food"]:not([hidden])').waitFor({ state: 'visible' });
             const foodMapHandle = await page.evaluateHandle(() => document.querySelector('#el-trip-map'));
-            const firstSubCat = page.locator('[data-keep-alive-tab="food"] .tp-cat-filters [data-step-subcat]').nth(1);
+            const subCatScope = vp.width >= 1024 ? '.tp-list-sidebar' : '.tp-cat-filters';
+            const firstSubCat = page.locator(`[data-keep-alive-tab="food"] ${subCatScope} [data-step-subcat]`).nth(1);
             if (await firstSubCat.count() > 0) {
                 await firstSubCat.click();
                 await page.waitForTimeout(80);
-                await page.locator('[data-keep-alive-tab="food"] .tp-cat-filters [data-step-subcat="all"]').click();
+                await page.locator(`[data-keep-alive-tab="food"] ${subCatScope} [data-step-subcat="all"]`).click();
                 await page.waitForTimeout(80);
                 const isSameFoodMap = await page.evaluate(prev => prev === document.querySelector('#el-trip-map'), foodMapHandle);
                 expect(isSameFoodMap, 'Food tab map element must persist across sub-category filters').toBe(true);

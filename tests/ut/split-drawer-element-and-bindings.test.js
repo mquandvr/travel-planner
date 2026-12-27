@@ -247,6 +247,16 @@ test('renderers cover List Mode, Split Map Mode, Rich TripPlaceCard, and Map pan
     };
     assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended' }, { shouldShowHotelMap: false, activeArea: 'bund' }).includes('tp-list-desktop-grid'));
     assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended' }, { shouldShowHotelMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
+    const splitHotelHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended', budgetPreset: 'under1', minRating: '8.5', bedType: 'double' }, { shouldShowHotelMap: true });
+    assert.ok(splitHotelHtml.includes('tp-hotel-split-head') && splitHotelHtml.includes('tp-hotel-split-filter-pop'));
+    const splitHotelDefaultHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'priceAsc', query: '' }, { shouldShowHotelMap: true, isHotelsLoading: true });
+    assert.ok(splitHotelDefaultHtml.includes('disabled'));
+    const splitHotelAltHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'ratingDesc', budgetPreset: 'all', minRating: '8.0', bedType: 'king_twin' }, { shouldShowHotelMap: true });
+    const splitHotelTwinHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'ratingDesc', budgetPreset: 'all', minRating: '9.0', bedType: 'twin' }, { shouldShowHotelMap: true });
+    assert.ok(splitHotelAltHtml.includes('selected') && splitHotelTwinHtml.includes('selected'));
+    const sectionsRen = await loadSrc('src/features/itinerary/ui/renderers/itinerary-sections.renderer.ts');
+    assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'left').includes('is-side-left'));
+    assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'right').includes('is-side-right'));
     assert.ok(daysRen.renderDaysTab(plan, 0, null, { isSplitMap: false }).includes('tp-list-sidebar'));
     assert.ok(daysRen.renderDaysTab(plan, 0, null, { isSplitMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
     assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: false }).includes('tp-list-sidebar'));

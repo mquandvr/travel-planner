@@ -100,7 +100,7 @@ export class MarkupMethods {
             rawJsonText: this._notebookJsonText, validation: this._notebookValidation, progress: this._notebookProgress,
             context: this.getNotebookPromptContext()
         });
-        const budgetDialogHtml = renderBudgetFullscreenDialog(this._isBudgetDialogOpen, plan, this._routes, this._priceMode);
+        const budgetDialogHtml = renderBudgetFullscreenDialog(this._isBudgetDialogOpen, plan, this._routes, this._priceMode, this._tlBudgetSide);
         const weatherDialogHtml = renderWeatherFullscreenDialog(this._isWeatherDialogOpen, plan, this._isWeatherLoading);
         const detailModel = this._detailDrawerTarget
             ? buildPlaceDetailViewModel(this._detailDrawerTarget, plan, this._routes, this._priceMode, currentLang(), (name, dest) => findCachedPlaceImageUrlSync(name, dest))
@@ -182,8 +182,8 @@ export class MarkupMethods {
                     scroll-next-aria="${escapeHtml(t('res.scrollTabsNext'))}"
                     budget-amount="${escapeHtml(formatVnd(shownBudgetVnd))}"
                     budget-label="${escapeHtml(t('res.tabBudget'))}"
-                    budget-open="${(typeof window !== 'undefined' && window.innerWidth < 1280) ? (this._isBudgetDialogOpen ? 'true' : 'false') : (!this._isBudgetRailCollapsed ? 'true' : 'false')}"
-                    budget-tooltip="${escapeHtml(t(this._isBudgetRailCollapsed ? 'tl.expandBudget' : 'tl.collapseBudget'))}">
+                    budget-open="${this._isBudgetDialogOpen ? 'true' : 'false'}"
+                    budget-tooltip="${escapeHtml(t(this._isBudgetDialogOpen ? 'tl.collapseBudget' : 'tl.expandBudget'))}">
                 </trip-plan-tabs>
             </div>
 

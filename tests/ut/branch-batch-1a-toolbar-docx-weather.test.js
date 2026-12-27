@@ -81,8 +81,8 @@ describe('hotel-toolbar.renderer.ts full filter & select branch matrix', () => {
                 allHotels,
                 visibleCount: allHotels.length,
                 rooms: c.rooms,
-                isHotelsLoading: false,
-                shouldShowHotelMap: true
+                isHotelsLoading: c.rooms === 3,
+                shouldShowHotelMap: c.rooms !== 2
             });
             assert.match(html, /tp-hotels-toolbar/);
         }

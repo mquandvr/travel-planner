@@ -183,9 +183,7 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
         setAttrIfChanged(planTabs, 'labels-json', JSON.stringify(tabLabels));
         setAttrIfChanged(planTabs, 'nav-aria', t('res.eyebrow'));
         setAttrIfChanged(planTabs, 'scroll-next-aria', t('res.scrollTabsNext'));
-        const isBudgetOpen = (typeof window !== 'undefined' && window.innerWidth < 1280)
-            ? view._isBudgetDialogOpen
-            : !view._isBudgetRailCollapsed;
+        const isBudgetOpen = Boolean(view._isBudgetDialogOpen);
         setAttrIfChanged(planTabs, 'budget-amount', formatVnd(shownBudgetVnd));
         setAttrIfChanged(planTabs, 'budget-label', t('res.tabBudget'));
         setAttrIfChanged(planTabs, 'budget-open', isBudgetOpen ? 'true' : 'false');

@@ -224,14 +224,11 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             expect(tabBorderWidth, 'Step tabs must not render a duplicate second horizontal border').toBe('0px');
             const budgetBtn = page.locator('page-planner #btn-toggle-budget-rail');
             await expect(budgetBtn).toBeVisible();
-            if (vp.width < 1280) {
-                await budgetBtn.click();
-                await page.locator('page-planner #tp-budget-fs-dialog .tp-budget-detail-card').waitFor({ state: 'visible' });
-                await page.locator('page-planner #btn-budget-fs-close').click();
-                await page.locator('page-planner #tp-budget-fs-dialog').waitFor({ state: 'hidden' });
-            } else {
-                await expect(page.locator('page-planner #tp-budget-rail .tp-budget-detail-card')).toBeVisible();
-            }
+            await expect(page.locator('page-planner #tp-budget-rail')).toBeHidden();
+            await budgetBtn.click();
+            await page.locator('page-planner #tp-budget-fs-dialog .tp-budget-detail-card').waitFor({ state: 'visible' });
+            await page.locator('page-planner #btn-budget-fs-close').click();
+            await page.locator('page-planner #tp-budget-fs-dialog').waitFor({ state: 'hidden' });
 
             // Verify Hotel tab splits PascalCase, localizes CJK names/areas, enriches address, Copy works, and filters preserve header stability
             await page.locator('page-planner #tp-tab-hotels').click();
@@ -258,15 +255,21 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', `hotels-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: true });
 
             // Verify clicking Hotel filter keeps header visible and stable without clipping/overflow
-            const budgetPopSummary = page.locator('page-planner #tp-hotel-budget-pop > summary');
-            await budgetPopSummary.scrollIntoViewIfNeeded();
             const headerBeforeFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
-            await budgetPopSummary.click();
-            await expect(page.locator('page-planner #tp-hotel-budget-pop')).toHaveAttribute('open', '');
-            if (vp.width < 768) {
-                await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
+            if (vp.width >= 1024) {
+                const sidebarStarBtn = page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-list-sidebar [data-hotel-star]').first();
+                await sidebarStarBtn.click();
+                await sidebarStarBtn.click();
             } else {
+                const budgetPopSummary = page.locator('page-planner #tp-hotel-budget-pop > summary');
+                await budgetPopSummary.scrollIntoViewIfNeeded();
                 await budgetPopSummary.click();
+                await expect(page.locator('page-planner #tp-hotel-budget-pop')).toHaveAttribute('open', '');
+                if (vp.width < 768) {
+                    await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
+                } else {
+                    await budgetPopSummary.click();
+                }
             }
             const headerAfterFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
             expect(headerAfterFilter && headerBeforeFilter && Math.abs(headerAfterFilter.y - headerBeforeFilter.y) <= 2, 'Header bar must stay at stable Y after opening/closing hotel filter').toBe(true);
@@ -351,21 +354,21 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             expect(itineraryTabs).toEqual(['days', 'sources']);
             const tabsAndBudgetGeometry = await page.evaluate(() => {
                 const group = document.querySelector<HTMLElement>('page-itinerary trip-plan-tabs .tp-tabs-group-main');
-                const tabs = Array.from(document.querySelectorAll<HTMLElement>('page-itinerary trip-plan-tabs button[data-tab]'));
                 const budgetBar = document.querySelector<HTMLElement>('page-itinerary #btn-toggle-budget-rail');
                 const gRect = group?.getBoundingClientRect();
                 const bRect = budgetBar?.getBoundingClientRect();
                 return {
-                    tabWidths: tabs.map(t => Math.round(t.getBoundingClientRect().width)),
                     groupW: Math.round(gRect?.width ?? 0),
-                    budgetW: Math.round(bRect?.width ?? 0),
-                    leftDelta: Math.abs((gRect?.left ?? 0) - (bRect?.left ?? 0)),
-                    rightDelta: Math.abs((gRect?.right ?? 0) - (bRect?.right ?? 0))
+                    vpW: window.innerWidth,
+                    topDelta: Math.abs((gRect?.top ?? 0) - (bRect?.top ?? 0)),
+                    visibleBudgetBtns: Array.from(document.querySelectorAll<HTMLElement>('page-itinerary #btn-toggle-budget-rail')).filter(el => el.offsetParent !== null).length
                 };
             });
-            expect(Math.abs(tabsAndBudgetGeometry.tabWidths[0] - tabsAndBudgetGeometry.tabWidths[1]), 'Timeline 2 tabs must each take 50% width').toBeLessThanOrEqual(3);
-            expect(tabsAndBudgetGeometry.leftDelta, 'Budget bar left edge must align flush with 2-tab bar').toBeLessThanOrEqual(2);
-            expect(tabsAndBudgetGeometry.rightDelta, 'Budget bar right edge must align flush with 2-tab bar').toBeLessThanOrEqual(2);
+            expect(tabsAndBudgetGeometry.visibleBudgetBtns, 'Strictly 1 visible Budget & Checklist button on #timeline').toBe(1);
+            if (vp.width >= 768) {
+                expect(tabsAndBudgetGeometry.groupW, 'Timeline tab group must stay compact (< 50% viewport width)').toBeLessThan(tabsAndBudgetGeometry.vpW * 0.5);
+                expect(tabsAndBudgetGeometry.topDelta, 'Timeline tabs and Budget pill must sit on the same row').toBeLessThanOrEqual(6);
+            }
 
             const isDayStripSingleRow = await page.evaluate(() => {
                 const pills = Array.from(document.querySelectorAll<HTMLElement>('page-itinerary .tp-tl-day-strip .tp-day-card-pill'));
@@ -445,16 +448,10 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             const budgetToggleBtn = page.locator('page-itinerary #btn-toggle-budget-rail');
             await expect(budgetToggleBtn).toBeVisible();
             await budgetToggleBtn.click();
-            await page.waitForTimeout(40);
-            if (vp.width < 1280) {
-                await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'visible' });
-                await assertCleanLayout(page, `page-itinerary-budget-dialog-${lang}-${scheme}`);
-                await page.locator('#btn-budget-fs-close').click();
-                await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'hidden' });
-            } else {
-                await assertCleanLayout(page, `page-itinerary-budget-rail-${lang}-${scheme}`);
-                await budgetToggleBtn.click();
-            }
+            await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'visible' });
+            await assertCleanLayout(page, `page-itinerary-budget-dialog-${lang}-${scheme}`);
+            await page.locator('#btn-budget-fs-close').click();
+            await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'hidden' });
 
             // 5. Navigate to <page-tools> full-page screen & verify controls
             await navigateToPage(page, 'tools', isCompact);
