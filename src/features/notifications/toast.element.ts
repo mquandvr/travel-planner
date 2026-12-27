@@ -19,6 +19,35 @@ interface ToastEntry {
 
 const activeToasts: ToastEntry[] = [];
 
+type PopoverStackElement = HTMLElement & {
+    showPopover?: () => void;
+    hidePopover?: () => void;
+};
+
+function promoteToastStackTopLayer(stack: HTMLElement): void {
+    const popEl = stack as PopoverStackElement;
+    if (typeof popEl.showPopover !== 'function') return;
+    try {
+        if (typeof popEl.hidePopover === 'function' && popEl.matches?.(':popover-open')) {
+            popEl.hidePopover();
+        }
+        popEl.showPopover();
+    } catch {
+        // Ignore when detached or unsupported in synthetic DOM environments
+    }
+}
+
+function hideToastStackTopLayerIfEmpty(): void {
+    if (activeToasts.length > 0) return;
+    const stack = document.getElementById('toast-stack') as PopoverStackElement | null;
+    if (!stack || typeof stack.hidePopover !== 'function') return;
+    try {
+        if (stack.matches?.(':popover-open')) stack.hidePopover();
+    } catch {
+        // Ignore when already closed or detached
+    }
+}
+
 function dismiss(entry: ToastEntry): void {
     const idx = activeToasts.indexOf(entry);
     if (idx === -1) return;
@@ -26,7 +55,10 @@ function dismiss(entry: ToastEntry): void {
     if (entry.timer) clearTimeout(entry.timer);
     entry.el.classList.remove('is-visible');
     entry.el.classList.add('is-leaving');
-    setTimeout(() => entry.el.remove(), 220);
+    setTimeout(() => {
+        entry.el.remove();
+        hideToastStackTopLayerIfEmpty();
+    }, 220);
 }
 
 function startTimer(entry: ToastEntry): void {
@@ -44,6 +76,7 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
     const existing = activeToasts.find(item => item.key === key);
     if (existing) {
         existing.remaining = DURATIONS[type];
+        promoteToastStackTopLayer(stackElement);
         startTimer(existing);
         return;
     }
@@ -70,6 +103,7 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
     itemDiv.appendChild(textDiv);
     itemDiv.appendChild(closeBtn);
     stackElement.appendChild(itemDiv);
+    promoteToastStackTopLayer(stackElement);
 
     const entry: ToastEntry = {
         el: itemDiv,
@@ -93,7 +127,7 @@ export function showToast(msg: string, type: ToastType = 'success'): void {
 
 export class AppToastElement extends CoreElement {
     protected template(): string {
-        return `<div class="toast-stack" id="toast-stack" role="region" data-i18n-aria="toast.regionLabel" aria-label="Thông báo hệ thống" aria-live="polite"></div>`;
+        return `<div class="toast-stack" id="toast-stack" popover="manual" role="region" data-i18n-aria="toast.regionLabel" aria-label="Thông báo hệ thống" aria-live="polite"></div>`;
     }
 }
 

@@ -8,17 +8,18 @@
 | :--- | :--- | :--- |
 | `src/common/data/storage.helper.ts` | `lsGet`, `lsSet`, `lsRemove`, `lsGetJson`, `lsSetJson`, `lsReadTtlBagEntry`, `lsWriteTtlBagEntry`, `openIndexedDb`, `runIndexedDbRead`, `runIndexedDbCursor`, `runIndexedDbWrite` | Safe `localStorage` / TTL cache & `IndexedDB` transactions |
 | `src/common/data/network.helper.ts` | `withAbortTimeout`, `fetchWithTimeout`, `fetchWithMirrorFallback` | External HTTP fetches with fail-fast timeout & mirror fallback |
-| `src/common/data/clipboard.helper.ts` | `registerCommonNotifier`, `copyToClipboard`, `copyButtonWithFeedback` | Clipboard copy with `execCommand('copy')` fallback & toast feedback |
+| `src/common/data/clipboard.helper.ts` | `registerCommonNotifier`, `copyToClipboard`, `copyButtonWithFeedback` | Clipboard copy with `execCommand('copy')` fallback, `.is-copied` button feedback (`resetMs`, optional `onCopied`) & toast feedback |
 | `src/common/data/chunk-recovery.helper.ts` | `importWithChunkRecovery`, `recoverChunkFromManifest` | Global stale-chunk recovery via `./chunk-manifest.json` (`cache: 'no-store'`) |
 
 ## 2. Address, English Copy & Map Links (`src/common/`)
 
 | Module | Key Exports | Invariant |
 | :--- | :--- | :--- |
-| `src/common/place-address-service.ts` | `toCanonicalEnglishText`, `getEnglishPlaceName`, `getEnglishFullAddress`, `getDisplayPlaceName`, `getDisplayAddress`, `getCopyableEnglishAddress`, `isChinaDestination`, `buildGoogleMapsUrl`, `buildAmapUrl`, `buildAppleMapsUrl`, `buildGeoUri`, `buildPlaceMapLinks`, `buildCopyAddressToastMessage`, `copyPlaceEnglishAddress` | **Canonical Single Source of Truth.** Copy Address in **VI or EN** always copies English `<English Place Name>, <Full English Street Address, District, City, Country>`. Every Google Maps URL uses `buildGoogleMapsUrl()` (`https://www.google.com/maps/search/?api=1&query=<encoded English name, address>[&query_place_id=...]`), never bare `(lat, lng)` when name/address exists, opened with `target="_blank" rel="noopener noreferrer"`. |
+| `src/common/place-address-service.ts` | `toCanonicalEnglishText`, `getEnglishPlaceName`, `getEnglishFullAddress`, `getDisplayPlaceName`, `getDisplayAddress`, `getCopyableEnglishAddress`, `isChinaDestination`, `buildGoogleMapsUrl`, `buildGoogleMapsHotelUrl`, `buildAmapUrl`, `buildAppleMapsUrl`, `buildGeoUri`, `buildPlaceMapLinks`, `buildCopyAddressToastMessage`, `copyPlaceEnglishAddress` | **Canonical Single Source of Truth.** Copy Address in **VI or EN** always copies English `<English Place Name>, <Full English Street Address, District, City, Country>`. Standard places use `buildGoogleMapsUrl()` (`https://www.google.com/maps/search/?api=1&query=<encoded English name, address>[&query_place_id=...]`); hotels with valid UTC stay params (`checkInDate`, `nights >= 1`, `guests >= 1`) use `buildGoogleMapsHotelUrl()` (`/maps/search/<encoded>[/@lat,lng,16z]/data=!3m1!4b1!4m8!2m7!5m5!5m4!1s<checkIn>!2i<nights>!4m1!1i<guests>!6e3!5m1!1e4`), safely falling back to `buildGoogleMapsUrl()`, always opened with `target="_blank" rel="noopener noreferrer"`. |
 | `src/common/place-address.data.ts` | Backing address/region normalization tables | Pure data consumed by `place-address-service.ts` |
+| `src/common/formatters/deep-links.helper.ts` | `bytesToBase64Url`, `extractAirlineIataCode`, `resolveGoogleFlightsCabin`, `buildGoogleFlightsTfsToken`, `buildGoogleFlightsUrl`, `parseIsoDateUtcMs`, `computeUtcStayNights`, `resolveHotelStayParams`, `buildHotelStayContext`, `formatGoogleMapsHotelUrl` | Zero-dependency pure TypeScript Protobuf wire encoder (`tfs=` Base64URL for Google Flights with per-leg date, nonstop `max_stops=0`, 2-char IATA carrier, airport submessages, passengers, cabin & trip type) and UTC stay-aware Google Maps Hotel deep-link formatter |
 | `src/common/formatters/address.helper.ts` | Address formatting delegation | Delegates to `place-address-service.ts` |
-| `src/common/formatters/map-links.helper.ts` | Map link builder delegation | Delegates to `place-address-service.ts` |
+| `src/common/formatters/map-links.helper.ts` | `buildMapLinks`, `buildMultiMapLinks`, `buildGoogleMapsHotelUrl`, `buildGoogleMapsUrl` delegation | Delegates to `place-address-service.ts` (supports optional `HotelStayContext`) |
 | `src/common/formatters/currency.helper.ts` | Currency formatting helpers | Consistent `tabular-nums` currency display |
 | `src/common/formatters/datetime.helper.ts` | Date/time formatting helpers | Locale-aware date & duration strings |
 
@@ -43,7 +44,7 @@
 
 | Tag | Source | Scope |
 | :--- | :--- | :--- |
-| `<trip-place-actions>` | `src/common/ui/trip-place-actions.ts` | Unified Copy English Address, Map dropdown (`Google Maps`/Amap/Apple/Geo), Focus & Edit/Delete actions |
+| `<trip-place-actions>` | `src/common/ui/trip-place-actions.ts` | Unified Copy English Address, Map dropdown (`Google Maps`/Amap/Apple/Geo with optional `hotelStay` check-in/nights/guests pinning), Focus & Edit/Delete actions |
 | `<trip-place-card>` | `src/common/ui/trip-place-card.ts` | Unified place card layout across Hotels, Food, Play, Step 5 Map, Timeline |
 | `<trip-media-gallery>` | `src/common/ui/trip-media-gallery.ts` | Progressive media gallery with topic fallback |
 | `<trip-item-card>` | `src/common/ui/trip-item-card.ts` | Generic selectable list card primitive |
@@ -53,7 +54,7 @@
 | `<app-shell>` | `src/core/ui/app-shell.ts` | Top-level app shell |
 | `<app-router>` | `src/app/pages/app-router.element.ts` | 4-page Keep-Alive router |
 | `<app-bottom-nav>`, `<app-bottom-sheet>`, `<app-intent-panel>`, `<app-loading-stage>`, `<app-offline-banner>`, `<app-scraper-stage>` | `src/components/` | App-wide shell primitives |
-| `<tp-toast>` | `src/features/notifications/toast.element.ts` | Toast notification stack (`#toast-stack`, max 3) |
+| `<tp-toast>` | `src/features/notifications/toast.element.ts` | Toast notification stack (`#toast-stack`, max 3, `popover="manual"` + `showPopover?.()` Top-Layer promotion above `showModal()` `<dialog>`) |
 | `<tp-import-progress>` | `src/features/notebook-bridge/ui/import-progress.element.ts` | Non-blocking background import/hydration progress pill |
 | `<trip-header-bar>`, `<trip-plan-tabs>`, `<selection-summary-strip>`, `<budget-summary>`, `<live-clock>`, `<map-panel>` | `src/features/itinerary/ui/elements/` | Itinerary/planner chrome primitives |
 

@@ -16,6 +16,8 @@ export interface CopyButtonFeedbackOptions {
     successMsg?: string;
     resetMs?: number;
     onNotify?: CommonNotifier;
+    onCopied?: () => void;
+    onReset?: () => void;
 }
 
 let registeredNotifier: CommonNotifier | null = null;
@@ -111,6 +113,7 @@ export function copyButtonWithFeedback(
         btn.setAttribute('title', opts.copiedLabel);
         btn.setAttribute('aria-label', opts.copiedLabel);
         if (labelElement) labelElement.textContent = opts.copiedLabel;
+        opts.onCopied?.();
         if (typeof window !== 'undefined') {
             FEEDBACK_TIMERS.set(btn, window.setTimeout(() => {
                 btn.classList.remove('is-copied');
@@ -118,6 +121,7 @@ export function copyButtonWithFeedback(
                 btn.setAttribute('title', defaultTitle);
                 btn.setAttribute('aria-label', defaultTitle);
                 if (labelElement) labelElement.textContent = opts.defaultLabel;
+                opts.onReset?.();
                 FEEDBACK_TIMERS.delete(btn);
             }, opts.resetMs ?? 1500));
         }

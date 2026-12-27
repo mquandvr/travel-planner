@@ -3,19 +3,52 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-27 17:56 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Phiên 8 hoàn tất: Đồng bộ giá lộ trình theo ngày (0 ₫ delta), hậu kiểm /project-engineering & sẵn sàng push`
-- **Workspace:** `e:\project\travel-planner` (branch `main`, đã kiểm toán đầy đủ).
+- **Cập nhật lần cuối:** `2026-12-27 21:55 +07:00`
+- **Trạng thái hiện tại:** `IDLE`
+- **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
 
 ## 1. Active Request / In Progress
 
-- Không có yêu cầu đang mở (`IDLE`).
+*(Không có tác vụ đang mở — sẵn sàng cho phiên mới.)*
 
 ---
 
 ## 2. Completed Work
+
+### Phiên 11: Tối Ưu Kích Thước Popup NotebookLM Đa Thiết Bị, Phản Hồi Sao Chép & Top-Layer `<tp-toast>` (`2026-12-27`, DONE)
+- **Responsive Dialog & Flex Layout (`notebook-bridge-dialog.renderer.ts` 154 dòng, `notebook-bridge.css` 256 dòng, `page-tools.css` 233 dòng):**
+  - Desktop (`>= 1200px`): `width: min(1040px, 90vw)`, `height: min(86vh, 860px)` + `min(86dvh, 860px)`; Tablet (`768–1199px`): `width: min(92vw, 860px)`, `max-height: 88vh`/`88dvh`; Mobile (`< 768px`): fullscreen `100vh`/`100dvh`, `width: 100%`, `border-radius: 0`, nút đóng SVG `>= 44×44px` (không ký tự `×`), áp `contain: none` cho cả `page-trips`/`page-tools`/`page-planner`/`page-itinerary` khi mở `<dialog>`.
+  - Đổi `.tp-nb-body` / `.tp-nb-pane` sang `display: flex; flex-direction: column` để `<textarea>` tự co giãn `flex: 1 1 auto` (`min-height: clamp(260px, 44vh, 520px)` trên desktop) và đổi `.tp-nb-scope-pills` sang `flex-wrap: wrap` để không cắt chữ `Món ăn`.
+- **Phản hồi "Đã sao chép" & Top-Layer Toast (`clipboard.helper.ts` 134 dòng, `bind-notebook.ts` 253 dòng, `toast.element.ts` 136 dòng, `toast.css` 59 dòng, `vi.ts` / `en.ts`):**
+  - Tái sử dụng 100% `copyButtonWithFeedback()` (bổ sung `onCopied`/`onReset` để dọn `#tp-nb-copy-status` sau `2200ms`, truy vấn trực tiếp từ `dialogElement`) cho Copy Prompt 1 (`#btn-nb-copy-p1`), Copy Prompt 2 (`#btn-nb-copy-p2`) và Copy Schema (`#btn-nb-copy-schema`), style `.is-copied` rõ nét Light/Dark và đồng bộ 5 cặp key i18n `nb.btnCopiedP1/P2/Schema`, `nb.btnCopySchema`, `nb.copiedSchema`.
+  - Bổ sung `popover="manual"` + `showPopover?.()` / `hidePopover?.()` (có feature-detection & `try/catch` an toàn cho Node UT/CFT) trên `#toast-stack` và reset UA `[popover]` CSS để toast luôn nổi trên native `<dialog>` mở bằng `showModal()`.
+- **Tests, Browser QA 3 Khung Hình, Scope Audit & Reverse-Sync Docs:**
+  - Thêm `tests/ut/notebook-dialog-copy-toast.test.js` (`273` dòng), nâng V8 Coverage lên `100.00% Lines | 100.00% Branches | 100.00% Functions` (`414/414 PASS`, `exit code 0`, `189/189` instrumented `src/**`).
+  - Xác minh trực tiếp trên `1440×900`, `834×1194`, `375×812` (Light & Dark) qua Browser QA (`http://localhost:3735`) và Playwright `full-site-audit.spec.ts` (`12/12 PASS`, `0` lỗi/cảnh báo, `0px` overflow); `@scope-creep-detector`: `0` `new_deps`, `0` `api_renames`, `0` `config_edits`, `0` `oversized_hunks`; reverse-sync `docs/shared-catalog.md` & `docs/domain-flows.md`.
+
+### Phiên 10: Sửa Deep-Link Google Flights (Protobuf `tfs=`) & Google Maps Hotel (Check-in / Nights / Guests) (`2026-12-27`, DONE)
+- **Zero-dependency Protobuf `tfs=` & Hotel Maps Formatter (`src/common/`):**
+  - Tạo `src/common/formatters/deep-links.helper.ts` (`268` dòng, zero runtime deps): bộ mã hóa wire-format Protobuf + Base64URL (`buildGoogleFlightsTfsToken`, `buildGoogleFlightsUrl`, `extractAirlineIataCode`, `resolveGoogleFlightsCabin`) và bộ định dạng Hotel Maps UTC (`parseIsoDateUtcMs`, `computeUtcStayNights`, `resolveHotelStayParams`, `buildHotelStayContext`, `formatGoogleMapsHotelUrl`).
+  - Mở rộng `src/common/place-address-service.ts` (`255` dòng, thêm `buildGoogleMapsHotelUrl`, `PlaceAddressInput.hotelStay`, giữ nguyên `buildGoogleMapsUrl()` `?api=1&query=` cho địa điểm thường), `src/common/formatters/map-links.helper.ts`, `src/common/index.ts`, và `src/common/ui/trip-place-actions.ts`.
+- **Nối luồng Google Flights & Khách sạn:**
+  - `src/features/transport/ui/flights.helper.ts`, `flights.renderer.ts`, `src/features/transport/domain/flight-transport.strategy.ts`: thay `?q=Flights from...` bằng `https://www.google.com/travel/flights?tfs=<base64url>&tfu=EgYIABAAGAA&curr=VND&hl=<vi|en>` (ghim ngày từng chặng, `field 5 = 0` tường minh khi bay thẳng, mã hãng IATA 2 ký tự tách từ `flightNumber`/`airlineCode`/`airline` theo từng chặng mà không khóa sai chặng còn lại, hành khách `1..9`, hạng ghế `1..4`, `field 16` `uint64_max`, loại hành trình `1|2`).
+  - `src/features/hotel/ui/hotel-card-details.renderer.ts`, `hotel-card.renderer.ts`, `hotel-map-viewport.helper.ts`, `hotel-map.base.ts`, `hotel-map.element.ts`, `hotel-map-popup.renderer.ts`, `src/features/itinerary/ui/controllers/render-maps.helper.ts`, `src/features/itinerary/ui/renderers/itinerary-map-tab.renderer.ts`: truyền `buildHotelStayContext(plan.request)` xuống thẻ khách sạn, popup `#el-hotel-map`, và dòng khách sạn ở Bước 5 Bản đồ; giữ nguyên `?api=1&query=` cho Ăn uống, Vui chơi, Ga/Sân bay và `#timeline`.
+- **Tests, Live Chrome DevTools QA, Scope Audit & Reverse-Sync Docs:**
+  - Thêm `tests/ut/deep-links-flights-hotel.test.js` (`252` dòng, giải mã trực tiếp wire-format Protobuf); cập nhật `tests/ut/transport-ui-renderers.test.js`, `tests/e2e/fixtures/place-actions-audit.helper.ts`, `tests/e2e/full-site-audit.spec.ts`.
+  - Xác minh trực tiếp trên `http://localhost:3730` qua Chrome DevTools cho `TP. Hồ Chí Minh (SGN) -> Thượng Hải (PVG)`, `03/01/2027 - 06/01/2027`, `2 khách`, `MU 282` & `JI Hotel (Shanghai People's Square)` (`0` console err/warn, `0px` overflow, VI/EN & Light/Dark).
+  - Reverse-sync `docs/shared-catalog.md` và `docs/domain-flows.md`; `@scope-creep-detector`: `0` `new_deps`, `0` `api_renames`, `0` `config_edits`, `0` `oversized_hunks`.
+
+### Phiên 9 (Phiên 4 theo yêu cầu): Tổng Kiểm Toán Toàn Trang 3-Platform, Hành Trình Ngẫu Nhiên 2 Seed, Lighthouse `CLS = 0.00` & Khóa Bàn Giao (`2026-12-27`, DONE)
+- **Sửa lỗi thật trên WebKit (`#btn-guide`):** `src/core/ui/styles/shell/shell-actions.css` thêm `appearance: none` và thu gọn `transition` (chỉ `color` + `transform`) cho `.tp-guide-trigger`, triệt tiêu flash nền xám `rgba(192, 192, 192, ...)` của WebKit khi reload/đổi theme.
+- **Đồng bộ & siết chặt Playwright E2E:**
+  - `tests/e2e/fixtures/place-actions-audit.helper.ts`: siết biên popover `[12, vp-12]` (`+0.5px` WebKit subpixel).
+  - `tests/e2e/full-site-audit.spec.ts`: assert Desktop click `.tp-slot-title-static` không mở `.tp-map-popup` và `tpTestTelemetry.warnings` + `errors` rỗng.
+  - `tests/e2e/fixtures/random-journey.helper.ts` + `tests/e2e/random-user-journey.spec.ts`: mặc định chạy `2` seed (`road-rail seed=20261227` `TP. Hồ Chí Minh → Hội An`, `hasAirport: false`, `7` ngày, `3` khách & `intl seed=20261228` `Hà Nội → Hồng Kông`, `4` ngày, `2` khách), khóa `[data-tl-save-plan]=0`, pin-only map focus, map pins `> 0`, và reopen vào thẳng `#timeline`.
+  - `tests/e2e/city-combobox.spec.ts` & `tests/e2e/no-full-rerender.spec.ts`: thu & assert `console.warn === []`, route `**/sw-register.js` sau `**/*` (LIFO).
+- **Lighthouse, Core Web Vitals & Visual QA (`http://127.0.0.1:4173`):** Desktop & Mobile `100` Accessibility / `100` Best Practices / `100` SEO / `100` Agentic Browsing (`52/52`); `LCP = 225 ms`, **`CLS = 0.00`**; Visual QA PASS (`#btn-guide`, `#tools-btn-notebook`, `#home`, `#timeline` `2` tab + budget bar + fullscreen weather).
+- **Scope & Reverse-Sync Docs:** `@scope-creep-detector`: `8` file (`+76/-16`), `0` `new_deps`, `0` `api_renames`, `0` `config_edits`, `0` `oversized_hunks`. Reverse-sync `docs/quality-gates.md`.
 
 ### Phiên 8: Đồng Bộ Tuyệt Đối Giá Tiền Trên Lộ Trình Theo Ngày — `0 ₫` Delta & Đồng Bộ `Cả nhóm` / `1 người` (`2026-12-27`, DONE)
 - **Single Source of Truth (`buildDetailedBudgetBreakdown` + `buildDayScheduleCosts`):**
@@ -118,40 +151,21 @@
   - Cập nhật `docs/domain-flows.md`, `docs/shared-catalog.md`.
   - Cập nhật `tests/ut/map-pan-and-notebook-entry.test.js`, `tests/ut/popover-viewport-clamping.test.js`, `tests/ut/trip-place-actions-and-card.test.js`, `tests/e2e/full-site-audit.spec.ts`, `tests/e2e/no-full-rerender.spec.ts`, `tests/e2e/viewport-budget.spec.ts`, `tests/e2e/full-matrix-and-audit.spec.ts`.
 
-### Phiên 1: Vá Hạ Tầng Lõi & Tách Gọn 23 File TS `290–301` Dòng (`2026-12-27`, DONE)
-- **Strict Scope Lock:** **`0` chỉnh sửa `*.css`**, `0` dependency mới, `0` `api_renames`, `0` `config_edits`.
-- **CloudDB Sanitizer & Nén Tàu Hỏa:**
-  - `src/core/types/itinerary.types.ts`: bổ sung `bilingual?: PlaceBilingualFields` vào `ItineraryBlock`.
-  - Tạo `src/services/cloud-payload-entities.helper.ts`, tinh gọn `src/services/cloud-payload.helper.ts`: giữ đầy đủ `addressEn`, `addressVi`, `addressLocal`, `googlePlaceId` và `bilingual` (vẫn lọc sạch `data:`, `blob:`, base64, chuỗi nặng) trong `sanitizePlaceForCloud()`, `sanitizeBlockForCloud()`, `sanitizeHotelForCloud()`.
-  - `src/services/cloud-payload-budget.helper.ts`: bổ sung nén `trains` / `returnTrains` tương tự `flights` / `returnFlights` và giữ `addressEn` / `googlePlaceId` trên block khi nén.
-- **Global Dynamic Chunk Recovery:**
-  - Tạo `src/common/data/chunk-recovery.helper.ts` (`importWithChunkRecovery()`, `recoverChunkFromManifest()`), re-export qua `src/common/index.ts`.
-  - Áp dụng đồng bộ cho `src/app/guide-hint.ts`, `src/app/lazy-itinerary.ts`, `src/app/boot-trip-events.ts`, `src/app/boot-trip-history-events.ts`, `src/features/map/index.ts`, `src/features/itinerary/ui/bindings/trip-tool-actions.helper.ts`, `src/features/itinerary/ui/controllers/async-data.controller.ts` (đã khớp 100% key trong `dist-web/chunk-manifest.json`).
-- **Siết `scripts/checks/check-rules.js` & Tách 23 File TS `290–301` Dòng về `<= 250` dòng:**
-  - Đặt `SRP_WARN_LINES = 270`, chặn cứng `SRP_MAX_LINES = 300` (`srp-file-size-max`).
-  - Tách 23 file (từ `plan-state.controller.ts` 301 dòng xuống `offline-package.service.ts` 290 dòng) theo đúng DDD boundaries & giữ nguyên các test contracts.
-- **Unit Tests mới / mở rộng:** `tests/ut/chunk-recovery.test.js`, `tests/ut/cloud-sync-payload.test.js`, `tests/ut/cloud-sync-chunk-diff.test.js`, `tests/ut/check-scripts.test.js`.
-- **Reverse-Sync Docs:** Cập nhật `docs/architecture.md`, `docs/shared-catalog.md`, `docs/quality-gates.md`.
-
-### Thiết Lập Hệ Thống Tài Liệu Sống (`docs/`), Giao Thức Docs-First & Cổng `check:docs` (`2026-12-27`, DONE)
-- Thiết lập bộ 5 tài liệu `docs/` (`index.md`, `architecture.md`, `shared-catalog.md`, `domain-flows.md`, `quality-gates.md`), tinh gọn `AGENTS.md`, đồng bộ 4 skills và thêm `scripts/checks/check-docs.js`.
-
 ### Tóm Tắt Các Phiên Trước Đã Hoàn Tất (`2026-12-21` → `2026-12-27`)
-- **Hợp nhất `src/common/` & Địa chỉ tiếng Anh (`2026-12-27`):** `place-address-service.ts`, `<trip-place-actions>`, `<trip-place-card>`, rule #10 trong `scripts/checks/check-patterns.js`, chuẩn hóa dữ liệu Thượng Hải & Đà Nẵng, Tablet split-grid fix, `100%` V8 coverage trên 6 module mới.
-- **Popover clamping, Weather fullscreen, CJK localization & Bilingual map (`2026-12-27`):** `computeClampedPopoverPosition()`, `<dialog id="tp-wx-fs-dialog">` `100dvh`, `place-localization.helper.ts`, tile proxy song ngữ.
-- **Audit Hardening & Viewport Budget (`2026-12-26`):** keep-alive zero-churn, image relevance, Open-Meteo + seasonal fallback, chrome mobile `<= 42%`.
+- **Phiên 1 & Hệ thống Docs (`2026-12-27`):** CloudDB sanitizer giữ `addressEn`/`bilingual` + nén `trains`/`returnTrains`, `chunk-recovery.helper.ts`, tách 23 file TS về `<= 250` dòng (`SRP_WARN=270`/`MAX=300`), thiết lập `docs/*.md` + `check:docs`.
+- **Hợp nhất `src/common/` & Địa chỉ tiếng Anh (`2026-12-27`):** `place-address-service.ts`, `<trip-place-actions>`, `<trip-place-card>`, rule #10 `check-patterns.js`, dữ liệu Thượng Hải & Đà Nẵng, popover clamping, weather fullscreen `100dvh`, tile proxy song ngữ.
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-27 17:56 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-27 21:55 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm test` (`--test-timeout=15000`) & `scan-tests.js` | **PASS (`408/408`)** | `49` suites, `131` files, `0` fail, `0` scan errors/warnings |
-| `npm run test:coverage` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`187/187` instrumented `src/**`) |
-| `npm run check` + `check:docs` + `check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` `0/0`; `15 PASS / 1 SKIP` (`10` warn `check-rules`), startup **`174.9 KB raw / 37.9 KB gz <= 550 KB`** |
-| `npm run build:web` | **PASS** | `dist-web/` built (`prod-ed6c0b75ab`) |
-| Playwright (`full-site-audit.spec.ts` + `random-user-journey.spec.ts` × 3 platforms) | **PASS (`15/15`)** | `0` failed, `0` console error/warn, `0` `HTTP >= 400`, `0px` overflow, **`0 ₫` delta** trên `group` & `perPerson` (gồm `adults=1, 2, 3, 4`) |
+| `npm run check` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` `0/0`; `check:docs` `0/0`; `check:patterns` `0/0`; `check:i18n` `0/0`; `15 PASS / 1 SKIP` (`10` warn `check-rules`, `2` warn `clean-oop` — `0` warn mới), startup **`175 KB raw / 37.9 KB gz <= 550 KB`** |
+| `npm run test:coverage` | **PASS (`100%`)** | **`414/414 PASS`**, `49` suites, `133` files; **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`189/189` instrumented `src/**`, `exit code 0`, `0` `/* node:coverage disable */`) |
+| `npm run build:web` | **PASS** | `dist-web/` built (`prod-51a4d6a80f`) |
+| Playwright `full-site-audit.spec.ts` (3-Platform) | **PASS (`12/12`)** | `desktop` (`1440×900`), `tablet` (`834×1194`), `mobile` (`375×812` WebKit) × `VI/EN × Light/Dark` (`31.3s`): `0` error / `0` warn / `0` `HTTP >= 400` / `0px` overflow |
+| Browser QA (`http://localhost:3735`) | **PASS** | Xác minh trực tiếp `#tp-notebook-bridge-dialog` trên Desktop / Tablet / Mobile (Light & Dark): 7 chip `Phạm vi` không cắt chữ `Món ăn`, `.is-copied` trên Copy Prompt 1/2/Schema, `#toast-stack:popover-open` nổi trên `<dialog>`, mobile fullscreen `border-radius: 0` & `#btn-nb-close` `97.5×44px` SVG, `0` console error |
 
 ---
 
@@ -165,7 +179,7 @@
 
 ## 5. Next Steps — Phase Next (Backlog)
 
-1. **Xử lý 10 cảnh báo `srp-file-size` (`271–289` dòng)** từ `scripts/checks/check-rules.js` (vd `dom-morph.helper.ts`, `trip-media-gallery.ts`, `app-bottom-sheet.styles.ts`, `user-guide.dialog.ts`, `osm-places.api.ts`, `bind-add-place.ts`, `map-offline-ui.helper.ts`, `notebook-json-coerce.helper.ts`, `notebook-schema.types.ts`, `place-image-providers.helper.ts`).
-2. **Tách các file CSS sát trần 300 dòng:** `src/common/ui/common-ui.css`, `src/features/hotel/ui/styles/hotel-split-map.css`, `src/features/itinerary/ui/styles/itinerary-shell.css`, `src/common/ui/action-cluster.css`, `src/features/hotel/ui/styles/hotel-pinned.css`.
-3. **(Tùy chọn) Mở rộng UT cho `72` module browser-entry / UI binding / controller / theme manifest** hiện chưa được nạp trong Node UT/CFT (đang kiểm chứng qua Playwright E2E).
+1. **Tinh chỉnh 4 điểm UI nhỏ ghi nhận từ Visual QA (không chặn deploy):** nút `›` thu hẹp thanh 2 tab `#timeline` trên mobile `375×812` sau khi đóng modal thời tiết; chuyển cảnh pill nav Light Mode; watermark `API KEY REQUIRED` của Carto tile Dark Mode (khi không qua proxy/API key); cắt chữ tiêu đề modal thời tiết trên `375×812`.
+2. **Xử lý 10 cảnh báo `srp-file-size` (`271–289` dòng)** từ `scripts/checks/check-rules.js` (vd `dom-morph.helper.ts`, `trip-media-gallery.ts`, `app-bottom-sheet.styles.ts`, `user-guide.dialog.ts`, `osm-places.api.ts`, `bind-add-place.ts`, `map-offline-ui.helper.ts`, `notebook-json-coerce.helper.ts`, `notebook-schema.types.ts`, `place-image-providers.helper.ts`).
+3. **Tách các file CSS sát trần 300 dòng:** `src/common/ui/common-ui.css`, `src/features/hotel/ui/styles/hotel-split-map.css`, `src/features/itinerary/ui/styles/itinerary-shell.css`, `src/common/ui/action-cluster.css`, `src/features/hotel/ui/styles/hotel-pinned.css`.
 4. **Commit theo nhóm phạm vi** (chỉ khi người dùng yêu cầu; không tự `git push`).

@@ -1,7 +1,7 @@
-import { copyToClipboard } from '../../../../common';
+import { copyButtonWithFeedback } from '../../../../common';
 import { currentLang, t } from '../../../../core';
 import {
-    MAX_IMPORT_JSON_CHARS, buildBilingualJsonPrompt, buildResearchPrompt,
+    MAX_IMPORT_JSON_CHARS, buildBilingualJsonPrompt, buildResearchPrompt, buildSampleJsonSchema,
     hasBinaryContent, renderNotebookValidationMarkup,
     validateAndSanitizeNotebookJson, validateImportFileMeta,
     type NotebookDetailLevel, type NotebookImportMode, type NotebookModalTab,
@@ -162,11 +162,38 @@ export class BindNotebookMethods {
             }, { signal: this.getBindSignal() });
         });
 
-        const handleCopyPrompt = (builder: typeof buildResearchPrompt, key: string) => {
-            void copyToClipboard(builder(this.getNotebookPromptContext()), { successMsg: t(key), errorMsg: t('toast.copyFailed') });
+        const bindCopyBtn = (
+            selector: string,
+            getText: () => string,
+            defaultKey: string,
+            copiedKey: string,
+            toastKey: string
+        ) => {
+            const btn = root.querySelector<HTMLButtonElement>(selector);
+            if (!btn) return;
+            btn.addEventListener('click', () => {
+                const successMsg = t(toastKey);
+                copyButtonWithFeedback(btn, {
+                    text: getText(),
+                    labelSelector: '.tp-nb-copy-lbl',
+                    defaultLabel: t(defaultKey),
+                    copiedLabel: t(copiedKey),
+                    successMsg,
+                    resetMs: 2200,
+                    onCopied: () => {
+                        const statusEl = dialogElement.querySelector<HTMLElement>('#tp-nb-copy-status');
+                        if (statusEl) statusEl.textContent = successMsg;
+                    },
+                    onReset: () => {
+                        const statusEl = dialogElement.querySelector<HTMLElement>('#tp-nb-copy-status');
+                        if (statusEl && statusEl.textContent === successMsg) statusEl.textContent = '';
+                    }
+                });
+            }, { signal: this.getBindSignal() });
         };
-        root.querySelector('#btn-nb-copy-p1')?.addEventListener('click', () => handleCopyPrompt(buildResearchPrompt, 'nb.copiedPrompt1'), { signal: this.getBindSignal() });
-        root.querySelector('#btn-nb-copy-p2')?.addEventListener('click', () => handleCopyPrompt(buildBilingualJsonPrompt, 'nb.copiedPrompt2'), { signal: this.getBindSignal() });
+        bindCopyBtn('#btn-nb-copy-p1', () => buildResearchPrompt(this.getNotebookPromptContext()), 'nb.btnCopyP1', 'nb.btnCopiedP1', 'nb.copiedPrompt1');
+        bindCopyBtn('#btn-nb-copy-p2', () => buildBilingualJsonPrompt(this.getNotebookPromptContext()), 'nb.btnCopyP2', 'nb.btnCopiedP2', 'nb.copiedPrompt2');
+        bindCopyBtn('#btn-nb-copy-schema', () => buildSampleJsonSchema(this._notebookScope), 'nb.btnCopySchema', 'nb.btnCopiedSchema', 'nb.copiedSchema');
         root.querySelector('#btn-nb-toggle-sample')?.addEventListener('click', () => {
             this._isNotebookSampleVisible = !this._isNotebookSampleVisible;
             this.renderView('#btn-nb-toggle-sample', false, 'none');

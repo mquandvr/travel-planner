@@ -104,7 +104,7 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                         <li>${escapeHtml(t('nb.apiBulletWiki'))}</li>
                     </ul>
                     <div class="tp-nb-actions">
-                        <button type="button" class="btn btn-accent btn-sm" id="btn-nb-copy-p1">${COPY_ICON_SVG}<span>${escapeHtml(t('nb.btnCopyP1'))}</span></button>
+                        <button type="button" class="btn btn-accent btn-sm tp-nb-copy-btn" id="btn-nb-copy-p1">${COPY_ICON_SVG}<span class="tp-nb-copy-lbl">${escapeHtml(t('nb.btnCopyP1'))}</span></button>
                         <button type="button" class="btn btn-sm" data-nb-tab="schema">${escapeHtml(t('nb.btnGoStep2'))}</button>
                     </div>
                     <textarea class="tp-nb-preview tp-mono" id="tp-nb-prompt1-preview" readonly rows="10" aria-label="${escapeHtml(t('nb.tabResearch'))}">${escapeHtml(prompt1)}</textarea>
@@ -112,7 +112,8 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                 <section class="tp-nb-pane">
                     <p class="tp-nb-desc">${escapeHtml(t('nb.schemaDesc'))}</p>
                     <div class="tp-nb-actions">
-                        <button type="button" class="btn btn-accent btn-sm" id="btn-nb-copy-p2">${COPY_ICON_SVG}<span>${escapeHtml(t('nb.btnCopyP2'))}</span></button>
+                        <button type="button" class="btn btn-accent btn-sm tp-nb-copy-btn" id="btn-nb-copy-p2">${COPY_ICON_SVG}<span class="tp-nb-copy-lbl">${escapeHtml(t('nb.btnCopyP2'))}</span></button>
+                        <button type="button" class="btn btn-sm tp-nb-copy-btn" id="btn-nb-copy-schema">${COPY_ICON_SVG}<span class="tp-nb-copy-lbl">${escapeHtml(t('nb.btnCopySchema'))}</span></button>
                         <button type="button" class="btn btn-sm" id="btn-nb-toggle-sample" aria-expanded="${state.isSampleVisible ? 'true' : 'false'}">${escapeHtml(t(state.isSampleVisible ? 'nb.btnHideSample' : 'nb.btnShowSample'))}</button>
                         <button type="button" class="btn btn-sm" data-nb-tab="import">${escapeHtml(t('nb.btnGoImport'))}</button>
                     </div>
@@ -147,6 +148,7 @@ export function renderNotebookBridgeDialog(state: NotebookModalViewState): strin
                     </footer>
                 </section>`}
             </div>
+            <span class="tp-nb-live-status" id="tp-nb-copy-status" role="status" aria-live="polite"></span>
         </trip-fullscreen-view>
     </dialog>`;
 }

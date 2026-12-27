@@ -23,6 +23,8 @@ page-tools[hidden] {
     display: none !important;
 }
 
+page-trips:has(dialog[open]),
+page-tools:has(dialog[open]),
 page-planner:has(dialog[open], details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open], .tp-cselect-wrap.is-open),
 page-itinerary:has(dialog[open], details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open], .tp-cselect-wrap.is-open) {
     contain: none;
@@ -43,8 +45,10 @@ page-itinerary:has(dialog[open], details.tp-filter-pop[open], details.tp-dir-mor
 }
 
 @media (width <= 767px) {
-    page-planner:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open),
-    page-itinerary:has(details.tp-filter-pop[open], .tp-cselect-wrap.is-open) {
+    page-trips:has(dialog[open]),
+    page-tools:has(dialog[open]),
+    page-planner:has(dialog[open], details.tp-filter-pop[open], .tp-cselect-wrap.is-open),
+    page-itinerary:has(dialog[open], details.tp-filter-pop[open], .tp-cselect-wrap.is-open) {
         contain: none;
     }
 }
