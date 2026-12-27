@@ -11,6 +11,7 @@ const origWin = global.window;
 const origLs = global.localStorage;
 const origPerf = global.performance;
 const origBc = global.BroadcastChannel;
+const origFetch = global.fetch;
 
 let i18nMod;
 let appRouter;
@@ -36,6 +37,7 @@ test.afterEach(() => {
     global.localStorage = origLs;
     global.performance = origPerf;
     global.BroadcastChannel = origBc;
+    global.fetch = origFetch;
     i18nMod.setLanguage('vi');
 });
 
@@ -171,6 +173,7 @@ test('guide-hint covers first-visit hint, dismiss, language refresh, fallback di
     createdHint.querySelector('#btn-guide-hint-start').fire('click');
 
     // Failure opens fallback dialog; test Escape & close click & non-close click & no-document guard
+    global.fetch = async () => ({ ok: false, status: 404 });
     guideHint.resetGuideLoaderForTests();
     assert.equal(await guideHint.openUserGuideLazy('screens', async () => { throw new Error('chunk 503'); }), false);
     assert.ok(domById.has('tp-guide-root'));

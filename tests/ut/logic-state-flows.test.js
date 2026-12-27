@@ -4,6 +4,11 @@ const path = require('node:path');
 const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const origFetch = globalThis.fetch;
+
+test.afterEach(() => {
+    globalThis.fetch = origFetch;
+});
 
 function loadTs(relPath) {
     return loadTsModule(path.join(ROOT, relPath));
@@ -213,10 +218,13 @@ test('PlanStateMethods.setPlan reconciles zeroed budget immediately with active 
         refreshWeather: async () => {}
     };
 
+    globalThis.fetch = async () => ({ ok: false, status: 503 });
     PlanStateMethods.prototype.setPlan.call(fakeHost, zeroedPlan);
 
     assert.ok(fakeHost._plan.budget.totalVnd > 0, 'Header budget should be recalculated on setPlan, not stuck at 0');
     assert.equal(fakeHost._tlMobilePane, 'schedule');
+    fakeHost._plan = null;
+    await new Promise(r => setTimeout(r, 20));
 });
 
 test('runViewTransition guards against nested startViewTransition calls', async () => {

@@ -11,8 +11,8 @@ const KEY_ATTRIBUTES = [
 ] as const;
 
 const DEFAULT_PRESERVED_CLASSES = new Set([
-    'is-loaded', 'is-instant', 'is-fallback', 'is-lqip-loading', 'has-lqip',
-    'is-lcp-priority', 'has-scroll-left', 'has-scroll-right', 'has-overflow-right',
+    'is-loaded', 'is-loading', 'is-instant', 'is-fallback', 'is-lqip-loading', 'has-lqip',
+    'is-lcp-priority', 'tp-prog-img', 'has-scroll-left', 'has-scroll-right', 'has-overflow-right',
     'is-tab-entering', 'tp-glider-track'
 ]);
 
@@ -36,9 +36,10 @@ function getNodeKey(node: Node): string | null {
 }
 
 function isSameImageSource(existing: Element, next: Element): boolean {
+    const origSrc = existing.getAttribute('data-orig-src') || '';
     const curSrc = existing.getAttribute('src') || existing.getAttribute('data-src') || '';
     const nextSrc = next.getAttribute('src') || next.getAttribute('data-src') || '';
-    return Boolean(curSrc && nextSrc && curSrc === nextSrc);
+    return Boolean(nextSrc && ((curSrc && curSrc === nextSrc) || (origSrc && origSrc === nextSrc)));
 }
 
 function isPreservedClass(cls: string, extra?: Set<string>): boolean {
@@ -84,7 +85,8 @@ function syncAttributes(existing: Element, next: Element, extraPreserved?: Set<s
         }
         if (name === 'src' && isSameImg) continue;
         if (name === 'style' && existing.getAttribute('data-preserve-style') === '1') continue;
-        if (name === 'data-img-ready' || name === 'data-img-bound' || name === 'data-fb-applied' || name === 'data-tile-bound') continue;
+        if (name === 'data-img-ready' || name === 'data-img-bound' || name === 'data-fb-applied' || name === 'data-tile-bound' || name === 'data-prog-img-bound' || name === 'data-safe-img-bound') continue;
+        if (isSameImg && (name === 'data-orig-src' || name.startsWith('data-prog-'))) continue;
         existing.removeAttribute(name);
     }
 

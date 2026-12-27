@@ -3,9 +3,9 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-27 14:10 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Phiên 5 hoàn tất & đã xử lý toàn bộ 6 điểm hậu kiểm /project-engineering`
-- **Workspace:** `e:\project\travel-planner` (working tree có thay đổi chưa commit; **không tự `git push`**).
+- **Cập nhật lần cuối:** `2026-12-27 16:45 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Phiên 6 hoàn tất: Fix Unit test error trên production CI, 0 unmocked live fetch, 100% V8 coverage, fix WebKit Light-DOM morph & E2E, /test-logic + /audit PASS`
+- **Workspace:** `e:\project\travel-planner` (sẵn sàng commit & push lên `main` theo yêu cầu người dùng).
 
 ---
 
@@ -16,6 +16,18 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 6: Fix Production CI Unit Test Error, 0 Unmocked Live Fetch, 100% V8 Coverage & Full `/test-logic` + `/audit` (`2026-12-27`, DONE)
+- **Nguyên nhân gốc lỗi Unit Test trên Production CI (GitHub Actions `ubuntu-latest` / Node 24, runs `#56` & `#57`):**
+  - `tests/ut/branch-batch-3b-controllers-train-map.test.js` và `tests/ut/branch-batch-6a-hotel-sync-weather.test.js` gọi `listeners.dl(...)` kích hoạt `startAreaPrecache()` mà không mock `globalThis.fetch` và không abort `_precacheAbort`. Khi chạy online (CI), ~80 request thật tới `a.basemaps.cartocdn.com` kéo dài > 3s sau khi test kết thúc và `afterEach()` đã đặt `globalThis.document = undefined`, gây `unhandledRejection` (`Cannot read properties of undefined (reading 'getElementById')`).
+- **Sửa triệt để toàn bộ unit test & Linux CI hygiene:**
+  - Mock `globalThis.fetch` + abort/cleanup `_precacheAbort` sạch trong `tests/ut/branch-batch-3b-controllers-train-map.test.js`, `tests/ut/branch-batch-6a-hotel-sync-weather.test.js`, `tests/ut/app-router-guide-history-edge.test.js`, `tests/ut/final-lines-100-sweep.test.js`, `tests/ut/logic-state-flows.test.js`, `tests/ut/map-offline-ui-and-renderer.test.js`, `tests/ut/notebook-hydration.test.js`, `tests/ut/planner-backend.test.js`, `tests/ut/scrapers.test.js` → **`0` unmocked live `fetch`**, thời gian chạy online trên Node `24.24.0` giảm từ `15.2s (2 FAIL)` xuống **`7.1s (406/406 PASS)`**.
+  - Chuẩn hóa git index casing `docs/ARCHITECTURE.md` → `docs/architecture.md` cho filesystem case-sensitive trên Linux CI.
+- **Khôi phục 100% V8 Coverage & Fix bug phát hiện qua `/audit`:**
+  - Thêm `tests/ut/eager-image-preload-coverage-edge.test.js`, mở rộng `tests/ut/services-bilingual-mappers-and-assert.test.js` & `tests/ut/dom-morph.test.js`; dọn nhánh chết trong `src/common/ui/image-progressive-loader.ts` & `src/features/itinerary/ui/controllers/place-image-sync.controller.ts`.
+  - Xóa import thừa `buildVisaDocumentTitle` trong `src/features/itinerary/domain/visa-export.helper.ts` (`oxlint src` về `0` error / `0` warn) và sửa 4 lỗi Stylelint trong `src/features/itinerary/ui/styles/itinerary-menus.css`.
+  - **Fix Safari/WebKit Light-DOM morph & E2E:** `src/common/ui/dom-morph.helper.ts` bảo toàn `src` đã tối ưu + `data-orig-src` / `data-prog-*` khi morph; `src/common/ui/image-progressive-loader.ts` bỏ qua self-mutation khi đang `is-loading`; `tests/e2e/offline-skeleton-placeholder.spec.ts` vô hiệu `sw.js` trong case online thumbnail để `page.route` chặn 100% request trên WebKit (`15/15 PASS` trên `desktop`/`tablet`/`mobile`).
+  - Reverse-sync `docs/quality-gates.md`.
 
 ### Phiên 5: Xóa Tab `Ngân sách` Thừa Trên `<page-itinerary>` & Căn Full 100% Chiều Ngang Thanh Điều Khiển (`2026-12-27`, DONE)
 - **Gỡ tab `Ngân sách` dư thừa & giữ 1 điểm mở duy nhất:**
@@ -107,13 +119,16 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-27 14:07 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-27 16:45 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run build:web` | **PASS** | `dist-web/` built (`prod-0b76f26841`) |
-| `npm run check:all` | **PASS (15 PASS / 1 SKIP)** | `unslop-detect` skipped; **`0` errors**, `12` warn (`11` `srp-file-size` + `1` `oxlint-rust`); `check-docs` `0/0`; `check-dead-code` `0/0`; startup **`174.9 KB raw / 37.9 KB gz <= 550 KB`**; `unit-cft-tests` **PASS** |
-| Playwright `full-site-audit.spec.ts` | **PASS (`12/12`)** | `desktop`, `tablet`, `mobile` × `vi/en` × `light/dark`; 2 tab `['days', 'sources']` 50/50, thanh `Ngân sách & Checklist` thẳng mép trái–phải `<= 2px`, chrome mobile `<= 42%`, `0` console error/warn, `0px` overflow |
+| `npm test` (Node `24.24.0` online + Node `25.6.0` sandbox) | **PASS (`406/406`)** | `49` suites, `129` files, `0` fail, `0` skipped, **`0` unmocked live `fetch`**, `7.1s` online |
+| `npm run test:coverage` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`186/186` instrumented `src/**` files, exit code `0`) |
+| `npm run lint` + `npm run check` + `npm run check:ui-ux` | **PASS (`0/0`)** | `oxlint src` `0` err / `0` warn; `tsc`, `eslint`, `stylelint`, `check:tokens`, `check:a11y-perf` `0` err / `0` warn |
+| `npm run check:docs` + `npm run check:all` | **PASS (`15 PASS / 1 SKIP`)** | `0` err, `11` warn (`srp-file-size` only); startup **`174.9 KB raw / 37.9 KB gz <= 550 KB`** |
+| `npm run build:web` | **PASS** | `dist-web/` built (`prod-98aedc21b7`) |
+| Playwright Multi-Platform E2E (`desktop`, `tablet`, `mobile`) | **PASS (`46/46`, `8` skipped non-mobile)** | `full-site-audit` (`12/12`), `no-full-rerender` (`12/12`), `viewport-budget` (`4/4` mobile), `random-user-journey` (`3/3`, 3 seeds), `offline-skeleton-placeholder` (`15/15` incl. WebKit `tablet`/`mobile`) |
 
 ---
 

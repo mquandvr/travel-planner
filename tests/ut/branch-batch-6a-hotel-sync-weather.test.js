@@ -21,6 +21,7 @@ let setLanguage;
 const origFetch = globalThis.fetch;
 const origNav = globalThis.navigator;
 const origDoc = globalThis.document;
+let activeHotelMap = null;
 
 before(async () => {
     hotelCard = await load('src/features/hotel/ui/hotel-card.renderer.ts');
@@ -37,6 +38,8 @@ before(async () => {
 });
 
 afterEach(() => {
+    activeHotelMap?._precacheAbort?.abort();
+    activeHotelMap = null;
     globalThis.fetch = origFetch;
     if (origNav === undefined) delete globalThis.navigator;
     else Object.defineProperty(globalThis, 'navigator', { value: origNav, configurable: true, writable: true });
@@ -166,11 +169,14 @@ describe('hotel-area-source, hotel-map.element & hotel-wikimedia-image remaining
         hm.querySelectorAll = sel => sel === '[id]' ? [bgNode] : (sel === '[data-hmap-pin]' ? [pinBtn] : []);
         hm.querySelector = sel => sel.includes('btn-map-offline-dl') ? dlBtn : null;
         globalThis.document = { getElementById: () => null };
+        globalThis.fetch = async () => ({ ok: false, status: 503 });
+        activeHotelMap = hm;
         hm.renderView();
         assert.equal(bgNode.id, 'hm1--bg-planner');
         hm._hasDragMoved = true;
         listeners.pin({ stopPropagation() {} });
         listeners.dl({ stopPropagation() {} });
+        hm._precacheAbort?.abort();
         await new Promise(r => setTimeout(r, 20));
 
         // hotel-wikimedia-image: hotel without images array

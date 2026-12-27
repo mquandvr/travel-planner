@@ -117,6 +117,7 @@ function makeMockIdb(seedMap = new Map(), throwOnTx = false) {
 
 describe('final 51-line sweep across map, itinerary, and services', () => {
     it('covers map/index catch, map-offline-ui applyOverzoom, map-tile-cache IDB hit, overzoom drawImage catch & trip-map offline zoom clamp', async () => {
+        globalThis.fetch = async () => ({ ok: false, status: 404 });
         await assert.rejects(() => mapIndex.loadMapTileCache(async () => { throw new Error('chunk fail'); }), /chunk fail/);
 
         // Pre-seed parent tile z=11 in cache + mock canvas for applyOverzoom

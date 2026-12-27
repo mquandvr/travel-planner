@@ -21,6 +21,7 @@ const origDoc = globalThis.document;
 const origWin = globalThis.window;
 const origIdb = globalThis.indexedDB;
 const origEl = globalThis.Element;
+let activeMapEl = null;
 
 before(async () => {
     mapSections = await load('src/features/itinerary/ui/renderers/itinerary-map-tab-sections.renderer.ts');
@@ -34,6 +35,8 @@ before(async () => {
 });
 
 afterEach(() => {
+    activeMapEl?._precacheAbort?.abort();
+    activeMapEl = null;
     biCatalog.clearBilingualCatalogCache();
     if (origNav === undefined) delete globalThis.navigator;
     else Object.defineProperty(globalThis, 'navigator', { value: origNav, configurable: true, writable: true });
@@ -128,8 +131,11 @@ describe('itinerary-map-tab-sections, train-section & trip-map.element edge bran
         tm._hasDragMoved = false;
         listeners.p1({ stopPropagation() {} });
         globalThis.document = { getElementById: () => null };
+        globalThis.fetch = async () => ({ ok: false, status: 503 });
+        activeMapEl = tm;
         tm._precacheAbort = new AbortController();
         listeners.dl({ stopPropagation() {} });
+        tm._precacheAbort?.abort();
         listeners.clr({ stopPropagation() {} });
         await new Promise(r => setTimeout(r, 25));
     });

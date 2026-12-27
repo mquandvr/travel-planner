@@ -58,7 +58,7 @@
 | `npm run test:coverage` | **100.00% Lines \| 100.00% Branches \| 100.00% Functions** (exit code `0`; see flake note below) |
 | `npm run test:coverage:domain` | **100.00% Lines \| 100.00% Branches \| 100.00% Functions** (`65 / 65` files, exit code `0`) |
 | Instrumented `src/**` files | **186 / 186** at `100.00 / 100.00 / 100.00` |
-| UT/CFT test suite | **398 / 398 PASS** (`49` suites, `128` files, `0` fail, `0` skipped) |
+| UT/CFT test suite | **406 / 406 PASS** (`49` suites, `129` files, `0` fail, `0` skipped, `0` unmocked live `fetch` calls) |
 | Coverage hygiene | `0` `/* node:coverage disable\|ignore */`, `0` `esbuild` + `new Function(...)`, `0` test files `> 300` lines |
 
   - Note: of `265` `src/**/*.ts` files (excluding `.d.ts`), `186` are instrumented during Node UT/CFT runs and `79` do not appear in the V8 table (type-only files such as `*.types.ts` / re-export barrels, browser-entry/app-shell/UI bindings/controllers, `src/themes/*/manifest.ts`, and `src/services/test-telemetry.service.ts`), exercised by Playwright E2E.

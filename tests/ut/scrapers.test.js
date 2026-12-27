@@ -4,6 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TtlCache, runWithConcurrency } = require('../../server/scrapers/http.client');
 const { scrapeFullTrip } = require('../../server/scrapers/scraper.orchestrator');
+const origFetch = globalThis.fetch;
+
+test.beforeEach(() => {
+    globalThis.fetch = async () => { throw new Error('offline-test'); };
+});
+
+test.afterEach(() => {
+    globalThis.fetch = origFetch;
+});
 
 test('TtlCache respects maxEntries and returns cached values', () => {
     const cache = new TtlCache(60_000, 2);

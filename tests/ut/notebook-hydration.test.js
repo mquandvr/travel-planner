@@ -6,6 +6,7 @@ const path = require('node:path');
 const { loadTsModule } = require('../helpers/ts-resolve-hook.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const origFetch = globalThis.fetch;
 let hydration;
 let validator;
 let bilingual;
@@ -16,6 +17,14 @@ test.before(async () => {
     validator = await loadTsModule(path.join(ROOT, 'src/features/notebook-bridge/domain/notebook-json.validator.ts'));
     bilingual = await loadTsModule(path.join(ROOT, 'src/services/bilingual-catalog.service.ts'));
     picker = await loadTsModule(path.join(ROOT, 'src/features/itinerary/ui/renderers/place-category-picker.renderer.ts'));
+});
+
+test.beforeEach(() => {
+    globalThis.fetch = async () => ({ ok: false, status: 503 });
+});
+
+test.afterEach(() => {
+    globalThis.fetch = origFetch;
 });
 
 function makeBasePlan(id = 'trip-nb-test', places = []) {

@@ -10,10 +10,12 @@ const origWin = global.window;
 
 let biMappers;
 let biAssert;
+let biCatalog;
 
 test.before(async () => {
     biMappers = await loadTsModule(path.join(ROOT, 'src/services/bilingual-record-mappers.helper.ts'));
     biAssert = await loadTsModule(path.join(ROOT, 'src/services/bilingual-assert.ts'));
+    biCatalog = await loadTsModule(path.join(ROOT, 'src/services/bilingual-catalog.service.ts'));
 });
 
 test.afterEach(() => {
@@ -93,4 +95,32 @@ test('bilingual-assert covers null catalog, missing fields across all 4 collecti
     global.window = {};
     biAssert.attachDynamicBilingualAssertGlobal();
     assert.equal(typeof global.window.assertDynamicBilingualCatalog, 'function');
+
+    // localizePlanFromCatalog: places with bilingual metadata (with and without highlight/signatureItems/transportHint)
+    const locPlan = biCatalog.localizePlanFromCatalog({
+        id: 'p-bi',
+        request: { destination: 'Đà Nẵng', days: 2, hotelRooms: 1 },
+        flights: [],
+        hotels: [],
+        places: [
+            {
+                id: 'p-full-bi', name: 'Quán A', area: 'Hải Châu', address: '1 A', highlight: 'V', signatureItems: ['Món 1'], transportHint: 'Đi bộ',
+                bilingual: {
+                    name: { vi: 'Quán A', en: 'Shop A' }, area: { vi: 'Hải Châu', en: 'Hai Chau' }, address: { vi: '1 A', en: '1 A St' },
+                    highlight: { vi: 'Nổi bật', en: 'Signature' }, signatureItems: { vi: ['Món 1'], en: ['Dish 1'] }, transportHint: { vi: 'Đi bộ', en: 'Walk' }
+                }
+            },
+            {
+                id: 'p-min-bi', name: 'Quán B', area: 'Sơn Trà', address: '2 B', highlight: 'KeepH', signatureItems: ['KeepS'], transportHint: 'KeepT',
+                bilingual: { name: { vi: 'Quán B', en: 'Shop B' }, area: { vi: 'Sơn Trà', en: 'Son Tra' }, address: { vi: '2 B', en: '2 B St' } }
+            }
+        ],
+        itinerary: []
+    }, 'en', null);
+    assert.equal(locPlan.places[0].highlight, 'Signature');
+    assert.deepEqual(locPlan.places[0].signatureItems, ['Dish 1']);
+    assert.equal(locPlan.places[0].transportHint, 'Walk');
+    assert.equal(locPlan.places[1].highlight, 'KeepH');
+    assert.deepEqual(locPlan.places[1].signatureItems, ['KeepS']);
+    assert.equal(locPlan.places[1].transportHint, 'KeepT');
 });

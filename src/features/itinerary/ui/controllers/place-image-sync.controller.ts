@@ -1,5 +1,5 @@
 import { preloadImageUrls } from '../../../../common';
-import type { PlaceCategory } from '../../../../core';
+import type { PlaceCategory, TripPlan } from '../../../../core';
 import { isOfflineOrDataSaverMode } from '../../../../core';
 import { normalizeEntityNameKey } from '../../domain/place-media.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
@@ -19,13 +19,12 @@ const FLUSH_DEBOUNCE_MS = 120;
 
 function commitResolvedBatch(
     view: ItineraryViewElement,
+    plan: TripPlan,
     placePhotosById: Map<string, string[]>,
     hotelPhotosById: Map<string, string[]>,
     blockPhotosByName: Map<string, string[]>
 ): void {
-    if (!view._plan) return;
-    if (placePhotosById.size === 0 && hotelPhotosById.size === 0 && blockPhotosByName.size === 0) return;
-    const updated = applyResolvedPlacePhotos(view._plan, placePhotosById, hotelPhotosById, blockPhotosByName);
+    const updated = applyResolvedPlacePhotos(plan, placePhotosById, hotelPhotosById, blockPhotosByName);
     if (hotelPhotosById.size > 0) view._hotelCache.syncFromPlanHotels(updated.hotels);
     const urls = collectPlanPreloadImageUrls(updated);
     if (urls.length > 0) preloadImageUrls(urls);
@@ -72,7 +71,7 @@ export async function enrichMissingPlanImages(
             clearFlushTimer();
             if (!hasPendingFlush || !view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
             hasPendingFlush = false;
-            commitResolvedBatch(view, placePhotosById, hotelPhotosById, blockPhotosByName);
+            commitResolvedBatch(view, view._plan, placePhotosById, hotelPhotosById, blockPhotosByName);
         };
 
         const schedulePriorityFlush = () => {
@@ -138,7 +137,7 @@ export async function enrichSinglePlaceImage(
             if (!res?.urls.length || !view._plan || view._plan.id !== startPlanId) return;
             placeMap.set(placeId, res.urls);
         }
-        commitResolvedBatch(view, placeMap, hotelMap, new Map());
+        commitResolvedBatch(view, view._plan, placeMap, hotelMap, new Map());
     } catch {
         // Keep UI responsive on network error.
     }

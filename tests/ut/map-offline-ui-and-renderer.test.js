@@ -84,6 +84,7 @@ test('map-offline-ui.helper covers listeners, toolbar states, reminder/empty sta
     assert.ok(!offTileHtml.includes('data-tile-src='));
 
     // hydrateMapTileImages: empty, invalid z, already-loaded skip, offline fallback hide, online load & error fallback
+    global.fetch = async () => { throw new Error('offline-tile-test'); };
     await offlineUi.hydrateMapTileImages({ querySelectorAll: () => [] }, false, () => true, 'vi');
     const mkTileImg = (ds, opts = {}) => {
         const listeners = new Map();
@@ -109,7 +110,6 @@ test('map-offline-ui.helper covers listeners, toolbar states, reminder/empty sta
 
     // startAreaPrecache empty points & aborted precache & clearAreaPrecache
     global.document = { getElementById: () => null };
-    global.fetch = async () => ({ ok: false, status: 503 });
     await offlineUi.startAreaPrecache([], st, new AbortController(), () => {}, () => {});
     const ac = new AbortController(); ac.abort();
     await offlineUi.startAreaPrecache([{ lat: 16.06, lng: 108.22 }], st, ac, () => {}, () => {}, 't1', ['https://img.test/a.jpg']);

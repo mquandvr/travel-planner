@@ -2,7 +2,6 @@ import { sanitizeAddressText } from '../../../core';
 import type { TripPlan } from '../../../core';
 import { formatBlockActivityEn, formatHotelRoomNotesEn } from './visa-en.helper';
 import {
-    buildVisaDocumentTitle,
     buildVisaFileSlug,
     formatConsularCity,
     formatConsularDate,

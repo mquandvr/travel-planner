@@ -207,7 +207,7 @@ export function preloadImageUrls(urls: string[]): void {
         PRELOADED_IMAGE_URLS.add(clean);
         const loader = new Image();
         loader.decoding = 'async';
-        loader.src = optimizeWebImageUrl(clean, { quality: getImageQualityMode(), slot: 'list' }) || clean;
+        loader.src = optimizeWebImageUrl(clean, { quality: getImageQualityMode(), slot: 'list' });
     }
 }
 
@@ -229,8 +229,13 @@ export function initProgressiveImageLoader(): void {
                 if (!nextSrc || isFallbackDataUri(nextSrc)) continue;
                 const prevOrig = targetImage.dataset.origSrc;
                 const qualityPreset = getImageQualityMode();
-                if (isExternalHttpImageUrl(nextSrc) && prevOrig && nextSrc !== optimizeWebImageUrl(prevOrig, { quality: qualityPreset, slot: resolveDisplaySlot(targetImage), preferAvif: qualityPreset === 'saver' })) {
-                    targetImage.dataset.origSrc = nextSrc;
+                if (isExternalHttpImageUrl(nextSrc) && prevOrig) {
+                    const expectedOptimized = optimizeWebImageUrl(prevOrig, { quality: qualityPreset, slot: resolveDisplaySlot(targetImage), preferAvif: qualityPreset === 'saver' });
+                    if (nextSrc === expectedOptimized) {
+                        if (targetImage.classList.contains('is-loading')) continue;
+                    } else {
+                        targetImage.dataset.origSrc = nextSrc;
+                    }
                 }
                 clearImageTimeout(targetImage);
                 delete targetImage.dataset.progFallbackApplied;

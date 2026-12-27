@@ -126,14 +126,14 @@ test.describe('Offline Skeleton Player, Ikonate Placeholders & Zero CloudDB Payl
     test('timeline eagerly loads hotel & place thumbnails and matches map popup image URL 100%', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await mockExternalNetwork(page);
+        await page.route('**/sw.js', route => route.fulfill({
+            status: 200,
+            contentType: 'application/javascript',
+            body: ''
+        }));
 
         const bundImgUrl = 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/The_Bund_Shanghai.jpg/500px-The_Bund_Shanghai.jpg';
         const penImgUrl = 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/The_Peninsula_Shanghai.jpg/500px-The_Peninsula_Shanghai.jpg';
-        await page.route('https://upload.wikimedia.org/**', route => route.fulfill({
-            status: 200,
-            contentType: 'image/svg+xml',
-            body: '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300"><rect width="500" height="300" fill="#0f766e"/></svg>'
-        }));
 
         const trip = createShanghaiTrip({ stress: false });
         trip.hotels[0] = { ...trip.hotels[0], name: 'The Peninsula Shanghai', imageUrl: penImgUrl, images: [penImgUrl] };
@@ -149,6 +149,12 @@ test.describe('Offline Skeleton Player, Ikonate Placeholders & Zero CloudDB Payl
 
         await page.goto('/#home');
         await seedTrips(page, [trip]);
+        await page.evaluate(async () => {
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map(r => r.unregister()));
+            }
+        });
         await page.reload();
         await page.locator('.tp-hist-card [data-timeline-id]').first().click();
         await page.locator('page-itinerary:not([hidden]) .tp-vtl-thumb').first().waitFor({ state: 'visible' });

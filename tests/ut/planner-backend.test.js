@@ -4,6 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { collectTravelResearch, refineTripPlan } = require('../../server/gemini-planner');
 const { getServerConfig } = require('../../server/env');
+const origFetch = globalThis.fetch;
+
+test.beforeEach(() => {
+    globalThis.fetch = async () => { throw new Error('offline-test'); };
+});
+
+test.afterEach(() => {
+    globalThis.fetch = origFetch;
+});
 
 test('free-API pipeline collects Google Flights & Trip.com citations, merges NotebookLM notes, and builds exact-day plan', async () => {
     const input = {
