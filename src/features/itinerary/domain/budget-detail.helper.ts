@@ -1,39 +1,18 @@
 import { formatCompactVnd } from '../../../common';
 import type { LangCode, OptimizedDayRoute, TripPlan } from '../../../core/types/models';
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../transport';
+import {
+    buildDayScheduleCosts, scaleBudgetVnd,
+    type BudgetPriceMode, type DayBlockCostEntry, type DayBlockCostKind, type DayScheduleCostSummary,
+    type DetailedBudgetLine, type DetailedBudgetReport, type DetailedBudgetSection
+} from './day-budget.helper';
 import { getPlaceDays } from './route-optimizer';
 
-export { formatCompactVnd };
-
-export type BudgetPriceMode = 'group' | 'perPerson';
-
-export interface DetailedBudgetLine {
-    label: string;
-    detail?: string;
-    amountVnd: number;
-    day?: number;
-    isEmpty?: boolean;
-}
-
-export interface DetailedBudgetSection {
-    id: 'flights' | 'hotels' | 'food' | 'play' | 'transport';
-    title: string;
-    subtotalVnd: number;
-    note?: string;
-    lines: DetailedBudgetLine[];
-}
-
-export interface DetailedBudgetReport {
-    guests: number;
-    nights: number;
-    rooms: number;
-    totalVnd: number;
-    perPersonVnd: number;
-    displayedTotalVnd: number;
-    displayedSecondaryVnd: number;
-    sections: DetailedBudgetSection[];
-    dayTotals: Record<number, number>;
-}
+export {
+    formatCompactVnd, buildDayScheduleCosts, scaleBudgetVnd,
+    type BudgetPriceMode, type DayBlockCostEntry, type DayBlockCostKind, type DayScheduleCostSummary,
+    type DetailedBudgetLine, type DetailedBudgetReport, type DetailedBudgetSection
+};
 
 export function buildDetailedBudgetBreakdown(
     plan: TripPlan,
@@ -43,14 +22,11 @@ export function buildDetailedBudgetBreakdown(
 ): DetailedBudgetReport {
     const isEn = lang === 'en';
     const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
-    const totalDays = Math.max(1, Number(plan.request.days || plan.itinerary.length || 1));
+    const totalDays = Math.max(1, Number(plan.request.days || plan.itinerary?.length || 1));
     const nights = Math.max(1, totalDays - 1);
     const rooms = Math.max(1, Number(plan.request.hotelRooms || 1));
 
-    const scale = (vnd: number): number => {
-        const safe = Math.max(0, Number(vnd) || 0);
-        return priceMode === 'perPerson' ? Math.round(safe / guests) : safe;
-    };
+    const scale = (vnd: number): number => scaleBudgetVnd(vnd, guests, priceMode);
 
     // 1. Flights / Trains (main transport — supports mixed Flight + Train legs)
     const outFl = getSelectedLegTransport(plan, 'outbound');
@@ -117,7 +93,7 @@ export function buildDetailedBudgetBreakdown(
         }
     }
 
-    // Day totals map (tracks food + play + local transport per day in group VND)
+    // Day totals map (tracks food + play + local transport per day scaled by priceMode)
     const dayTotals: Record<number, number> = {};
     for (let d = 1; d <= totalDays; d++) dayTotals[d] = 0;
 
@@ -143,9 +119,10 @@ export function buildDetailedBudgetBreakdown(
             }
             dayGroups.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
             for (const g of dayGroups) {
+                const scaledAmt = scale(g.amt);
                 if (category === 'food') rawFoodTotal += g.amt;
                 else rawPlayTotal += g.amt;
-                dayTotals[g.day] = (dayTotals[g.day] || 0) + g.amt;
+                dayTotals[g.day] = (dayTotals[g.day] || 0) + scaledAmt;
                 const dayLbl = isEn ? `D${g.day}` : `N${g.day}`;
                 target.push({
                     day: g.day,
@@ -153,7 +130,7 @@ export function buildDetailedBudgetBreakdown(
                     detail: g.unit > 0
                         ? `${g.unit.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${guests} ${isEn ? (guests === 1 ? 'guest' : 'guests') : 'khách'}`
                         : (isEn ? 'Free' : 'Miễn phí'),
-                    amountVnd: scale(g.amt),
+                    amountVnd: scaledAmt,
                     isEmpty: g.amt === 0
                 });
             }
@@ -165,14 +142,15 @@ export function buildDetailedBudgetBreakdown(
                 if (b.category !== category) continue;
                 const unit = Math.max(0, Number(b.estimatedCostVnd || 0));
                 const amt = unit * guests;
+                const scaledAmt = scale(amt);
                 if (category === 'food') rawFoodTotal += amt;
                 else rawPlayTotal += amt;
-                dayTotals[day.day] = (dayTotals[day.day] || 0) + amt;
+                dayTotals[day.day] = (dayTotals[day.day] || 0) + scaledAmt;
                 const dayLbl = isEn ? `D${day.day}` : `N${day.day}`;
                 target.push({
                     day: day.day,
                     label: `${dayLbl} · ${b.place}`,
-                    amountVnd: scale(amt),
+                    amountVnd: scaledAmt,
                     isEmpty: amt === 0
                 });
             }
@@ -185,26 +163,30 @@ export function buildDetailedBudgetBreakdown(
     // 5. Local transport by day
     const transportLines: DetailedBudgetLine[] = [];
     let rawTransportTotal = 0;
+    let displayedTransportTotal = 0;
     if (routes.length > 0) {
         for (const r of [...routes].sort((a, b) => a.day - b.day)) {
             const rawDay = r.legs.reduce((s, l) => s + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
             if (rawDay <= 0 && r.totalDistanceKm <= 0) continue;
+            const scaledDay = r.legs.reduce((s, l) => s + scale(l.estimatedCostVnd), 0);
             rawTransportTotal += rawDay;
-            dayTotals[r.day] = (dayTotals[r.day] || 0) + rawDay;
+            displayedTransportTotal += scaledDay;
+            dayTotals[r.day] = (dayTotals[r.day] || 0) + scaledDay;
             transportLines.push({
                 day: r.day,
                 label: isEn ? `Day ${r.day} (${r.totalDistanceKm} km)` : `Ngày ${r.day} (${r.totalDistanceKm} km)`,
                 detail: isEn ? `${r.legs.length} ${r.legs.length === 1 ? 'leg' : 'legs'}` : `${r.legs.length} chặng`,
-                amountVnd: scale(rawDay)
+                amountVnd: scaledDay
             });
         }
     } else {
         const fallbackTrans = (plan.budget?.items || []).find(it => /di chuyển|transport/i.test(it.label));
         if (fallbackTrans && fallbackTrans.amountVnd > 0) {
             rawTransportTotal = fallbackTrans.amountVnd;
+            displayedTransportTotal = scale(fallbackTrans.amountVnd);
             transportLines.push({
                 label: isEn ? 'Estimated local transport' : 'Dự trù di chuyển nội địa',
-                amountVnd: scale(fallbackTrans.amountVnd)
+                amountVnd: displayedTransportTotal
             });
         }
     }
@@ -248,7 +230,7 @@ export function buildDetailedBudgetBreakdown(
         {
             id: 'transport',
             title: isEn ? 'Local transport by day' : 'Di chuyển nội địa theo ngày',
-            subtotalVnd: scale(rawTransportTotal),
+            subtotalVnd: displayedTransportTotal,
             lines: transportLines.length > 0 ? transportLines : [{
                 label: isEn ? 'Walk / No local transport cost (0 VND)' : 'Đi bộ / Chưa phát sinh chi phí di chuyển (0 đ)',
                 amountVnd: 0,
@@ -259,6 +241,7 @@ export function buildDetailedBudgetBreakdown(
 
     const displayedTotalVnd = priceMode === 'perPerson' ? perPersonVnd : totalVnd;
     const displayedSecondaryVnd = priceMode === 'perPerson' ? totalVnd : perPersonVnd;
+    const daySchedules = buildDayScheduleCosts(plan, routes, guests, totalDays, priceMode);
 
     return {
         guests,
@@ -269,6 +252,7 @@ export function buildDetailedBudgetBreakdown(
         displayedTotalVnd,
         displayedSecondaryVnd,
         sections,
-        dayTotals
+        dayTotals,
+        daySchedules
     };
 }

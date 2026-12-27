@@ -3,9 +3,9 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-27 16:45 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Phiên 6 hoàn tất: Fix Unit test error trên production CI, 0 unmocked live fetch, 100% V8 coverage, fix WebKit Light-DOM morph & E2E, /test-logic + /audit PASS`
-- **Workspace:** `e:\project\travel-planner` (sẵn sàng commit & push lên `main` theo yêu cầu người dùng).
+- **Cập nhật lần cuối:** `2026-12-27 17:56 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Phiên 8 hoàn tất: Đồng bộ giá lộ trình theo ngày (0 ₫ delta), hậu kiểm /project-engineering & sẵn sàng push`
+- **Workspace:** `e:\project\travel-planner` (branch `main`, đã kiểm toán đầy đủ).
 
 ---
 
@@ -16,6 +16,30 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 8: Đồng Bộ Tuyệt Đối Giá Tiền Trên Lộ Trình Theo Ngày — `0 ₫` Delta & Đồng Bộ `Cả nhóm` / `1 người` (`2026-12-27`, DONE)
+- **Single Source of Truth (`buildDetailedBudgetBreakdown` + `buildDayScheduleCosts`):**
+  - Tạo `src/features/itinerary/domain/day-budget.helper.ts` (`scaleBudgetVnd`, `buildDayScheduleCosts`) và tích hợp vào `src/features/itinerary/domain/budget-detail.helper.ts` (`dayTotals` & `daySchedules` nhân/chia thống nhất theo `guests` & `priceMode`, cộng chặng nội đô theo từng `scale(leg)` để triệt tiêu sai số làm tròn kể cả khi `guests = 3`).
+  - `src/features/itinerary/domain/route.helper.ts`: đặt `estimatedCostVnd = 0` và nhãn `costNote` sạch (*Đã tính trong tiền phòng / Included in hotel*, *Đã tính trong vé chặng / Included in ticket*) cho block `hotel`/`airport`/`station`, nhân `guests` vào `estimatedDayCostVnd`.
+  - `src/features/itinerary/ui/renderers/itinerary-days.renderer.ts` + `src/features/itinerary/ui/styles/itinerary-timeline.css` + `src/core/i18n/locales/{vi,en}.ts`: không còn fallback sang `b.costNote` in đè giá đêm khách sạn (`1.640.000 ₫`) lên block check-in `30 phút` hay `d.estimatedDayCostVnd` cũ; hiển thị rõ nhãn đã hạch toán ở Khách sạn/Phương tiện, giá từng hoạt động & chi phí chặng di chuyển nội đô (`Di chuyển: 105.000 ₫`) khớp **`0 ₫` delta** với tiêu đề ngày (`Lộ trình tối ưu · Ngày k`) và dải pill `Ngày 1..N`.
+  - `src/features/itinerary/ui/controllers/keep-alive.helper.ts` & `markup.controller.ts`: dẫn xuất `budget-amount` của `<budget-summary>` trực tiếp từ `buildDetailedBudgetBreakdown()` để thanh `Ngân sách & Checklist`, dải pill ngày, tiêu đề ngày và từng block cập nhật đồng bộ 100% khi chuyển `Cả nhóm` ↔ `1 người`.
+- **Tests, Scope Audit & Reverse-Sync Docs:**
+  - Thêm `tests/ut/itinerary-day-budget-sync.test.js` (khóa bất biến `sum(visibleBlockCostsInDay[k]) === displayedDayHeaderTotal[k] === displayedDayPillTotal[k] === dayTotals[k]` trên `group`/`perPerson`, `VI/EN`, `guests = 2, 3`).
+  - Thêm `tests/e2e/fixtures/itinerary-price-audit.helper.ts` và tích hợp vào `tests/e2e/full-site-audit.spec.ts` + `tests/e2e/random-user-journey.spec.ts` (`15/15 PASS` trên `desktop`/`tablet`/`mobile`).
+  - Reverse-sync `docs/domain-flows.md` (Mục 2 & Mục 3); `@scope-creep-detector` xác nhận `0` dependency mới, `0` API rename, `0` config edit, `0` oversized hunk.
+- **Hậu kiểm `/project-engineering`:** bổ sung `tests/e2e/fixtures/itinerary-price-audit.helper.ts` vào `eslint.config.mjs` (`npx eslint .` đạt `0` lỗi), chặn `leg.toId` rỗng trong `day-budget.helper.ts`, và đưa cả `budget-detail.helper.ts` lẫn `itinerary-days.renderer.ts` xuống `<= 270` dòng (giảm cảnh báo `check-rules` từ `12 → 10`).
+
+### Phiên 7: Kiểm Toán & Chống Timeout / Treo Toàn Bộ Bộ Test UT, CFT, E2E & Runner (`2026-12-27`, DONE)
+- **Xử lý triệt để lỗi treo `pw:webserver Terminating the WebServer` trên Windows:**
+  - `server.js`: thiết lập `keepAliveTimeout = 2000`, `headersTimeout = 5000`, thêm `stopEsbuild()` + `shutdownServer()` (`SIGINT`/`SIGTERM` gọi `server.closeAllConnections()`, `server.close()`, `esbuild.stop()` kèm fallback force-exit `500ms.unref()`).
+  - Tạo `tests/e2e/fixtures/e2e-server.setup.ts` (`globalSetup` + teardown in-process) và chuyển `playwright.config.ts` từ `webServer` (dùng `cmd.exe`/`taskkill` hay kẹt trên Windows) sang `globalSetup`, bổ sung `globalTimeout: 10–12m` và `navigationTimeout: 15s`. Kết quả: Playwright thoát tức thì trong `< 50ms` sau khi xong test (hết hoàn toàn treo teardown).
+- **Khóa timeout & tăng tốc UT/CFT/check-all/E2E:**
+  - `package.json`: bổ sung `--test-timeout=15000` cho `npm test`, `npm run test:coverage`, `npm run test:coverage:domain` (tương thích Node 24 & Node 25).
+  - `scripts/check-all.js`: hạ timeout mặc định `120s → 90s`, `.unref()` timer và dọn process tree (`taskkill /T /F` trên Windows) khi timeout.
+  - `tests/e2e/fixtures/trip-fixtures.ts`: bổ sung mock `https://api.open-meteo.com/**`, `https://mt*.google.com/**`, `https://photon.komoot.io/**`, và route cấp `page.context()` cho `**/api/map-tile/**` & `**/api/weather**` (chặn cả request đi qua `sw.js`, triệt tiêu lỗi 503 & upstream hang).
+  - `tests/e2e/full-matrix-and-audit.spec.ts`: bỏ sleep cứng `5000ms` trong mock Nominatim (dùng deferred gate giải phóng ngay sau Cancel), giảm `imageTimeoutMs` test treo ảnh xuống `1500ms` + `finally` unroute/abort sạch.
+  - `tests/e2e/offline-skeleton-placeholder.spec.ts`: gỡ `waitForLoadState('networkidle')` dễ kẹt.
+  - Reverse-sync `docs/quality-gates.md`.
 
 ### Phiên 6: Fix Production CI Unit Test Error, 0 Unmocked Live Fetch, 100% V8 Coverage & Full `/test-logic` + `/audit` (`2026-12-27`, DONE)
 - **Nguyên nhân gốc lỗi Unit Test trên Production CI (GitHub Actions `ubuntu-latest` / Node 24, runs `#56` & `#57`):**
@@ -119,16 +143,15 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-27 16:45 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-27 17:56 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm test` (Node `24.24.0` online + Node `25.6.0` sandbox) | **PASS (`406/406`)** | `49` suites, `129` files, `0` fail, `0` skipped, **`0` unmocked live `fetch`**, `7.1s` online |
-| `npm run test:coverage` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`186/186` instrumented `src/**` files, exit code `0`) |
-| `npm run lint` + `npm run check` + `npm run check:ui-ux` | **PASS (`0/0`)** | `oxlint src` `0` err / `0` warn; `tsc`, `eslint`, `stylelint`, `check:tokens`, `check:a11y-perf` `0` err / `0` warn |
-| `npm run check:docs` + `npm run check:all` | **PASS (`15 PASS / 1 SKIP`)** | `0` err, `11` warn (`srp-file-size` only); startup **`174.9 KB raw / 37.9 KB gz <= 550 KB`** |
-| `npm run build:web` | **PASS** | `dist-web/` built (`prod-98aedc21b7`) |
-| Playwright Multi-Platform E2E (`desktop`, `tablet`, `mobile`) | **PASS (`46/46`, `8` skipped non-mobile)** | `full-site-audit` (`12/12`), `no-full-rerender` (`12/12`), `viewport-budget` (`4/4` mobile), `random-user-journey` (`3/3`, 3 seeds), `offline-skeleton-placeholder` (`15/15` incl. WebKit `tablet`/`mobile`) |
+| `npm test` (`--test-timeout=15000`) & `scan-tests.js` | **PASS (`408/408`)** | `49` suites, `131` files, `0` fail, `0` scan errors/warnings |
+| `npm run test:coverage` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`187/187` instrumented `src/**`) |
+| `npm run check` + `check:docs` + `check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` `0/0`; `15 PASS / 1 SKIP` (`10` warn `check-rules`), startup **`174.9 KB raw / 37.9 KB gz <= 550 KB`** |
+| `npm run build:web` | **PASS** | `dist-web/` built (`prod-ed6c0b75ab`) |
+| Playwright (`full-site-audit.spec.ts` + `random-user-journey.spec.ts` × 3 platforms) | **PASS (`15/15`)** | `0` failed, `0` console error/warn, `0` `HTTP >= 400`, `0px` overflow, **`0 ₫` delta** trên `group` & `perPerson` (gồm `adults=1, 2, 3, 4`) |
 
 ---
 
@@ -142,7 +165,7 @@
 
 ## 5. Next Steps — Phase Next (Backlog)
 
-1. **Xử lý 11 cảnh báo `srp-file-size` (`271–289` dòng)** từ `scripts/checks/check-rules.js` (vd `dom-morph.helper.ts`, `trip-media-gallery.ts`, `app-bottom-sheet.styles.ts`, `user-guide.dialog.ts`, `budget-detail.helper.ts`, `osm-places.api.ts`, `bind-add-place.ts`, `map-offline-ui.helper.ts`, `notebook-json-coerce.helper.ts`, `notebook-schema.types.ts`, `place-image-providers.helper.ts`).
+1. **Xử lý 10 cảnh báo `srp-file-size` (`271–289` dòng)** từ `scripts/checks/check-rules.js` (vd `dom-morph.helper.ts`, `trip-media-gallery.ts`, `app-bottom-sheet.styles.ts`, `user-guide.dialog.ts`, `osm-places.api.ts`, `bind-add-place.ts`, `map-offline-ui.helper.ts`, `notebook-json-coerce.helper.ts`, `notebook-schema.types.ts`, `place-image-providers.helper.ts`).
 2. **Tách các file CSS sát trần 300 dòng:** `src/common/ui/common-ui.css`, `src/features/hotel/ui/styles/hotel-split-map.css`, `src/features/itinerary/ui/styles/itinerary-shell.css`, `src/common/ui/action-cluster.css`, `src/features/hotel/ui/styles/hotel-pinned.css`.
 3. **(Tùy chọn) Mở rộng UT cho `72` module browser-entry / UI binding / controller / theme manifest** hiện chưa được nạp trong Node UT/CFT (đang kiểm chứng qua Playwright E2E).
 4. **Commit theo nhóm phạm vi** (chỉ khi người dùng yêu cầu; không tự `git push`).

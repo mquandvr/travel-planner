@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures/v8-coverage.fixture';
 import { STORAGE_KEY, mockExternalNetwork } from './fixtures/trip-fixtures';
 import { assertPlaceActionsInScope, installClipboardSpy } from './fixtures/place-actions-audit.helper';
+import { assertItineraryDailyPriceSync } from './fixtures/itinerary-price-audit.helper';
 import {
     assertCleanViewport,
     buildMockHotelsResponse,
@@ -155,6 +156,7 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             await assertCleanViewport(page, 'planner-map');
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
+            await assertItineraryDailyPriceSync(page, `random-journey-seed-${journey.seed}`);
             await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
             await assertCleanViewport(page, 'itinerary-days');
 

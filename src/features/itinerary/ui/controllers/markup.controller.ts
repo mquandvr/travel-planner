@@ -1,5 +1,6 @@
 import { formatVnd } from '../../../../common';
-import { escapeHtml, t } from '../../../../core';
+import { currentLang, escapeHtml, t } from '../../../../core';
+import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
 import { renderAddPlaceDialog } from '../renderers/add-place-dialog.renderer';
 import {
     renderBudgetChecklistRail,
@@ -165,7 +166,10 @@ export class MarkupMethods {
         const hotelSummaryText = `🏨 ${chosenHotel ? chosenHotel.name : t('step5.hotelMissing')}`;
         const foodSummaryText = `🍜 ${pickedFoodCount} ${t('step5.foodsUnit')}`;
         const playSummaryText = `📍 ${pickedPlayCount} ${t('step5.activitiesUnit')}`;
-        const shownBudgetVnd = this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd;
+        const detailedBudget = buildDetailedBudgetBreakdown(plan, this._routes || [], this._priceMode, currentLang());
+        const shownBudgetVnd = detailedBudget.displayedTotalVnd > 0
+            ? detailedBudget.displayedTotalVnd
+            : (this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd);
         const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
         const shouldShowMobileMapFab = shouldShowMobileMapControl(this, effectiveTab);
 

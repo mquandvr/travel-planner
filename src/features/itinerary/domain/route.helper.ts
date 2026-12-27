@@ -195,6 +195,14 @@ export function buildItineraryFromRoutes(
             const detailLabel = isReturnHotel
                 ? (isEn ? 'End of day — return to hotel to rest.' : 'Kết thúc ngày tham quan, quay về khách sạn nghỉ ngơi.')
                 : stop.highlight;
+            const isIncludedMainCost = stop.category === 'hotel' || stop.category === 'airport' || stop.category === 'station';
+            const resolvedCostNote = isReturnHotel
+                ? (isEn ? 'Back to hotel' : 'Về khách sạn')
+                : (stop.category === 'hotel'
+                    ? (isEn ? 'Included in hotel' : 'Đã tính trong tiền phòng')
+                    : (stop.category === 'airport' || stop.category === 'station'
+                        ? (isEn ? 'Included in ticket' : 'Đã tính trong vé chặng')
+                        : stop.priceNote));
             return {
                 period: periodForMins(assignedMin, lang),
                 time,
@@ -219,8 +227,8 @@ export function buildItineraryFromRoutes(
                 verifiedSource: stop.verifiedSource || prevBlock?.verifiedSource,
                 travelNote: prevBlock?.travelNote,
                 dishOrActivity: detailLabel,
-                estimatedCostVnd: stop.category === 'hotel' ? 0 : stop.priceVnd,
-                costNote: isReturnHotel ? (isEn ? 'Back to hotel' : 'Về khách sạn') : stop.priceNote,
+                estimatedCostVnd: isIncludedMainCost ? 0 : stop.priceVnd,
+                costNote: resolvedCostNote,
                 transport,
                 distanceKm: prevLeg ? prevLeg.distanceKm : 0,
                 lat: stop.lat,
@@ -230,8 +238,9 @@ export function buildItineraryFromRoutes(
             };
         });
 
-        const estimatedDayCostVnd = blocks.reduce((sum, b) => sum + (b.estimatedCostVnd || 0), 0)
-            + route.legs.reduce((sum, l) => sum + l.estimatedCostVnd, 0);
+        const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
+        const estimatedDayCostVnd = blocks.reduce((sum, b) => sum + Math.max(0, Number(b.estimatedCostVnd || 0)) * guests, 0)
+            + route.legs.reduce((sum, l) => sum + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
 
         return {
             day: route.day,

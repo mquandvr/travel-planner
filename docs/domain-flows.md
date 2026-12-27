@@ -9,21 +9,25 @@
 
 ## 2. Combined Budget & Mixed Transport (Flights & Trains)
 
-- **Single source:** `buildDetailedBudgetBreakdown()` in `src/features/itinerary/domain/budget-detail.helper.ts`.
+- **Single source:** `buildDetailedBudgetBreakdown()` in `src/features/itinerary/domain/budget-detail.helper.ts`, paired with `buildDayScheduleCosts()` and `scaleBudgetVnd()` in `src/features/itinerary/domain/day-budget.helper.ts`.
 - **Strategy registry:** `src/features/transport/domain/transport-registry.ts` registers flight (`flight-transport.strategy.ts`) and train (`train-transport.strategy.ts`, backed by `rail-network.data.ts`) strategies.
 - **Invariants:**
-  - All totals rendered in `<budget-summary>`, `<selection-summary-strip>`, detailed budget breakdowns, and timeline summaries must derive from the same `DetailedBudgetReport` with **`0 ₫` delta**.
+  - All totals rendered in `<budget-summary>`, `<selection-summary-strip>`, detailed budget breakdowns, day pills (`Ngày 1..N`), day headers (`Lộ trình tối ưu · Ngày k`), and individual timeline block/transit costs must derive from the same `DetailedBudgetReport` with **`0 ₫` delta** (`sum(visibleBlockCostsInDay[k]) === displayedDayHeaderTotal[k] === displayedDayPillTotal[k] === dayTotals[k]`).
+  - Hotel check-in/return blocks (`category: 'hotel'`) and airport/rail terminal blocks (`category: 'airport' | 'station'`) NEVER display nightly hotel rates or intercity ticket prices as daily costs; they contribute `0 ₫` to `dayTotals` and display non-monetary badges (*Đã tính trong tiền phòng / Included in hotel*, *Đã tính trong vé chặng / Included in ticket*) because those costs are accounted for in the **Accommodation** and **Flights / Main Transport** sections.
+  - Local transport legs (`route.legs`) scale per-leg by `priceMode` (`group` ↔ `perPerson`) and attach to their destination block (or a compact day transit summary row when `blocks` is empty), ensuring closed-loop `0 ₫` summation across all `guests` counts (including non-divisible counts such as `3` guests) and `hotelRooms`.
   - Outbound and return legs may use the same or mixed modes (e.g., flight out, train back); both contribute once without double-counting return legs.
   - Scale consistently across `guests`, `nights`, `hotelRooms`, and transport legs. Routes with no direct rail suggest multimodal options (station + ferry) or switching to flights.
   - Clicking a train card (click-only, no hover) opens the station route map; `station` stops are inserted into Day 1 / last day.
 
 ## 3. Route Optimization & 3-Tier Itinerary
 
-- **Route optimizer:** `optimizeDayStops()`, `getPlaceDays()`, and `optimizeTripRoutes()` in `src/features/itinerary/domain/route-optimizer.ts`.
+- **Route optimizer:** `optimizeDayStops()`, `getPlaceDays()`, and `optimizeTripRoutes()` in `src/features/itinerary/domain/route-optimizer.ts` (and `buildItineraryFromRoutes()` in `src/features/itinerary/domain/route.helper.ts`).
 - **3-Tier Itinerary builder:** `stopToItineraryBlock()` and `buildPlanItineraryFromNotebook()` in `src/features/notebook-bridge/domain/notebook-itinerary.helper.ts`.
 - **Invariants:**
   - Respects opening hours and timezone rules (`src/features/itinerary/domain/timezone-hours.helper.ts`, backed by `src/features/itinerary/domain/timezone-city.data.ts`).
   - Keeps daily schedules ordered geographically and grouped by period/tier (morning / midday / afternoon / evening) without dropping selected places.
+  - `buildItineraryFromRoutes()` sets `estimatedCostVnd = 0` and clean inclusion `costNote` labels for `hotel`, `airport`, and `station` blocks, and scales `estimatedDayCostVnd` by `guests` for `food`/`play` blocks plus local `route.legs` so stored daily estimates stay aligned with `buildDetailedBudgetBreakdown()`.
+  - Switching `Cả nhóm` (`group`) ↔ `1 người` (`perPerson`) synchronously patches `<trip-header-bar>`, `<budget-summary>`, day pills, day headers, block/transit prices, and the Budget & Checklist rail/dialog via `morphElementFromHtml` / `patchText`.
   - Field naming: `ItineraryBlock.placeId` stores internal `TripPlace.id`; external Google Place IDs use **`googlePlaceId`**.
   - Two-way sync between `<page-planner>` and `<page-itinerary>` must never clobber `_viewMode`, reset active planner steps, or leak stale state into a newly created trip.
 

@@ -2,6 +2,7 @@ import { expect, test } from './fixtures/v8-coverage.fixture';
 import type { Page } from '@playwright/test';
 import { createShanghaiTrip, mockExternalNetwork, seedTrips } from './fixtures/trip-fixtures';
 import { assertPlaceActionsInScope, installClipboardSpy } from './fixtures/place-actions-audit.helper';
+import { assertItineraryDailyPriceSync } from './fixtures/itinerary-price-audit.helper';
 
 const TINY_PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -371,6 +372,9 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 return pills.every(p => Math.abs(Math.round(p.getBoundingClientRect().top) - firstTop) <= 2);
             });
             expect(isDayStripSingleRow, 'Itinerary day pills must stay aligned on a single horizontal row').toBe(true);
+
+            // 4a. Verify 0 VND delta between visible block costs, day header total, and day pills in group & perPerson modes
+            await assertItineraryDailyPriceSync(page, `full-site-audit-${lang}-${scheme}`);
 
             // 4b. Verify compact Weather badge sits inside <trip-header-bar> and opens full-page 100dvh <trip-fullscreen-view>
             const wxTrigger = page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger');

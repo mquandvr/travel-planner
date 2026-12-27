@@ -6,8 +6,26 @@
     flex-shrink: 0;
 }
 
-body[data-color-scheme="dark"] .tp-vtl-cost {
+.tp-vtl-cost-note {
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--surface-500);
+}
+
+.tp-vtl-transit-cost {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--brand-700);
+    white-space: nowrap;
+}
+
+body[data-color-scheme="dark"] .tp-vtl-cost,
+body[data-color-scheme="dark"] .tp-vtl-cost-note {
     color: #94a3b8;
+}
+
+body[data-color-scheme="dark"] .tp-vtl-transit-cost {
+    color: #5eead4;
 }
 
 /* Wide Desktop 2-Region Layout (>= 1280px): Main Workspace + Sticky Budget & Checklist Rail */

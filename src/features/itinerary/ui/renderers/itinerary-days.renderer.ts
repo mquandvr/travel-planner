@@ -14,15 +14,8 @@ import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
 import { dayColorFor } from './itinerary-map-tab.renderer';
 
-export {
-    renderChecklistCard, renderBudgetChecklistRail, renderBudgetFullscreenDialog, renderBudgetBreakdownCard,
-    renderSourcesTab, type BudgetPanelSide
-} from './itinerary-sections.renderer';
-
-export {
-    renderFlightsStep, renderHotelsStep, renderMissingPrereqNote,
-    type StaySubTab, type StayTabViewOptions
-} from './itinerary-stay-steps.renderer';
+export { renderChecklistCard, renderBudgetChecklistRail, renderBudgetFullscreenDialog, renderBudgetBreakdownCard, renderSourcesTab, type BudgetPanelSide } from './itinerary-sections.renderer';
+export { renderFlightsStep, renderHotelsStep, renderMissingPrereqNote, type StaySubTab, type StayTabViewOptions } from './itinerary-stay-steps.renderer';
 
 const PIN_ICON_SVG = `<svg class="tp-vtl-pin-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
@@ -38,6 +31,21 @@ function formatDurationLabel(durationMin: number): string {
     if (hours === 0) return `${mins} ${t('tl.durationUnit')}`;
     if (mins === 0) return `${hours} ${t('tl.hourUnit')}`;
     return `${hours} ${t('tl.hourUnit')} ${mins} ${t('tl.durationUnit')}`;
+}
+
+function renderStopCostHtml(costEntry: { kind: string; stopCostVnd: number }, costNote?: string): string {
+    if (costEntry.kind === 'activity') {
+        return `<span class="tp-vtl-cost tp-mono" data-block-cost-vnd="${costEntry.stopCostVnd}">${escapeHtml(formatVnd(costEntry.stopCostVnd))}</span>`;
+    }
+    if (costEntry.kind === 'included_hotel') {
+        return `<span class="tp-vtl-cost-note" data-cost-kind="included-hotel">${escapeHtml(t('tl.includedInHotel'))}</span>`;
+    }
+    if (costEntry.kind === 'included_transport') {
+        return `<span class="tp-vtl-cost-note" data-cost-kind="included-transport">${escapeHtml(t('tl.includedInTransport'))}</span>`;
+    }
+    return costNote && /miễn phí|free/i.test(costNote)
+        ? `<span class="tp-vtl-cost-note" data-cost-kind="free">${escapeHtml(t('tl.freeLabel'))}</span>`
+        : '';
 }
 
 export type TimelineMobilePane = 'schedule' | 'map';
@@ -65,10 +73,7 @@ export function renderDaysTab(
     let hasRenderedFirstThumb = false;
     const visibleDays = activeDay === 0 ? plan.itinerary : plan.itinerary.filter(d => d.day === activeDay);
 
-    const dayTotalCost = (dayNum: number, fallback?: number) => {
-        const computed = budgetReport.dayTotals[dayNum] || 0;
-        return computed > 0 ? computed : (fallback || 0);
-    };
+    const dayTotalCost = (dayNum: number): number => budgetReport.daySchedules[dayNum].dayTotalVnd;
 
     return `
     <div class="tp-tab-stack tp-tl-readonly-wrap">
@@ -76,12 +81,12 @@ export function renderDaysTab(
         <div class="tp-day-pills tp-tl-day-strip" role="group" aria-label="${escapeHtml(t('res.tabDays'))}">
             ${plan.itinerary.map(d => {
                 const dc = dayColorFor(d.day);
-                const dCost = dayTotalCost(d.day, d.estimatedDayCostVnd);
+                const dCost = dayTotalCost(d.day);
                 const subText = dCost > 0
                     ? formatCompactVnd(dCost, lang)
                     : `${d.blocks.length} ${t('tl.activitiesUnit')}`;
                 return `
-                <button type="button" class="tp-pill tp-day-card-pill${activeDay === d.day ? ' is-active' : ''}" data-day-filter="${d.day}" style="--day-color:${dc};">
+                <button type="button" class="tp-pill tp-day-card-pill${activeDay === d.day ? ' is-active' : ''}" data-day-filter="${d.day}" data-day-total-vnd="${dCost}" style="--day-color:${dc};">
                     <span class="tp-day-pill-title">${escapeHtml(t('res.dayPrefix'))} ${d.day}</span>
                     <span class="tp-day-pill-sub tp-mono">${escapeHtml(subText)}</span>
                 </button>`;
@@ -103,7 +108,8 @@ export function renderDaysTab(
                 ${visibleDays.map(day => {
                     const dayWx = findDayWeather(plan.weather, day.date);
                     const dc = dayColorFor(day.day);
-                    const dCost = dayTotalCost(day.day, day.estimatedDayCostVnd);
+                    const daySchedule = budgetReport.daySchedules[day.day];
+                    const dCost = dayTotalCost(day.day);
                     const firstTime = day.blocks[0]?.time ? formatShortClock(day.blocks[0].time) : '';
                     const lastTime = day.blocks.length > 1 && day.blocks[day.blocks.length - 1]?.time
                         ? formatShortClock(day.blocks[day.blocks.length - 1].time)
@@ -114,7 +120,7 @@ export function renderDaysTab(
                     if (dayWx && typeof dayWx.humidityPct === 'number') dayWxMeta.push(`${t('wx.humidity')} ${dayWx.humidityPct}%`);
                     if (dayWx && typeof dayWx.windSpeedKmh === 'number') dayWxMeta.push(`${t('wx.wind')} ${dayWx.windSpeedKmh} km/h`);
                     return `
-                    <article class="tp-day-card has-day-color" style="--day-color:${dc};">
+                    <article class="tp-day-card has-day-color" data-day-num="${day.day}" data-day-total-vnd="${dCost}" style="--day-color:${dc};">
                         <header class="tp-day-head">
                             <div class="tp-day-head-main">
                                 <h3>${escapeHtml(day.title)}</h3>
@@ -147,7 +153,7 @@ export function renderDaysTab(
                             </div>
                             ${dCost > 0 ? `
                                 <div class="tp-day-head-cost">
-                                    <strong class="tp-day-cost-val tp-mono">${escapeHtml(formatVnd(dCost))}</strong>
+                                    <strong class="tp-day-cost-val tp-mono" data-day-header-vnd="${dCost}">${escapeHtml(formatVnd(dCost))}</strong>
                                     <span class="tp-day-cost-lbl">${escapeHtml(t('tl.estimatedLabel'))}</span>
                                 </div>` : ''}
                         </header>
@@ -183,21 +189,18 @@ export function renderDaysTab(
                                 const hoursWarnBadge = schedHoursStatus?.code === 'closed' && schedHoursStatus.warningBadge ? schedHoursStatus.warningBadge : '';
                                 const hrWx = findHourlyWeather(dayWx, b.startTime || b.time);
                                 const wxAlert = getOutdoorActivityWeatherAlert({ place: b.place, category: b.category || linkedPlace?.category }, hrWx, dayWx, lang);
-                                const compactCost = typeof b.estimatedCostVnd === 'number' && b.estimatedCostVnd > 0
-                                    ? formatCompactVnd(b.estimatedCostVnd, lang)
-                                    : (b.costNote && !/chưa có giá|chưa nêu|tùy món/i.test(b.costNote) ? b.costNote : '');
+                                const costEntry = daySchedule.blocks[blockIdx];
+                                const stopCostHtml = renderStopCostHtml(costEntry, b.costNote);
+                                const transitCostHtml = costEntry.transitCostVnd > 0
+                                    ? `<span class="tp-vtl-transit-cost tp-mono" data-block-cost-vnd="${costEntry.transitCostVnd}">${escapeHtml(t('tl.localTransitLabel'))}: ${escapeHtml(formatVnd(costEntry.transitCostVnd))}</span>`
+                                    : '';
+                                const metaParts = [durationLabel ? `<span class="tp-vtl-dur-row">${escapeHtml(durationLabel)}</span>` : '', bufferLabel ? `<span class="tp-vtl-dur-row tp-vtl-buffer">${escapeHtml(bufferLabel)}</span>` : '', stopCostHtml, transitCostHtml].filter(Boolean);
                                 const blockPlaceInput = {
-                                    name: b.place,
-                                    address: b.address || linkedPlace?.address,
-                                    addressEn: b.addressEn || linkedPlace?.addressEn,
-                                    addressVi: b.addressVi || linkedPlace?.addressVi,
-                                    addressLocal: b.addressLocal || linkedPlace?.addressLocal,
-                                    area: b.area || linkedPlace?.area,
-                                    destination: destCity,
-                                    lat: b.lat ?? linkedPlace?.lat,
-                                    lng: b.lng ?? linkedPlace?.lng,
-                                    googlePlaceId: b.googlePlaceId || linkedPlace?.googlePlaceId,
-                                    bilingual: linkedPlace?.bilingual
+                                    name: b.place, address: b.address || linkedPlace?.address,
+                                    addressEn: b.addressEn || linkedPlace?.addressEn, addressVi: b.addressVi || linkedPlace?.addressVi,
+                                    addressLocal: b.addressLocal || linkedPlace?.addressLocal, area: b.area || linkedPlace?.area,
+                                    destination: destCity, lat: b.lat ?? linkedPlace?.lat, lng: b.lng ?? linkedPlace?.lng,
+                                    googlePlaceId: b.googlePlaceId || linkedPlace?.googlePlaceId, bilingual: linkedPlace?.bilingual
                                 };
                                 const displayPlaceName = getDisplayPlaceName(blockPlaceInput, lang);
                                 const addrText = getDisplayAddress(blockPlaceInput, lang);
@@ -216,13 +219,7 @@ export function renderDaysTab(
                                                 <div class="tp-vtl-head-row">
                                                     <strong class="tp-slot-title-static">${escapeHtml(displayPlaceName)}</strong>
                                                 </div>
-                                                ${(durationLabel || bufferLabel || compactCost) ? `
-                                                    <div class="tp-vtl-meta-row">
-                                                        ${durationLabel ? `<span class="tp-vtl-dur-row">${escapeHtml(durationLabel)}</span>` : ''}
-                                                        ${bufferLabel ? `<span class="tp-vtl-dur-row tp-vtl-buffer">${escapeHtml(bufferLabel)}</span>` : ''}
-                                                        ${(durationLabel || bufferLabel) && compactCost ? `<span class="tp-dot-sep" aria-hidden="true">·</span>` : ''}
-                                                        ${compactCost ? `<span class="tp-vtl-cost tp-mono">${escapeHtml(compactCost)}</span>` : ''}
-                                                    </div>` : ''}
+                                                ${metaParts.length > 0 ? `<div class="tp-vtl-meta-row">${metaParts.join('<span class="tp-dot-sep" aria-hidden="true">·</span>')}</div>` : ''}
                                                 ${hoursWarnBadge ? `<div class="tp-vtl-hours-warn" role="note">⚠ ${escapeHtml(hoursWarnBadge)}</div>` : ''}
                                                 ${wxAlert ? `<div class="tp-vtl-wx-alert is-${wxAlert.level}" role="note">${wxAlert.level === 'rain' ? '☂' : '❄'} ${escapeHtml(wxAlert.text)}</div>` : ''}
                                                 <div class="tp-vtl-foot-row">
@@ -246,6 +243,7 @@ export function renderDaysTab(
                                     </div>
                                 </li>`;
                             }).join('')}
+                                        ${daySchedule.unmatchedTransitCostVnd > 0 ? `<li class="tp-vtl-item is-readonly is-transit-summary"><time class="tp-vtl-time-col tp-mono">—</time><div class="tp-vtl-axis" aria-hidden="true"><span class="tp-vtl-dot"></span></div><div class="tp-vtl-content"><div class="tp-vtl-head-row"><strong class="tp-slot-title-static">${escapeHtml(t('tl.localTransitDayTitle'))}</strong></div><div class="tp-vtl-meta-row"><span class="tp-vtl-transit-cost tp-mono" data-block-cost-vnd="${daySchedule.unmatchedTransitCostVnd}">${escapeHtml(t('tl.localTransitLabel'))}: ${escapeHtml(formatVnd(daySchedule.unmatchedTransitCostVnd))}</span></div></div></li>` : ''}
                         </ol>
                     </article>`;
                 }).join('')}
