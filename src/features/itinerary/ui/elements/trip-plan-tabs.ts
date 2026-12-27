@@ -1,5 +1,6 @@
 import { morphElementFromHtml } from '../../../../common';
 import { BaseElement, defineElement } from '../../../../core';
+import { syncGliders } from '../../../../core/ui/glider.helper';
 import type { BudgetSummaryElement } from './budget-summary';
 
 interface TabLabelEntry {
@@ -9,7 +10,7 @@ interface TabLabelEntry {
 
 const WORKSPACE_TAB_KEYS = ['flights', 'hotels', 'food', 'play', 'map'] as const;
 const WORKSPACE_TOOL_KEYS = ['sources'] as const;
-const TIMELINE_TAB_KEYS = ['days', 'budget', 'sources'] as const;
+const TIMELINE_TAB_KEYS = ['days', 'sources'] as const;
 
 function buildTabButtonHtml(key: string, extraCls: string): string {
     return `<button type="button" role="tab" id="tp-tab-${key}" class="tp-tab${extraCls}" aria-selected="false" aria-controls="tp-tabpanel" data-tab="${key}"><span class="tp-tab-lbl-full"></span><span class="tp-tab-lbl-short"></span></button>`;
@@ -30,7 +31,10 @@ export class TripPlanTabsElement extends BaseElement {
         const trackEl = this.querySelector<HTMLElement>('.tp-tabs-left-track');
         this.listen(scrollEl, 'scroll', () => this.syncOverflow(), { passive: true });
         this.listen(trackEl, 'scroll', () => this.syncOverflow(), { passive: true });
-        this.listen(window, 'resize', () => this.syncOverflow(), { passive: true });
+        this.listen(window, 'resize', () => {
+            this.syncOverflow();
+            syncGliders(this);
+        }, { passive: true });
         const nextBtn = this.querySelector<HTMLButtonElement>('.tp-tabs-scroll-hint');
         this.listen(nextBtn, 'click', () => {
             this.getScrollTarget()?.scrollBy({ left: 140, behavior: 'smooth' });
@@ -67,9 +71,14 @@ export class TripPlanTabsElement extends BaseElement {
                 <div class="tp-tabs-right-cluster">
                     <budget-summary>
                         <button type="button" class="tp-budget-pill-toggle" id="btn-toggle-budget-rail" aria-expanded="true">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
-                            <span><span data-bind="budget-label"></span>: <strong class="tp-mono tp-tabular" data-bind="budget-amount"></strong></span>
-                            <span class="tp-budget-pill-caret" aria-hidden="true">▾</span>
+                            <span class="tp-budget-pill-left">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                                <span data-bind="budget-label"></span>
+                            </span>
+                            <span class="tp-budget-pill-right">
+                                <strong class="tp-mono tp-tabular" data-bind="budget-amount"></strong>
+                                <span class="tp-budget-pill-caret" aria-hidden="true">▾</span>
+                            </span>
                         </button>
                     </budget-summary>
                 </div>
@@ -124,6 +133,10 @@ export class TripPlanTabsElement extends BaseElement {
             const cls = isTimeline ? ' tp-tab-tl' : ' tp-tab-ws';
             morphElementFromHtml(mainGroup, expectedKeys.map(key => buildTabButtonHtml(key, cls)).join(''));
         }
+        if (mainGroup && !isTimeline) {
+            mainGroup.classList.remove('tp-glider-track');
+            mainGroup.querySelectorAll<HTMLElement>(':scope > .tp-glider-pill').forEach(p => p.remove());
+        }
 
         const dividerEl = this.querySelector<HTMLElement>('.tp-tabs-divider');
         if (dividerEl) dividerEl.hidden = isTimeline;
@@ -175,7 +188,7 @@ export class TripPlanTabsElement extends BaseElement {
 
         const budgetEl = this.querySelector<BudgetSummaryElement>('budget-summary');
         if (budgetEl) {
-            budgetEl.hidden = activeTab === 'budget';
+            budgetEl.hidden = false;
             budgetEl.setAttribute('amount', this.getAttribute('budget-amount') || '');
             budgetEl.setAttribute('label', this.getAttribute('budget-label') || '');
             budgetEl.setAttribute('is-open', this.getAttribute('budget-open') || 'true');
@@ -189,6 +202,7 @@ export class TripPlanTabsElement extends BaseElement {
         this._lastCenteredTab = tabKeyStamp;
         requestAnimationFrame(() => {
             this.syncOverflow();
+            if (isTimeline) syncGliders(this);
             if (hasTabChanged) this.centerActiveTab(isFirstCenter);
         });
     }

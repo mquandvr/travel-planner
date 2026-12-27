@@ -134,7 +134,7 @@ export const GUIDE_SCREEN_TOURS: Readonly<Record<GuideScreenId, readonly GuideTo
             id: 'detail-budget-checklist',
             titleKey: 'guide.tourDetail3Title',
             descKey: 'guide.tourDetail3Desc',
-            selectors: ['.tp-budget-rail .tp-budget-detail-card', '.tp-budget-detail-card', '.tp-budget-rail', '#tp-tab-budget']
+            selectors: ['.tp-budget-rail .tp-budget-detail-card', '.tp-budget-detail-card', '.tp-budget-rail', '#btn-toggle-budget-rail']
         }
     ]
 };

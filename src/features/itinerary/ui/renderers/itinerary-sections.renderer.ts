@@ -113,18 +113,6 @@ export function renderBudgetBreakdownCard(
     </section>`;
 }
 
-export function renderBudgetTab(
-    plan: TripPlan,
-    priceMode: PriceDisplayMode = 'group',
-    routes: OptimizedDayRoute[] = []
-): string {
-    return `
-    <div class="tp-budget-grid">
-        ${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: false, hasSideToggle: false })}
-        ${renderChecklistCard(plan, { isCompact: false })}
-    </div>`;
-}
-
 function sanitizeHttpUrl(raw: string): string {
     const trimmed = String(raw || '').trim();
     return /^https?:\/\//i.test(trimmed) ? trimmed : '#';

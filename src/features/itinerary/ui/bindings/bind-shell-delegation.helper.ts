@@ -7,6 +7,19 @@ import type { NotebookScope } from '../../../notebook-bridge';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
 import type { ItineraryViewElement, TabKey, TripToolAction } from '../itinerary-view.element';
 
+export function toggleBudgetRail(view: ItineraryViewElement): void {
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+        view._isBudgetDialogOpen = !view._isBudgetDialogOpen;
+        view.renderView(view._isBudgetDialogOpen ? '#btn-budget-fs-close' : '#btn-toggle-budget-rail', false, 'none');
+    } else {
+        view._isBudgetDialogOpen = false;
+        view._isBudgetRailCollapsed = !view._isBudgetRailCollapsed;
+        lsSet('tp_tl_budget_collapsed_v1', view._isBudgetRailCollapsed ? '1' : '0');
+        view.renderView('#btn-toggle-budget-rail', false, 'none');
+        requestAnimationFrame(() => view.invalidateVisibleMaps());
+    }
+}
+
 export function bindShellDelegationForView(view: ItineraryViewElement, signal: AbortSignal): void {
     view.addEventListener('tp:fs-apply', e => {
         const pane = (e.target as HTMLElement | null)?.closest<HTMLElement>('.tp-keep-alive-pane');
@@ -76,16 +89,7 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         }
 
         if (target.closest('#btn-toggle-budget-rail')) {
-            if (typeof window !== 'undefined' && window.innerWidth < 1280) {
-                view._isBudgetDialogOpen = !view._isBudgetDialogOpen;
-                view.renderView(view._isBudgetDialogOpen ? '#btn-budget-fs-close' : '#btn-toggle-budget-rail', false, 'none');
-            } else {
-                view._isBudgetDialogOpen = false;
-                view._isBudgetRailCollapsed = !view._isBudgetRailCollapsed;
-                lsSet('tp_tl_budget_collapsed_v1', view._isBudgetRailCollapsed ? '1' : '0');
-                view.renderView('#btn-toggle-budget-rail', false, 'none');
-                requestAnimationFrame(() => view.invalidateVisibleMaps());
-            }
+            toggleBudgetRail(view);
             return;
         }
 

@@ -352,7 +352,7 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             expect(await page.locator('#btn-customize-menu').count(), '#btn-customize-menu must be removed from header').toBe(0);
             expect(await page.locator('#tp-customize-pop').count(), '#tp-customize-pop must be removed from header').toBe(0);
             expect(await page.locator('page-planner [data-open-notebook]').count(), 'Planner header must have 0 NotebookLM buttons').toBe(0);
-            await page.locator(isMobileFullscreenVp ? '#el-bottom-nav .nav-btn[data-act="tools"]' : '#btn-nav-tools').click();
+            await page.locator(vp.width <= 920 ? '#el-bottom-nav .nav-btn[data-act="tools"]' : '#btn-nav-tools').click();
             await page.locator('page-tools:not([hidden]) #tools-btn-notebook').waitFor({ state: 'visible' });
             await expect(page.locator('page-tools #tools-btn-notebook')).toHaveAttribute('data-open-notebook', 'activities');
             await page.locator('page-tools #tools-btn-notebook').click();

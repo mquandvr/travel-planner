@@ -341,11 +341,28 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
 
-            // 4. Verify <page-itinerary> has 3 independent sections (Days / Budget / Sources) + single-row day pills + Schedule/Map
+            // 4. Verify <page-itinerary> has 2 full-width tabs (Days / Sources) + full-width Budget & Checklist bar + single-row day pills
             const itineraryTabs = await page.locator('page-itinerary trip-plan-tabs button[data-tab]').evaluateAll(els =>
                 els.map(el => el.getAttribute('data-tab'))
             );
-            expect(itineraryTabs).toEqual(['days', 'budget', 'sources']);
+            expect(itineraryTabs).toEqual(['days', 'sources']);
+            const tabsAndBudgetGeometry = await page.evaluate(() => {
+                const group = document.querySelector<HTMLElement>('page-itinerary trip-plan-tabs .tp-tabs-group-main');
+                const tabs = Array.from(document.querySelectorAll<HTMLElement>('page-itinerary trip-plan-tabs button[data-tab]'));
+                const budgetBar = document.querySelector<HTMLElement>('page-itinerary #btn-toggle-budget-rail');
+                const gRect = group?.getBoundingClientRect();
+                const bRect = budgetBar?.getBoundingClientRect();
+                return {
+                    tabWidths: tabs.map(t => Math.round(t.getBoundingClientRect().width)),
+                    groupW: Math.round(gRect?.width ?? 0),
+                    budgetW: Math.round(bRect?.width ?? 0),
+                    leftDelta: Math.abs((gRect?.left ?? 0) - (bRect?.left ?? 0)),
+                    rightDelta: Math.abs((gRect?.right ?? 0) - (bRect?.right ?? 0))
+                };
+            });
+            expect(Math.abs(tabsAndBudgetGeometry.tabWidths[0] - tabsAndBudgetGeometry.tabWidths[1]), 'Timeline 2 tabs must each take 50% width').toBeLessThanOrEqual(3);
+            expect(tabsAndBudgetGeometry.leftDelta, 'Budget bar left edge must align flush with 2-tab bar').toBeLessThanOrEqual(2);
+            expect(tabsAndBudgetGeometry.rightDelta, 'Budget bar right edge must align flush with 2-tab bar').toBeLessThanOrEqual(2);
 
             const isDayStripSingleRow = await page.evaluate(() => {
                 const pills = Array.from(document.querySelectorAll<HTMLElement>('page-itinerary .tp-tl-day-strip .tp-day-card-pill'));
@@ -408,10 +425,23 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 await popupCard.first().waitFor({ state: 'visible', timeout: 5_000 });
                 await assertPlaceActionsInScope(page, 'page-itinerary .tp-map-popup', `map-popup-${lang}-${scheme}`);
             }
-            for (const tlTab of ['#tp-tab-days', '#tp-tab-budget', '#tp-tab-sources']) {
+            for (const tlTab of ['#tp-tab-days', '#tp-tab-sources']) {
                 await page.locator(`page-itinerary ${tlTab}`).click();
                 await page.waitForTimeout(40);
                 await assertCleanLayout(page, `page-itinerary-${tlTab}-${lang}-${scheme}`);
+            }
+            const budgetToggleBtn = page.locator('page-itinerary #btn-toggle-budget-rail');
+            await expect(budgetToggleBtn).toBeVisible();
+            await budgetToggleBtn.click();
+            await page.waitForTimeout(40);
+            if (vp.width < 1280) {
+                await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'visible' });
+                await assertCleanLayout(page, `page-itinerary-budget-dialog-${lang}-${scheme}`);
+                await page.locator('#btn-budget-fs-close').click();
+                await page.locator('#tp-budget-fs-dialog').waitFor({ state: 'hidden' });
+            } else {
+                await assertCleanLayout(page, `page-itinerary-budget-rail-${lang}-${scheme}`);
+                await budgetToggleBtn.click();
             }
 
             // 5. Navigate to <page-tools> full-page screen & verify controls

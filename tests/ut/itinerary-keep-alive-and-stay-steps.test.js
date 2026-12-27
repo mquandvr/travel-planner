@@ -45,8 +45,10 @@ function mkEl(opts = {}) {
 }
 
 test('keep-alive.helper covers tab resolution, notebook scopes, dirty tracking, pane activation, and syncShellChrome', () => {
+    assert.deepEqual(keepAlive.TIMELINE_KEEP_ALIVE_TABS, ['days', 'sources']);
     assert.equal(keepAlive.resolveEffectiveTab({ _viewMode: 'timeline', _activeTab: 'flights' }), 'days');
-    assert.equal(keepAlive.resolveEffectiveTab({ _viewMode: 'timeline', _activeTab: 'budget' }), 'budget');
+    assert.equal(keepAlive.resolveEffectiveTab({ _viewMode: 'timeline', _activeTab: 'budget' }), 'days');
+    assert.equal(keepAlive.resolveEffectiveTab({ _viewMode: 'timeline', _activeTab: 'sources' }), 'sources');
     assert.equal(keepAlive.resolveEffectiveTab({ _viewMode: 'workspace', _activeTab: 'days' }), 'flights');
     assert.equal(keepAlive.resolveEffectiveTab({ _viewMode: 'workspace', _activeTab: 'hotels' }), 'hotels');
 

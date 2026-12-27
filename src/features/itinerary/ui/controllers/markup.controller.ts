@@ -4,7 +4,6 @@ import { renderAddPlaceDialog } from '../renderers/add-place-dialog.renderer';
 import {
     renderBudgetChecklistRail,
     renderBudgetFullscreenDialog,
-    renderBudgetTab,
     renderDaysTab,
     renderFlightsStep,
     renderHotelsStep,
@@ -55,9 +54,6 @@ export class MarkupMethods {
                 hoursFilter: this._placeHoursFilter
             })}`;
         }
-        if (effectiveTab === 'budget') {
-            return renderBudgetTab(plan, this._priceMode, this._routes);
-        }
         if (effectiveTab === 'sources') {
             return renderSourcesTab(plan);
         }
@@ -85,8 +81,8 @@ export class MarkupMethods {
             : renderHotelsStep(plan, stayOpts);
     }
 
-    buildBudgetRailHtml(this: ItineraryViewElement, effectiveTab: TabKey): string {
-        if (!this._plan || effectiveTab === 'budget' || this._isBudgetRailCollapsed) return '';
+    buildBudgetRailHtml(this: ItineraryViewElement, _effectiveTab: TabKey): string {
+        if (!this._plan || this._isBudgetRailCollapsed) return '';
         return renderBudgetChecklistRail(this._plan, this._routes, this._priceMode);
     }
 
@@ -158,7 +154,6 @@ export class MarkupMethods {
             play: { full: t('res.tabPlay'), short: t('res.tabPlayShort') },
             map: { full: t('res.tabMap'), short: t('res.tabMapShort') },
             days: { full: t('res.tabDays') },
-            budget: { full: t('res.tabBudget'), short: t('res.tabBudgetShort') },
             sources: { full: t('res.tabSources'), short: t('res.tabSourcesShort') }
         };
         const chosenFlight = getSelectedLegTransport(plan, 'outbound');
@@ -253,11 +248,11 @@ export class MarkupMethods {
                 <div id="tp-inline-cal-host">${renderCalendarPopover(this._inlineCal, plan.request.departDate, plan.request.returnDate)}</div>
             </header>
 
-            <div class="tp-workspace-layout is-rail-${this._tlBudgetSide}${this._isBudgetRailCollapsed && effectiveTab !== 'budget' ? ' is-rail-collapsed' : ''}${effectiveTab === 'budget' ? ' is-budget-tab' : ''}">
+            <div class="tp-workspace-layout is-rail-${this._tlBudgetSide}${this._isBudgetRailCollapsed ? ' is-rail-collapsed' : ''}">
                 <div class="tp-tab-panel${this._isMobileMapMode && shouldShowMobileMapFab ? ' is-mobile-map-mode' : ''}" id="tp-tabpanel" role="tabpanel" aria-labelledby="tp-tab-${effectiveTab}">
                     ${buildKeepAliveContainersHtml(this._viewMode)}
                 </div>
-                <aside class="tp-budget-rail" id="tp-budget-rail" aria-label="${escapeHtml(t('rail.title'))}"${effectiveTab === 'budget' || this._isBudgetRailCollapsed ? ' hidden' : ''}></aside>
+                <aside class="tp-budget-rail" id="tp-budget-rail" aria-label="${escapeHtml(t('rail.title'))}"${this._isBudgetRailCollapsed ? ' hidden' : ''}></aside>
             </div>
             <div class="tp-dialogs-host" id="tp-dialogs-host"></div>
         </section>`;

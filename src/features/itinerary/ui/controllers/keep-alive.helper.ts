@@ -9,16 +9,16 @@ export const PLANNER_KEEP_ALIVE_TABS: readonly TabKey[] = [
 ];
 
 export const TIMELINE_KEEP_ALIVE_TABS: readonly TabKey[] = [
-    'days', 'budget', 'sources'
+    'days', 'sources'
 ];
 
 export const KEEP_ALIVE_TABS: readonly TabKey[] = [
-    'flights', 'hotels', 'food', 'play', 'map', 'days', 'budget', 'sources'
+    'flights', 'hotels', 'food', 'play', 'map', 'days', 'sources'
 ];
 
 export function resolveEffectiveTab(view: ItineraryViewElement): TabKey {
     if (view._viewMode === 'timeline') {
-        return view._activeTab === 'budget' || view._activeTab === 'sources' ? view._activeTab : 'days';
+        return view._activeTab === 'sources' ? 'sources' : 'days';
     }
     return view._activeTab === 'hotels'
         || view._activeTab === 'food'
@@ -149,7 +149,6 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
         play: { full: t('res.tabPlay'), short: t('res.tabPlayShort') },
         map: { full: t('res.tabMap'), short: t('res.tabMapShort') },
         days: { full: t('res.tabDays') },
-        budget: { full: t('res.tabBudget'), short: t('res.tabBudgetShort') },
         sources: { full: t('res.tabSources'), short: t('res.tabSourcesShort') }
     };
 
@@ -215,8 +214,7 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
     if (layoutEl) {
         layoutEl.classList.toggle('is-rail-left', view._tlBudgetSide === 'left');
         layoutEl.classList.toggle('is-rail-right', view._tlBudgetSide !== 'left');
-        layoutEl.classList.toggle('is-rail-collapsed', view._isBudgetRailCollapsed && effectiveTab !== 'budget');
-        layoutEl.classList.toggle('is-budget-tab', effectiveTab === 'budget');
+        layoutEl.classList.toggle('is-rail-collapsed', view._isBudgetRailCollapsed);
     }
 
     const hasMobileMap = shouldShowMobileMapControl(view, effectiveTab);

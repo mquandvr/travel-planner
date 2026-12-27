@@ -72,10 +72,6 @@ body[data-color-scheme="dark"] .tp-vtl-cost {
     width: 100%;
 }
 
-.tp-workspace-layout.is-budget-tab {
-    grid-template-columns: minmax(0, 1fr);
-}
-
 .tp-workspace-layout.is-rail-left {
     grid-template-columns: 360px minmax(0, 1fr);
 }
@@ -105,12 +101,6 @@ body[data-color-scheme="dark"] .tp-vtl-cost {
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-}
-
-@media (width >= 1280px) {
-    .tp-tab-budget-mobile-only {
-        display: none;
-    }
 }
 
 .tp-tl-main-pair {

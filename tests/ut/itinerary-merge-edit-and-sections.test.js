@@ -140,7 +140,6 @@ test('itinerary-sections.renderer covers checklist, budget rail/dialog/tab, and 
     assert.ok(sectionsMod.renderBudgetChecklistRail(planWithGuide, [], 'perPerson').includes('btn-swap-budget-side'));
     assert.equal(sectionsMod.renderBudgetFullscreenDialog(false, planWithGuide), '');
     assert.ok(sectionsMod.renderBudgetFullscreenDialog(true, planWithGuide, [], 'group').includes('tp-budget-fs-dialog'));
-    assert.ok(sectionsMod.renderBudgetTab(planWithGuide, 'group').includes('tp-budget-grid'));
     const srcGuide = sectionsMod.renderSourcesTab(planWithGuide);
     assert.ok(srcGuide.includes('tp-embassy-box') && srcGuide.includes('href="#"'));
 

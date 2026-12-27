@@ -78,7 +78,7 @@ export class PlanStateMethods {
         const hasChanged = this._viewMode !== mode;
         this._viewMode = mode;
         if (mode === 'timeline') {
-            if (this._activeTab !== 'days' && this._activeTab !== 'budget' && this._activeTab !== 'sources') {
+            if (this._activeTab !== 'days' && this._activeTab !== 'sources') {
                 this._activeTab = 'days';
             }
             this._isEditingTripBar = false;

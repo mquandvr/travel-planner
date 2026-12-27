@@ -112,6 +112,7 @@ selection-summary-strip[hidden],
 budget-summary[hidden],
 .tp-tab[hidden],
 .tp-tabs-divider[hidden],
+.tp-tabs-tools[hidden],
 .tp-inline-wx-slot[hidden],
 .tp-tab-lbl-short[hidden] {
     display: none !important;

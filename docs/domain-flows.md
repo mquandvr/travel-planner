@@ -31,7 +31,7 @@
 
 - Navigation orchestration lives in `src/app/page-nav.ts` and `src/app/pages/app-router.element.ts`.
 - Clicking **Xem lịch trình / View Itinerary** from saved trips or planner actions MUST route directly to **`#timeline`** (`<page-itinerary>`), skipping the pipeline status step without double-firing `page:enter` telemetry or tearing down Keep-Alive DOM.
-- `<page-itinerary>` presents 3 independent sections (*Daily Schedule / Budget / Guide*) plus inline weather across Desktop, Tablet, and Mobile.
+- `<page-itinerary>` presents 2 full-width tabs (*Daily Schedule / Guide*) with a 50/50 sliding glider (`syncGliders()`), plus a full-width **Budget & Checklist** toggle bar (`#btn-toggle-budget-rail`) directly below and inline weather across Desktop, Tablet, and Mobile.
 - `<page-itinerary>` always auto-saves (no bottom *Save plan* CTA). Clicking a schedule card body or title text does NOT jump to the map; map focus/pan happens strictly via the explicit `📍` pin button inside `<trip-place-actions>`.
 - **Eager Itinerary Image Preload & Cross-View Image Sync:**
   - Single resolver: `resolveItemDisplayImage(item, plan, cacheLookup?)` in `src/features/itinerary/domain/place-media.helper.ts` resolves an item's photo from its own fields → `plan.places` → `plan.hotels` (by `placeId` or normalized name via `normalizeEntityNameKey()`) → `findCachedPlaceImageUrlSync()` in `src/services/place-image-cache.helper.ts`.

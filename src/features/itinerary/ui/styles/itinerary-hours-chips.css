@@ -224,6 +224,17 @@
     transition: border-color 140ms var(--ease-ios), background-color 140ms var(--ease-ios), color 140ms var(--ease-ios);
 }
 
+.tp-budget-pill-left,
+.tp-budget-pill-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.tp-budget-pill-left { overflow: hidden; text-overflow: ellipsis; }
+.tp-budget-pill-right { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
 .tp-budget-pill-toggle:hover,
 .tp-budget-pill-toggle.is-open {
     border-color: var(--brand-500);
@@ -251,8 +262,7 @@
 }
 
 @media (width <= 1180px) {
-    .tp-tabs,
-    .tp-tabs.has-inline-wx { flex-wrap: wrap; overflow-x: visible; gap: 5px 8px; }
+    .tp-tabs { flex-wrap: wrap; overflow-x: visible; gap: 5px 8px; }
 
     .tp-tabs-left-track { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y; overscroll-behavior-x: contain; padding-bottom: 1px; }
     .tp-tabs-left-track::-webkit-scrollbar { display: none; }
@@ -265,7 +275,9 @@
 
 @media (width <= 767px) {
     .tp-budget-pill-toggle { position: relative; max-width: 100%; height: 26px; padding: 0 8px; font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; }
+    .tp-tabs.has-inline-wx .tp-budget-pill-toggle { height: 34px; padding: 0 10px; font-size: 0.76rem; }
     .tp-budget-pill-toggle::after { content: ""; position: absolute; inset: -9px -4px; }
+    .tp-tabs.has-inline-wx .tp-budget-pill-toggle::after { inset: -5px 0; }
 }
 
 .tp-workspace-layout.is-rail-collapsed,

@@ -9,6 +9,7 @@ import {
     syncActivePaneIds, syncShellChrome
 } from './keep-alive.helper';
 import { syncCollapsedFilterClass } from '../bindings/filter-collapse.helper';
+import { toggleBudgetRail } from '../bindings/bind-shell-delegation.helper';
 import { logPerfPatch, logTabSwitch } from '../../../../services/test-telemetry.service';
 import {
     captureActiveMapViewportsForView,
@@ -21,6 +22,10 @@ export type DirtyTabScope = 'all' | 'active' | 'none' | TabKey[];
 export class RenderMethods {
     switchTab(this: ItineraryViewElement, nextTab: TabKey, shouldScrollTop = false): void {
         if (!this._plan) return;
+        if (this._viewMode === 'timeline' && nextTab === 'budget') {
+            toggleBudgetRail(this);
+            return;
+        }
         const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
         this._activeTab = nextTab;
         this._focusedPlaceId = null;
@@ -150,7 +155,7 @@ export class RenderMethods {
     syncBudgetRail(this: ItineraryViewElement, effectiveTab: TabKey): void {
         const railEl = this.querySelector<HTMLElement>('.tp-budget-rail');
         if (!railEl) return;
-        const shouldHide = effectiveTab === 'budget' || this._isBudgetRailCollapsed;
+        const shouldHide = this._isBudgetRailCollapsed;
         railEl.hidden = shouldHide;
         if (shouldHide) return;
         const nextHtml = this.buildBudgetRailHtml(effectiveTab);

@@ -93,8 +93,6 @@ export class BindCoreMethods {
                 bindDirectionsClusters(paneEl, true);
             } else if (tab === 'days') {
                 this.bindTimeline();
-            } else if (tab === 'budget') {
-                this.bindBudgetCheckboxes();
             } else if (tab === 'sources') {
                 bindSafeImages(paneEl);
             }

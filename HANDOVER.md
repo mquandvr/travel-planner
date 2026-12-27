@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-27 13:47 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Phiên 4 hoàn tất & đã xử lý toàn bộ 4 điểm review /project-engineering`
+- **Cập nhật lần cuối:** `2026-12-27 14:10 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Phiên 5 hoàn tất & đã xử lý toàn bộ 6 điểm hậu kiểm /project-engineering`
 - **Workspace:** `e:\project\travel-planner` (working tree có thay đổi chưa commit; **không tự `git push`**).
 
 ---
@@ -16,6 +16,20 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 5: Xóa Tab `Ngân sách` Thừa Trên `<page-itinerary>` & Căn Full 100% Chiều Ngang Thanh Điều Khiển (`2026-12-27`, DONE)
+- **Gỡ tab `Ngân sách` dư thừa & giữ 1 điểm mở duy nhất:**
+  - `src/features/itinerary/ui/elements/trip-plan-tabs.ts`: `TIMELINE_TAB_KEYS = ['days', 'sources']`, tách `.tp-budget-pill-left` (icon ví + nhãn) và `.tp-budget-pill-right` (`tabular-nums` tổng tiền + `▾`), gọi `syncGliders(this)` khi render và `resize`; luôn hiển thị `<budget-summary>`.
+  - `src/features/itinerary/ui/controllers/keep-alive.helper.ts`, `markup.controller.ts`, `render.controller.ts`, `plan-state.controller.ts`, `src/features/itinerary/ui/bindings/bind-core.ts`, `src/features/guide/ui/guide.steps.ts`: bỏ pane/tab `budget` khỏi Keep-Alive timeline và điều hướng mọi lời gọi `switchTab('budget')` về `#btn-toggle-budget-rail`.
+  - `src/core/ui/glider.helper.ts`: bổ sung target `.tp-tabs.has-inline-wx .tp-tabs-group-main` (`is-tab`) để thanh trượt active khớp đúng `50%` trên mọi kích thước.
+- **Full-width `100%` & vá lệch mép phải `5px`:**
+  - `src/features/itinerary/ui/styles/itinerary-menus.css`, `itinerary-hours-chips.css`, `itinerary-minimal-timeline.css`, `itinerary-weather-cards.css`, `itinerary-timeline.css`: bố cục 2 cột `repeat(2, minmax(0, 1fr))` cho thanh 2 tab, `justify-content: space-between; width: 100%` cho `.tp-budget-pill-toggle` trên `#timeline`.
+  - `src/features/itinerary/ui/styles/itinerary-summary-bar.css`: thêm `.tp-tabs-tools[hidden] { display: none !important; }` để triệt tiêu flex `gap: 5px` ẩn làm lệch mép phải thanh 2 tab trên desktop.
+- **Reverse-Sync Docs & Tests:**
+  - Cập nhật `docs/architecture.md` và `docs/domain-flows.md`.
+  - Cập nhật `tests/ut/base-element-and-morph.test.js`, `tests/ut/itinerary-keep-alive-and-stay-steps.test.js`, `tests/e2e/full-site-audit.spec.ts` (bổ sung assert hình học 50/50 + thẳng mép trái–phải `<= 2px`), `tests/e2e/random-user-journey.spec.ts`.
+- **Hậu kiểm `/project-engineering`:** dọn `.tp-glider-track` / `.tp-glider-pill` khi rời `timeline` trong `trip-plan-tabs.ts`; tách `toggleBudgetRail(view)` dùng chung trong `bind-shell-delegation.helper.ts` & `render.controller.ts`; xóa dead CSS `.tp-workspace-layout.is-budget-tab`, key `tabLabels.budget`, hàm `renderBudgetTab()` không còn dùng; mở rộng tap target `::after` đạt `44px` cho 2 tab trên mobile; sửa điều kiện `vp.width <= 920` trong `tests/e2e/no-full-rerender.spec.ts:355`.
+- **Kiểm chứng:** `npm run check:all` PASS (`15 PASS / 1 SKIP`, `0` err, `12` warn; startup `174.9 KB raw / 37.9 KB gz`); `npm run build:web` PASS (`prod-d503dc020e`); Playwright (`full-site-audit.spec.ts` + `no-full-rerender.spec.ts` + `viewport-budget.spec.ts`) **28/28 PASS** (`8` skipped desktop/tablet-only, `0` failed, `0` error/warn, `0px` overflow, mobile chrome `<= 42%`).
 
 ### Phiên 4: Eager Background Preload & Đồng Bộ Ảnh 100% Giữa Timeline ↔ Map ↔ List (`2026-12-27`, DONE)
 - **Single Source of Truth (`resolveItemDisplayImage`):**
@@ -93,17 +107,13 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-27 13:05 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-27 14:07 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check` | **PASS** | `tsc --noEmit && eslint . && stylelint "**/*.css"` — **`0` errors, `0` warnings** |
-| `npm run build:web` | **PASS** | `dist-web/` built (`prod-c97a00e758`) |
-| `npm run check:docs` | **PASS** | **`0` errors, `0` warnings** |
-| `npm run check:all` | **PASS (15 PASS / 1 SKIP)** | `unslop-detect` skipped; **`0` errors**, `12` warn (`11` `srp-file-size` `271–289` dòng + `1` `oxlint-rust`); startup **`174.6 KB raw / 37.9 KB gz <= 550 KB`** |
-| `npm run test:coverage` | **PASS (exit `0`)*** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** trên **`186/186`** file `src/**` được instrument; **`398/398` tests PASS** (`49` suites, `128` UT/CFT files). *Lưu ý flake Node `v25.6.0`: merge branch đa tiến trình đôi khi rơi 1–5 nhánh đã phủ (`99.95%–100.00%`) ngẫu nhiên giữa các lần chạy. |
-| `npm run test:coverage:domain` | **PASS (exit `0`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** trên **`65/65`** file domain & service |
-| Static hygiene scan | **PASS** | `0` `node:coverage`, `0` `new Function`/`esbuild`, `0` test file `> 300` dòng, `0` `noAssert`, `0` `fetchNoRestore` |
+| `npm run build:web` | **PASS** | `dist-web/` built (`prod-0b76f26841`) |
+| `npm run check:all` | **PASS (15 PASS / 1 SKIP)** | `unslop-detect` skipped; **`0` errors**, `12` warn (`11` `srp-file-size` + `1` `oxlint-rust`); `check-docs` `0/0`; `check-dead-code` `0/0`; startup **`174.9 KB raw / 37.9 KB gz <= 550 KB`**; `unit-cft-tests` **PASS** |
+| Playwright `full-site-audit.spec.ts` | **PASS (`12/12`)** | `desktop`, `tablet`, `mobile` × `vi/en` × `light/dark`; 2 tab `['days', 'sources']` 50/50, thanh `Ngân sách & Checklist` thẳng mép trái–phải `<= 2px`, chrome mobile `<= 42%`, `0` console error/warn, `0px` overflow |
 
 ---
 

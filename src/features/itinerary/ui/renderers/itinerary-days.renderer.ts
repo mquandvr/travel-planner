@@ -16,7 +16,7 @@ import { dayColorFor } from './itinerary-map-tab.renderer';
 
 export {
     renderChecklistCard, renderBudgetChecklistRail, renderBudgetFullscreenDialog, renderBudgetBreakdownCard,
-    renderBudgetTab, renderSourcesTab, type BudgetPanelSide
+    renderSourcesTab, type BudgetPanelSide
 } from './itinerary-sections.renderer';
 
 export {

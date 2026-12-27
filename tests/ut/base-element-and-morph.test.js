@@ -137,9 +137,10 @@ test('standardized custom elements render valid Light-DOM markup and keep-alive 
     assert.equal(keepAliveMod.resolveEffectiveTab({ _viewMode: 'workspace', _activeTab: 'sources' }), 'sources');
     assert.equal(keepAliveMod.resolveEffectiveTab({ _viewMode: 'timeline', _activeTab: 'sources' }), 'sources');
     const timelinePanesHtml = keepAliveMod.buildKeepAliveContainersHtml('timeline');
-    for (const tab of ['days', 'budget', 'sources']) {
+    for (const tab of ['days', 'sources']) {
         assert.match(timelinePanesHtml, new RegExp(`data-keep-alive-tab="${tab}"`));
     }
+    assert.doesNotMatch(timelinePanesHtml, /data-keep-alive-tab="budget"/);
 
     // Verify syncActivePaneIds activates canonical IDs ONLY on visible pane and strips them from hidden panes
     const makeCanonicalNode = (id) => {

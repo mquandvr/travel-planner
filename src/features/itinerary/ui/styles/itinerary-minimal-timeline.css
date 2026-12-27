@@ -260,7 +260,9 @@ body[data-color-scheme="dark"] .tp-vtl-line {
 
 @media (width <= 920px) {
     .tp-result-shell.is-timeline-view .tp-tabs { border-bottom: none; padding-bottom: 0; }
-    .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tabs-group { padding: 0; border: none; background: transparent; gap: 6px; }
-    .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tab { height: 30px; min-height: 30px; padding: 0 12px; font-size: 0.8rem; background: var(--surface-100); border: 1px solid var(--surface-200); }
+    .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tabs-group { padding: 3px; border: 1px solid var(--surface-200); background: var(--surface-100); gap: 2px; }
+    .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tab { position: relative; height: 34px; min-height: 34px; padding: 0 10px; font-size: 0.8rem; background: transparent; border: 1px solid transparent; }
+    .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tab::after { content: ""; position: absolute; inset: -5px 0; }
     .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tab.is-active { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
+    .tp-result-shell.is-timeline-view .tp-tabs.has-inline-wx .tp-tabs-group.tp-glider-track .tp-tab.is-active { background: transparent; border-color: transparent; }
 }
