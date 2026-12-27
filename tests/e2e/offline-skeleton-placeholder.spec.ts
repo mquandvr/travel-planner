@@ -48,7 +48,6 @@ test.describe('Offline Skeleton Player, Ikonate Placeholders & Zero CloudDB Payl
             }, { l: lang, s: scheme });
             await page.reload();
             await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
-            await page.waitForLoadState('networkidle');
 
             // Fetch offline Lottie skeleton asset locally and verify it is bundled
             const assetCheck = await page.evaluate(async () => {

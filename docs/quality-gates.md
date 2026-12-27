@@ -46,7 +46,7 @@
 
 ## 4. Test Pyramid & Node V8 Coverage (100% Rule)
 
-- **Unit & Component Tests:** `npm test` (`node --test tests/ut/*.test.js tests/cft/*.test.js`).
+- **Unit & Component Tests:** `npm test` (`node --test --test-timeout=15000 tests/ut/*.test.js tests/cft/*.test.js`). Every UT/CFT case has a `15s` hard timeout cap and `0` unmocked live `fetch` calls.
 - **Node V8 Coverage Gate:** `npm run test:coverage` targets **100% Lines, 100% Branches, 100% Functions** (exit code `1` on gap).
   - Forbidden: `/* node:coverage disable */` workarounds.
   - Honest reporting: tests that bundle `src/**/*.ts` via `esbuild` + `new Function(...)` are invisible to Node V8 coverage — never treat an empty `0`-file report as a pass.
@@ -68,8 +68,8 @@
 ## 5. Multi-Platform E2E & `[TEST-TELEMETRY]` Gate
 
 - **Test telemetry (`src/services/test-telemetry.service.ts`):** Enabled only in `TEST ENV` (`initTestTelemetry()`, `isTelemetryEnabled()`), automatically disabled in Production. Tracks `page:enter`, `tab:switch`, `net:chunk`, `net:api`, `perf:patch`, `err:window`, `err:rejection`, `console:warn`, `console:error`.
-- **3-Platform Matrix:** `npm run test:e2e:all` runs `desktop` (`1440×900`), `tablet` (`834×1194`), and `mobile` (`375×812` iOS WebKit) across **`VI / EN × Light / Dark`** (`playwright.config.ts`; first-time setup: `npx playwright install chromium webkit`).
-- **Isolation & Lighthouse:** `beforeEach` clears cookies/`localStorage` once per context (guarded via `sessionStorage` so seeded trips survive reloads) and mocks external networks. Lighthouse runs with `workers: 1` (target `100/100`, `CLS = 0.00`).
+- **3-Platform Matrix:** `npm run test:e2e:all` runs `desktop` (`1440×900`), `tablet` (`834×1194`), and `mobile` (`375×812` iOS WebKit) across **`VI / EN × Light / Dark`** (`playwright.config.ts`, `globalTimeout: 10–12m`, `timeout: 60s`, `navigationTimeout: 15s`, in-process `tests/e2e/fixtures/e2e-server.setup.ts` with `server.closeAllConnections()` + `esbuild.stop()` for hang-free teardown; first-time setup: `npx playwright install chromium webkit`).
+- **Isolation & Lighthouse:** `beforeEach` clears cookies/`localStorage` once per context (guarded via `sessionStorage` so seeded trips survive reloads) and mocks external networks + context-level `**/api/map-tile/**` & `**/api/weather**` (intercepting SW fetches). Lighthouse runs with `workers: 1` (target `100/100`, `CLS = 0.00`).
 - **Required E2E Suites:**
   - `tests/e2e/full-site-audit.spec.ts` — All 4 Keep-Alive pages + primary controls + English copy & Google Maps URL checks.
   - `tests/e2e/random-user-journey.spec.ts` — `@e2e-user-journey-audit` across `>= 2` distinct random route seeds (`origin !== destination`, including road-only `hasAirport: false`).

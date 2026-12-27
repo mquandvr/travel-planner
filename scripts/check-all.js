@@ -58,9 +58,13 @@ function spawnAsync(cmd, args, opts = {}) {
         child.stderr.on('data', (d) => { stderr += d; });
 
         const timer = setTimeout(() => {
-            child.kill();
+            if (process.platform === 'win32' && child.pid) {
+                try { spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* ignore */ }
+            }
+            try { child.kill('SIGKILL'); } catch { /* ignore */ }
             resolve({ status: 1, stdout, stderr: stderr + '\nTimed out', durationMs: Date.now() - started });
-        }, opts.timeout || 120000);
+        }, opts.timeout || 90000);
+        timer.unref?.();
 
         child.on('close', (code) => {
             clearTimeout(timer);

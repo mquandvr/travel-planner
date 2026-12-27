@@ -359,6 +359,9 @@ export async function mockExternalNetwork(page: Page): Promise<void> {
     await page.route('https://*.basemaps.cartocdn.com/**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
     });
+    await page.route('https://mt*.google.com/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
+    });
     await page.route('https://upload.wikimedia.org/**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
     });
@@ -377,8 +380,14 @@ export async function mockExternalNetwork(page: Page): Promise<void> {
     await page.route('https://nominatim.openstreetmap.org/**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '[]' });
     });
+    await page.route('https://photon.komoot.io/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{"features":[]}' });
+    });
     await page.route('https://overpass-api.de/**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{"elements":[]}' });
+    });
+    await page.route('https://api.open-meteo.com/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
     });
     await page.route('https://du-hi-cloud-proxy.mquandvr.workers.dev/**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
@@ -386,8 +395,11 @@ export async function mockExternalNetwork(page: Page): Promise<void> {
     await page.route('https://*.firebaseio.com/**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
     });
-    await page.route('**/api/weather**', async route => {
+    await page.context().route('**/api/weather**', async route => {
         await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: '{}' });
+    });
+    await page.context().route('**/api/map-tile/**', async route => {
+        await route.fulfill({ status: 200, headers: CORS_HEADERS, contentType: 'image/png', body: TINY_PNG });
     });
 }
 

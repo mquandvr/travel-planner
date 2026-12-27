@@ -171,11 +171,33 @@ const server = http.createServer(async (req, res) => {
     fs.createReadStream(abs).pipe(res);
 });
 
+server.keepAliveTimeout = 2000;
+server.headersTimeout = 5000;
+
+async function stopEsbuild() {
+    if (typeof esbuild.stop === 'function') {
+        try { await esbuild.stop(); } catch { /* ignore */ }
+    }
+}
+
+let isShuttingDown = false;
+function shutdownServer() {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    const forceExit = setTimeout(() => process.exit(0), 500);
+    forceExit.unref?.();
+    void stopEsbuild();
+    server.closeAllConnections?.();
+    server.close(() => process.exit(0));
+}
+
 if (require.main === module) {
     const config = getServerConfig();
     server.listen(config.port, () => {
         console.log(`[travel-planner] http://localhost:${config.port}`);
     });
+    process.on('SIGINT', shutdownServer);
+    process.on('SIGTERM', shutdownServer);
 }
 
-module.exports = { server, handleApi };
+module.exports = { server, handleApi, stopEsbuild };

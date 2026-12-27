@@ -333,45 +333,60 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         test.skip(isMobile, 'Desktop-viewport image timeout test runs on desktop project');
         test.setTimeout(30_000);
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.route('https://slow-timeout-qa.invalid/hang-timeout-test.jpg', () => {
-            // Intentionally leave cross-origin request hanging forever (bypasses SW) to trigger 5s timeout fallback.
+        const hangUrl = 'https://slow-timeout-qa.invalid/hang-timeout-test.jpg';
+        const pendingHangRoutes: Array<{ abort: () => Promise<void> }> = [];
+        await page.route(hangUrl, route => {
+            // Intentionally hold cross-origin request until timeout fallback triggers; aborted in finally to avoid teardown hang.
+            pendingHangRoutes.push(route);
         });
-        await page.goto('/');
-        await seedTrips(page, [createShanghaiTrip({ stress: false })]);
-        await applyPreferences(page, 'vi', 'light');
-        await openFirstTripFromHistory(page, 'edit');
+        try {
+            await page.goto('/');
+            await seedTrips(page, [createShanghaiTrip({ stress: false })]);
+            await applyPreferences(page, 'vi', 'light');
+            await page.evaluate(() => {
+                const raw = localStorage.getItem('tp_ui_prefs_v1');
+                const prefs = raw ? JSON.parse(raw) : {};
+                prefs.imageTimeoutMs = 1500;
+                localStorage.setItem('tp_ui_prefs_v1', JSON.stringify(prefs));
+            });
+            await page.reload();
+            await openFirstTripFromHistory(page, 'edit');
 
-        // Import a food spot pointing at the hanging image URL
-        await page.locator('#tp-tab-food').click();
-        await page.locator('#btn-nav-tools').click();
-        await page.locator('page-tools:not([hidden]) [data-open-notebook="foods"]').click();
-        await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
-        await page.locator('#tp-nb-json-input').fill(JSON.stringify({
-            foods: [{
-                id: 'nb-hang-food', category: 'food', subCategory: 'cafe',
-                name: { vi: 'Quán Ảnh Treo', en: 'Hung Image Cafe' },
-                area: { vi: 'Trung tâm', en: 'Center' },
-                address: { vi: '1 Test St', en: '1 Test St' },
-                description: { vi: 'Kiểm thử timeout ảnh.', en: 'Image timeout test.' },
-                priceVnd: 45000, openingHours: '08:00-22:00',
-                lat: 31.236, lng: 121.476,
-                imageUrls: ['https://slow-timeout-qa.invalid/hang-timeout-test.jpg'],
-                verifiedSource: 'Timeout QA'
-            }]
-        }));
-        await page.locator('#btn-nb-import-apply').click();
-        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+            // Import a food spot pointing at the hanging image URL
+            await page.locator('#tp-tab-food').click();
+            await page.locator('#btn-nav-tools').click();
+            await page.locator('page-tools:not([hidden]) [data-open-notebook="foods"]').click();
+            await page.locator('.tp-nb-tab[data-nb-tab="import"]').click();
+            await page.locator('#tp-nb-json-input').fill(JSON.stringify({
+                foods: [{
+                    id: 'nb-hang-food', category: 'food', subCategory: 'cafe',
+                    name: { vi: 'Quán Ảnh Treo', en: 'Hung Image Cafe' },
+                    area: { vi: 'Trung tâm', en: 'Center' },
+                    address: { vi: '1 Test St', en: '1 Test St' },
+                    description: { vi: 'Kiểm thử timeout ảnh.', en: 'Image timeout test.' },
+                    priceVnd: 45000, openingHours: '08:00-22:00',
+                    lat: 31.236, lng: 121.476,
+                    imageUrls: [hangUrl],
+                    verifiedSource: 'Timeout QA'
+                }]
+            }));
+            await page.locator('#btn-nb-import-apply').click();
+            await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
 
-        const targetImg = page.locator('[data-place-row-id="nb-hang-food"] img.tp-place-thumb');
-        await targetImg.waitFor({ state: 'visible' });
-        await expect(targetImg).toHaveClass(/is-loading/);
+            const targetImg = page.locator('[data-place-row-id="nb-hang-food"] img.tp-place-thumb');
+            await targetImg.waitFor({ state: 'visible' });
+            await expect(targetImg).toHaveClass(/is-loading/);
 
-        // Wait past 5s timeout -> auto-fallback to SVG data URI
-        await expect(targetImg).toHaveClass(/is-fallback/, { timeout: 9_000 });
-        await expect(targetImg).toHaveClass(/is-loaded/);
-        await expect(targetImg).not.toHaveClass(/is-loading/);
-        const resolvedSrc = await targetImg.getAttribute('src');
-        expect(resolvedSrc || '').toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+            // Wait past configured timeout -> auto-fallback to SVG data URI
+            await expect(targetImg).toHaveClass(/is-fallback/, { timeout: 6_000 });
+            await expect(targetImg).toHaveClass(/is-loaded/);
+            await expect(targetImg).not.toHaveClass(/is-loading/);
+            const resolvedSrc = await targetImg.getAttribute('src');
+            expect(resolvedSrc || '').toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+        } finally {
+            await page.unroute(hangUrl).catch(() => {});
+            await Promise.all(pendingHangRoutes.map(r => r.abort().catch(() => {})));
+        }
     });
 
     test('5. Direct Xem lich trinh navigation skips planner/pipeline, JSON file upload guards, and Mobile horizontal filter scroll', async ({ page, isMobile }) => {
@@ -540,29 +555,35 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await expect(page.locator('input[name="nb-import-mode"][value="fill_missing"]')).toBeVisible();
         await expect(page.locator('input[name="nb-prog-mode"][value="auto_minimize"]')).toBeVisible();
 
-        // Trigger background import with slow fake geocode so we can verify expand <-> floating pill without blocking UI
+        // Trigger background import with deferred fake geocode so we can verify expand <-> floating pill without 5s sleep
+        let releaseGeocode = () => {};
+        const geocodeGate = new Promise<void>(resolve => { releaseGeocode = resolve; });
         await page.route('https://nominatim.openstreetmap.org/**', async route => {
-            await new Promise(resolve => setTimeout(resolve, 5000));
-            await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+            await geocodeGate;
+            try { await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); } catch { /* page closed */ }
         });
-        await page.locator('#tp-nb-json-input').fill(JSON.stringify({
-            foods: [{
-                id: 'nb-bg-food-1', name: { vi: 'Phở Nền Test', en: 'Bg Pho Test' },
-                priceVnd: 60000, imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pho.jpg/640px-Pho.jpg'
-            }]
-        }));
-        await page.locator('#btn-nb-import-apply').click();
+        try {
+            await page.locator('#tp-nb-json-input').fill(JSON.stringify({
+                foods: [{
+                    id: 'nb-bg-food-1', name: { vi: 'Phở Nền Test', en: 'Bg Pho Test' },
+                    priceVnd: 60000, imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pho.jpg/640px-Pho.jpg'
+                }]
+            }));
+            await page.locator('#btn-nb-import-apply').click();
 
-        // Modal closes immediately and floating progress card appears non-blocking
-        await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
-        const progCard = page.locator('#el-import-progress .tp-imp-prog');
-        await progCard.waitFor({ state: 'visible' });
-        await page.locator('#btn-imp-minimize').click();
-        await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-minimized/);
-        await page.locator('#btn-imp-expand').click();
-        await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-expanded/);
-        await page.locator('#btn-imp-cancel').click();
-        await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-cancelled/);
+            // Modal closes immediately and floating progress card appears non-blocking
+            await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
+            const progCard = page.locator('#el-import-progress .tp-imp-prog');
+            await progCard.waitFor({ state: 'visible' });
+            await page.locator('#btn-imp-minimize').click();
+            await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-minimized/);
+            await page.locator('#btn-imp-expand').click();
+            await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-expanded/);
+            await page.locator('#btn-imp-cancel').click();
+            await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-cancelled/);
+        } finally {
+            releaseGeocode();
+        }
     });
 
     test('7. Inter-provincial Train (Regular & High-Speed), filters, mixed budget, timeline, map click & non-rail Phu Quoc fallback across Desktop/Mobile x VI/EN x Light/Dark', async ({ page, isMobile }) => {

@@ -12,6 +12,7 @@ export default defineConfig({
     testDir: './tests/e2e',
     fullyParallel: true,
     timeout: 60_000,
+    globalTimeout: process.env.CI ? 10 * 60_000 : 12 * 60_000,
     expect: { timeout: 10_000 },
     retries: 0,
     workers: process.env.CI ? 2 : 4,
@@ -19,16 +20,10 @@ export default defineConfig({
     use: {
         baseURL: 'http://127.0.0.1:3730',
         trace: 'off',
-        actionTimeout: 10_000
+        actionTimeout: 10_000,
+        navigationTimeout: 15_000
     },
-    webServer: {
-        command: 'node server.js',
-        url: 'http://127.0.0.1:3730',
-        reuseExistingServer: !process.env.CI,
-        timeout: 30_000,
-        stdout: 'ignore',
-        stderr: 'ignore'
-    },
+    globalSetup: './tests/e2e/fixtures/e2e-server.setup.ts',
     projects: [
         {
             name: 'desktop',
