@@ -151,4 +151,90 @@ test.describe('3-Tier Isolated Adaptive UI & Live Shell Swap', () => {
         expect(errors).toEqual([]);
         expect(warnings).toEqual([]);
     });
+
+    test('Home (<page-trips>) renders bounded compact auto-fill grid across Desktop (3-4 cols), Tablet (2-3 cols), and Mobile (1 col)', async ({ page }, testInfo) => {
+        const errors: string[] = [];
+        const warnings: string[] = [];
+        page.on('console', msg => {
+            if (msg.type() === 'error') errors.push(msg.text());
+            if (msg.type() === 'warning') warnings.push(msg.text());
+        });
+        page.on('pageerror', err => errors.push(err.message));
+
+        await mockExternalNetwork(page);
+        await page.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+        await page.goto('/#home');
+
+        const base = createShanghaiTrip();
+        const cities = ['Thượng Hải', 'Đà Nẵng', 'Tokyo', 'Đà Lạt', 'Phú Quốc', 'Bangkok', 'Seoul', 'Singapore', 'Huế', 'Osaka'];
+        const trips = cities.map((dest, idx) => ({
+            ...base,
+            id: `home-grid-trip-${idx + 1}`,
+            headline: `Hành trình ${idx + 3} ngày khám phá ${dest}`,
+            request: { ...base.request, destination: dest },
+            budget: { ...base.budget, totalVnd: 10_000_000 + idx * 1_500_000 }
+        }));
+        await seedTrips(page, trips);
+        await page.evaluate(() => {
+            localStorage.setItem('tp_lang_v1', 'vi');
+            localStorage.setItem('tp_ui_prefs_v1', JSON.stringify({ colorScheme: 'light', layout: 'topbar' }));
+        });
+        await page.reload();
+        await page.locator('.tp-hist-card').first().waitFor({ state: 'visible' });
+
+        const project = testInfo.project.name;
+        const metrics = await page.evaluate(() => {
+            const cards = Array.from(document.querySelectorAll<HTMLElement>('.tp-hist-card'));
+            const rows = new Map<number, number>();
+            cards.forEach(c => {
+                const top = Math.round(c.getBoundingClientRect().top);
+                rows.set(top, (rows.get(top) || 0) + 1);
+            });
+            const cols = rows.size > 0 ? Array.from(rows.entries()).sort((a, b) => a[0] - b[0])[0][1] : 0;
+            const first = cards[0].getBoundingClientRect();
+            const cover = cards[0].querySelector<HTMLElement>('.tp-hist-cover-wrap')!.getBoundingClientRect();
+            const btnH = Math.round(cards[0].querySelector<HTMLElement>('.tp-hist-actions .btn')!.getBoundingClientRect().height);
+            const fullyVisible = cards.filter(c => {
+                const r = c.getBoundingClientRect();
+                return r.top >= 0 && r.bottom <= window.innerHeight;
+            }).length;
+            return {
+                platform: document.documentElement.dataset.platform,
+                cols,
+                cardW: Math.round(first.width),
+                cardH: Math.round(first.height),
+                coverH: Math.round(cover.height),
+                btnH,
+                fullyVisible,
+                overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+            };
+        });
+
+        expect(metrics.platform).toBe(project);
+        expect(metrics.coverH).toBeLessThanOrEqual(116);
+        expect(metrics.overflowX).toBeLessThanOrEqual(1);
+
+        if (project === 'desktop') {
+            expect(metrics.cols, 'Desktop 1440px must show 3-4 columns').toBeGreaterThanOrEqual(3);
+            expect(metrics.cardW, 'Desktop card width <= 440px').toBeLessThanOrEqual(440);
+            expect(metrics.cardH, 'Desktop compact card height <= 270px').toBeLessThanOrEqual(270);
+            expect(metrics.fullyVisible, 'At least 6 full cards visible above the fold on 1440x900').toBeGreaterThanOrEqual(6);
+
+            // Single-result search must keep single-column card width (auto-fill, never stretch full-width)
+            await page.locator('#tp-hist-search').fill('Osaka');
+            await expect(page.locator('.tp-hist-card')).toHaveCount(1);
+            const singleW = await page.locator('.tp-hist-card').first().evaluate(el => Math.round(el.getBoundingClientRect().width));
+            expect(singleW, 'Single filtered card must keep auto-fill column width <= 440px').toBeLessThanOrEqual(440);
+        } else if (project === 'tablet') {
+            expect(metrics.cols, 'Tablet 834px must show 2-3 columns').toBeGreaterThanOrEqual(2);
+            expect(metrics.cardW).toBeLessThanOrEqual(440);
+            expect(metrics.btnH, 'Tablet action buttons >= 44px').toBeGreaterThanOrEqual(44);
+        } else {
+            expect(metrics.cols, 'Mobile 375px must show 1 column').toBe(1);
+            expect(metrics.btnH, 'Mobile action buttons >= 44px').toBeGreaterThanOrEqual(44);
+        }
+
+        expect(errors).toEqual([]);
+        expect(warnings).toEqual([]);
+    });
 });

@@ -14,6 +14,24 @@ html[data-platform="desktop"] .tp-content-col {
     min-width: 0;
 }
 
+/* Home (<page-trips>): Bounded 1280px container & 3-4 column auto-fill compact trip grid */
+html[data-platform="desktop"] .tp-hist-shell {
+    max-width: 1280px;
+    width: 100%;
+    margin-inline: auto;
+    padding-inline: clamp(16px, 3vw, 32px);
+}
+
+html[data-platform="desktop"] .tp-hist-grid {
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+}
+
+html[data-platform="desktop"] .tp-hist-cover-wrap {
+    height: 104px;
+    max-height: 112px;
+}
+
 html[data-platform="desktop"] .tp-hotel-search-row .tp-filter-labeled.is-search {
     flex: 1 1 auto;
     min-width: 220px;

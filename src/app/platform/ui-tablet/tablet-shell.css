@@ -5,6 +5,19 @@ html[data-platform="tablet"] body[data-layout="topbar"] .tp-shell {
     width: 100%; max-width: 100%; padding: 0 clamp(12px, 2vw, 20px) 28px;
 }
 
+/* Home (<page-trips>): 2-3 column auto-fill grid with >= 44px touch actions */
+html[data-platform="tablet"] .tp-hist-shell {
+    max-width: 1280px; width: 100%; margin-inline: auto; padding-inline: clamp(8px, 1.5vw, 20px);
+}
+
+html[data-platform="tablet"] .tp-hist-grid {
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;
+}
+
+html[data-platform="tablet"] .tp-hist-actions .btn {
+    min-height: 44px; height: 44px; padding: 0 10px; font-size: 0.78rem;
+}
+
 /* 1. Never render fixed 260px left vertical sidebar in List Mode */
 html[data-platform="tablet"] .tp-list-desktop-grid,
 html[data-platform="tablet"] .tp-atlas-frame.tp-list-desktop-grid {

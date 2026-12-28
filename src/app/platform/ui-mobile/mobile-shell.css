@@ -7,6 +7,30 @@ html[data-platform="mobile"] app-shell {
     max-width: 100%;
 }
 
+/* Home (<page-trips>): 1-column mobile cards with >= 44px touch actions & 0px overflow */
+html[data-platform="mobile"] .tp-hist-shell {
+    max-width: 100%;
+    padding-inline: 0;
+    gap: 12px;
+}
+
+html[data-platform="mobile"] .tp-hist-search {
+    max-width: none;
+    min-height: 42px;
+}
+
+html[data-platform="mobile"] .tp-hist-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+html[data-platform="mobile"] .tp-hist-actions .btn {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 9px;
+    font-size: 0.78rem;
+}
+
 /* Single-column native app layout — never show desktop 260px sidebar or split grid */
 html[data-platform="mobile"] .tp-list-desktop-grid,
 html[data-platform="mobile"] .tp-atlas-frame.tp-list-desktop-grid,

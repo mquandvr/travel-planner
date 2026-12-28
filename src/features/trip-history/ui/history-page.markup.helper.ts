@@ -28,31 +28,35 @@ export function renderTripHistoryCard(
         ? `loading="eager" fetchpriority="high" decoding="sync"${isInlineSvgCover ? ' data-no-progressive-img="1"' : ''}`
         : (isInlineSvgCover ? 'loading="lazy" decoding="async" data-no-progressive-img="1"' : 'loading="lazy" decoding="async"');
     const corsAttr = /^https:\/\//i.test(coverSrc) ? ' crossorigin="anonymous" referrerpolicy="no-referrer"' : '';
+    const dateRange = `${formatDateDdMmYyyy(trip.request.departDate)} → ${formatDateDdMmYyyy(trip.request.returnDate)}`;
+    const routeTitle = `${trip.request.origin} → ${trip.request.destination}`;
     return `
     <article class="tp-hist-card" data-item-id="${escapeHtml(trip.id)}">
-        <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="132" draggable="false" ${imgLoadAttr}${corsAttr}>
-        <div class="tp-hist-card-top">
-            <span class="tp-muted tp-mono">${escapeHtml(formatDateDdMmYyyy(trip.request.departDate))} → ${escapeHtml(formatDateDdMmYyyy(trip.request.returnDate))}</span>
-            ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual">${escapeHtml(t('mode.manual'))}</span>` : ''}
+        <div class="tp-hist-cover-wrap">
+            <img class="tp-hist-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(trip.request.destination)}" width="320" height="104" draggable="false" ${imgLoadAttr}${corsAttr}>
+            <span class="tp-hist-cover-badge tp-mono">${escapeHtml(dateRange)}</span>
+            ${trip.mode === 'manual' ? `<span class="tp-mode-chip is-manual tp-hist-cover-mode">${escapeHtml(t('mode.manual'))}</span>` : ''}
         </div>
-        <h3>${escapeHtml(trip.request.origin)} → ${escapeHtml(trip.request.destination)}</h3>
-        <p class="tp-hist-headline">${escapeHtml(trip.headline)}</p>
-        <div class="tp-hist-meta">
-            <span>${trip.request.days} ${escapeHtml(t('res.metaDays'))} · ${guests} ${escapeHtml(t('res.metaGuests'))}</span>
-            <strong class="tp-mono tp-price-accent">${escapeHtml(formatVnd(trip.budget.totalVnd))}</strong>
-        </div>
-        <div class="tp-hist-saved">${escapeHtml(t('hist.savedAt'))}: ${escapeHtml(formatTripSavedTime(trip.updatedAt || trip.createdAt))}</div>
+        <div class="tp-hist-card-body">
+            <h3 title="${escapeHtml(routeTitle)}">${escapeHtml(routeTitle)}</h3>
+            <p class="tp-hist-headline" title="${escapeHtml(trip.headline)}">${escapeHtml(trip.headline)}</p>
+            <div class="tp-hist-meta">
+                <span>${trip.request.days} ${escapeHtml(t('res.metaDays'))} · ${guests} ${escapeHtml(t('res.metaGuests'))}</span>
+                <strong class="tp-mono tp-price-accent">${escapeHtml(formatVnd(trip.budget.totalVnd))}</strong>
+            </div>
+            <div class="tp-hist-saved">${escapeHtml(t('hist.savedAt'))}: ${escapeHtml(formatTripSavedTime(trip.updatedAt || trip.createdAt))}</div>
 
-        <div class="tp-hist-actions">
-            ${isConfirming ? `
-                <span class="tp-confirm-label">${escapeHtml(t('hist.confirmDelete'))}</span>
-                <button type="button" class="btn btn-danger btn-sm" data-confirm-yes="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmYes'))}</button>
-                <button type="button" class="btn btn-sm" data-confirm-no="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmCancel'))}</button>
-            ` : `
-                <button type="button" class="btn btn-accent btn-sm" data-timeline-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnViewTimeline'))}</button>
-                <button type="button" class="btn btn-sm" data-open-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnOpen'))}</button>
-                <button type="button" class="btn btn-sm" data-ask-delete-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnDelete'))}</button>
-            `}
+            <div class="tp-hist-actions${isConfirming ? ' is-confirming' : ''}">
+                ${isConfirming ? `
+                    <span class="tp-confirm-label">${escapeHtml(t('hist.confirmDelete'))}</span>
+                    <button type="button" class="btn btn-danger btn-sm" data-confirm-yes="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmYes'))}</button>
+                    <button type="button" class="btn btn-sm" data-confirm-no="${escapeHtml(trip.id)}">${escapeHtml(t('hist.confirmCancel'))}</button>
+                ` : `
+                    <button type="button" class="btn btn-accent btn-sm" data-timeline-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnViewTimeline'))}</button>
+                    <button type="button" class="btn btn-sm" data-open-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnOpen'))}</button>
+                    <button type="button" class="btn btn-sm" data-ask-delete-id="${escapeHtml(trip.id)}">${escapeHtml(t('hist.btnDelete'))}</button>
+                `}
+            </div>
         </div>
     </article>`;
 }

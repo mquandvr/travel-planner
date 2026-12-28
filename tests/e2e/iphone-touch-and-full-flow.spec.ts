@@ -156,7 +156,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         }
     });
 
-    test('2. Real address & image audit synced from list -> popup -> timeline -> Visa PDF/DOCX', async ({ page, isMobile }) => {
+    test('2. Real address & image audit synced from list -> popup -> timeline -> Visa PDF/DOCX', async ({ page, isMobile }, testInfo) => {
         const trip = createShanghaiTrip({ stress: false });
         await page.goto('/');
         await seedTrips(page, [trip]);
@@ -180,6 +180,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
             );
             expect(isHotelImgOk, 'hotel image must load cleanly').toBe(true);
+        } else if (testInfo.project.name === 'tablet') {
+            await expect(page.locator('#btn-toggle-hotel-map')).toBeVisible();
         } else {
             await expect(page.locator('#btn-mobile-map-fab')).toBeVisible();
         }
@@ -194,7 +196,10 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             expect(addr).not.toMatch(SYNTHETIC_ADDR_RE);
         }
         if (isMobile) {
-            await page.locator('#btn-mobile-map-fab').click();
+            const mapTrigger = testInfo.project.name === 'tablet'
+                ? page.locator('page-planner [data-keep-alive-tab="play"] .tp-tablet-map-pill')
+                : page.locator('#btn-mobile-map-fab');
+            await mapTrigger.click();
             await page.locator('page-planner [data-pin-id="pl-sh-bund"]').waitFor({ state: 'visible' });
             await page.evaluate(() => {
                 document.querySelector<HTMLButtonElement>('page-planner [data-pin-id="pl-sh-bund"]')?.click();
@@ -390,7 +395,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         expect(consoleErrors.filter(e => !e.includes('ERR_INTERNET_DISCONNECTED') && !e.includes('Failed to fetch')), 'Unexpected console errors').toEqual([]);
     });
 
-    test('4. Tablet/Mobile touch targets (>=40x40px), horizontal swipe, WebKit flex scroll & single-finger map pan', async ({ page, isMobile }) => {
+    test('4. Tablet/Mobile touch targets (>=40x40px), horizontal swipe, WebKit flex scroll & single-finger map pan', async ({ page, isMobile }, testInfo) => {
         test.skip(!isMobile, 'Touch/swipe suite runs on tablet (iPad mini 7) and mobile (iPhone 14) projects');
 
         await page.goto('/');
@@ -434,7 +439,10 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await assertNoHorizontalOverflow(page, 'mobile-play-tab');
 
         // Single-finger touch pan on trip-map
-        await page.locator('page-planner #btn-mobile-map-fab').click();
+        const playMapTrigger = testInfo.project.name === 'tablet'
+            ? page.locator('page-planner [data-keep-alive-tab="play"] .tp-tablet-map-pill')
+            : page.locator('page-planner #btn-mobile-map-fab');
+        await playMapTrigger.click();
         const mapStage = page.locator('page-planner .tp-map-stage');
         await mapStage.waitFor({ state: 'visible' });
         await expect.poll(async () => {

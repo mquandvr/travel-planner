@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 23:59 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 21: /test-logic /audit /audit-test sau phân tách 3 Platform`
+- **Cập nhật lần cuối:** `2026-12-29 06:22 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 22: Tối ưu lưới thẻ trang Home (<page-trips>) trên 3 Platform`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,17 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 22: Tối Ưu Lưới Thẻ & Tỷ Lệ Trang Home (`<page-trips>`) Trên 3 Platform (`2026-12-29`, DONE)
+- **Khung chuẩn `1280px` & Lưới `auto-fill` 3–4 cột (`src/features/trip-history/ui/history-page.css`, `src/app/platform/ui-desktop/desktop-shell.css`, `src/app/platform/ui-tablet/tablet-shell.css`, `src/app/platform/ui-mobile/mobile-shell.css`):**
+  - Bọc `.tp-hist-shell` trong `max-width: 1280px; width: 100%; margin-inline: auto; padding-inline: clamp(16px, 3vw, 32px)` để thanh tìm kiếm, nút Xuất/Nhập JSON, thẻ Đồng bộ đám mây và lưới thẻ thẳng mép trái-phải.
+  - Chuyển `.tp-hist-grid` sang `repeat(auto-fill, minmax(290px, 1fr))` (`gap: 16px` Desktop, `14px` Tablet, `1` cột `12px` Mobile) để giữ form 1 cột (~`292px`) ngay cả khi lọc còn 1 chuyến đi duy nhất; thu gọn `history-page.css` từ `288` → **`237` dòng**.
+- **Thu gọn Ảnh Bìa `104px` + Badge Ngày & Thân Thẻ Gọn (`src/features/trip-history/ui/history-page.markup.helper.ts`):**
+  - Bọc ảnh bìa trong `.tp-hist-cover-wrap` (`height: 104px`, `width="320" height="104"`, `CLS = 0.00`) kèm badge ngày `.tp-hist-cover-badge` tương phản cao (WCAG AA Light/Dark) và `.tp-hist-cover-mode` cho chế độ thủ công.
+  - Tinh gọn `.tp-hist-card-body` (`12px 14px`, `gap: 6px`), `h3` 1 dòng (`1.02rem`, `font-weight: 700`), mô tả 1 dòng (`0.82rem`), tổng tiền `tabular-nums`, hàng nút 1 dòng không rớt chữ (`44px` trên Tablet/Mobile).
+- **Kiểm chứng Chrome DevTools, UT/E2E & Cổng Chất Lượng:**
+  - **Chrome DevTools (`http://localhost:3730/#home`, Light/Dark, VI/EN):** Desktop `1440×900` **`4` cột**, thẻ **`292×266px`** (`<= 270px`), cover `104px`, **`8` thẻ hiển thị trọn vẹn** trên khung hình đầu tiên, lọc 1 chuyến giữ nguyên `292px`; Tablet `834×1194` `2` cột (`366px`, nút `44px`); Mobile `375×812` `1` cột (`355px`, nút `44px`); `0` console error/warn, `0px` overflow.
+  - **Tests & Coverage:** Mở rộng `tests/ut/history-store.test.js` (đạt **`100.00% L | 100.00% B | 100.00% F`** cho `history-page.markup.helper.ts`; toàn repo **`99.84% L | 98.72% B | 99.33% F`**, domain **`100.00% L | 99.78% B | 99.65% F`**), bổ sung E2E 3 platform trong `tests/e2e/adaptive-three-platform-shell.spec.ts` và đồng bộ trigger bản đồ Tablet trong `tests/e2e/iphone-touch-and-full-flow.spec.ts` (`32/32` Playwright tests PASS across `adaptive-three-platform-shell`, `viewport-budget`, `no-full-rerender`, `iphone-touch-and-full-flow`).
 
 ### Phiên 21: `/test-logic` `/audit` `/audit-test` — Chuẩn Hóa Bộ Testcase & Kiểm Toán Sau Phân Tách (`2026-12-28`, DONE)
 - **Chuẩn hóa bộ UT theo trần `<= 300` dòng & cô lập state (`scan-tests.js`: `0` err, `0` warn trên `149` UT/CFT + `11` E2E):**
@@ -70,34 +81,19 @@
   - Chrome DevTools thực tế: phát hiện & sửa lỗi specificity `.tp-atlas-frame`; xác nhận Desktop `260px` sidebar / `1106px` list / `1380/1382px` Split Map toolbar, Mobile ẩn sidebar, skeleton-first (`prematureEmpty: false`), **`0` HTTP `429`**, **`0` `4xx/5xx`**, **`0` console err/warn**, **`0px` overflow**.
 - **Docs Reverse-Sync:** `docs/shared-catalog.md`, `docs/domain-flows.md`, `HANDOVER.md`.
 
-### Phiên 17: Khắc Phục 5 Lỗi Layout & Tương Tác Bản Đồ Trên Steps 2–5 & `#timeline` (`2026-12-28`, DONE)
-- **Bug 1 & 3 — Full-Width `List Mode` & Thanh Filter 2 Hàng Chuẩn Step 2 Trên Steps 3/4/5:**
-  - Tạo `src/features/itinerary/ui/renderers/place-filter-bar.helper.ts` (`renderPlaceFilterBar`): Hàng 1 gồm input search (`flex: 1`) + đếm + `+ Thêm` + `Tìm kiếm` + **1 nút toggle `Hiện/Đóng bản đồ` duy nhất**; Hàng 2 gồm hàng chip lọc full-width (bỏ `renderMobileMapChip` trùng lặp, dùng `sr-only` chuẩn cho heading ẩn).
-  - Cập nhật `place-category-picker.renderer.ts`, `itinerary-map-tab.renderer.ts`, `itinerary-flights.css`, `common-ui.css`, `split-map-shell.css`, `trip-filter-bar.css`: `.tp-atlas-frame` mặc định `minmax(0, 1fr)` (`.is-list-single-col` rộng `100%`), fix specificity tablet/desktop (`<= 107px`).
-- **Bug 2 — `Split Map Mode` Click Thẻ Chỉ Focus Bản Đồ + Bento 1 Ảnh:**
-  - `bind-hotels.ts` & `bind-shell-delegation.helper.ts`: ở `Split Map Mode` (`>= 768px`), click thẻ chỉ highlight + focus marker/popup bản đồ, **không** mở Detail Drawer; `trip-map.base.ts` allowlist `[data-open-detail-place]`.
-  - `trip-place-detail-drawer.renderer.ts` & `trip-place-detail-drawer.ts`: khử trùng URL canonical và tự thu về `is-single is-count-1` khi ảnh phụ lỗi tải.
-- **Bug 4 — `#timeline` (`<page-itinerary>`) Toggle 100% `Lịch trình` ↔ 100% Full-Height `Bản đồ`:**
-  - `split-map-shell.helper.ts` (`hideCollapseBtn`), `itinerary-days.renderer.ts`, `itinerary-timeline.css`, `itinerary-mobile-responsive.css`, `bind-timeline.ts`, `bind-split-drawer.helper.ts`, `trip-map.base.ts` (`invalidateSize({ fitBounds })`): cả 2 tab chiếm `100%` bề rộng, bản đồ cao trọn khung nhìn (`650px` desktop `1440×900`, `>= 420px` mobile), ẩn nút `<`, `Đóng bản đồ` về `Lịch trình`, pin `📍` nhảy thẳng tab `Bản đồ` & focus marker.
-- **Tests, Coverage & Live Chrome DevTools (`http://localhost:3730`):**
-  - Tách bộ UT Wikimedia/scroll-queue (`351L`) thành `tests/ut/wikimedia-rate-limiter.test.js` & `tests/ut/place-image-scroll-queue.test.js`; thêm `tests/ut/async-data-and-address-enrichment.test.js` (V8 coverage đạt `99.84% L | 99.00% B | 99.42% F`, tăng từ `99.31% L`).
-  - Playwright E2E `split-map-drawer-scroll-lock.spec.ts` + `long-list-scroll-and-layout.spec.ts`: **`9/9 PASS`** trên `desktop`, `tablet`, `mobile`.
-  - Chrome DevTools thực tế trên trip Thượng Hải: Steps 3/4/5 `List Mode` `1382/1382px` (`100%`), `dupChip: 0`, `Split Map` click chỉ mở popup (`drawerOpen: false`), `#timeline` `Lịch trình` `1382/1382px` & `Bản đồ` `1382×650px` (`hasCollapseBtn: false`, `backToSched: true`, `pinJump` mở popup), **`0` console errors/warnings**, **`0px` overflow**.
-- **Docs Reverse-Sync:** `docs/domain-flows.md`, `docs/shared-catalog.md`, `HANDOVER.md`.
-
 ### Tóm Tắt Các Phiên Trước Đã Hoàn Tất (`2026-12-21` → `2026-12-28`)
-- **Phiên 1–16 (`2026-12-21` → `2026-12-28`):** Hệ thống `docs/*.md` + `check:docs`, hợp nhất `src/common/`, đồng bộ giá `0 ₫` delta, Lighthouse `CLS = 0.00`, Google Flights Protobuf `tfs=` & Hotel Maps stay deep-links, NotebookLM responsive dialog + Top-Layer `<tp-toast>`, 3-Tier Display (`List ↔ Split Map + Slide-Over Detail Drawer`) + Modal Scroll Lock, CARTO tile fallback, Wikimedia rate-limiter & non-blocking map area search.
+- **Phiên 1–17 (`2026-12-21` → `2026-12-28`):** Hệ thống `docs/*.md` + `check:docs`, hợp nhất `src/common/`, đồng bộ giá `0 ₫` delta, Lighthouse `CLS = 0.00`, Google Flights Protobuf `tfs=` & Hotel Maps stay deep-links, NotebookLM responsive dialog + Top-Layer `<tp-toast>`, 3-Tier Display (`List ↔ Split Map + Slide-Over Detail Drawer`) + Modal Scroll Lock, CARTO tile fallback, Wikimedia rate-limiter, non-blocking map area search, full-width List Mode & `#timeline` `100%` Schedule↔Map toggle.
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-28 23:59 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-29 06:22 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint`, `npm run check:ui-ux` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:all` **`16/16 PASS`**; `check:docs` `0/0`; startup **`204.4 KB raw / 42.8 KB gz <= 550 KB`** |
-| `scan-tests.js`, `npm test` & V8 Coverage | **PASS (`464/464`)** | `scan-tests.js`: **`0` err, `0` warn** (`149` UT/CFT + `11` E2E); `test:coverage`: **`99.83% L \| 98.69% B \| 99.33% F`**; `domain`: **`100.00% L \| 99.78% B \| 99.65% F`** (`0` `node:coverage disable`) |
-| Playwright E2E 3-Platform (`desktop`/`tablet`/`mobile`) | **PASS (`100%`)** | Full matrix (`92/92`) + post-fix regression battery (`32/32`: `viewport-budget`, `no-full-rerender`, `adaptive-three-platform-shell`, `split-map-drawer-scroll-lock`, `random-user-journey` 2 seeds): `0` err/warn, `0px` overflow |
-| Lighthouse & Live Chrome DevTools (`VI/EN`) | **PASS (`100%`)** | Desktop `100/100/100/100` (`51/51`), Mobile `100/100/100/100` (`52/52`), `#planner` snapshot `100/100/100/100` (`34/34`, `0` fail); **`LCP = 150 ms`**, **`CLS = 0.00`**; `0` console err/warn |
+| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:all` **`16/16 PASS`**; `check:docs` `0/0`; startup **`205.6 KB raw / 42.9 KB gz <= 550 KB`** |
+| `scan-tests.js`, `npm test` & V8 Coverage | **PASS (`466/466`)** | `scan-tests.js`: **`0` err, `0` warn** (`149` UT/CFT + `11` E2E); `history-page.markup.helper.ts`: **`100/100/100`**; repo: **`99.84% L \| 98.72% B \| 99.33% F`**; domain: **`100.00% L \| 99.78% B \| 99.65% F`** |
+| Playwright E2E 3-Platform (`desktop`/`tablet`/`mobile`) | **PASS (`32/32`)** | `adaptive-three-platform-shell` (kèm Home grid 3–4/2–3/1 cột & single-card width), `viewport-budget`, `no-full-rerender`, `iphone-touch-and-full-flow` (`WWWW...` stress): `0` err/warn, `0px` overflow |
+| Chrome DevTools Live QA (`#home`, Light/Dark, VI/EN) | **PASS (`100%`)** | Desktop `1440×900` (`4` cols, `292×266px`, `104px` cover, `8` cards above fold, single-filter `292px`), Tablet `834×1194` (`2` cols, `44px` btns), Mobile `375×812` (`1` col, `44px` btns); `0` console err/warn |
 
 ---
 
