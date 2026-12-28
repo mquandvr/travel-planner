@@ -35,6 +35,7 @@ export interface TripMapData {
     destLng?: number;
     pinMode?: 'order' | 'price';
     priceMultiplier?: number;
+    areaSearchCategory?: 'food' | 'play';
 }
 
 export function formatMapPricePill(priceVnd: number, lang: 'vi' | 'en'): string {

@@ -111,6 +111,12 @@ export class BindPlacesMethods {
             }
         }, { signal: this.getBindSignal() });
 
+        root.querySelector<TripMapElement>('tp-trip-map')?.addEventListener('tp:trip-map-search-bounds', e => {
+            const detail = (e as CustomEvent<{ bounds?: { south: number; west: number; north: number; east: number }; category?: 'food' | 'play' }>).detail;
+            if (!detail?.bounds || !detail?.category || !this._plan) return;
+            void this.searchPlacesInMapBounds(detail.bounds, detail.category);
+        }, { signal: this.getBindSignal() });
+
         root.querySelector('#btn-map-optimize')?.addEventListener('click', () => {
             if (!this._plan) return;
             this._focusedPlaceId = null;

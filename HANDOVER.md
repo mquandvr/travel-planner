@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 22:40 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất khắc phục 3 lỗi nghiêm trọng: List Mode Sidebar Scroll, Full-Width Split Map Top Toolbar & Wikimedia HTTP 429`
+- **Cập nhật lần cuối:** `2026-12-28 22:50 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất task lẻ: Tìm ... tại khu vực này 100% bất đồng bộ, progressive append & ảnh tuần tự`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,11 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 16: Non-Blocking Progressive Map Area Search (`<tp-hotel-map>` & `<tp-trip-map>`) (`2026-12-28`, DONE)
+- **Không chặn trang & không disable UI:** Bỏ `_isHotelsLoading = true` và `renderView('#btn-search-hotels')` trong `searchHotelsInMapBounds()`; thêm `getBounds()`, `setAreaSearching()`, pill `#btn-tmap-search-area` & event `tp:trip-map-search-bounds` trên `<tp-trip-map>` (`trip-map.base.ts`, `trip-map.element.ts`, `trip-map.renderer.ts`, `hotel-map.element.ts`, `render-maps.helper.ts`, `bind-places.ts`), luôn cho bấm tìm vùng mới khi `_isAreaDirty` (`AbortController` hủy request cũ).
+- **Overpass area fetcher & Progressive Append:** Tạo `src/features/itinerary/infrastructure/osm-area-places.api.ts` (food/play `<= 35 km`, dedup, fallback cục bộ) và `src/features/itinerary/ui/controllers/map-area-progressive.helper.ts` (`appendItemsProgressively` `4` thẻ/`rAF`, `sortViewportFirst`, `patchCardImageInDom` qua `enhanceImageElement`, `enrichAreaItemsSequentially` qua `enrichPlacesWithRealImages` `onItemResolved`).
+- **Tests & Live Chrome DevTools (`http://localhost:3730`):** Thêm `tests/ut/map-area-progressive-search.test.js` (`5/5 PASS`); `npm run check:all` **`16/16 PASS`** (`0` err). DevTools thực tế qua 3 surface Hotels/Food/Play: `0` `<app-scraper-stage>` hiển thị, `isSearchDisabled: false`, `isLockedMid1: false`, Food & Play tăng `30 → 52`, `6` Overpass requests, **`0` `HTTP 429`**, **`0` `4xx/5xx`**, **`0` console err/warn**.
 
 ### Phiên 15: Khắc Phục List Mode Sidebar Scroll, Full-Width Split Map Top Filter Bar & Wikimedia HTTP 429 (`2026-12-28`, DONE)
 - **Bug 1 — List Mode Left Sidebar Independent Scroll (`src/common/ui/split-map-shell.css`):** Đặt `.tp-atlas-frame.tp-list-desktop-grid { overflow: visible }`, `.tp-list-sidebar { position: sticky; top: var(--tp-sticky-top, 112px); max-height: calc(100dvh - var(--tp-sticky-top, 112px) - 16px); overflow: hidden auto; overscroll-behavior: contain; padding-bottom: 24px }` kèm scrollbar mảnh Light/Dark và `flex-shrink: 0` trên `.tp-map-preview-card`.

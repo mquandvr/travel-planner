@@ -1,4 +1,5 @@
 import { CoreElement } from '../../../core';
+import { worldToLatLng } from '../../../common';
 import type { TripPlace } from '../../../core';
 import { haversineKm } from '../../../services/place-reconcile.service';
 import { getPlaceDays } from '../../itinerary/domain/route-optimizer';
@@ -7,7 +8,7 @@ import type { LatLngPoint } from '../domain/map-tile-bounds.helper';
 import { MAX_OFFLINE_OVERZOOM } from '../domain/map-smart-tiles.helper';
 import { attachMapOfflineListeners, createInitialOfflineUiState, inspectAreaCacheState } from './map-offline-ui.helper';
 import type { OfflineMapUiState } from './map-offline-ui.helper';
-import { closeOpenDirectionMenus, isLowBandwidthOrOffline } from './trip-map.renderer';
+import { closeOpenDirectionMenus, latLngToWorld, isLowBandwidthOrOffline, TILE_SIZE } from './trip-map.renderer';
 import type { TripMapData } from './trip-map.renderer';
 
 export abstract class TripMapBase extends CoreElement {
@@ -26,6 +27,8 @@ export abstract class TripMapBase extends CoreElement {
     protected _hasDragMoved = false;
     protected _mapStyle: 'minimal' | 'streets' = 'streets';
     protected _popupPhotoIdx = 0;
+    protected _isAreaDirty = false;
+    protected _isSearchingArea = false;
     protected handleDocumentPointerDown: ((e: PointerEvent) => void) | null = null;
     protected _resizeObserver: ResizeObserver | null = null;
     protected _offlineState: OfflineMapUiState = createInitialOfflineUiState();
@@ -47,6 +50,26 @@ export abstract class TripMapBase extends CoreElement {
 
     public getViewportState(): { lat: number; lng: number; zoom: number; destinationKey: string } {
         return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, destinationKey: this._destinationKey };
+    }
+
+    public getBounds(): { south: number; west: number; north: number; east: number } {
+        const z = Math.round(this._zoom);
+        const scale = TILE_SIZE * Math.pow(2, z);
+        const center = latLngToWorld(this._centerLat, this._centerLng, z);
+        const nw = worldToLatLng(center.x - this._width / 2, Math.max(0, Math.min(scale, center.y - this._height / 2)), z);
+        const se = worldToLatLng(center.x + this._width / 2, Math.max(0, Math.min(scale, center.y + this._height / 2)), z);
+        return {
+            south: Number(Math.max(-80, Math.min(nw.lat, se.lat)).toFixed(5)),
+            north: Number(Math.min(80, Math.max(nw.lat, se.lat)).toFixed(5)),
+            west: Number(Math.min(nw.lng, se.lng).toFixed(5)),
+            east: Number(Math.max(nw.lng, se.lng).toFixed(5))
+        };
+    }
+
+    public setAreaSearching(isLoading: boolean): void {
+        this._isSearchingArea = isLoading;
+        if (!isLoading) this._isAreaDirty = false;
+        this.renderView();
     }
 
     public setView(lat: number, lng: number, zoom = 13): void {

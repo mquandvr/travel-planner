@@ -1,20 +1,29 @@
-import { importWithChunkRecovery } from '../../../../common';
 import { currentLang, t } from '../../../../core';
-import type { BilingualHotelRecord, HotelOption } from '../../../../core';
+import type {
+    BilingualAttractionRecord,
+    BilingualDiningRecord,
+    BilingualHotelRecord,
+    HotelOption,
+    TripPlace
+} from '../../../../core';
 import { fetchTripWeatherApi } from '../../infrastructure/weather.api';
 import { fetchHotelsInBounds, type MapBounds } from '../../infrastructure/osm-places.api';
+import { fetchPlacesInBounds } from '../../infrastructure/osm-area-places.api';
 import { ensureVariedTripWeather } from '../../domain/weather-simulation.helper';
 import { findCityEntry } from '../../../trip-form';
 import { HotelMapElement } from '../../../hotel';
+import { TripMapElement } from '../../../map';
 import { showToast } from '../../../notifications';
+import { getCachedBilingualCatalog, getReviewsForTarget } from '../../../../services/bilingual-catalog.service';
 import {
-    getCachedBilingualCatalog,
-    getReviewsForTarget,
+    mapAttractionRecordToPlace,
+    mapDiningRecordToPlace,
     mapHotelRecordToOption
-} from '../../../../services/bilingual-catalog.service';
+} from '../../../../services/bilingual-record-mappers.helper';
 import { reconcileAndUpsertPlaces, type IncomingPlaceData } from '../../../../services/place-reconcile.service';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 import { enrichHotelAddressForView, enrichPlaceAddressForView } from './address-enrichment.helper';
+import { appendItemsProgressively, enrichAreaItemsSequentially } from './map-area-progressive.helper';
 
 export class AsyncDataMethods {
     async searchHotelsInMapBounds(this: ItineraryViewElement, bounds: MapBounds): Promise<void> {
@@ -30,10 +39,7 @@ export class AsyncDataMethods {
             if (vp.lat !== 0 || vp.lng !== 0) {
                 this._hotelMapView = {
                     destinationKey: this._hotelDestKey || this.resolveDestinationCoords().key,
-                    lat: vp.lat,
-                    lng: vp.lng,
-                    zoom: vp.zoom,
-                    isAreaDirty: false
+                    lat: vp.lat, lng: vp.lng, zoom: vp.zoom, isAreaDirty: false
                 };
             }
         }
@@ -41,40 +47,23 @@ export class AsyncDataMethods {
         if (this._hotelCache.isRegionCached(bounds)) {
             this._hotelPage = 1;
             mapEl?.setAreaSearching(false);
-            this.renderView();
+            this.renderView(undefined, false, 'active');
             showToast(`${t('hotel.areaCacheHit')} (${this._hotelCache.getHotelsInActiveBounds().length})`, 'info');
             return;
         }
         mapEl?.setAreaSearching(true);
-        this._isHotelsLoading = true;
-        this.renderView('#btn-search-hotels');
         const nights = Math.max(1, (this._plan.request.days || 2) - 1);
         const rooms = Math.max(1, Number(this._plan.request.hotelRooms || 1));
+        const destName = this._plan.request.destination;
+        const lang = currentLang();
         try {
-            const res = await fetchHotelsInBounds(bounds, this._plan.request.destination, nights, rooms, currentLang(), ctrl?.signal);
-            if (seq !== this._areaSearchSeq || res.isAborted) return;
-            if (!this._plan || this._plan.id !== startPlanId) return;
+            const res = await fetchHotelsInBounds(bounds, destName, nights, rooms, lang, ctrl?.signal);
+            if (seq !== this._areaSearchSeq || res.isAborted || !this._plan || this._plan.id !== startPlanId) return;
             if (res.isTooWide) { showToast(t('hotel.areaZoomWide'), 'warn'); return; }
             if (res.isUnavailable) { showToast(t('hotel.areaUnavailable'), 'warn'); return; }
             if (!res.isOk || res.hotels.length === 0) { showToast(t('hotel.areaNoResults'), 'info'); return; }
-            let areaHotels = res.hotels;
-            try {
-                const { enrichHotelsWithWikimediaImages } = await importWithChunkRecovery(
-                    'hotel-wikimedia-image.helper',
-                    () => import('../../../hotel/infrastructure/hotel-wikimedia-image.helper')
-                );
-                areaHotels = await enrichHotelsWithWikimediaImages(
-                    areaHotels,
-                    this._plan.request.destination,
-                    res.osmTagsByHotelId || {},
-                    { signal: ctrl?.signal },
-                    8
-                );
-            } catch {
-                // Keep existing hotel photos on error.
-            }
-            if (seq !== this._areaSearchSeq || !this._plan || this._plan.id !== startPlanId) return;
-            const incoming: IncomingPlaceData[] = areaHotels
+
+            const incoming: IncomingPlaceData[] = res.hotels
                 .filter(h => Number.isFinite(h.lat) && Number.isFinite(h.lng))
                 .map(h => ({
                     id: h.id, name: h.name, area: h.area, address: h.address,
@@ -85,11 +74,10 @@ export class AsyncDataMethods {
                     freeCancellation: h.freeCancellation, breakfastIncluded: h.breakfastIncluded,
                     hasPool: h.hasPool, nearBeach: h.nearBeach, hasBidet: h.hasBidet
                 }));
-            const destName = this._plan.request.destination;
             const reconciled = await reconcileAndUpsertPlaces('hotels', destName, incoming);
-            if (!this._plan || this._plan.id !== startPlanId) return;
+            if (seq !== this._areaSearchSeq || ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
+
             const cat = getCachedBilingualCatalog(destName);
-            const lang = currentLang();
             const prevById = new Map(this._hotelCache.getAllCached().map(h => [h.id, h]));
             const reconciledOpts: HotelOption[] = reconciled.outcomes.map(outcome => {
                 const rec = outcome.record as BilingualHotelRecord;
@@ -98,25 +86,116 @@ export class AsyncDataMethods {
                 return {
                     ...prev,
                     ...mapped,
+                    imageUrl: prev?.imageUrl || mapped.imageUrl,
+                    images: prev?.images?.length ? prev.images : mapped.images,
                     totalEstimatedVnd: mapped.estimatedNightlyVnd * nights * rooms,
                     selected: Boolean(prev?.selected)
                 };
             });
-            this._hotelCache.upsertHotels(reconciledOpts, bounds);
-            const allCached = this._hotelCache.getAllCached();
-            this._hotelPage = 1;
-            this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), hotels: allCached });
-            if (this._hotelMapView) {
-                this._hotelMapView = { ...this._hotelMapView, isAreaDirty: false };
+            const newlyAdded = reconciledOpts.filter(h => !prevById.has(h.id));
+            const isCurrent = () => seq === this._areaSearchSeq && !ctrl?.signal.aborted && this._plan?.id === startPlanId;
+
+            if (newlyAdded.length === 0) {
+                this._hotelCache.upsertHotels(reconciledOpts, bounds);
+                showToast(t('hotel.areaNoResults'), 'info');
+                return;
             }
+            const totalAdded = await appendItemsProgressively({
+                items: newlyAdded,
+                chunkSize: 4,
+                isCurrent,
+                onChunk: (chunk, appendedCount) => {
+                    const isLast = appendedCount >= newlyAdded.length;
+                    this._hotelCache.upsertHotels(chunk, isLast ? bounds : undefined);
+                    this.persistPlan({ ...this._plan!, updatedAt: new Date().toISOString(), hotels: this._hotelCache.getAllCached() });
+                    this.renderView(undefined, false, 'active');
+                }
+            });
+            if (!isCurrent() || totalAdded === 0) return;
+            if (this._hotelMapView) this._hotelMapView = { ...this._hotelMapView, isAreaDirty: false };
             const regionCount = this._hotelCache.getHotelsInActiveBounds().length;
-            const noteKey = res.isFallback ? 'hotel.areaFallbackLoaded' : 'hotel.areaLoaded';
-            showToast(`${t(noteKey)} (${regionCount})`, res.isFallback ? 'info' : 'success');
+            showToast(`${t(res.isFallback ? 'hotel.areaFallbackLoaded' : 'hotel.areaLoaded')} (${regionCount})`, res.isFallback ? 'info' : 'success');
+            void enrichAreaItemsSequentially({
+                view: this, startPlanId, seq, kind: 'hotel', items: newlyAdded,
+                destination: destName, osmTagsById: res.osmTagsByHotelId || {}, signal: ctrl?.signal
+            }).catch(() => undefined);
         } finally {
             if (seq === this._areaSearchSeq) {
-                this._isHotelsLoading = false;
                 this.querySelector<HotelMapElement>('#el-hotel-map')?.setAreaSearching(false);
-                if (this._plan && this._plan.id === startPlanId) this.renderView();
+            }
+        }
+    }
+
+    async searchPlacesInMapBounds(
+        this: ItineraryViewElement,
+        bounds: MapBounds,
+        category: 'food' | 'play'
+    ): Promise<void> {
+        if (!this._plan) return;
+        const startPlanId = this._plan.id;
+        const seq = ++this._areaSearchSeq;
+        this._areaSearchCtrl?.abort();
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        this._areaSearchCtrl = ctrl;
+        const mapEl = this.querySelector<TripMapElement>('#el-trip-map');
+        if (mapEl) {
+            const vp = mapEl.getViewportState();
+            if (vp.lat !== 0 || vp.lng !== 0) this._tripMapView = vp;
+        }
+        mapEl?.setAreaSearching(true);
+        const destName = this._plan.request.destination;
+        const lang = currentLang();
+        try {
+            const res = await fetchPlacesInBounds(bounds, destName, category, lang, ctrl?.signal);
+            if (seq !== this._areaSearchSeq || res.isAborted || !this._plan || this._plan.id !== startPlanId) return;
+            if (res.isTooWide) { showToast(t('hotel.areaZoomWide'), 'warn'); return; }
+            if (!res.isOk || res.places.length === 0) { showToast(t('map.areaNoResults'), 'info'); return; }
+
+            const domain = category === 'food' ? 'dining' : 'attractions';
+            const incoming: IncomingPlaceData[] = res.places.map(p => ({
+                id: p.id, name: p.name, area: p.area, address: p.address, description: p.highlight,
+                lat: p.lat, lng: p.lng, priceVnd: p.priceVnd, openHours: p.openHours,
+                durationMin: p.durationMin, imageUrl: p.imageUrl
+            }));
+            const reconciled = await reconcileAndUpsertPlaces(domain, destName, incoming);
+            if (seq !== this._areaSearchSeq || ctrl?.signal.aborted || !this._plan || this._plan.id !== startPlanId) return;
+
+            const prevPlaces = this.getPlaces();
+            const prevById = new Map(prevPlaces.map(p => [p.id, p]));
+            const mapped = reconciled.outcomes.map(outcome => (
+                category === 'food'
+                    ? mapDiningRecordToPlace(outcome.record as BilingualDiningRecord, lang)
+                    : mapAttractionRecordToPlace(outcome.record as BilingualAttractionRecord, lang)
+            ));
+            const newlyAdded: TripPlace[] = mapped.filter(p => !prevById.has(p.id));
+            const isCurrent = () => seq === this._areaSearchSeq && !ctrl?.signal.aborted && this._plan?.id === startPlanId;
+            if (newlyAdded.length === 0) {
+                showToast(t('map.areaNoResults'), 'info');
+                return;
+            }
+            const totalAdded = await appendItemsProgressively({
+                items: newlyAdded,
+                chunkSize: 4,
+                isCurrent,
+                onChunk: chunk => {
+                    const currentPlaces = this.getPlaces();
+                    const curIds = new Set(currentPlaces.map(p => p.id));
+                    const uniqueChunk = chunk.filter(p => !curIds.has(p.id));
+                    if (uniqueChunk.length === 0) return;
+                    this.persistPlan({ ...this._plan!, updatedAt: new Date().toISOString(), places: [...currentPlaces, ...uniqueChunk] });
+                    this.renderView(undefined, false, 'active');
+                }
+            });
+            if (!isCurrent() || totalAdded === 0) return;
+            const toastKey = category === 'food' ? 'map.areaFoodLoaded' : 'map.areaPlayLoaded';
+            showToast(`${t(toastKey)} (+${totalAdded})`, res.isFallback ? 'info' : 'success');
+            void enrichAreaItemsSequentially({
+                view: this, startPlanId, seq, kind: 'place', items: newlyAdded,
+                destination: destName, osmTagsById: res.osmTagsByPlaceId, signal: ctrl?.signal
+            }).catch(() => undefined);
+        } finally {
+            if (seq === this._areaSearchSeq) {
+                this.querySelector<TripMapElement>('#el-trip-map')?.setAreaSearching(false);
             }
         }
     }
@@ -145,13 +224,9 @@ export class AsyncDataMethods {
             const origCity = findCityEntry(this._plan.request.origin || '');
             const destCity = findCityEntry(this._plan.request.destination || '');
             const { weather } = ensureVariedTripWeather(rawWeather, {
-                origin: this._plan.request.origin || '',
-                destination: this._plan.request.destination || '',
-                departDate: this._plan.request.departDate || '',
-                returnDate: this._plan.request.returnDate || '',
-                destLat: destCity?.lat ?? 16.05,
-                originLat: origCity?.lat ?? 10.82,
-                lang: currentLang()
+                origin: this._plan.request.origin || '', destination: this._plan.request.destination || '',
+                departDate: this._plan.request.departDate || '', returnDate: this._plan.request.returnDate || '',
+                destLat: destCity?.lat ?? 16.05, originLat: origCity?.lat ?? 10.82, lang: currentLang()
             });
             this.persistPlan({ ...this._plan, updatedAt: new Date().toISOString(), weather });
             if (shouldNotify) showToast(t('wx.updatedToast'), 'success');
@@ -159,9 +234,7 @@ export class AsyncDataMethods {
             if (shouldNotify) showToast(t('wx.offlineNote'), 'warn');
         } finally {
             this._isWeatherLoading = false;
-            if (this._plan && this._plan.id === targetId) {
-                this.renderView(shouldNotify ? '#btn-refresh-weather' : undefined);
-            }
+            if (this._plan && this._plan.id === targetId) this.renderView(shouldNotify ? '#btn-refresh-weather' : undefined);
         }
     }
 }

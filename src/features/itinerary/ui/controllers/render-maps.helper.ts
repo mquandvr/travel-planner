@@ -92,7 +92,8 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
             destinationKey: destCtx.key, destinationCity: view._plan?.request.destination || '',
             destLat: destCtx.lat, destLng: destCtx.lng,
             pinMode: isPriceSurface ? 'price' : 'order',
-            priceMultiplier: view._priceMode === 'perPerson' ? 1 : guests
+            priceMultiplier: view._priceMode === 'perPerson' ? 1 : guests,
+            areaSearchCategory: isPriceSurface ? (view._activeTab as 'food' | 'play') : undefined
         }, !view._focusedPlaceId && !preservedTripView, preservedTripView);
         requestAnimationFrame(() => mapEl.invalidateSize());
         return;

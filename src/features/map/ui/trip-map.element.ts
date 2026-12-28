@@ -132,6 +132,10 @@ export class TripMapElement extends TripMapBase {
                 </svg>
                 <div class="tp-map-pins">${pinsHtml}</div>
                 ${toolbarHtml}
+                ${!isOfflineMode && this._data.areaSearchCategory && (this._isAreaDirty || this._isSearchingArea) ? `
+                    <button type="button" class="tp-hmap-search-area-btn" id="btn-tmap-search-area" data-canonical-id="btn-tmap-search-area" aria-busy="${this._isSearchingArea ? 'true' : 'false'}">
+                        ${escapeHtml(t(this._isSearchingArea && !this._isAreaDirty ? 'map.updatingArea' : (this._data.areaSearchCategory === 'food' ? 'map.searchFoodArea' : 'map.searchPlayArea')))}
+                    </button>` : ''}
                 <div class="tp-map-controls">
                     <button type="button" class="tp-map-ctrl" id="btn-map-zoom-in" data-canonical-id="btn-map-zoom-in" aria-label="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
                     <button type="button" class="tp-map-ctrl" id="btn-map-zoom-out" data-canonical-id="btn-map-zoom-out" aria-label="${escapeHtml(t('map.zoomOut'))}"${z <= limits.min ? ' disabled' : ''}>−</button>
@@ -168,8 +172,17 @@ export class TripMapElement extends TripMapBase {
             void clearAreaPrecache(this.getPrecachePoints(), this._offlineState, () => this.renderView(), this._data.tripId || this._destinationKey);
         }, opts);
         this.querySelector('[data-canonical-id="btn-map-offline-cancel"], #btn-map-offline-cancel')?.addEventListener('click', e => { e.stopPropagation(); this._precacheAbort?.abort(); }, opts);
-        this.querySelector('[data-canonical-id="btn-map-zoom-in"], #btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); this.renderView(); }, opts);
-        this.querySelector('[data-canonical-id="btn-map-zoom-out"], #btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-zoom-in"], #btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); if (this._data.areaSearchCategory) this._isAreaDirty = true; this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-zoom-out"], #btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); if (this._data.areaSearchCategory) this._isAreaDirty = true; this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-tmap-search-area"], #btn-tmap-search-area')?.addEventListener('click', e => {
+            e.stopPropagation();
+            if (!this._data.areaSearchCategory || (this._isSearchingArea && !this._isAreaDirty)) return;
+            this._isAreaDirty = false;
+            this.dispatchEvent(new CustomEvent('tp:trip-map-search-bounds', {
+                bubbles: true,
+                detail: { bounds: this.getBounds(), category: this._data.areaSearchCategory }
+            }));
+        }, opts);
         this.querySelector('[data-canonical-id="btn-map-fit"], #btn-map-fit')?.addEventListener('click', () => {
             this.measureViewport();
             this.computeFitBounds();
@@ -232,6 +245,7 @@ export class TripMapElement extends TripMapBase {
                     const next = worldToLatLng(world.x - dragDx, Math.max(0, Math.min(scale, world.y - dragDy)), z);
                     this._centerLng = next.lng;
                     this._centerLat = Math.max(-80, Math.min(80, next.lat));
+                    if (this._data.areaSearchCategory) this._isAreaDirty = true;
                     this.renderView();
                 },
                 onTapWithoutMove: e => {

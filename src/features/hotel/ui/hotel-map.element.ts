@@ -80,8 +80,8 @@ export class HotelMapElement extends HotelMapBase {
             <div class="tp-map-pins">${pinsHtml}</div>
             ${renderOfflineMapToolbar(this._offlineState, isOfflineMode, hasBrowserOnline, estTiles)}
             ${!isOfflineMode && (this._isAreaDirty || this._isSearchingArea) ? `
-                <button type="button" class="tp-hmap-search-area-btn" id="btn-hmap-search-area"${this._isSearchingArea ? ' disabled' : ''}>
-                    ${escapeHtml(t(this._isSearchingArea ? 'hotel.searchingArea' : 'hotel.searchThisArea'))}
+                <button type="button" class="tp-hmap-search-area-btn" id="btn-hmap-search-area" aria-busy="${this._isSearchingArea ? 'true' : 'false'}">
+                    ${escapeHtml(t(this._isSearchingArea && !this._isAreaDirty ? 'hotel.searchingArea' : 'hotel.searchThisArea'))}
                 </button>` : ''}
             <div class="tp-map-controls">
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-in" aria-label="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
@@ -144,7 +144,8 @@ export class HotelMapElement extends HotelMapBase {
         }, opts);
         this.querySelector('#btn-hmap-search-area')?.addEventListener('click', e => {
             e.stopPropagation();
-            if (this._isSearchingArea) return;
+            if (this._isSearchingArea && !this._isAreaDirty) return;
+            this._isAreaDirty = false;
             this.dispatchEvent(new CustomEvent('tp:hotel-map-search-bounds', { bubbles: true, detail: this.getBounds() }));
         }, opts);
         this.querySelectorAll<HTMLButtonElement>('[data-hmap-pin]').forEach(btn => {
