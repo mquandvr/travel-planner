@@ -53,6 +53,24 @@ test('TripEditMethods.applyInlineTripEdit scales trains and returnTrains prices 
     assert.ok(emitted && emitted.plan, 'Should emit tp:inline-loading-update with scaled plan');
     assert.equal(emitted.plan.trains[0].estimatedPriceVnd, 4000000);
     assert.equal(emitted.plan.returnTrains[0].estimatedPriceVnd, 4400000);
+
+    // Cover shouldRefreshFlights branches: dates unchanged with short flights/returnFlights
+    const oneOut = { ...base, flights: [base.flights[0]], returnFlights: [base.flights[0]] };
+    TripEditMethods.prototype.applyInlineTripEdit.call({ ...fakeHost, _plan: oneOut });
+    assert.equal(emitted.shouldRefreshFlights, true);
+    const twoOutOneRet = { ...base, flights: [base.flights[0], { ...base.flights[0], id: 'f2' }], returnFlights: [base.flights[0]] };
+    TripEditMethods.prototype.applyInlineTripEdit.call({ ...fakeHost, _plan: twoOutOneRet });
+    assert.equal(emitted.shouldRefreshFlights, true);
+    const twoOutTwoRet = { ...base, flights: [base.flights[0], { ...base.flights[0], id: 'f2' }], returnFlights: [base.flights[0], { ...base.flights[0], id: 'r2' }] };
+    TripEditMethods.prototype.applyInlineTripEdit.call({ ...fakeHost, _plan: twoOutTwoRet });
+    assert.equal(emitted.shouldRefreshFlights, false);
+    const prevRet = values['#tp-inline-return-display'];
+    values['#tp-inline-return-display'] = '04/08/2026';
+    values['#tp-inline-return'] = '2026-08-04';
+    TripEditMethods.prototype.applyInlineTripEdit.call({ ...fakeHost, _plan: twoOutTwoRet });
+    assert.equal(emitted.shouldRefreshFlights, true);
+    values['#tp-inline-return-display'] = prevRet;
+    values['#tp-inline-return'] = '2026-08-03';
 });
 
 test('deleteTripOfflinePackage removes stored trip offline package cleanly', async () => {

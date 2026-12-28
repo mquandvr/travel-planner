@@ -1,10 +1,15 @@
 import { formatVnd } from '../../../common';
 import { escapeHtml, t } from '../../../core';
 import type { TripPlan } from '../../../core';
+import {
+    countFlightsByTimeWindow,
+    filterAndSortFlights,
+    normalizeFlightTimeFilter
+} from '../domain/flight-time-filter.helper';
 import { ensureDefaultTransportsRegistered } from '../domain/flight-transport.strategy';
 import { TransportRegistry, type TransportModeId } from '../domain/transport-registry';
 import {
-    buildLiveGoogleFlightsUrl, buildLiveTripComUrl, classifyStops, classifyTimeWindow, filterAndSortFlights, formatLegDate, resolveCodes,
+    buildLiveGoogleFlightsUrl, buildLiveTripComUrl, classifyStops, formatLegDate, resolveCodes,
     type FlightFilterState
 } from './flights.helper';
 import { renderTrainsPanel, renderTransportModeBar } from './train-section.renderer';
@@ -61,17 +66,22 @@ export function renderFlightsSection(
 
     const guests = Math.max(1, (plan.request.adults || 1) + (plan.request.children || 0));
     const displayFlightPrice = (vnd: number) => (priceMode === 'perPerson' ? Math.round(vnd / guests) : vnd);
-    const visible = filterAndSortFlights(all, state);
+    const normalizedState: FlightFilterState = {
+        ...state,
+        timeWindow: normalizeFlightTimeFilter(state.timeWindow)
+    };
+    const visible = filterAndSortFlights(all, normalizedState);
     const positivePrices = all.map(f => displayFlightPrice(Number(f.estimatedPriceVnd || 0))).filter(v => v > 0);
     const cheapestPrice = positivePrices.length > 0 ? Math.min(...positivePrices) : 0;
 
     const directCount = all.filter(f => classifyStops(f.stops) === 'direct').length;
     const stop1Count = all.filter(f => classifyStops(f.stops) === '1stop').length;
+    const timeCounts = countFlightsByTimeWindow(all, normalizedState);
     const timeOpts = [
-        { key: 'early' as const, label: t('flight.timeEarly'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'early').length },
-        { key: 'morning' as const, label: t('flight.timeMorning'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'morning').length },
-        { key: 'afternoon' as const, label: t('flight.timeAfternoon'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'afternoon').length },
-        { key: 'evening' as const, label: t('flight.timeEvening'), count: all.filter(f => classifyTimeWindow(f.departureTime) === 'evening').length }
+        { key: 'early' as const, label: t('flight.timeEarly'), count: timeCounts.early },
+        { key: 'morning' as const, label: t('flight.timeMorning'), count: timeCounts.morning },
+        { key: 'afternoon' as const, label: t('flight.timeAfternoon'), count: timeCounts.afternoon },
+        { key: 'evening' as const, label: t('flight.timeEvening'), count: timeCounts.evening }
     ];
     const selectedAirlines = Array.isArray(state.airlines) && state.airlines.length > 0
         ? state.airlines
@@ -128,7 +138,7 @@ export function renderFlightsSection(
             priceMode
         }) : `
         ${renderFlightFilterToolbar({
-            plan, state, allCount: all.length, visibleCount: visible.length, directCount, stop1Count,
+            plan, state: normalizedState, allCount: all.length, visibleCount: visible.length, directCount, stop1Count,
             timeOpts, airlineOpts, selectedAirlines, cabinValue, moreActiveCount, isFlightsLoading
         })}
         ${isFlightsLoading ? `

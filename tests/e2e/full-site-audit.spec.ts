@@ -185,9 +185,9 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 };
             });
             expect({ envGuide: headerAudit.envGuide, netGuide: headerAudit.netGuide, envNet: headerAudit.envNet }, 'Header badges and Guide button must never overlap').toEqual({ envGuide: false, netGuide: false, envNet: false });
-            expect(headerAudit.guideBorderW, 'Guide ? button must have no border').toBe('0px');
-            expect(headerAudit.guideBg, 'Guide ? button must have transparent background').toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
-            expect(headerAudit.qBg, 'Guide ? icon must have no filled circle background').toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
+            expect(headerAudit.guideBorderW, 'Guide button must render a visible border pill').not.toBe('0px');
+            expect(headerAudit.guideBg, 'Guide button must render a visible pill surface').not.toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
+            expect(headerAudit.qBg, 'Guide ? SVG icon must have no filled inner circle').toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
             if (isCompact) {
                 expect(headerAudit.guideW).toBeGreaterThanOrEqual(44);
                 expect(headerAudit.guideH).toBeGreaterThanOrEqual(44);
@@ -230,6 +230,32 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await page.locator('page-planner #btn-budget-fs-close').click();
             await page.locator('page-planner #tp-budget-fs-dialog').waitFor({ state: 'hidden' });
 
+            // 3b. Verify flight time-slot counts match rendered cards and "All times" resets cleanly
+            await page.locator('page-planner #tp-tab-flights').click();
+            await page.locator('page-planner .tp-flight-search-bar').waitFor({ state: 'visible' });
+            const flightTimeCheck = await page.evaluate(() => {
+                const sel = document.querySelector<HTMLSelectElement>('page-planner #tp-flight-time-select');
+                const opts = sel ? Array.from(sel.options).map(o => ({ value: o.value, text: o.textContent || '' })) : [];
+                const totalCards = document.querySelectorAll('page-planner .tp-gf-list > li').length;
+                return { opts, totalCards };
+            });
+            expect(flightTimeCheck.opts.some(o => o.value === 'all'), 'Flight time filter must offer "all" option').toBe(true);
+            if (vp.width >= 1024 && flightTimeCheck.totalCards > 0) {
+                const nonZeroOpt = flightTimeCheck.opts.find(o => o.value !== 'all' && /\(([1-9]\d*)\)/.test(o.text));
+                if (nonZeroOpt) {
+                    const expectedCount = Number((/\((\d+)\)/.exec(nonZeroOpt.text) || [0, 0])[1]);
+                    const trigger = page.locator('page-planner #tp-flight-time-select').locator('xpath=ancestor::div[contains(@class,"tp-cselect-wrap")]//button[contains(@class,"tp-cselect-trigger")]');
+                    await trigger.click();
+                    await page.locator(`page-planner .tp-cselect-menu:not([hidden]) .tp-cselect-opt[data-cval="${nonZeroOpt.value}"]`).click();
+                    const filteredCards = await page.locator('page-planner .tp-gf-list > li').count();
+                    expect(filteredCards, `Time slot ${nonZeroOpt.value} count must match rendered flight cards`).toBe(Math.min(expectedCount, 8));
+                    await trigger.click();
+                    await page.locator('page-planner .tp-cselect-menu:not([hidden]) .tp-cselect-opt[data-cval="all"]').click();
+                    const resetCards = await page.locator('page-planner .tp-gf-list > li').count();
+                    expect(resetCards, 'Selecting "all" (Mọi khung giờ) must restore all flight cards').toBe(flightTimeCheck.totalCards);
+                }
+            }
+
             // Verify Hotel tab splits PascalCase, localizes CJK names/areas, enriches address, Copy works, and filters preserve header stability
             await page.locator('page-planner #tp-tab-hotels').click();
             await page.locator('page-planner .tp-hotel-card').first().waitFor({ state: 'visible' });
@@ -255,6 +281,7 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             await assertPlaceActionsInScope(page, 'page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card', `hotels-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: true });
 
             // Verify clicking Hotel filter keeps header visible and stable without clipping/overflow
+            await page.evaluate(() => window.scrollTo(0, 0));
             const headerBeforeFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
             if (vp.width >= 1024) {
                 const sidebarStarBtn = page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-list-sidebar [data-hotel-star]').first();
@@ -272,7 +299,7 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 }
             }
             const headerAfterFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
-            expect(headerAfterFilter && headerBeforeFilter && Math.abs(headerAfterFilter.y - headerBeforeFilter.y) <= 2, 'Header bar must stay at stable Y after opening/closing hotel filter').toBe(true);
+            expect(headerAfterFilter && headerBeforeFilter && Math.abs(headerAfterFilter.y - headerBeforeFilter.y) <= 2, `Header bar must stay at stable Y after opening/closing hotel filter (before=${headerBeforeFilter?.y}, after=${headerAfterFilter?.y})`).toBe(true);
             await assertCleanLayout(page, `page-planner-hotel-filter-${lang}-${scheme}`);
 
             // Verify NotebookLM trigger moved out of planner header into <page-tools> first group
@@ -381,12 +408,30 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             // 4a. Verify 0 VND delta between visible block costs, day header total, and day pills in group & perPerson modes
             await assertItineraryDailyPriceSync(page, `full-site-audit-${lang}-${scheme}`);
 
-            // 4b. Verify compact Weather badge sits inside <trip-header-bar> and opens full-page 100dvh <trip-fullscreen-view>
+            // 4b. Verify inline Weather badge sits inside .tp-trip-summary-meta after local clock with underline and opens 100dvh <trip-fullscreen-view>
             const wxTrigger = page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger');
             await expect(wxTrigger).toBeVisible();
+            const wxMetaInfo = await page.evaluate(() => {
+                const btn = document.querySelector<HTMLElement>('page-itinerary trip-header-bar .tp-wx-inline-trigger');
+                const meta = btn?.closest('.tp-trip-summary-meta');
+                const textEl = btn?.querySelector<HTMLElement>('.tp-wx-inline-text');
+                const guideBtn = document.querySelector<HTMLElement>('#btn-guide');
+                return {
+                    isInMetaRow: Boolean(meta),
+                    hasUnderline: textEl ? getComputedStyle(textEl).textDecorationLine.includes('underline') : false,
+                    guideBorderW: guideBtn ? getComputedStyle(guideBtn).borderTopWidth : '0px',
+                    hasKeylessCartoTile: Array.from(document.querySelectorAll<HTMLImageElement>('img.tp-map-tile')).some(img => {
+                        const s = `${img.src || ''} ${img.dataset.tileSrc || ''} ${img.dataset.tileFallback || ''}`;
+                        return s.includes('cartocdn.com') && !s.includes('key=');
+                    })
+                };
+            });
+            expect(wxMetaInfo.isInMetaRow, 'Weather trigger must sit inside .tp-trip-summary-meta after local clock').toBe(true);
+            expect(wxMetaInfo.hasUnderline, 'Inline weather text must be underlined as an interactive button').toBe(true);
+            expect(wxMetaInfo.guideBorderW, 'Guide button must render a visible border').not.toBe('0px');
+            expect(wxMetaInfo.hasKeylessCartoTile, 'Map tiles must never reference keyless cartocdn.com').toBe(false);
             const wxTriggerBox = await wxTrigger.boundingBox();
             expect(wxTriggerBox && wxTriggerBox.x >= 0 && wxTriggerBox.x + wxTriggerBox.width <= vp.width + 1, 'Weather trigger must stay fully inside viewport width').toBe(true);
-            expect(wxTriggerBox?.width ?? 999, `Compact weather pill width (${Math.round(wxTriggerBox?.width ?? 0)}px) must be <= 160px`).toBeLessThanOrEqual(160);
             await wxTrigger.click();
             const wxDialog = page.locator('page-itinerary #tp-wx-fs-dialog');
             await expect(wxDialog).toBeVisible();

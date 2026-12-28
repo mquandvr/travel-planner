@@ -143,7 +143,7 @@ export class TripMapElement extends TripMapBase {
                     <span class="tp-legend-item"><i class="tp-legend-dot is-hotel"></i>${escapeHtml(t('map.cat.hotel'))}</span>
                     <span class="tp-legend-item"><i class="tp-legend-dot is-food"></i>${escapeHtml(t('map.cat.food'))}</span>
                     <span class="tp-legend-item"><i class="tp-legend-dot is-play"></i>${escapeHtml(t('map.cat.play'))}</span>
-                    <span class="tp-map-attrib">© Map · ${lang.toUpperCase()}</span>
+                    <span class="tp-map-attrib">© OpenStreetMap contributors, © CARTO</span>
                 </div>
                 ${popupHtml}
             </div>

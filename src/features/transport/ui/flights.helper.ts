@@ -6,22 +6,20 @@ import {
 import { currentLang } from '../../../core';
 import type { FlightOption, TripPlan } from '../../../core';
 import { findCityEntry } from '../../trip-form/domain/city-catalog';
+import {
+    classifyFlightStops,
+    classifyFlightTimeWindow,
+    filterAndSortFlights,
+    hasFlightCheckedBaggage,
+    type FlightFilterState,
+    type FlightSortMode,
+    type FlightStopsFilter,
+    type FlightTimeFilter
+} from '../domain/flight-time-filter.helper';
 import { airlineMonogram } from '../domain/flight-transport.strategy';
 
-export type FlightSortMode = 'best' | 'cheapest';
-export type FlightStopsFilter = 'all' | 'direct' | '1stop';
-export type FlightTimeFilter = 'all' | 'early' | 'morning' | 'afternoon' | 'evening';
-
-export interface FlightFilterState {
-    sort: FlightSortMode;
-    stops: FlightStopsFilter;
-    airline?: string;
-    airlines?: string[];
-    timeWindow: FlightTimeFilter;
-    cabin?: string;
-    hasCheckedBag?: boolean;
-    flightNotes?: string;
-}
+export { filterAndSortFlights };
+export type { FlightFilterState, FlightSortMode, FlightStopsFilter, FlightTimeFilter };
 
 const TRIP_CITY_OVERRIDES: Record<string, string> = {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- IATA airport codes
@@ -37,23 +35,9 @@ export function resolveCodes(city: string): { iata: string; trip: string } {
     return { iata: alpha.toUpperCase(), trip: alpha };
 }
 
-export function classifyStops(stops: string): 'direct' | '1stop' {
-    return /direct|thẳng/i.test(String(stops || '')) ? 'direct' : '1stop';
-}
-
-export function classifyTimeWindow(hhmm: string): 'early' | 'morning' | 'afternoon' | 'evening' {
-    const m = /^(\d{1,2})/.exec(String(hhmm || ''));
-    const h = m ? Number(m[1]) : 12;
-    if (h >= 0 && h < 6) return 'early';
-    if (h >= 6 && h < 11) return 'morning';
-    if (h >= 11 && h < 18) return 'afternoon';
-    return 'evening';
-}
-
-export function hasCheckedBaggage(baggage: string): boolean {
-    const b = String(baggage || '').toLowerCase();
-    return /20\s*kg|23\s*kg|25\s*kg|30\s*kg|32\s*kg|ký gửi|checked|1 kiện|2 kiện|1 piece|2 pieces/.test(b);
-}
+export const classifyStops = classifyFlightStops;
+export const classifyTimeWindow = classifyFlightTimeWindow;
+export const hasCheckedBaggage = hasFlightCheckedBaggage;
 
 export function buildLiveTripComUrl(plan: TripPlan, f: FlightOption): string {
     const orig = resolveCodes(plan.request.origin);
@@ -150,23 +134,4 @@ export function formatLegDate(isoDate: string): string {
     const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     const locale = currentLang() === 'en' ? 'en-US' : 'vi-VN';
     return new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).format(dt);
-}
-
-export function filterAndSortFlights(flights: FlightOption[], state: FlightFilterState): FlightOption[] {
-    const selectedAirlines = Array.isArray(state.airlines) && state.airlines.length > 0
-        ? state.airlines
-        : (state.airline && state.airline !== 'all' ? [state.airline] : []);
-    const cabinFilter = String(state.cabin || '').trim().toLowerCase();
-    const list = (flights || []).filter(f => {
-        if (state.stops !== 'all' && classifyStops(f.stops) !== state.stops) return false;
-        if (selectedAirlines.length > 0 && !selectedAirlines.includes(f.airline)) return false;
-        if (state.timeWindow !== 'all' && classifyTimeWindow(f.departureTime) !== state.timeWindow) return false;
-        if (cabinFilter && cabinFilter !== 'all' && String(f.cabin || '').trim().toLowerCase() !== cabinFilter) return false;
-        if (state.hasCheckedBag && !hasCheckedBaggage(`${f.badge || ''} ${f.reason || ''}`)) return false;
-        return true;
-    });
-    if (state.sort === 'cheapest') {
-        return [...list].sort((a, b) => (a.estimatedPriceVnd || 0) - (b.estimatedPriceVnd || 0));
-    }
-    return list;
 }

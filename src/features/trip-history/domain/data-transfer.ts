@@ -182,6 +182,43 @@ export function parseImportedTrips(rawJson: string): ImportParseResult {
     return { isOk: true, trips: validTrips, skippedCount };
 }
 
+function normRouteKey(val?: string): string {
+    return String(val || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+}
+
+function mergeTransportCandidates<T extends { id: string; selected?: boolean }>(
+    localList: T[] | undefined,
+    incomingList: T[] | undefined
+): T[] | undefined {
+    const loc = Array.isArray(localList) ? localList : [];
+    const inc = Array.isArray(incomingList) ? incomingList : [];
+    if (loc.length <= inc.length) return incomingList;
+    const selectedFromInc = inc.find(item => Boolean(item.selected)) || null;
+    if (!selectedFromInc) return loc;
+    const hasMatch = loc.some(item => item.id === selectedFromInc.id);
+    const updated = loc.map(item => ({ ...item, selected: item.id === selectedFromInc.id }));
+    return hasMatch ? updated : [selectedFromInc, ...updated.map(item => ({ ...item, selected: false }))];
+}
+
+export function preserveFlightCandidatesOnMerge(localTrip: TripPlan, incomingTrip: TripPlan): TripPlan {
+    const isSameRoute = normRouteKey(localTrip.request?.origin) === normRouteKey(incomingTrip.request?.origin)
+        && normRouteKey(localTrip.request?.destination) === normRouteKey(incomingTrip.request?.destination);
+    if (!isSameRoute) return incomingTrip;
+    const isSameDepart = String(localTrip.request?.departDate || '').trim() === String(incomingTrip.request?.departDate || '').trim();
+    const isSameReturn = String(localTrip.request?.returnDate || '').trim() === String(incomingTrip.request?.returnDate || '').trim();
+    return {
+        ...incomingTrip,
+        flights: isSameDepart ? (mergeTransportCandidates(localTrip.flights, incomingTrip.flights) || []) : incomingTrip.flights,
+        ...(isSameReturn
+            ? {
+                returnFlights: mergeTransportCandidates(localTrip.returnFlights, incomingTrip.returnFlights),
+                returnTrains: mergeTransportCandidates(localTrip.returnTrains, incomingTrip.returnTrains)
+            }
+            : {}),
+        ...(isSameDepart ? { trains: mergeTransportCandidates(localTrip.trains, incomingTrip.trains) } : {})
+    };
+}
+
 export function mergeTrips(
     existing: TripPlan[],
     incoming: TripPlan[],
@@ -201,8 +238,12 @@ export function mergeTrips(
     for (const item of incoming) {
         if (isDeleted(item)) continue;
         const prev = map.get(item.id);
-        if (!prev || stampOf(item) > stampOf(prev)) {
+        if (!prev) {
             map.set(item.id, item);
+        } else if (stampOf(item) > stampOf(prev)) {
+            map.set(item.id, preserveFlightCandidatesOnMerge(prev, item));
+        } else {
+            map.set(item.id, preserveFlightCandidatesOnMerge(item, prev));
         }
     }
     return Array.from(map.values()).sort((a, b) => stampOf(b) - stampOf(a));

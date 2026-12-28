@@ -61,22 +61,23 @@ export function renderInlineWeatherBar(plan: TripPlan, isLoading = false): strin
     const firstDay = destDays[0] || wx?.origin.days[0];
     const destIcon = renderSafeWeatherIcon(wx?.destination.currentIcon || firstDay?.icon || 'partlyCloudy');
     const destTemp = wx ? cityTempText(wx.destination) : '';
+    const rawCond = String(wx?.destination.currentCondition || firstDay?.condition || '').trim();
+    const shortCond = rawCond ? ` · ${rawCond}` : '';
     const rainText = firstDay && firstDay.rainProb > 0 ? ` · ${firstDay.rainProb}%` : '';
     const routeCompare = wx
         ? `${wx.origin.city} ${cityTempText(wx.origin)} → ${wx.destination.city} ${destTemp}`
         : t('wx.forecastHint');
 
     const summaryContent = wx
-        ? `${destIcon}<strong class="tp-mono tp-wx-pill-temp">${escapeHtml(destTemp)}</strong>${rainText ? `<span class="tp-mono tp-wx-pill-rain">${escapeHtml(rainText)}</span>` : ''}`
-        : `${destIcon}<span class="tp-wx-pill-empty">${escapeHtml(t('wx.title'))}</span>`;
+        ? `${destIcon}<span class="tp-wx-inline-text"><strong class="tp-mono tp-wx-pill-temp">${escapeHtml(destTemp)}</strong>${shortCond ? `<span class="tp-wx-pill-cond">${escapeHtml(shortCond)}</span>` : ''}${rainText ? `<span class="tp-mono tp-wx-pill-rain">${escapeHtml(rainText)}</span>` : ''}</span>`
+        : `${destIcon}<span class="tp-wx-inline-text tp-wx-pill-empty">${escapeHtml(t('wx.title'))}</span>`;
 
     return `
-    <div class="tp-wx-inline-host">
+    <span class="tp-wx-inline-host">
         <button type="button" class="tp-wx-inline-trigger${isLoading ? ' is-loading' : ''}" id="btn-open-weather-fs" data-open-weather-fs="1" aria-haspopup="dialog" title="${escapeHtml(routeCompare)}" aria-label="${escapeHtml(`${t('wx.title')}: ${routeCompare}`)}">
             <span class="tp-wx-inline-summary">${summaryContent}</span>
-            <span class="tp-wx-inline-caret" aria-hidden="true">▾</span>
         </button>
-    </div>`;
+    </span>`;
 }
 
 export function renderWeatherFullscreenDialog(isOpen: boolean, plan: TripPlan, isLoading = false): string {

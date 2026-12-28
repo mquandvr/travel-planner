@@ -186,6 +186,52 @@ function buildFirebaseUrl(dbUrl, collection = 'trips', tripId = '') {
     return `${base}/${collection}.json`;
 }
 
+async function handleMapTileProxy(request, env, url, origin, isWhitelisted, isLocalOrigin) {
+    const m = /^\/api\/map-tile\/(\d{1,2})\/(\d+)\/(\d+)\.png$/.exec(url.pathname);
+    if (!m) {
+        return jsonResponse({ error: 'Invalid tile coordinates' }, 400);
+    }
+    const z = Number(m[1]);
+    const x = m[2];
+    const y = m[3];
+    if (!Number.isInteger(z) || z < 0 || z > 22) {
+        return jsonResponse({ error: 'Invalid zoom level' }, 400);
+    }
+    const extraHeaders = origin && (isWhitelisted || isLocalOrigin) ? buildCorsHeaders(origin) : {};
+    if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: extraHeaders });
+    }
+    const cartoKey = typeof env.CARTO_API_KEY === 'string' ? env.CARTO_API_KEY.trim() : '';
+    const fetchHeaders = { 'User-Agent': 'TravelPlannerMapProxy/1.0 (+https://mquandvr.github.io)' };
+    let upstream = null;
+    try {
+        if (cartoKey) {
+            upstream = await fetch(`https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png?key=${encodeURIComponent(cartoKey)}`, {
+                headers: fetchHeaders
+            });
+        }
+        if (!upstream || !upstream.ok) {
+            upstream = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, {
+                headers: fetchHeaders
+            });
+        }
+        if (!upstream.ok) {
+            return new Response('Tile unavailable', { status: 502, headers: extraHeaders });
+        }
+        const buf = await upstream.arrayBuffer();
+        return new Response(buf, {
+            status: 200,
+            headers: {
+                'Content-Type': upstream.headers.get('Content-Type') || 'image/png',
+                'Cache-Control': 'public, max-age=86400',
+                ...extraHeaders
+            }
+        });
+    } catch {
+        return new Response('Tile offline', { status: 503, headers: extraHeaders });
+    }
+}
+
 export default {
     async fetch(request, env) {
         const origin = (request.headers.get('Origin') || '').trim().replace(/\/+$/, '');
@@ -193,6 +239,10 @@ export default {
 
         const isLocalOrigin = env.ALLOW_LOCALHOST !== 'false' && LOCALHOST_ORIGIN_RE.test(origin);
         const isWhitelisted = allowed.includes(origin);
+        const url = new URL(request.url);
+        if (url.pathname.startsWith('/api/map-tile/') && (request.method === 'GET' || request.method === 'OPTIONS')) {
+            return handleMapTileProxy(request, env, url, origin, isWhitelisted, isLocalOrigin);
+        }
         if (!origin || (!isWhitelisted && !isLocalOrigin)) {
             return jsonResponse({ error: 'Forbidden: origin not whitelisted' }, 403);
         }
@@ -203,7 +253,6 @@ export default {
             return new Response(null, { status: 204, headers: cors });
         }
 
-        const url = new URL(request.url);
         const segments = url.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
         const collection = segments[0] || 'trips';
         const tripId = segments.length === 2 ? decodeURIComponent(segments[1]) : '';

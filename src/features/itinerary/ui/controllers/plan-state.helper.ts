@@ -1,5 +1,4 @@
-import type { FlightFilterState } from '../../../transport';
-import { type FlightTimeFilter } from '../../../transport';
+import { normalizeFlightTimeFilter, type FlightFilterState } from '../../../transport';
 import { findCityEntry, type CalendarViewState } from '../../../trip-form';
 import type {
     HotelBedFilter,
@@ -17,7 +16,7 @@ export function buildInitialFlightFilter(plan: TripPlan): FlightFilterState {
         sort: 'best',
         stops: plan.request.directOnly ? 'direct' : 'all',
         airlines: [],
-        timeWindow: (plan.request.flightTime && plan.request.flightTime !== 'any' ? plan.request.flightTime : 'all') as FlightTimeFilter,
+        timeWindow: normalizeFlightTimeFilter(plan.request.flightTime),
         cabin: plan.request.flightCabin || '',
         hasCheckedBag: false,
         flightNotes: plan.request.flightNotes || ''

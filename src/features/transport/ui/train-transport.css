@@ -229,13 +229,14 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-station {
     .tp-ready-next-bar { flex-wrap: nowrap; padding: 3px 8px; gap: 6px; margin: 2px 0; font-size: 11.5px; min-height: 32px; }
     .tp-ready-next-bar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
     .tp-ready-next-bar .btn { min-height: 26px; height: 26px; padding: 0 9px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0; }
-    .tp-flight-search-bar { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 5px 8px; margin-bottom: 4px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
-    .tp-flight-filter-row { display: flex; flex-wrap: nowrap; align-items: center; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; gap: 5px; }
+    .tp-flight-search-bar { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 8px; margin-bottom: 4px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: visible; }
+    .tp-flight-filter-row { display: flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; box-sizing: border-box; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain none; gap: 6px; }
     .tp-flight-filter-row::-webkit-scrollbar { display: none; }
-    .tp-flight-search-bar .tp-cat-btn { min-height: 30px; height: 30px; padding: 0 9px; font-size: 12px; flex-shrink: 0; }
-    .tp-flight-search-bar .tp-gf-select, .tp-flight-search-bar .tp-pop-trigger, .tp-flight-search-bar .tp-cselect-trigger { height: 30px; min-height: 30px; font-size: 12px; padding: 0 8px; white-space: nowrap; }
-    .tp-flight-search-bar .tp-step-search-action { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 30px; }
-    .tp-flight-search-bar .tp-step-search-action .btn { min-height: 30px; height: 30px; padding: 0 11px; font-size: 12px; }
+    .tp-flight-filter-row > .tp-filter-labeled { flex: 0 0 auto; width: auto; max-width: none; }
+    .tp-flight-search-bar .tp-cat-btn { position: relative; min-height: 36px; height: 36px; padding: 0 10px; font-size: 12px; flex-shrink: 0; }
+    .tp-flight-search-bar .tp-gf-select, .tp-flight-search-bar .tp-pop-trigger, .tp-flight-search-bar .tp-cselect-trigger { position: relative; height: 36px; min-height: 36px; font-size: 12px; padding: 0 10px; white-space: nowrap; }
+    .tp-flight-search-bar .tp-step-search-action { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; height: 36px; }
+    .tp-flight-search-bar .tp-step-search-action .btn { position: relative; min-height: 36px; height: 36px; padding: 0 12px; font-size: 12px; }
     .tp-gf-sort-tabs { margin: 2px 0 4px; gap: 5px; }
     .tp-gf-sort-tab { padding: 3px 8px; min-height: 28px; }
     .tp-gf-sort-tab small { display: none; }

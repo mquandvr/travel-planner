@@ -136,9 +136,12 @@ test('map tile URLs and per-language offline tile cache isolate VI and EN tiles 
 
     assert.equal(boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'vi', true), '/api/map-tile/13/1/2.png?lang=vi');
     assert.equal(boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'en', true), '/api/map-tile/13/1/2.png?lang=en');
+    assert.equal(boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'en', false, false, 'https://proxy.example.dev/'), 'https://proxy.example.dev/api/map-tile/13/1/2.png?lang=en');
     assert.ok(boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'en', false, false).includes('hl=en'));
     assert.ok(boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'vi', false, false).includes('hl=vi'));
-    assert.ok(boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'en', false, true).includes('cartocdn.com'));
+    const corsTileUrl = boundsHelper.buildLocalizedTileUrl(13, 1, 2, 'en', false, true);
+    assert.ok(corsTileUrl.includes('tile.openstreetmap.org'));
+    assert.ok(!corsTileUrl.includes('cartocdn.com'));
 
     const pts = [{ lat: 39.9042, lng: 116.4074 }];
     const fakePng = new Blob([new Uint8Array(1024)], { type: 'image/png' });

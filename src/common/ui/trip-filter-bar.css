@@ -176,11 +176,10 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
         border-left: 1px solid var(--surface-300);
     }
 
-    /* Apple-compact visual heights (30-34px) with >= 44px vertical touch hit-area */
+    /* Apple-compact visual heights (30-34px) with >= 44px touch hit-area */
     .tp-single-chip-row .tp-cat-btn,
     .tp-single-chip-row .tp-hours-chip,
     .tp-hotel-filters .tp-cat-btn,
-    .tp-flight-filter-row .tp-cat-btn,
     .tp-btn-expand-filter,
     .tp-btn-place-search {
         position: relative;
@@ -191,16 +190,33 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
         line-height: 1.2;
     }
 
+    .tp-flight-filter-row .tp-cat-btn {
+        position: relative;
+        height: 36px;
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
     .tp-single-chip-row .tp-cat-btn::after,
     .tp-single-chip-row .tp-hours-chip::after,
     .tp-hotel-filters .tp-cat-btn::after,
-    .tp-flight-filter-row .tp-cat-btn::after,
     .tp-btn-expand-filter::after,
     .tp-btn-place-search::after,
     .tp-atlas-bar-right .btn::after {
         content: "";
         position: absolute;
         inset: -7px -2px;
+    }
+
+    .tp-flight-filter-row .tp-cat-btn::after,
+    .tp-flight-filter-row .tp-cselect-trigger::after,
+    .tp-flight-filter-row .tp-pop-trigger::after,
+    .tp-flight-search-bar .tp-btn-search-primary::after {
+        content: "";
+        position: absolute;
+        inset: -4px 0;
     }
 
     .tp-atlas-side-title-row {

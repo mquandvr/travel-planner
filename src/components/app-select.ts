@@ -193,8 +193,10 @@ export function enhanceCustomSelects(root: ParentNode = document): void {
             const optBtn = target?.closest<HTMLButtonElement>('.tp-cselect-opt');
             if (!optBtn) return;
             const nextVal = optBtn.dataset.cval ?? '';
-            if (selectEl.value !== nextVal) {
-                selectEl.value = nextVal;
+            const isPreviouslySelected = Boolean(optBtn.classList?.contains('is-selected'));
+            const hasValueChanged = selectEl.value !== nextVal;
+            selectEl.value = nextVal;
+            if (hasValueChanged || !isPreviouslySelected) {
                 selectEl.dispatchEvent(new Event('change', { bubbles: true }));
             }
             syncTriggerLabel(selectEl, wrapDiv);

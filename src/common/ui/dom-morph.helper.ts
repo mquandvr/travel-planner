@@ -185,15 +185,16 @@ function morphNode(existing: Node, next: Node, options?: MorphOptions, extraPres
             const innerSelect = exEl.querySelector<HTMLSelectElement>('select');
             if (innerSelect) {
                 morphChildrenInternal(innerSelect, nxEl, options, extraPreserved);
-                const nextSelected = nxEl.querySelector<HTMLOptionElement>('option[selected]');
-                if (nextSelected && innerSelect.value !== nextSelected.value) {
-                    innerSelect.value = nextSelected.value;
-                }
+                const nextSelected = nxEl.querySelector<HTMLOptionElement>('option[selected]') ?? innerSelect.options[0];
+                if (nextSelected) innerSelect.value = nextSelected.value;
                 const triggerLabel = exEl.querySelector<HTMLElement>('.tp-cselect-trigger-label, .tp-cselect-label');
                 const selectedOpt = innerSelect.options[innerSelect.selectedIndex];
-                if (triggerLabel && selectedOpt) {
-                    triggerLabel.textContent = selectedOpt.textContent || '';
-                }
+                if (triggerLabel && selectedOpt) triggerLabel.textContent = selectedOpt.textContent || '';
+                exEl.querySelectorAll<HTMLButtonElement>('.tp-cselect-opt').forEach(btn => {
+                    const isSel = btn.dataset.cval === innerSelect.value;
+                    btn.classList.toggle('is-selected', isSel);
+                    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+                });
             }
         }
         return;

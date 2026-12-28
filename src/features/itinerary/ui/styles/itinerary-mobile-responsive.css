@@ -137,15 +137,16 @@
     }
 
     /* Compact Single-Row Horizontal Flight Filters on Narrow Mobile */
-    .tp-flight-search-bar { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 8px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
-    .tp-flight-filter-row { display: flex; flex-wrap: nowrap; align-items: center; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y; overscroll-behavior-x: contain; gap: 5px; }
+    .tp-flight-search-bar { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 8px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: visible; }
+    .tp-flight-filter-row { display: flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; box-sizing: border-box; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain none; gap: 6px; }
     .tp-flight-filter-row::-webkit-scrollbar { display: none; }
-    .tp-flight-filter-row > .tp-filter-labeled { flex: 0 0 auto; width: auto; }
+    .tp-flight-filter-row > .tp-filter-labeled { flex: 0 0 auto; width: auto; max-width: none; }
     .tp-flight-filter-row .tp-filter-labeled.is-chips > trip-filter-bar { display: contents; }
-    .tp-flight-filter-row .tp-cat-filters { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
+    .tp-flight-filter-row .tp-cat-filters { flex-wrap: nowrap; flex-shrink: 0; gap: 6px; }
     .tp-flight-filter-row .tp-filter-pop, .tp-flight-filter-row .tp-cselect-wrap, .tp-flight-filter-row .tp-gf-select, .tp-flight-filter-row .tp-cselect-trigger { width: auto; min-width: 0; max-width: none; flex-shrink: 0; }
-    .tp-flight-search-bar .tp-gf-select, .tp-flight-search-bar .tp-cselect-trigger, .tp-flight-search-bar .tp-cat-btn { font-size: 12px !important; padding: 0 9px; min-height: 30px; height: 30px; white-space: nowrap; }
-    .tp-flight-search-bar .tp-step-search-action { width: 100%; margin-left: 0; justify-content: space-between; height: 30px; padding-top: 0; }
+    .tp-flight-search-bar .tp-gf-select, .tp-flight-search-bar .tp-cselect-trigger, .tp-flight-search-bar .tp-cat-btn, .tp-flight-search-bar .tp-pop-trigger { position: relative; font-size: 12px !important; padding: 0 10px; min-height: 36px; height: 36px; white-space: nowrap; }
+    .tp-flight-search-bar .tp-step-search-action { width: 100%; margin-left: 0; justify-content: space-between; min-height: 36px; height: 36px; padding-top: 0; }
+    .tp-flight-search-bar .tp-btn-search-primary { position: relative; min-height: 36px; height: 36px; }
 
     .tp-gf-col-time span,
     .tp-gf-col-dur span {

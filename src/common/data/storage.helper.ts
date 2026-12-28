@@ -90,14 +90,14 @@ export function lsWriteTtlBagEntry<T extends TtlBagEntry>(
 export function openIndexedDb(
     name: string,
     version: number,
-    onUpgrade: (db: IDBDatabase) => void
+    onUpgrade: (db: IDBDatabase, oldVersion: number) => void
 ): Promise<IDBDatabase | null> {
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
     return new Promise(resolve => {
         try {
             const req = indexedDB.open(name, version);
-            req.onupgradeneeded = () => {
-                onUpgrade(req.result);
+            req.onupgradeneeded = ev => {
+                onUpgrade(req.result, ev?.oldVersion ?? 0);
             };
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => resolve(null);

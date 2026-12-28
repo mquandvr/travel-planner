@@ -88,7 +88,7 @@ export class HotelMapElement extends HotelMapBase {
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-out" aria-label="${escapeHtml(t('map.zoomOut'))}"${z <= limits.min ? ' disabled' : ''}>−</button>
                 <button type="button" class="tp-map-ctrl" id="btn-hmap-fit" aria-label="${escapeHtml(t('map.fitBounds'))}">⌖</button>
             </div>
-            <span class="tp-hmap-attrib">© Map · ${lang.toUpperCase()}</span>
+            <span class="tp-hmap-attrib">© OpenStreetMap contributors, © CARTO</span>
             ${focusedPopupHtml}
         </div>`;
     }

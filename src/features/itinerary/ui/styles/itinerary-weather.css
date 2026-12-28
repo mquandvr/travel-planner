@@ -1,26 +1,30 @@
-.tp-trip-summary-head-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; max-width: 100%; }
+.tp-trip-summary-head-line { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .tp-trip-summary-head-line > h2 { flex: 1 1 auto; min-width: 0; }
-.tp-header-wx-slot { display: inline-flex; align-items: center; margin-left: auto; flex-shrink: 0; min-width: 0; max-width: 100%; }
+.tp-meta-wx-sep[hidden] { display: none !important; }
+.tp-header-wx-slot { display: inline-flex; align-items: center; margin-left: 0; flex-shrink: 1; min-width: 0; max-width: 100%; }
 .tp-header-wx-slot[hidden] { display: none !important; }
-.tp-wx-inline-host { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; flex: 0 0 auto; position: relative; }
+.tp-wx-inline-host { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; flex: 0 1 auto; position: relative; }
 
 .tp-wx-inline-trigger {
-    display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px;
-    border-radius: var(--radius-full); border: 1px solid #7dd3fc; background: #e0f2fe; color: #0369a1;
-    font-family: inherit; font-size: 0.76rem; font-weight: 700; line-height: 1.2; cursor: pointer;
-    white-space: nowrap; max-width: 100%;
-    transition: border-color 140ms var(--ease-ios), background-color 140ms var(--ease-ios);
+    position: relative; display: inline-flex; align-items: center; gap: 3px; height: auto; min-height: 22px; padding: 1px 4px;
+    border-radius: var(--radius-xs); border: none; background: transparent; color: #0369a1;
+    font-family: inherit; font-size: inherit; font-weight: 600; line-height: 1.25; cursor: pointer;
+    white-space: nowrap; max-width: 100%; text-align: left;
+    transition: background-color 140ms var(--ease-ios), color 140ms var(--ease-ios);
 }
 
-html body[data-color-scheme="dark"] .tp-wx-inline-trigger { border-color: rgb(56 189 248 / 42%); background: rgb(14 165 233 / 18%); color: #bae6fd; }
-.tp-wx-inline-trigger:hover { border-color: var(--brand-600); }
+html body[data-color-scheme="dark"] .tp-wx-inline-trigger { color: #7dd3fc; }
+.tp-wx-inline-trigger:hover { background: rgb(14 165 233 / 12%); color: #075985; }
+.tp-wx-inline-trigger:active { background: rgb(14 165 233 / 20%); }
+html body[data-color-scheme="dark"] .tp-wx-inline-trigger:hover { background: rgb(56 189 248 / 16%); color: #bae6fd; }
+html body[data-color-scheme="dark"] .tp-wx-inline-trigger:active { background: rgb(56 189 248 / 26%); }
 .tp-wx-inline-trigger.is-loading { opacity: 0.75; }
 .tp-wx-inline-trigger:focus-visible, .tp-wx-inline-refresh:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
-.tp-wx-inline-summary { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0; }
-.tp-wx-inline-summary svg, .tp-wx-pop-cond svg { width: 15px; height: 15px; flex-shrink: 0; }
-.tp-wx-pill-rain { font-weight: 600; opacity: 0.88; }
+.tp-wx-inline-summary { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0; max-width: 100%; }
+.tp-wx-inline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.tp-wx-inline-summary svg, .tp-wx-pop-cond svg { width: 14px; height: 14px; flex-shrink: 0; }
+.tp-wx-pill-cond, .tp-wx-pill-rain { font-weight: 600; opacity: 0.94; }
 .tp-wx-pop-temp svg { width: 20px; height: 20px; flex-shrink: 0; }
-.tp-wx-inline-caret { font-size: 0.68rem; opacity: 0.8; flex-shrink: 0; }
 .tp-wx-pop-head-right { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 .tp-wx-inline-refresh {
@@ -91,8 +95,8 @@ dialog.tp-wx-fs-dialog::backdrop { background: var(--bg-canvas); }
 .tp-wx-fs-empty { padding: 32px 16px; text-align: center; }
 
 @media (width <= 767px) {
-    .tp-wx-inline-trigger { position: relative; height: 26px; padding: 0 8px; font-size: 0.72rem; }
-    .tp-wx-inline-trigger::after { content: ""; position: absolute; inset: -9px -4px; }
+    .tp-wx-inline-trigger { position: relative; min-height: 22px; padding: 1px 2px; font-size: inherit; }
+    .tp-wx-inline-trigger::after { content: ""; position: absolute; inset: -11px -4px; }
     .tp-wx-fs-head { padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; gap: 8px; }
     .tp-wx-fs-body { padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
     .tp-wx-fs-section { padding: 12px; }

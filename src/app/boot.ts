@@ -98,13 +98,23 @@ export function boot(): void {
         void syncServerHealth();
         void requestPersistentStorage();
         void loadTripsFromDb().then(dbTrips => {
-            const hasLocalTripsBefore = loadSavedTrips().length > 0;
-            if (dbTrips.length > 0 && !hasLocalTripsBefore) {
+            const localTrips = loadSavedTrips();
+            const hasLocalTripsBefore = localTrips.length > 0;
+            if (dbTrips.length > 0) {
                 const tombstones = loadDeletedTombstones();
-                const restored = mergeTrips([], dbTrips, tombstones);
+                const restored = mergeTrips(localTrips, dbTrips, tombstones);
                 if (restored.length > 0) {
                     saveAllTrips(restored);
                     syncHistoryViews();
+                    const activeId = (document.getElementById('el-itinerary') as { getPlanId?: () => string | null } | null)?.getPlanId?.();
+                    const richer = activeId ? restored.find(trip => trip.id === activeId) : null;
+                    if (richer) {
+                        const plannerView = document.getElementById('el-itinerary') as { getPlan?: () => { flights?: unknown[]; returnFlights?: unknown[] } | null; setPlan?: (p: typeof richer, m?: 'workspace') => void } | null;
+                        const cur = plannerView?.getPlan?.();
+                        const hasMore = (richer.flights?.length || 0) > (cur?.flights?.length || 0)
+                            || (richer.returnFlights?.length || 0) > (cur?.returnFlights?.length || 0);
+                        if (hasMore) plannerView?.setPlan?.(richer, 'workspace');
+                    }
                 }
             }
             if (isCloudDbConfigured() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {

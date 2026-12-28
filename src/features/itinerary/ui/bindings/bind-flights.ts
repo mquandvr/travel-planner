@@ -3,10 +3,10 @@ import type { TripPlan } from '../../../../core';
 import { formatVnd } from '../../domain/itinerary-export';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from '../../domain/route-optimizer';
 import {
+    normalizeFlightTimeFilter,
     type FlightLegTab,
     type FlightSortMode,
-    type FlightStopsFilter,
-    type FlightTimeFilter
+    type FlightStopsFilter
 } from '../../../transport';
 import { showToast } from '../../../notifications';
 import type { ItineraryViewElement } from '../itinerary-view.element';
@@ -39,7 +39,7 @@ export class BindFlightsMethods {
         });
 
         root.querySelector<HTMLSelectElement>('#tp-flight-time-select')?.addEventListener('change', e => {
-            const timeWindow = ((e.target as HTMLSelectElement).value || 'all') as FlightTimeFilter;
+            const timeWindow = normalizeFlightTimeFilter((e.target as HTMLSelectElement).value);
             this._flightFilter = { ...this._flightFilter, timeWindow };
             this._flightPage = 1;
             if (this._plan) {

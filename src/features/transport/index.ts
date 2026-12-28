@@ -1,4 +1,5 @@
 export * from './domain/transport-registry';
+export * from './domain/flight-time-filter.helper';
 export * from './domain/flight-transport.renderer';
 export * from './domain/flight-transport.strategy';
 export * from './domain/rail-network.data';

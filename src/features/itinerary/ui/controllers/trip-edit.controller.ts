@@ -177,10 +177,15 @@ export class TripEditMethods {
             itinerary: syncedItinerary
         });
 
+        const hasDatesChanged = departInput !== this._plan.request.departDate
+            || returnInput !== this._plan.request.returnDate;
+        const shouldRefreshFlights = hasDatesChanged
+            || (this._plan.flights || []).length <= 1
+            || (Boolean(returnInput) && (this._plan.returnFlights || []).length <= 1);
         const toastMsg = `${t('res.inlineUpdated')} (${nextRequest.days} ${t('res.metaDays')} · ${nextGuests} ${t('res.metaGuests')})`;
         this.dispatchEvent(new CustomEvent('tp:inline-loading-update', {
             bubbles: true,
-            detail: { plan: updated, toastMsg }
+            detail: { plan: updated, toastMsg, shouldRefreshFlights }
         }));
         return true;
     }

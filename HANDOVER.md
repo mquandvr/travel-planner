@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 06:46 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất khắc phục 4 lỗi UI/Layout sau khi lên Split-Map & Detail Drawer`
+- **Cập nhật lần cuối:** `2026-12-28 09:35 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất xử lý 8 lỗi thực tế (Production, Mobile 375×812 & Desktop 1440×900)`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,16 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 14: Khắc Phục 8 Lỗi Thực Tế (CARTO Tile Fallback, Mobile Filter/Budget/Header, Weather Inline, Flight Sync & Time-Slot Parity) (`2026-12-28`, DONE)
+- **Bug 1 — CARTO Basemaps API Key & Cache v2:** `cloudflare-worker/worker.js` thêm route `GET /api/map-tile/:z/:x/:y.png` đọc `env.CARTO_API_KEY` phía server và fallback sang OpenStreetMap; `server/api-router.js` chỉ gọi CARTO khi có `process.env.CARTO_API_KEY`; `src/features/map/domain/map-tile-bounds.helper.ts` hỗ trợ `proxyBaseUrl` và đổi CORS fallback sang `tile.openstreetmap.org` (loại bỏ `cartocdn.com` không key); `src/common/data/storage.helper.ts` truyền `oldVersion`; `src/features/map/infrastructure/map-tile-indexeddb.store.ts` nâng `OFFLINE_MAPS_DB_VERSION = 2` / `tp-map-tiles-v2` xóa store/cache cũ khi upgrade; cập nhật bản quyền `© OpenStreetMap contributors, © CARTO`.
+- **Bug 2 — Mobile `375×812` Overflow & Chống Cắt Filter Step 1:** `shell-layout.css`, `trip-filter-bar.css`, `itinerary-mobile-responsive.css`, `train-transport.css` khóa `overflow-x: clip` trên `html, body, app-shell`, mở `min-height: 44px` + `overflow: auto hidden` cho `.tp-flight-filter-row`, thanh `.tp-flight-search-bar` đạt `94px <= 96px` không bị cắt dọc.
+- **Bug 3 — Weather Inline Sau Giờ Địa Phương Có Gạch Chân:** `trip-header-bar.ts`, `itinerary-weather.renderer.ts`, `itinerary-weather.css` chuyển `.tp-header-wx-slot` vào `.tp-trip-summary-meta` ngay sau `<live-clock>`, hiện tình trạng thời tiết ngắn, `text-decoration: underline`, tap mở `#tp-wx-fs-dialog` (`100vh`/`100dvh`).
+- **Bug 4 — Full-Width `Ngân sách & Checklist` Mobile (`< 768px`):** `itinerary-hours-chips.css` đặt `width: 100%; justify-content: space-between; min-height: 40px` (`355px / 355px`) cho cả `<page-planner>` và `#timeline`.
+- **Bug 5 — Giữ Danh Sách Chuyến Bay Khi Reload & API-First Refresh:** `data-transfer.ts` thêm `preserveFlightCandidatesOnMerge()` bảo toàn mảng `flights`/`returnFlights`/`trains`/`returnTrains` khi merge bản cloud bị rút gọn; `boot.ts` luôn merge `loadTripsFromDb()` và sync lại plan giàu hơn; `trip-edit.controller.ts`, `boot-trip-events.ts`, `planning-pipeline.ts` gọi `/api/flights?...&refresh=1` khi đổi ngày hoặc danh sách rỗng/thiếu.
+- **Bug 6 & 7 — Hợp Nhất Logic Đếm/Lọc Khung Giờ & Sửa `Mọi khung giờ` Desktop:** Tạo module thuần `src/features/transport/domain/flight-time-filter.helper.ts`, dùng chung trong `flights.helper.ts`, `flights.renderer.ts` (`countFlightsByTimeWindow`), `plan-state.helper.ts`, `bind-flights.ts`; đồng bộ `innerSelect.value`/`.tp-cselect-opt` trong `dom-morph.helper.ts` và `app-select.ts`.
+- **Bug 8 — Nút Hướng Dẫn `#btn-guide` Có Viền, Pill & SVG `?`:** `src/index.html` & `shell-actions.css` thêm `border: 1px`, nền pill Light/Dark, icon SVG `?`, nhãn `Hướng dẫn`/`Guide`, `44px` trên Tablet/Mobile (`<= 920px`).
+- **Tests & Docs:** Thêm `tests/ut/flight-time-filter-and-persistence.test.js`, cập nhật `place-localization-and-bilingual-map.test.js`, `dom-morph.test.js`, `trip-edit-and-sync-regressions.test.js`, `full-site-audit.spec.ts`, `viewport-budget.spec.ts`; reverse-sync `docs/domain-flows.md`.
 
 ### Phiên 13: Khắc phục 4 Lỗi UI/Layout Thực Tế (Detail Drawer Bento, Single Filter Surface, On-Demand Budget Drawer, Compact `#timeline` Sub-Bar) (`2026-12-28`, DONE)
 - **Bug 1 — Detail Drawer & Adaptive Bento Gallery (`modal-scroll-lock.helper.ts`, `modal-scroll-lock.css`, `trip-media-gallery.renderer.ts`, `trip-media-gallery.ts`, `trip-place-detail-drawer.renderer.ts`, `trip-place-detail-drawer.css`):**
@@ -95,15 +105,14 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-28 06:46 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-28 09:35 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs`/`check:patterns`/`check:i18n`/`check:deps` `0/0`; `check:rules` `0 err / 10 warn`; startup **`190.1 KB raw / 40.1 KB gz <= 550 KB`** |
-| `npm run test:coverage` & `npm run test:coverage:domain` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`exit code 0`, `0` `/* node:coverage disable */`) |
-| `npm run build:web` | **PASS** | `dist-web/` built (`prod-57f86cac7d`) |
-| Playwright E2E 3-Platform (5 suites) | **PASS (`40/40`)** | `full-site-audit`, `random-user-journey`, `no-full-rerender`, `viewport-budget`, `split-map-drawer-scroll-lock` trên `1440×900`, `834×1194`, `375×812` (`VI/EN × Light/Dark`): `0` err/warn, `0px` overflow, toàn bộ `getBoundingClientRect()` Bug 1–4 PASS |
-| Browser QA (`http://localhost:3741`) | **PASS** | Xác minh Desktop `1440×900` & Mobile `375×812` Light/Dark: Detail Drawer `100dvh` Bento không ô rỗng/thumb strip thừa, Single Filter Surface (List & Split `<= 96px`), Budget Slide-Over đóng mặc định + đổi Trái/Phải, `#timeline` 1 hàng gọn (`152px`/`149px` + pill `287px`), `0` console error |
+| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs`/`check:patterns`/`check:i18n`/`check:deps` `0/0`; `check:rules` `0 err / 10 warn`; startup **`193.3 KB raw / 40.6 KB gz <= 550 KB`** |
+| `npm run test:coverage` & `npm run test:coverage:domain` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`427/427 PASS`, `exit code 0`, `0` `/* node:coverage disable */`) |
+| Playwright E2E 3-Platform (5 core suites) | **PASS (`40/40`)** | `full-site-audit`, `random-user-journey`, `no-full-rerender`, `viewport-budget`, `split-map-drawer-scroll-lock` trên `1440×900`, `834×1194`, `375×812` (`VI/EN × Light/Dark`): `0` err/warn, `0px` overflow |
+| Visual Screenshot QA (Playwright Chromium) | **PASS** | `mobile-dark.png`, `desktop-light.png`, `desktop-dark.png`: `#btn-guide` pill `1px` border (`44px` mobile), weather inline underlined sau giờ, `Ngân sách & Checklist` full-width (`355/355px`), Step 1 filter bar `94px` không cắt dọc |
 
 ---
 

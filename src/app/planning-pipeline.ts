@@ -1,4 +1,4 @@
-import { currentLang, t } from '../core';
+import { currentLang, FAIL_FAST_TIMEOUT_MS, fetchWithFailFastTimeout, t } from '../core';
 import type { TripPlan, TripRequest } from '../core';
 import { showToast } from '../features/notifications';
 import type { ItineraryViewElement } from '../features/itinerary';
@@ -158,10 +158,30 @@ export async function runPlanningPipeline(req: TripRequest, isBootDefault = fals
             return;
         }
 
+        let rawFlights = res.plan.flights || [];
+        let rawReturnFlights = res.plan.returnFlights || [];
+        if (rawFlights.length === 0) {
+            try {
+                const qs = new URLSearchParams({
+                    origin: req.origin, destination: req.destination, departDate: req.departDate,
+                    returnDate: req.returnDate, adults: String(req.adults || 2), children: String(req.children || 0),
+                    cabin: req.flightCabin || 'Economy', directOnly: String(Boolean(req.directOnly)),
+                    lang: currentLang(), refresh: '1'
+                });
+                const flRes = await fetchWithFailFastTimeout(`/api/flights?${qs.toString()}`, {}, FAIL_FAST_TIMEOUT_MS);
+                if (flRes.ok) {
+                    const flData = await flRes.json() as { ok?: boolean; flights?: TripPlan['flights']; returnFlights?: TripPlan['returnFlights'] };
+                    if (flData?.ok && Array.isArray(flData.flights) && flData.flights.length > 0) {
+                        rawFlights = flData.flights;
+                        if (Array.isArray(flData.returnFlights) && flData.returnFlights.length > 0) rawReturnFlights = flData.returnFlights;
+                    }
+                }
+            } catch { /* keep empty fallback */ }
+        }
         const plan: TripPlan = {
             ...res.plan,
-            flights: (res.plan.flights || []).map(f => ({ ...f, selected: false })),
-            returnFlights: (res.plan.returnFlights || []).map(f => ({ ...f, selected: false })),
+            flights: rawFlights.map(f => ({ ...f, selected: false })),
+            returnFlights: rawReturnFlights.map(f => ({ ...f, selected: false })),
             hotels: (res.plan.hotels || []).map(h => ({ ...h, selected: false })),
             budget: {
                 ...res.plan.budget,

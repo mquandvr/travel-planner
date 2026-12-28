@@ -22,17 +22,28 @@ export interface OfflineMapRegionMeta {
 }
 
 export const OFFLINE_MAPS_DB_NAME = 'du-hi-offline-maps';
-const OFFLINE_MAPS_DB_VERSION = 1;
+export const OFFLINE_MAPS_DB_VERSION = 2;
 const STORE_TILES = 'tiles';
 const STORE_REGIONS = 'regions';
-const TILE_CACHE_API = 'tp-map-tiles-v1';
+export const TILE_CACHE_API = 'tp-map-tiles-v2';
+const LEGACY_TILE_CACHE_API = 'tp-map-tiles-v1';
 
 function openTileDb(): Promise<IDBDatabase | null> {
-    return openIndexedDb(OFFLINE_MAPS_DB_NAME, OFFLINE_MAPS_DB_VERSION, db => {
+    return openIndexedDb(OFFLINE_MAPS_DB_NAME, OFFLINE_MAPS_DB_VERSION, (db, oldVersion) => {
+        const isLegacyUpgrade = oldVersion > 0 && oldVersion < OFFLINE_MAPS_DB_VERSION;
+        if (isLegacyUpgrade && typeof caches !== 'undefined' && typeof caches.delete === 'function') {
+            caches.delete(LEGACY_TILE_CACHE_API).catch(() => undefined);
+        }
         if (!db.objectStoreNames.contains(STORE_TILES)) {
+            db.createObjectStore(STORE_TILES, { keyPath: 'key' });
+        } else if (isLegacyUpgrade) {
+            db.deleteObjectStore(STORE_TILES);
             db.createObjectStore(STORE_TILES, { keyPath: 'key' });
         }
         if (!db.objectStoreNames.contains(STORE_REGIONS)) {
+            db.createObjectStore(STORE_REGIONS, { keyPath: 'tripId' });
+        } else if (isLegacyUpgrade) {
+            db.deleteObjectStore(STORE_REGIONS);
             db.createObjectStore(STORE_REGIONS, { keyPath: 'tripId' });
         }
     });

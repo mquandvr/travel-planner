@@ -152,6 +152,22 @@ test.describe('Mobile Viewport Space Budget & Auto-Collapse Filter (375x812)', (
 
                 expect(report.missing, `${spec.label}: pane missing`).toBe(false);
                 expect(report.filterHeight, `${spec.label}: filterContainer.height (${report.filterHeight}px) <= 180px`).toBeLessThanOrEqual(180);
+                if (spec.label === 'Transport') {
+                    const flightClipAudit = await page.evaluate(() => {
+                        const bar = document.querySelector<HTMLElement>('.tp-flight-search-bar');
+                        const row = document.querySelector<HTMLElement>('.tp-flight-filter-row');
+                        if (!bar || !row) return { barH: 0, isClipped: false };
+                        const rowRect = row.getBoundingClientRect();
+                        const items = Array.from(row.querySelectorAll<HTMLElement>('.tp-cat-btn, .tp-cselect-trigger, .tp-pop-trigger'));
+                        const isClipped = items.some(el => {
+                            const r = el.getBoundingClientRect();
+                            return r.height > 0 && (r.top < rowRect.top - 1 || r.bottom > rowRect.bottom + 1);
+                        });
+                        return { barH: Math.round(bar.getBoundingClientRect().height), isClipped };
+                    });
+                    expect(flightClipAudit.barH, `Flight filter bar (${flightClipAudit.barH}px) must stay <= 96px`).toBeLessThanOrEqual(96);
+                    expect(flightClipAudit.isClipped, 'Flight filter row controls must not be vertically clipped').toBe(false);
+                }
                 if (report.hasCard) {
                     const maxTop = Math.round((report.innerH ?? 812) * 0.65);
                     expect(report.firstCardTop, `${spec.label}: firstResultCard.top (${report.firstCardTop}px) < ${maxTop}px`).toBeLessThan(maxTop);
@@ -320,9 +336,16 @@ test.describe('Mobile Viewport Space Budget & Auto-Collapse Filter (375x812)', (
             await page.locator('#btn-map-close-popup').click();
             await page.locator('#btn-mobile-map-fab').click();
 
-            // Verify Budget pill is visible on 375x812 and opens full-screen detailed budget breakdown
+            // Verify Budget pill is visible and full-width on 375x812 and opens full-screen detailed budget breakdown
             const mobBudgetBtn = page.locator('#btn-toggle-budget-rail');
             await expect(mobBudgetBtn).toBeVisible();
+            const isMobBudgetFullWidth = await page.evaluate(() => {
+                const btn = document.querySelector<HTMLElement>('#btn-toggle-budget-rail');
+                const parent = btn?.closest<HTMLElement>('.tp-tabs-right-cluster');
+                if (!btn || !parent) return false;
+                return btn.getBoundingClientRect().width >= parent.getBoundingClientRect().width * 0.9;
+            });
+            expect(isMobBudgetFullWidth, 'Budget & Checklist button must span full width on mobile < 768px').toBe(true);
             await mobBudgetBtn.click();
             await page.locator('#tp-budget-fs-dialog .tp-budget-detail-card').waitFor({ state: 'visible' });
             const budgetBox = await page.locator('#tp-budget-fs-dialog').boundingBox();

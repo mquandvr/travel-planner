@@ -178,7 +178,9 @@ test('dom-morph preserves keyed nodes, runtime classes, loaded images, open deta
     const cselectInner = new FakeSelect('SELECT', { id: 'cs1' }, [opt1]);
     cselectInner.selectedIndex = 0;
     const cselectLabel = new FakeElement('SPAN', { class: 'tp-cselect-label' });
-    const cselectWrap = new FakeElement('DIV', { class: 'tp-cselect-wrap' }, [cselectInner, cselectLabel]);
+    const mkOpt = v => ({ dataset: { cval: v }, classList: { toggle() {} }, setAttribute() {} });
+    const cselectOptA = mkOpt('a'), cselectOptB = mkOpt('b');
+    const cselectWrap = Object.assign(new FakeElement('DIV', { class: 'tp-cselect-wrap' }, [cselectInner, cselectLabel]), { querySelectorAll: sel => (sel === '.tp-cselect-opt' ? [cselectOptA, cselectOptB] : []) });
     const glider = new FakeElement('SPAN', { class: 'tp-glider-pill' });
     const leftover = new FakeElement('P');
     const textNode = new FakeNode(3, 'hello');
@@ -244,6 +246,7 @@ test('dom-morph preserves keyed nodes, runtime classes, loaded images, open deta
     assert.equal(sel.disabled, true);
     assert.equal(cselectInner.value, 'b');
     assert.equal(cselectLabel.textContent, '');
+    domMorph.morphChildren(new FakeElement('DIV', {}, [cselectWrap]), new FakeElement('DIV', {}, [new FakeSelect('SELECT', { id: 'cs1' }, [new FakeOption('OPTION', { value: 'a' }, [new FakeNode(3, 'A')])])]));
     assert.equal(textNode.textContent, 'world');
     assert.equal(target.childNodes.includes(glider), true);
     assert.equal(target.childNodes.includes(leftover), false);

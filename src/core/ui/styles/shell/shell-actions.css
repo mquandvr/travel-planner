@@ -63,89 +63,42 @@ body[data-color-scheme="dark"] .tp-env-badge {
     appearance: none;
     height: 36px;
     min-height: 36px;
-    padding: 0 8px;
+    padding: 0 11px;
     border-radius: var(--radius-full);
-    border: none;
-    background: transparent;
+    border: 1px solid var(--surface-300);
+    background: var(--card-bg);
     box-shadow: none;
-    color: var(--brand-600);
+    color: var(--brand-700);
     font-size: 0.8rem;
     font-weight: 700;
-    gap: 4px;
+    gap: 5px;
     white-space: nowrap;
-    transition: color 120ms var(--ease-ios), transform 80ms var(--ease-ios);
+    transition: border-color 120ms var(--ease-ios), background-color 120ms var(--ease-ios), color 120ms var(--ease-ios), transform 80ms var(--ease-ios);
 }
 
-.tp-guide-trigger::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
-}
+.tp-guide-trigger::after { content: ""; position: absolute; inset: -4px -2px; }
+.tp-guide-trigger:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand-500); color: var(--brand-700); }
+.tp-guide-trigger:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-ring); }
+.tp-guide-q { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; color: currentcolor; flex-shrink: 0; }
+.tp-guide-q svg { display: block; width: 15px; height: 15px; }
 
-.tp-guide-trigger:hover:not(:disabled) {
-    background: transparent;
-    border-color: transparent;
-    color: var(--brand-700);
-}
-
-.tp-guide-q {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: auto;
-    height: auto;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    color: currentcolor;
-    font-size: 1.05rem;
-    font-weight: 800;
-    line-height: 1;
-    text-align: center;
-    flex-shrink: 0;
-}
-
-body[data-color-scheme="dark"] .tp-guide-trigger {
-    background: transparent;
-    border: none;
-    color: var(--brand-700);
-}
-
-body[data-color-scheme="dark"] .tp-guide-trigger:hover:not(:disabled) {
-    background: transparent;
-    border-color: transparent;
-    color: var(--surface-900);
-}
+body[data-color-scheme="dark"] .tp-guide-trigger { background: var(--surface-100); border-color: var(--surface-300); color: var(--brand-700); }
+body[data-color-scheme="dark"] .tp-guide-trigger:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand-500); color: var(--surface-900); }
 
 @media (width <= 920px) {
     body[data-layout="topbar"] .tp-guide-trigger,
     body[data-layout="sidebar"] .tp-guide-trigger,
-    .tp-guide-trigger {
-        min-height: 44px;
-        height: 44px;
-        min-width: 44px;
-        padding: 0 8px;
-        font-size: 0.8125rem;
-    }
+    .tp-guide-trigger { min-height: 44px; height: 44px; min-width: 44px; padding: 0 11px; font-size: 0.78rem; gap: 4px; }
 }
 
-@media (width <= 430px) {
+@media (width <= 360px) {
     body[data-layout="topbar"] .tp-guide-trigger,
     body[data-layout="sidebar"] .tp-guide-trigger,
-    .tp-guide-trigger {
-        width: 44px;
-        min-width: 44px;
-        height: 44px;
-        min-height: 44px;
-        padding: 0;
-        justify-content: center;
-    }
+    .tp-guide-trigger { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
 
     body[data-layout="topbar"] .tp-guide-trigger .tp-guide-label,
     body[data-layout="sidebar"] .tp-guide-trigger .tp-guide-label,
-    .tp-guide-trigger .tp-guide-label {
-        display: none;
-    }
+    .tp-guide-trigger .tp-guide-label { display: none; }
 }
 
 @media (width <= 1360px) and (width >= 921px) {

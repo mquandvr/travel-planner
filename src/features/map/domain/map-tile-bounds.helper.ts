@@ -36,10 +36,13 @@ export function buildLocalizedTileUrl(
     y: number,
     lang: MapTileLang = 'vi',
     isLocalProxy = false,
-    isCorsFetch = false
+    isCorsFetch = false,
+    proxyBaseUrl = ''
 ): string {
     if (isLocalProxy) return `/api/map-tile/${z}/${x}/${y}.png?lang=${lang}`;
-    if (isCorsFetch) return `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`;
+    const cleanProxy = String(proxyBaseUrl || '').trim().replace(/\/+$/, '');
+    if (cleanProxy) return `${cleanProxy}/api/map-tile/${z}/${x}/${y}.png?lang=${lang}`;
+    if (isCorsFetch) return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
     return `https://mt1.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}&hl=${lang}`;
 }
 

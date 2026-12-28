@@ -32,7 +32,6 @@ export class TripHeaderBarElement extends BaseElement {
                     <div class="tp-trip-summary-text">
                         <div class="tp-trip-summary-head-line">
                             <h2 id="tp-res-headline"></h2>
-                            <div class="tp-header-wx-slot" data-bind="header-wx" hidden></div>
                         </div>
                         <p class="tp-trip-summary-meta tp-mono">
                             <span data-bind="trip-dates"></span>
@@ -42,6 +41,8 @@ export class TripHeaderBarElement extends BaseElement {
                             <span data-bind="trip-guests"></span>
                             <span class="tp-meta-clock-sep" aria-hidden="true">·</span>
                             <live-clock class="tp-trip-local-clock tp-mono" variant="header"></live-clock>
+                            <span class="tp-meta-wx-sep" data-bind="header-wx-sep" aria-hidden="true" hidden>·</span>
+                            <span class="tp-header-wx-slot" data-bind="header-wx" hidden></span>
                         </p>
                     </div>
                 </div>
@@ -58,9 +59,11 @@ export class TripHeaderBarElement extends BaseElement {
     public syncWeatherHtml(html: string): void {
         this.ensureStructure();
         const slotEl = this.querySelector<HTMLElement>('[data-bind="header-wx"]');
+        const sepEl = this.querySelector<HTMLElement>('[data-bind="header-wx-sep"]');
         if (!slotEl) return;
         const hasContent = Boolean(html.trim());
         slotEl.hidden = !hasContent;
+        if (sepEl) sepEl.hidden = !hasContent;
         if (!hasContent) return;
         if (this._lastWeatherHtml !== html) {
             this._lastWeatherHtml = html;

@@ -65,13 +65,14 @@ async function handleMapTile(req, res, urlPath) {
     }
     const tileCtrl = new AbortController();
     const tileTimer = setTimeout(() => tileCtrl.abort(), 5000);
+    const cartoKey = typeof process.env.CARTO_API_KEY === 'string' ? process.env.CARTO_API_KEY.trim() : '';
     try {
         let tileRes = await fetch(`https://mt1.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}&hl=${lang}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
             signal: tileCtrl.signal
         });
-        if (!tileRes.ok) {
-            tileRes = await fetch(`https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`, {
+        if (!tileRes.ok && cartoKey) {
+            tileRes = await fetch(`https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png?key=${encodeURIComponent(cartoKey)}`, {
                 headers: { 'User-Agent': 'TravelPlannerLocalApp/1.0 (+https://localhost)' },
                 signal: tileCtrl.signal
             });

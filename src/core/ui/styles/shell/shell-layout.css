@@ -2,9 +2,20 @@
     box-sizing: border-box;
 }
 
-html, body {
+html, body, app-shell {
     width: 100%;
     overflow-x: clip;
+    max-width: 100%;
+}
+
+app-router,
+page-trips,
+page-planner,
+page-itinerary,
+page-tools {
+    display: block;
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
 }
 
