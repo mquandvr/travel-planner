@@ -3,6 +3,7 @@ import type { HotelStayContext } from '../formatters/deep-links.helper';
 import { getDisplayAddress, getDisplayPlaceName, type PlaceAddressInput } from '../place-address-service';
 import { renderVerifiedBadge } from './action-cluster';
 import { normalizeMediaTopic } from './image-fallback.helper';
+import { extractCanonicalMediaFilenameKey } from './place-image-relevance.helper';
 import { renderAdaptiveDialogCloseButton } from './trip-fullscreen-view';
 import { renderTripMediaGallery, sanitizeGalleryImages } from './trip-media-gallery.renderer';
 import { renderTripPlaceActions } from './trip-place-actions';
@@ -91,7 +92,7 @@ function deduplicateCanonicalImages(urls: string[]): string[] {
     for (const raw of urls) {
         const clean = String(raw || '').trim();
         if (!clean) continue;
-        const canonical = clean.split('?')[0].split('#')[0].replace(/\/\d+px-/i, '/');
+        const canonical = extractCanonicalMediaFilenameKey(clean) || clean.split('?')[0].split('#')[0];
         if (seen.has(canonical)) continue;
         seen.add(canonical);
         out.push(clean);

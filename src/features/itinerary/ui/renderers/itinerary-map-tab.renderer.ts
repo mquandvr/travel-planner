@@ -154,7 +154,7 @@ export function renderMapPlannerTab(
                     ${renderTripPlaceCard({
                         id: place.id, kind: 'place', category: place.category, place: placeInput, lang,
                         layout: isSplitMap ? 'compact' : 'rich', surface: 'map',
-                        isSelected: isSelectedAny, isFocused, coverUrl: meta.coverUrl, imageState: getItemImageState(`place:${place.id}`),
+                        isSelected: isSelectedAny, isFocused, coverUrl: meta.coverUrl, images: meta.images, imageState: getItemImageState(`place:${place.id}`),
                         categoryBadgeLabel: t(`map.cat.${place.category}`), verifiedSource: place.verifiedSource,
                         openStatusLabel: openSt && openSt.code !== 'unknown' ? openSt.label : undefined,
                         openStatusClass: statusCls, ratingText: meta.hasRating ? meta.ratingText : undefined,

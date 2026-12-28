@@ -1,12 +1,16 @@
+import { extractCanonicalMediaFilenameKey } from '../../../../common';
 import type { HotelOption, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
 import { normalizeEntityNameKey, resolveItemDisplayImage } from '../../domain/place-media.helper';
 
-export const MIN_GALLERY_PHOTOS = 3;
+export const MIN_GALLERY_PHOTOS = 4;
 
 export interface EnrichTask {
     kind: 'place' | 'hotel' | 'block';
     id: string;
     name: string;
+    englishName?: string;
+    address?: string;
+    osmTags?: Record<string, string>;
     category?: PlaceCategory;
     lat?: number;
     lng?: number;
@@ -19,16 +23,29 @@ export function countRealPhotos(item: { imageUrl?: string; images?: string[] }):
     const seen = new Set<string>();
     for (const raw of [item.imageUrl, ...(item.images || [])]) {
         const clean = String(raw || '').trim();
-        if (/^(https?:\/\/|blob:)/i.test(clean)) seen.add(clean);
+        if (/^(https?:\/\/|blob:)/i.test(clean)) {
+            const key = extractCanonicalMediaFilenameKey(clean) || clean;
+            seen.add(key);
+        }
     }
     return seen.size;
 }
 
 export function mergePhotoUrls(existing: { imageUrl?: string; images?: string[] }, added: string[]): string[] {
-    const realExisting = [existing.imageUrl, ...(existing.images || [])]
-        .map(u => String(u || '').trim())
-        .filter(u => /^(https?:\/\/|blob:)/i.test(u));
-    return [...new Set([...realExisting, ...added])];
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const push = (raw?: string) => {
+        const clean = String(raw || '').trim();
+        if (!/^(https?:\/\/|blob:)/i.test(clean)) return;
+        const key = extractCanonicalMediaFilenameKey(clean) || clean;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(clean);
+    };
+    push(existing.imageUrl);
+    for (const u of existing.images || []) push(u);
+    for (const u of added) push(u);
+    return out;
 }
 
 export function applyResolvedPlacePhotos(
@@ -107,7 +124,8 @@ export function buildEnrichImageTasks(
         if (countRealPhotos(h) >= MIN_GALLERY_PHOTOS) continue;
         const isTimelineHotel = h.selected || timelineKeys.has(h.id) || timelineKeys.has(normalizeEntityNameKey(h.name));
         tasks.push({
-            kind: 'hotel', id: h.id, name: h.name, category: 'hotel',
+            kind: 'hotel', id: h.id, name: h.name, englishName: h.bilingual?.name?.en,
+            address: h.addressEn || h.address, category: 'hotel',
             lat: h.lat, lng: h.lng, priority: isTimelineHotel ? 0 : 2
         });
     }
@@ -116,8 +134,11 @@ export function buildEnrichImageTasks(
         const isTimelinePlace = p.selected || timelineKeys.has(p.id) || timelineKeys.has(normalizeEntityNameKey(p.name));
         const isPrefCat = Boolean(preferredCategory && preferredCategory !== 'all' && p.category === preferredCategory);
         tasks.push({
-            kind: 'place', id: p.id, name: p.name, category: p.category,
-            lat: p.lat, lng: p.lng, highlight: p.highlight, signatureItems: p.signatureItems,
+            kind: 'place', id: p.id, name: p.name, englishName: p.bilingual?.name?.en,
+            address: p.addressEn || p.address,
+            osmTags: (p as TripPlace & { osmTags?: Record<string, string> }).osmTags,
+            category: p.category, lat: p.lat, lng: p.lng,
+            highlight: p.highlight, signatureItems: p.signatureItems,
             priority: isTimelinePlace ? 0 : (isPrefCat ? 1 : 3)
         });
     }

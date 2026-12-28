@@ -280,7 +280,7 @@ test('enrichPlacesWithRealImages supports onItemResolved callback and bounded co
     const lsNow = Date.now();
     const lsKey = cacheMod.buildPlaceImageCacheKey({ category: 'play', name: 'Nanjing Road', destination: 'Shanghai' });
     const fakeStore = new Map([
-        ['tp_place_image_cache_v5', JSON.stringify({ [lsKey]: { ts: lsNow, url: 'https://example.com/nanjing.jpg', source: 'wikimedia-commons' } })]
+        [`tp_place_image_cache_v${cacheMod.CACHE_VERSION}`, JSON.stringify({ [lsKey]: { ts: lsNow, url: 'https://example.com/nanjing.jpg', source: 'wikimedia-commons' } })]
     ]);
     global.localStorage = {
         getItem: k => fakeStore.get(k) ?? null,
@@ -289,7 +289,7 @@ test('enrichPlacesWithRealImages supports onItemResolved callback and bounded co
     };
     try {
         cacheMod.clearPlaceImageCache();
-        fakeStore.set('tp_place_image_cache_v5', JSON.stringify({ [lsKey]: { ts: lsNow, url: 'https://example.com/nanjing.jpg', source: 'wikimedia-commons' } }));
+        fakeStore.set(`tp_place_image_cache_v${cacheMod.CACHE_VERSION}`, JSON.stringify({ [lsKey]: { ts: lsNow, url: 'https://example.com/nanjing.jpg', source: 'wikimedia-commons' } }));
         assert.equal(cacheMod.findCachedPlaceImageUrlSync('  nanjing   road ', 'shanghai', lsNow), 'https://example.com/nanjing.jpg');
     } finally {
         if (origLs === undefined) delete global.localStorage;

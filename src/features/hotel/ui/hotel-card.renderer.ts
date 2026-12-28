@@ -64,6 +64,8 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     const fullAddr = getDisplayAddress(leadPlace, lang);
     const dist = h.distanceNote && h.distanceNote !== h.address && h.distanceNote !== h.area ? h.distanceNote : '';
     const totalStayVnd = h.estimatedNightlyVnd > 0 ? h.estimatedNightlyVnd * nights * rooms : h.totalEstimatedVnd;
+    const hasMultiPhotos = displayPhotos.length > 1;
+    const photoBadgeText = `${displayPhotos.length} ${t('hotel.photoCount')}`;
 
     const siblingsHtml = group.siblings.length > 0 ? `
         <details class="tp-hotel-sublist"${group.siblings.some(s => s.selected || s.id === focusedHotelId) ? ' open' : ''}>
@@ -94,22 +96,35 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     ` : '';
 
     if (shouldShowHotelMap) {
+        const compactMediaHtml = activePhoto
+            ? `<div class="tp-hotel-compact-media" data-img-state="loaded">
+                <img class="tp-hotel-compact-thumb" src="${escapeHtml(activePhoto)}" alt="${escapeHtml(displayName)}" width="104" height="88" loading="lazy" decoding="async" data-topic="hotel" data-place-name="${escapeHtml(h.name || displayName)}">
+                ${hasMultiPhotos ? `<span class="tp-thumb-photo-badge tp-mono">${escapeHtml(photoBadgeText)}</span>` : ''}
+            </div>`
+            : (imgLifecycle !== 'exhausted'
+                ? `<div class="tp-hotel-compact-media tp-img-skeleton" data-img-state="${imgLifecycle}" aria-busy="true">${renderTripSkeletonPlayer({ aspect: '4/3', variant: 'thumb', isHidden: false })}</div>`
+                : `<div class="tp-hotel-compact-media is-fallback" data-img-state="exhausted"><img class="tp-hotel-compact-thumb is-fallback is-loaded is-instant" src="${escapeHtml(getTopicPlaceholderDataUri('hotel'))}" alt="${escapeHtml(displayName)}" width="104" height="88" data-no-progressive-img="1" data-topic-placeholder="hotel"></div>`);
         return `
         <trip-item-card kind="hotel" data-item-id="${escapeHtml(h.id)}" selected="${h.selected ? 'true' : 'false'}" focused="${isFocused ? 'true' : 'false'}">
         <article class="tp-hotel-card is-compact-list${h.selected ? ' is-selected' : ''}${isFocused ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(h.id)}">
-            <div class="tp-hotel-compact-head">
-                <h3 class="tp-hotel-name-h">
-                    ${escapeHtml(displayName)}
-                    ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
-                    ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}
-                </h3>
-                ${h.rating && h.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span>` : ''}
+            <div class="tp-hotel-compact-row">
+                ${compactMediaHtml}
+                <div class="tp-hotel-compact-main">
+                    <div class="tp-hotel-compact-head">
+                        <h3 class="tp-hotel-name-h">
+                            ${escapeHtml(displayName)}
+                            ${h.stars ? `<span class="tp-hotel-stars">${escapeHtml(h.stars)}</span>` : ''}
+                            ${renderVerifiedBadge(h.verifiedSource, t('nb.verifiedBadge'))}
+                        </h3>
+                        ${h.rating && h.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(h.rating)}</span>` : ''}
+                    </div>
+                    ${fullAddr || dist ? `
+                    <div class="tp-hotel-compact-loc">
+                        <span class="tp-hotel-loc" title="${escapeHtml(fullAddr || dist)}">📍 ${escapeHtml(fullAddr || dist)}</span>
+                        ${dist && fullAddr ? `<span class="tp-hotel-dist">${escapeHtml(dist)}</span>` : ''}
+                    </div>` : ''}
+                </div>
             </div>
-            ${fullAddr || dist ? `
-            <div class="tp-hotel-compact-loc">
-                <span class="tp-hotel-loc" title="${escapeHtml(fullAddr || dist)}">📍 ${escapeHtml(fullAddr || dist)}</span>
-                ${dist && fullAddr ? `<span class="tp-hotel-dist">${escapeHtml(dist)}</span>` : ''}
-            </div>` : ''}
             <div class="tp-hotel-compact-foot">
                 <div class="tp-hotel-compact-price">
                     <strong class="tp-price tp-mono">${h.estimatedNightlyVnd > 0 ? `${escapeHtml(formatVnd(scaleHotelPrice(h.estimatedNightlyVnd)))}<small> ${escapeHtml(t(priceMode === 'perPerson' ? 'price.perNightPax' : 'res.perNight'))}</small>` : escapeHtml(t('hotel.checkLivePrice'))}</strong>
@@ -139,11 +154,18 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     <article class="tp-hotel-card${h.selected ? ' is-selected' : ''}${isFocused ? ' is-map-focused' : ''}" data-hotel-card-id="${escapeHtml(h.id)}">
         <div class="tp-hotel-media-col">
             ${activePhoto ? `
-                <button type="button" class="tp-hotel-media" data-open-gallery-id="${escapeHtml(h.id)}" data-gallery-idx="${activeIdx}"
-                    aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(displayName)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
-                    <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(displayName)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async">
-                    ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
-                </button>` : (imgLifecycle !== 'exhausted' ? `
+                <div class="tp-card-media-wrap" data-card-photos="${escapeHtml(JSON.stringify(displayPhotos))}" data-card-photo-idx="${activeIdx}">
+                    <button type="button" class="tp-hotel-media" data-open-gallery-id="${escapeHtml(h.id)}" data-gallery-idx="${activeIdx}"
+                        aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(displayName)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
+                        <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(displayName)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async" data-card-photo-img="1">
+                        ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
+                    </button>
+                    ${hasMultiPhotos ? `
+                        <button type="button" class="tp-card-photo-nav is-prev" data-card-photo-prev="hotel:${escapeHtml(h.id)}" aria-label="${escapeHtml(t('hotel.prevPhoto'))}">‹</button>
+                        <button type="button" class="tp-card-photo-nav is-next" data-card-photo-next="hotel:${escapeHtml(h.id)}" aria-label="${escapeHtml(t('hotel.nextPhoto'))}">›</button>
+                        <span class="tp-thumb-photo-badge tp-mono" data-card-photo-badge="1" aria-hidden="true">${activeIdx + 1}/${displayPhotos.length}</span>
+                    ` : ''}
+                </div>` : (imgLifecycle !== 'exhausted' ? `
                 <div class="tp-hotel-media tp-img-skeleton" data-img-state="${imgLifecycle}" aria-busy="true">
                     ${renderTripSkeletonPlayer({ aspect: '16/10', variant: 'stage', isHidden: false })}
                 </div>` : `

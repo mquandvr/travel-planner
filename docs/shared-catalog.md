@@ -34,7 +34,7 @@
 | `src/common/ui/image-lifecycle.helper.ts` | `ImageResolutionState`, `getItemImageState`, `setItemImageState`, `resetItemImageStates`, `resolveCardImageLifecycle`, `preloadSingleImageUrl`, `preloadImageUrlsBatch` | Skeleton-first image state machine (`'pending' | 'loading' | 'loaded' | 'exhausted'`); never renders *"Chưa có ảnh thực tế"* before resolution finishes |
 | `src/common/ui/image-fallback.helper.ts` | `normalizeMediaTopic`, `getTopicPlaceholderDataUri`, `getFallbackImageDataUri`, `isFallbackDataUri`, `resolveFallbackKind`, `shouldSkipProgressiveImage`, `isAboveTheFoldLcpImage`, `getDestinationCoverDataUri`, `PLACEHOLDER_SVG_SPRITE` | Topic-matched inline SVG fallbacks & LQIP helpers |
 | `src/common/ui/image-url-optimizer.helper.ts` | Image URL normalization & sizing helpers | Lightweight `.webp` / thumbnail URL selection |
-| `src/common/ui/place-image-relevance.helper.ts` | Entity relevance scoring (paired with `src/common/ui/place-image-relevance.data.ts`) | Rejects unrelated/signage stock images |
+| `src/common/ui/place-image-relevance.helper.ts` | Geo-fenced relevance scoring (`<= 1.2 km` / `<= 300m` geosearch), cross-city guard, size/aspect & blacklist checks (paired with `src/common/ui/place-image-query.helper.ts` & `src/common/ui/place-image-relevance.data.ts`) | Rejects wrong-country, non-architectural, painting/pet/logo & duplicate-filename images |
 | `src/common/ui/safe-image.ts` | Safe image markup & fallback binding (`data-topic`, `data-place-name`, optional `fetchPriority`) | Locked `aspect-ratio` (`CLS = 0.00`), eager timeline priority, & entity-aware progressive relevance checks |
 | `src/common/ui/map-viewport.helper.ts` | `TILE_SIZE`, `latLngToWorld`, `worldToLatLng`, `bindMapPanGesture` | Map projection & pan gesture (prevents stacked listeners); hover popups stay click-only (`tp-trip-map`, `tp-hotel-map`) |
 | `src/common/ui/drag-scroll.helper.ts` | Horizontal drag-scroll helper (`.tp-map-area-pills`, chip rows, tabs) | Smooth chip/pill strip dragging |
@@ -49,7 +49,7 @@
 | Tag | Source | Scope |
 | :--- | :--- | :--- |
 | `<trip-place-actions>` | `src/common/ui/trip-place-actions.ts` | Unified Copy English Address, Map dropdown (`Google Maps`/Amap/Apple/Geo with optional `hotelStay` check-in/nights/guests pinning), Focus & Edit/Delete actions |
-| `<trip-place-card>` | `src/common/ui/trip-place-card.ts` | Unified place card layout (`rich` list & `compact` split) across Hotels, Food, Play, Step 5 Map, Timeline |
+| `<trip-place-card>` | `src/common/ui/trip-place-card.ts` | Unified place card layout (`rich` list with inline `<` `>` 4–5 photo carousel & `compact` split with `96×84px` thumbnail + photo count badge) across Hotels, Food, Play, Step 5 Map, Timeline |
 | `<trip-place-detail-drawer>` | `src/common/ui/trip-place-detail-drawer.ts` & `.renderer.ts` | Native `<dialog>` slide-over detail drawer (`min(920px, 78vw)` desktop, `100dvh` mobile) with adaptive Bento gallery (`1..5+` images, `hideThumbs`), Haversine nearby list, Sticky Action Card, and Modal Scroll Lock |
 | `<trip-media-gallery>` | `src/common/ui/trip-media-gallery.ts` | Progressive media gallery with topic fallback & optional `hideThumbs` / `data-hide-thumbs="1"` for Bento mode |
 | `<trip-item-card>` | `src/common/ui/trip-item-card.ts` | Generic selectable list card primitive |
@@ -82,11 +82,11 @@
 | `src/services/cloud-payload-budget.helper.ts` | Payload size accounting, batching & compaction (including `trains`/`returnTrains`) |
 | `src/services/firebase-env.ts` | `prod` / `test` environment isolation |
 | `src/services/offline-package.service.ts` & `src/services/offline-package-storage.helper.ts` | Offline bundle download/hydrate/cleanup, IndexedDB storage & blob-to-https restoration |
-| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages`, `batchPreResolveWikipediaImages`, `cleanPrimaryName`, `isGenericDestinationQuery`, session negative cache, chunked `Promise.all` `concurrency <= 3`, `onItemExhausted`, `targetCount: 1` default for lists) |
+| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages`, `batchPreResolveWikipediaImages`, `TARGET_GALLERY_PHOTOS = 5`, paired with `src/services/place-image-runner.helper.ts`) |
 | `src/services/wikimedia-rate-limiter.helper.ts` | Shared Wikimedia/Wikidata/Wikipedia rate-limiter (`maxConcurrent <= 3`, spacing `220ms`, rolling 60s window guard, in-flight GET deduplication, `Retry-After` & exponential backoff retry on HTTP `429`) |
-| `src/services/wikimedia-batch-images.helper.ts` | MediaWiki `titles=A|B|C` batching (`30` titles/request with redirect/normalization mapping), query hygiene, and destination-only query blocking |
-| `src/services/place-image-providers.helper.ts` | Wikimedia Commons, Wikidata `P18`, Wikipedia, Mapillary providers (all Wikimedia calls routed through `fetchWikimediaThrottled`) |
-| `src/services/place-image-cache.helper.ts` | Image cache (`buildPlaceImageCacheKey`, `findCachedPlaceImageUrlSync`) & offline blob storage |
+| `src/services/wikimedia-batch-images.helper.ts` | Geo-fenced MediaWiki `titles=A|B|C` batching (`30` titles/request across `en`/`zh` Wikipedia with `coordinates`), native/English query hygiene, and destination-only blocking |
+| `src/services/place-image-providers.helper.ts` | Provider facade re-exporting `src/services/place-image-commons.helper.ts` (Commons Category `list=categorymembers`, batch `titles=`, tight `120m–250m` Geosearch, Mapillary `80m` diverse `compass_angle`) & `src/services/place-image-wiki-providers.helper.ts` (Wikidata `P18`/`P373`/`P625` Geo-Fence, Wikipedia `en`/`zh`/`vi` `prop=images`) |
+| `src/services/place-image-cache.helper.ts` | Image cache (`CACHE_VERSION = 7`, `tp_place_image_cache_v7`, `travel-planner-image-cache-v6`, `buildPlaceImageCacheKey`, `findCachedPlaceImageUrlSync`) & offline blob storage |
 | `src/services/place-reconcile.service.ts` & `src/services/place-reconcile.merge.helper.ts` | Spatial/name deduplication & place record merge |
 | `src/services/bilingual-catalog.service.ts` & `src/services/bilingual-record-mappers.helper.ts` & `src/services/bilingual-store.service.ts` | Dynamic bilingual catalog cache, record mappers & collection store |
 | `src/services/test-telemetry.service.ts` | `[TEST-TELEMETRY]` structured logger (disabled in Production) |

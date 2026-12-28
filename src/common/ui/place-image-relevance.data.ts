@@ -184,9 +184,66 @@ export const ENTITY_STOP_WORDS = new Set([
     'quan', 'nha', 'hang', 'tiem', 'restaurant', 'dining', 'kitchen', 'eatery', 'shop', 'store', 'house',
     'khach', 'san', 'hotel', 'resort', 'villa', 'inn', 'suite', 'suites', 'apartment', 'duplex', 'branch',
     'danang', 'nang', 'hanoi', 'vietnam', 'viet', 'nam', 'shanghai', 'thuong', 'hai', 'china', 'city',
-    'pho', 'duong', 'road', 'street', 'area', 'district', 'ward', 'center', 'central', 'main', 'local',
-    'danh', 'thang', 'ban', 'dao', 'bai', 'bien', 'the', 'and', 'for', 'with', 'near', 'from', 'day', 'full'
+    'beijing', 'tokyo', 'osaka', 'seoul', 'bangkok', 'singapore', 'japan', 'korea', 'thailand', 'saigon',
+    'pho', 'duong', 'road', 'street', 'avenue', 'area', 'district', 'ward', 'center', 'central', 'main', 'local',
+    'danh', 'thang', 'ban', 'dao', 'bai', 'bien', 'the', 'and', 'for', 'with', 'near', 'from', 'day', 'full',
+    'truong', 'trung', 'lao', 'quoc', 'gia', 'phuong', 'tinh', 'thanh', 'hoa', 'van', 'binh', 'minh',
+    'dong', 'tay', 'bac', 'cao', 'lon', 'nho', 'moi', 'tai', 'gan', 'khu', 'vuc', 'toa', 'lau', 'tang',
+    'square', 'plaza', 'centre', 'tower', 'building', 'town', 'north', 'south', 'east', 'west', 'middle',
+    'serviced', 'service', 'managed', 'luxury', 'grand', 'royal', 'international', 'express', 'budget',
+    'boutique', 'classic', 'modern', 'star', 'stars', 'sao', 'hostel', 'motel', 'lodge', 'place', 'stay'
 ]);
+
+export const CJK_GENERIC_SEGMENTS = [
+    '酒店', '大酒店', '饭店', '大饭店', '宾馆', '旅馆', '旅社', '公寓', '民宿', '度假村', '客栈',
+    '餐厅', '餐馆', '饭馆', '酒家', '酒楼', '茶楼', '小吃', '咖啡', '咖啡馆', '门店', '分店',
+    '上海', '上海市', '北京', '北京市', '中国', '广场', '大厦', '大楼', '中心', '街道', '大道', '路', '区', '市', '店', '馆'
+] as const;
+
+export const BAD_MEDIA_EXT_RE = /\.(svg|gif|pdf|tif|tiff|ogg|ogv|webm|djvu|xcf|mid|midi|wav|mp3)(\?.*)?$/i;
+
+export const BAD_PHOTO_NAME_RE = /(^|[^a-z0-9])(maps?|locator|diagrams?|logos?|flags?|coat[_ ]of[_ ]arms|icons?|blank|blueprints?|charts?|schematic|route[_ ]map|symbols?|emblems?|seals?|banners?|wordmarks?|signs?|signboards?|signposts?|road[_ ]signs?|traffic[_ ]signs?|street[_ ]signs?|plaques?|wayfinding|bus[_ ]stop|metro[_ ]sign|no[_ ]entry|warning[_ ]sign|prohibition|stamps?|signatures?|rega|html[_ ][a-z0-9]{5,})([^a-z0-9]|$)/i;
+
+export const BAD_MEDIA_CONTENT_RE = /(^|[^a-z0-9])(portraits?|selfies?|person|people|man|woman|men|women|boy|girl|child|children|baby|family|wedding|bride|groom|face|headshot|avatar|profile|student|teacher|singer|actor|actress|politician|president|minister|mayor|speaker|author|artist|smiling|posing|group[_ ]photo|team[_ ]photo|crowd|audience|attendee|participant|visitor|opening|ceremony|conference|seminar|workshop|meeting|speech|interview|award|graduation|protest|rally|parade|propaganda|communist|posters?|billboards?|ubnd|uy[_ ]ban|people'?s[_ ]committee|city[_ ]hall|committee|headquarters|police|army|military|soldiers?|troops|self[_ -]defense|grave|cemetery|funeral|hospital|clinic|classroom|exam|election|newspaper|magazine|book[_ ]cover|screenshot|ticket|receipt|coin|banknote|passport|license|specimen|herbarium|insect|larva|moth|beetle|spider|snail|shell|fossil|skeleton|microscope|x-ray|maker[_ ]innovation|innovation[_ ]space|nha[_ ]may|loc[_ ]dau|refinery|factory|industrial|notice|parking[_ ]sign|traffic[_ ]light|paintings?|drawings?|watercolou?rs?|scrolls?|calligraphy|sketches?|illustrations?|engravings?|etchings?|woodblocks?|lithographs?|artworks?|canvas|oil[_ ]on|ink[_ ]on|cartoons?|comics?|anime|manga|mascots?|dogs?|corgis?|pupp(?:y|ies)|cats?|kittens?|pets?|canine|feline|kindergartens?|mam[_ ]non|truong[_ ]mam[_ ]non|tieu[_ ]hoc|trung[_ ]hoc|elementary[_ ]school|primary[_ ]school|high[_ ]school|preschool|nursery|city[_ ]of[_ ][a-z]+[_ ]in[_ ]1[789]\d\d|postcards?)([^a-z0-9]|$)/i;
+
+export const MAJOR_WORLD_CITIES: readonly string[] = [
+    'shanghai', 'beijing', 'guangzhou', 'shenzhen', 'chengdu', 'hangzhou', 'nanjing', 'suzhou', 'xian', 'chongqing', 'hong kong', 'macau', 'taipei',
+    'tokyo', 'osaka', 'kyoto', 'yokohama', 'sapporo', 'nagoya', 'fukuoka', 'seoul', 'busan', 'jeju',
+    'bangkok', 'phuket', 'chiang mai', 'singapore', 'kuala lumpur', 'jakarta', 'bali', 'manila',
+    'hanoi', 'ho chi minh', 'saigon', 'da nang', 'danang', 'hue', 'hoi an', 'nha trang', 'da lat', 'phu quoc', 'can tho',
+    'paris', 'london', 'new york', 'chicago', 'los angeles', 'beverly hills', 'san francisco', 'berlin', 'munich', 'rome', 'milan', 'madrid', 'barcelona', 'amsterdam', 'vienna', 'prague', 'warsaw', 'kaunas', 'vilnius', 'polish', 'poland', 'sydney', 'melbourne', 'dubai'
+];
+
+export const DEST_VI_TO_EN_MAP: ReadonlyArray<readonly [RegExp, string]> = [
+    [/thuong\s*hai/i, 'Shanghai'],
+    [/bac\s*kinh/i, 'Beijing'],
+    [/quang\s*chau/i, 'Guangzhou'],
+    [/tham\s*quyen/i, 'Shenzhen'],
+    [/hang\s*chau/i, 'Hangzhou'],
+    [/to\s*chau/i, 'Suzhou'],
+    [/thanh\s*do/i, 'Chengdu'],
+    [/trung\s*khanh/i, 'Chongqing'],
+    [/nam\s*kinh/i, 'Nanjing'],
+    [/tay\s*an/i, 'Xi\'an'],
+    [/dai\s*bac/i, 'Taipei'],
+    [/hong\s*kong/i, 'Hong Kong'],
+    [/da\s*nang/i, 'Da Nang'],
+    [/ha\s*noi/i, 'Hanoi'],
+    [/ho\s*chi\s*minh|tphcm/i, 'Ho Chi Minh City'],
+    [/hoi\s*an/i, 'Hoi An'],
+    [/phu\s*quoc/i, 'Phu Quoc'],
+    [/nha\s*trang/i, 'Nha Trang'],
+    [/da\s*lat/i, 'Da Lat'],
+    [/ha\s*long/i, 'Ha Long']
+];
+
+export const NON_PLACE_WIKIDATA_DESC_RE = /\b(political party|politician|actor|actress|singer|musician|film|movie|television|album|song|novel|book|band|species|genus|software|video game|newspaper|magazine|journal|movement|organisation|organization|human|person|surname|given name|family name|footballer|athlete|painter|writer|author|poet)\b/i;
+
+export const INATURALIST_SPECIMEN_RE = /_\d{7,}\.(jpe?g|png)$/i;
+
+export const OFF_CATEGORY_GEOSEARCH_RE = /(^|[\s/_.-])(statue|monument|theatre|theater|museum|grave|tomb|cemetery|temple|church|cathedral|mosque|school|university|hospital|police|fire[_ ]station)([\s/_.-]|$)/i;
+
+export const VIETNAM_DEST_RE = /\b(viet\s*nam|vietnam|ha\s*noi|hanoi|da\s*nang|danang|ho\s*chi\s*minh|saigon|sai\s*gon|tphcm|hcm|phu\s*quoc|nha\s*trang|da\s*lat|dalat|hue|hoi\s*an|sapa|sa\s*pa|ha\s*long|halong|can\s*tho|vung\s*tau|quy\s*nhon|ninh\s*binh|mui\s*ne|phan\s*thiet|hai\s*phong|con\s*dao)\b/i;
 
 export const CATEGORY_CONTEXT_TOKENS: Record<'food' | 'hotel' | 'airport' | 'play', readonly string[]> = {
     food: ['food', 'dish', 'cuisine', 'restaurant', 'cafe', 'dining', 'meal'],

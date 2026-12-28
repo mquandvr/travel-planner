@@ -2,7 +2,7 @@ import { escapeHtml } from '../../core';
 import { getTopicPlaceholderDataUri, isFallbackDataUri, normalizeMediaTopic } from './image-fallback.helper';
 import { getImageQualityMode } from './image-progressive-loader';
 import { isExternalHttpImageUrl, optimizeWebImageUrl } from './image-url-optimizer.helper';
-import { isContradictingImageUrlForPlace, type PlaceImageEntityProfile } from './place-image-relevance.helper';
+import { extractCanonicalMediaFilenameKey, isContradictingImageUrlForPlace, type PlaceImageEntityProfile } from './place-image-relevance.helper';
 import { renderTripSkeletonPlayer } from './trip-skeleton-player';
 
 export type MediaGalleryState = 'loading' | 'loaded' | 'fallback';
@@ -34,9 +34,10 @@ export function sanitizeGalleryImages(images: string[], maxCount: number, placeP
     const seen = new Set<string>();
     for (const raw of images) {
         const clean = String(raw || '').trim();
-        if (!clean || isFallbackDataUri(clean) || seen.has(clean)) continue;
+        const key = extractCanonicalMediaFilenameKey(clean) || clean;
+        if (!clean || isFallbackDataUri(clean) || seen.has(key)) continue;
         if (placeProfile && isContradictingImageUrlForPlace(clean, placeProfile)) continue;
-        seen.add(clean);
+        seen.add(key);
         out.push(clean);
         if (out.length >= maxCount) break;
     }

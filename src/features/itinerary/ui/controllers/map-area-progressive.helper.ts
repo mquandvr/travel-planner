@@ -1,4 +1,4 @@
-import { enhanceImageElement, preloadImageUrlsBatch, setItemImageState } from '../../../../common';
+import { enhanceImageElement, extractCanonicalMediaFilenameKey, preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { HotelOption, PlaceCategory, TripPlace } from '../../../../core';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
@@ -48,12 +48,12 @@ export function patchCardImageInDom(
         : `[data-place-row-id="${id}"]`;
     const card = root.querySelector<HTMLElement>(selector);
     if (!card) return false;
-    let img = card.querySelector<HTMLImageElement>('img.tp-mg-img, .tp-hotel-media img, .tp-place-thumb img, img');
+    let img = card.querySelector<HTMLImageElement>('img.tp-mg-img, .tp-hotel-media img, .tp-hotel-compact-media img, .tp-place-thumb img, img');
     if (!img) {
-        const frame = card.querySelector<HTMLElement>('.tp-place-thumb-frame, .tp-hotel-media');
+        const frame = card.querySelector<HTMLElement>('.tp-place-thumb-frame, .tp-hotel-media, .tp-hotel-compact-media');
         if (!frame || typeof document === 'undefined') return false;
         img = document.createElement('img');
-        img.className = kind === 'hotel' ? 'tp-prog-img' : 'tp-place-thumb tp-prog-img';
+        img.className = kind === 'hotel' ? 'tp-hotel-compact-thumb tp-prog-img' : 'tp-place-thumb tp-prog-img';
         img.decoding = 'async';
         img.loading = 'lazy';
         frame.setAttribute?.('data-img-state', 'loading');
@@ -142,7 +142,7 @@ export async function enrichAreaItemsSequentially(opts: SequentialEnrichOptions)
         osmTagsById,
         {
             signal,
-            targetCount: 1,
+            targetCount: 5,
             concurrency: 3,
             onItemExhausted: exhaustedPlace => {
                 if (signal?.aborted || seq !== view._areaSearchSeq || !view._plan || view._plan.id !== startPlanId) return;
@@ -155,10 +155,21 @@ export async function enrichAreaItemsSequentially(opts: SequentialEnrichOptions)
                 if (!urls.length) return;
                 setItemImageState(kind === 'hotel' ? `hotel:${resolvedPlace.id}` : `place:${resolvedPlace.id}`, 'loaded');
                 void preloadImageUrlsBatch(urls.slice(0, 1), { concurrency: 6 });
+                const dedupeMerged = (existing: string[] | undefined, added: string[]) => {
+                    const out: string[] = [];
+                    const seen = new Set<string>();
+                    for (const u of [...(existing || []).filter(x => /^https?:\/\//i.test(x)), ...added]) {
+                        const key = extractCanonicalMediaFilenameKey(u) || u;
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        out.push(u);
+                    }
+                    return out;
+                };
                 if (kind === 'hotel') {
                     const nextHotels = (view._plan.hotels || []).map(h => {
                         if (h.id !== resolvedPlace.id) return h;
-                        const merged = [...new Set([...(h.images || []).filter(u => /^https?:\/\//i.test(u)), ...urls])];
+                        const merged = dedupeMerged(h.images, urls);
                         return { ...h, imageUrl: merged[0], images: merged };
                     });
                     const updated = { ...view._plan, hotels: nextHotels };
@@ -167,7 +178,7 @@ export async function enrichAreaItemsSequentially(opts: SequentialEnrichOptions)
                 } else {
                     const nextPlaces = (view._plan.places || []).map(p => {
                         if (p.id !== resolvedPlace.id) return p;
-                        const merged = [...new Set([...(p.images || []).filter(u => /^https?:\/\//i.test(u)), ...urls])];
+                        const merged = dedupeMerged(p.images, urls);
                         return { ...p, imageUrl: merged[0], images: merged };
                     });
                     view.persistPlan({ ...view._plan, places: nextPlaces });

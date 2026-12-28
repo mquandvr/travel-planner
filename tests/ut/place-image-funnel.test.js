@@ -97,7 +97,7 @@ test('Tier 2 uses Wikimedia Commons geosearch by coordinates and filters bad fil
     });
     assert.ok(geoUrlCalled.includes('ggsradius=250'));
     assert.ok(geoUrlCalled.includes('ggsnamespace=6'));
-    assert.ok(geoUrlCalled.includes('ggslimit=10'));
+    assert.ok(geoUrlCalled.includes('ggslimit=12'));
     assert.equal(res.source, 'wikimedia-geosearch');
     assert.match(res.url, /My_Khe_Beach_Sunrise\.jpg$/);
 

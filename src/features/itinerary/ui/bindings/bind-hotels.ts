@@ -4,6 +4,7 @@ import { filterAndSortHotels, HOTELS_PER_PAGE } from '../../../hotel';
 import { HotelMapElement } from '../../../hotel';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
 import { enterSplitMapSurface, exitSplitMapSurface, openPlaceDetailDrawer } from './bind-split-drawer.helper';
+import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class BindHotelsMethods {
@@ -55,6 +56,7 @@ export class BindHotelsMethods {
                 });
             }
             void this.enrichHotelAddress(id);
+            void enrichSinglePlaceImage(this, id);
         };
 
         root.querySelectorAll<HTMLElement>('[data-hotel-card-id]').forEach(card => {
@@ -70,6 +72,7 @@ export class BindHotelsMethods {
                 }
                 openPlaceDetailDrawer(this, { kind: 'hotel', id, surface: 'hotels' });
                 void this.enrichHotelAddress(id);
+                void enrichSinglePlaceImage(this, id);
             }, { signal: this.getBindSignal() });
         });
 

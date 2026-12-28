@@ -30,6 +30,11 @@ function commitResolvedBatch(
     const urls = collectPlanPreloadImageUrls(updated).slice(0, INITIAL_VIEWPORT_BATCH);
     if (urls.length > 0) void preloadImageUrlsBatch(urls, { concurrency: 6 });
     view.persistPlan(updated);
+    if (view._mobileMapSheetSurface) {
+        view.syncHotelMapElement?.();
+        view.syncMapElement?.();
+        return;
+    }
     view.renderView();
 }
 
@@ -59,7 +64,8 @@ export async function enrichMissingPlanImages(
         ]);
         await batchPreResolveWikipediaImages(
             tasks.map(task => ({
-                name: task.name, destination: dest, category: task.category,
+                name: task.name, englishName: task.englishName, address: task.address,
+                osmTags: task.osmTags, destination: dest, category: task.category,
                 lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
             })),
             dest
@@ -103,13 +109,14 @@ export async function enrichMissingPlanImages(
                 setItemImageState(stateKey, 'loading');
                 const res = await (task.kind === 'hotel'
                     ? resolveHotelImageFromWikimedia(
-                        { name: task.name, destination: dest, lat: task.lat, lng: task.lng },
-                        { targetCount: 1 }
+                        { name: task.name, englishName: task.englishName, address: task.address, destination: dest, lat: task.lat, lng: task.lng },
+                        { targetCount: 5 }
                     )
                     : resolvePlaceRealImage({
-                        name: task.name, destination: dest, category: task.category,
+                        name: task.name, englishName: task.englishName, address: task.address,
+                        osmTags: task.osmTags, destination: dest, category: task.category,
                         lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
-                    }, { targetCount: 1 })).catch(() => null);
+                    }, { targetCount: 5 })).catch(() => null);
                 if (!res?.urls.length) {
                     setItemImageState(stateKey, 'exhausted');
                     hasPendingFlush = hasPendingFlush || task.priority === 0;
@@ -153,11 +160,15 @@ export async function enrichSinglePlaceImage(
         if (targetHotel) {
             setItemImageState(`hotel:${placeId}`, 'loading');
             const { resolveHotelImageFromWikimedia } = await import('../../../hotel/infrastructure/hotel-wikimedia-image.helper');
-            const res = await resolveHotelImageFromWikimedia({ name: targetHotel.name, destination: dest, lat: targetHotel.lat, lng: targetHotel.lng });
+            const res = await resolveHotelImageFromWikimedia({
+                name: targetHotel.name, englishName: targetHotel.bilingual?.name?.en,
+                address: targetHotel.addressEn || targetHotel.address,
+                destination: dest, lat: targetHotel.lat, lng: targetHotel.lng
+            }, { targetCount: 5 });
             if (!view._plan || view._plan.id !== startPlanId) return;
             if (!res?.urls.length) {
                 setItemImageState(`hotel:${placeId}`, 'exhausted');
-                view.renderView(undefined, false, 'active');
+                if (!view._mobileMapSheetSurface) view.renderView(undefined, false, 'active');
                 return;
             }
             setItemImageState(`hotel:${placeId}`, 'loaded');
@@ -166,13 +177,16 @@ export async function enrichSinglePlaceImage(
             setItemImageState(`place:${placeId}`, 'loading');
             const { resolvePlaceRealImage } = await import('../../../../services/place-image.helper');
             const res = await resolvePlaceRealImage({
-                name: targetPlace.name, destination: dest, category: targetPlace.category,
+                name: targetPlace.name, englishName: targetPlace.bilingual?.name?.en,
+                address: targetPlace.addressEn || targetPlace.address,
+                osmTags: (targetPlace as typeof targetPlace & { osmTags?: Record<string, string> }).osmTags,
+                destination: dest, category: targetPlace.category,
                 lat: targetPlace.lat, lng: targetPlace.lng, highlight: targetPlace.highlight, signatureItems: targetPlace.signatureItems
-            });
+            }, { targetCount: 5 });
             if (!view._plan || view._plan.id !== startPlanId) return;
             if (!res?.urls.length) {
                 setItemImageState(`place:${placeId}`, 'exhausted');
-                view.renderView(undefined, false, 'active');
+                if (!view._mobileMapSheetSurface) view.renderView(undefined, false, 'active');
                 return;
             }
             setItemImageState(`place:${placeId}`, 'loaded');

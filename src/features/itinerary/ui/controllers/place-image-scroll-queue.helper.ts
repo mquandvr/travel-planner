@@ -52,6 +52,9 @@ interface ScrollTask {
     kind: 'hotel' | 'place';
     id: string;
     name: string;
+    englishName?: string;
+    address?: string;
+    osmTags?: Record<string, string>;
     category: 'hotel' | 'food' | 'play' | 'airport' | 'station';
     lat?: number;
     lng?: number;
@@ -65,28 +68,36 @@ function collectTaskForId(plan: TripPlan, tab: TabKey, rawId: string, settled: S
     if (settled.has(key)) return null;
     if (isHotel) {
         const h = (plan.hotels || []).find(item => item.id === rawId);
-        if (!h || countRealPhotos(h) >= 1) {
+        if (!h || countRealPhotos(h) >= 4) {
             settled.add(key);
             return null;
         }
-        return { key, kind: 'hotel', id: h.id, name: h.name, category: 'hotel', lat: h.lat, lng: h.lng };
+        return {
+            key, kind: 'hotel', id: h.id, name: h.name, englishName: h.bilingual?.name?.en,
+            address: h.addressEn || h.address, category: 'hotel', lat: h.lat, lng: h.lng
+        };
     }
     const p = (plan.places || []).find(item => item.id === rawId);
     if (!p) {
         const h = (plan.hotels || []).find(item => item.id === rawId);
-        if (!h || countRealPhotos(h) >= 1) {
+        if (!h || countRealPhotos(h) >= 4) {
             settled.add(key);
             return null;
         }
-        return { key: `hotel:${h.id}`, kind: 'hotel', id: h.id, name: h.name, category: 'hotel', lat: h.lat, lng: h.lng };
+        return {
+            key: `hotel:${h.id}`, kind: 'hotel', id: h.id, name: h.name, englishName: h.bilingual?.name?.en,
+            address: h.addressEn || h.address, category: 'hotel', lat: h.lat, lng: h.lng
+        };
     }
-    if (countRealPhotos(p) >= 1) {
+    if (countRealPhotos(p) >= 4) {
         settled.add(key);
         return null;
     }
     return {
-        key, kind: 'place', id: p.id, name: p.name, category: p.category,
-        lat: p.lat, lng: p.lng, highlight: p.highlight, signatureItems: p.signatureItems
+        key, kind: 'place', id: p.id, name: p.name, englishName: p.bilingual?.name?.en,
+        address: p.addressEn || p.address,
+        osmTags: (p as typeof p & { osmTags?: Record<string, string> }).osmTags,
+        category: p.category, lat: p.lat, lng: p.lng, highlight: p.highlight, signatureItems: p.signatureItems
     };
 }
 
@@ -118,7 +129,8 @@ async function processPendingScrollQueue(view: ItineraryViewElement, tab: TabKey
         ]);
         await batchPreResolveWikipediaImages(
             tasks.map(t => ({
-                name: t.name, destination: dest, category: t.category,
+                name: t.name, englishName: t.englishName, address: t.address,
+                osmTags: t.osmTags, destination: dest, category: t.category,
                 lat: t.lat, lng: t.lng, highlight: t.highlight, signatureItems: t.signatureItems
             })),
             dest,
@@ -136,15 +148,16 @@ async function processPendingScrollQueue(view: ItineraryViewElement, tab: TabKey
                 setItemImageState(task.key, 'loading');
                 const res = await (task.kind === 'hotel'
                     ? resolveHotelImageFromWikimedia(
-                        { name: task.name, destination: dest, lat: task.lat, lng: task.lng },
-                        { targetCount: 1, signal }
+                        { name: task.name, englishName: task.englishName, address: task.address, destination: dest, lat: task.lat, lng: task.lng },
+                        { targetCount: 5, signal }
                     )
                     : resolvePlaceRealImage(
                         {
-                            name: task.name, destination: dest, category: task.category,
+                            name: task.name, englishName: task.englishName, address: task.address,
+                            osmTags: task.osmTags, destination: dest, category: task.category,
                             lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
                         },
-                        { targetCount: 1, signal }
+                        { targetCount: 5, signal }
                     )).catch(() => null);
                 if (signal?.aborted) return;
                 settled.add(task.key);

@@ -16,6 +16,7 @@ export type PlaceImageSource =
     | 'wikimedia-geosearch'
     | 'wikimedia-commons'
     | 'wikipedia-en'
+    | 'wikipedia-zh'
     | 'wikipedia-vi'
     | 'food-keyword'
     | 'mapillary'
@@ -26,13 +27,15 @@ export interface CachedPlaceImageEntry {
     url: string;
     urls?: string[];
     source: PlaceImageSource;
+    isPartial?: boolean;
 }
 
-const IMAGE_CACHE_KEY = 'tp_place_image_cache_v5';
+export const CACHE_VERSION = 7;
+const IMAGE_CACHE_KEY = `tp_place_image_cache_v${CACHE_VERSION}`;
 const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_ENTRIES = 200;
 
-const IDB_NAME = 'travel-planner-image-cache-v4';
+const IDB_NAME = 'travel-planner-image-cache-v6';
 const IDB_VERSION = 1;
 const STORE_URLS = 'urls';
 const STORE_BLOBS = 'blobs';

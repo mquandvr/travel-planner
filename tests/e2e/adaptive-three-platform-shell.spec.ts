@@ -237,4 +237,30 @@ test.describe('3-Tier Isolated Adaptive UI & Live Shell Swap', () => {
         expect(errors).toEqual([]);
         expect(warnings).toEqual([]);
     });
+
+    test('Split-Map left list column renders locked-aspect thumbnails on Step 2 Hotels and Step 3 Food', async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name === 'mobile', 'Split-Map dual-column check applies to Desktop and Tablet');
+        const { errors, warnings } = await setupSeededTripPage(page);
+        await page.locator('page-planner #tp-tab-hotels').click();
+        const mapBtn = page.locator('page-planner [data-enter-split-map="hotels"], page-planner #btn-toggle-hotel-map').first();
+        await mapBtn.click();
+        const hotelThumb = page.locator('page-planner .tp-hotel-card.is-compact-list .tp-hotel-compact-media').first();
+        await hotelThumb.waitFor({ state: 'visible' });
+        const hotelRect = await hotelThumb.boundingBox();
+        expect(hotelRect).not.toBeNull();
+        expect(hotelRect!.width).toBeGreaterThanOrEqual(80);
+        expect(hotelRect!.height).toBeGreaterThanOrEqual(72);
+
+        await page.locator('page-planner #tp-tab-food').click();
+        const foodMapBtn = page.locator('page-planner .tp-keep-alive-pane[data-keep-alive-tab="food"] [data-enter-split-map="food"], page-planner .tp-keep-alive-pane[data-keep-alive-tab="food"] .tp-tablet-map-pill').first();
+        await foodMapBtn.click();
+        const foodThumb = page.locator('page-planner .tp-keep-alive-pane[data-keep-alive-tab="food"] trip-place-card[layout="compact"] .tp-place-thumb-frame').first();
+        await foodThumb.waitFor({ state: 'visible' });
+        const foodRect = await foodThumb.boundingBox();
+        expect(foodRect).not.toBeNull();
+        expect(foodRect!.width).toBeGreaterThanOrEqual(76);
+        expect(foodRect!.height).toBeGreaterThanOrEqual(70);
+        expect(errors).toEqual([]);
+        expect(warnings).toEqual([]);
+    });
 });

@@ -187,11 +187,11 @@ test('place-image-sync.controller covers batch and single-place image enrichment
     await imgSyncMod.enrichMissingPlanImages(mkView(null));
     await imgSyncMod.enrichSinglePlaceImage(mkView(null), 'p1');
 
-    // Already >= 3 photos -> no-op
+    // Already >= 4 photos -> no-op
     const richView = mkView({
         id: 'p-rich', request: { destination: 'Da Nang' },
-        places: [{ id: 'p1', name: 'Beach', category: 'play', images: ['https://a.test/1.jpg', 'https://a.test/2.jpg', 'https://a.test/3.jpg'] }],
-        hotels: [{ id: 'h1', name: 'Hotel', images: ['https://a.test/1.jpg', 'https://a.test/2.jpg', 'https://a.test/3.jpg'] }],
+        places: [{ id: 'p1', name: 'Beach', category: 'play', images: ['https://a.test/1.jpg', 'https://a.test/2.jpg', 'https://a.test/3.jpg', 'https://a.test/4.jpg'] }],
+        hotels: [{ id: 'h1', name: 'Hotel', images: ['https://a.test/1.jpg', 'https://a.test/2.jpg', 'https://a.test/3.jpg', 'https://a.test/4.jpg'] }],
         itinerary: []
     });
     await imgSyncMod.enrichMissingPlanImages(richView, 'play');

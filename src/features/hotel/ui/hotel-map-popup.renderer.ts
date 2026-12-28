@@ -75,7 +75,7 @@ export function renderHotelMapPopup(
             alt: displayName,
             aspect: '16/9',
             variant: 'popup',
-            maxThumbs: 4,
+            maxThumbs: 5,
             noPhotoLabel: t('media.noRealPhoto'),
             loadingLabel: t('media.loadingPhoto'),
             topicLabel: t('media.topic.hotel'),

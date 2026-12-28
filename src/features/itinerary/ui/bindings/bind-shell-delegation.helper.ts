@@ -10,7 +10,7 @@ import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controll
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
 import {
     closePlaceDetailDrawer, enterSplitMapSurface, exitSplitMapSurface,
-    handleAreaPillSelection, openPlaceDetailDrawer, toggleSplitListCollapse
+    handleAreaPillSelection, handleCardPhotoCycleClick, openPlaceDetailDrawer, toggleSplitListCollapse
 } from './bind-split-drawer.helper';
 import type { ItineraryViewElement, TabKey, TripToolAction } from '../itinerary-view.element';
 
@@ -43,26 +43,21 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         const target = e.target as HTMLElement | null;
         if (!target) return;
 
-        const enterMapBtn = target.closest<HTMLButtonElement>('[data-enter-split-map]');
-        if (enterMapBtn) {
-            const surface = enterMapBtn.dataset.enterSplitMap as SplitSurfaceId | undefined;
-            if (surface) enterSplitMapSurface(view, surface);
+        const cardNavBtn = target.closest<HTMLButtonElement>('[data-card-photo-prev], [data-card-photo-next]');
+        if (cardNavBtn) {
+            e.stopPropagation();
+            handleCardPhotoCycleClick(view, cardNavBtn);
             return;
         }
+
+        const enterMapBtn = target.closest<HTMLButtonElement>('[data-enter-split-map]');
+        if (enterMapBtn?.dataset.enterSplitMap) { enterSplitMapSurface(view, enterMapBtn.dataset.enterSplitMap as SplitSurfaceId); return; }
 
         const exitMapBtn = target.closest<HTMLButtonElement>('[data-exit-split-map]');
-        if (exitMapBtn) {
-            const surface = exitMapBtn.dataset.exitSplitMap as SplitSurfaceId | undefined;
-            if (surface) exitSplitMapSurface(view, surface);
-            return;
-        }
+        if (exitMapBtn?.dataset.exitSplitMap) { exitSplitMapSurface(view, exitMapBtn.dataset.exitSplitMap as SplitSurfaceId); return; }
 
         const collapseMapBtn = target.closest<HTMLButtonElement>('[data-toggle-split-collapse]');
-        if (collapseMapBtn) {
-            const surface = collapseMapBtn.dataset.toggleSplitCollapse as SplitSurfaceId | undefined;
-            if (surface) toggleSplitListCollapse(view, surface);
-            return;
-        }
+        if (collapseMapBtn?.dataset.toggleSplitCollapse) { toggleSplitListCollapse(view, collapseMapBtn.dataset.toggleSplitCollapse as SplitSurfaceId); return; }
 
         const areaBtn = target.closest<HTMLButtonElement>('[data-map-area-pill]');
         if (areaBtn) {

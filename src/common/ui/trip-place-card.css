@@ -1,4 +1,4 @@
-/* Standardized Light-DOM <trip-place-card> media aspect lock, rich horizontal variant & tabular-nums */
+/* Standardized Light-DOM <trip-place-card> media aspect lock, carousel nav, & tabular-nums */
 
 trip-place-card {
     display: contents;
@@ -9,19 +9,20 @@ trip-place-card {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    aspect-ratio: 1 / 1;
+    width: 96px;
+    height: 84px;
+    aspect-ratio: 8 / 7;
     flex-shrink: 0;
     overflow: hidden;
     border-radius: var(--radius-xs);
+    border: 1px solid var(--surface-200);
     background: var(--surface-100);
 }
 
 .tp-place-thumb-frame.is-rich {
-    width: 148px;
-    height: 104px;
-    aspect-ratio: 16 / 11;
+    width: 196px;
+    height: 132px;
+    aspect-ratio: 49 / 33;
     border-radius: var(--radius-sm);
     border: 1px solid var(--surface-200);
 }
@@ -29,7 +30,81 @@ trip-place-card {
 .tp-place-thumb-frame .tp-place-thumb {
     width: 100%;
     height: 100%;
+    border: 0;
+    border-radius: 0;
     object-fit: cover;
+}
+
+.tp-card-media-wrap {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+}
+
+.tp-place-media-trigger {
+    display: block;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.tp-place-media-trigger:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+
+.tp-thumb-photo-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    z-index: 3;
+    padding: 2px 6px;
+    border-radius: var(--radius-full);
+    background: rgb(15 23 42 / 82%);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.25;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+}
+
+.tp-card-photo-nav {
+    position: absolute;
+    top: 50%;
+    z-index: 4;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-full);
+    border: 1px solid rgb(255 255 255 / 35%);
+    background: rgb(15 23 42 / 76%);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.92;
+    transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.tp-card-photo-nav.is-prev { left: 6px; }
+.tp-card-photo-nav.is-next { right: 6px; }
+
+.tp-card-photo-nav:hover {
+    background: rgb(15 23 42 / 94%);
+    opacity: 1;
+}
+
+.tp-card-photo-nav:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 .tp-place-rating-pill {
@@ -96,10 +171,30 @@ trip-place-card .tp-place-price {
     }
 }
 
+@media (width <= 1199px) and (width >= 744px) {
+    .tp-place-thumb-frame.is-rich {
+        width: 140px;
+        height: 104px;
+        aspect-ratio: 35 / 26;
+    }
+
+    .tp-place-thumb-frame:not(.is-rich) {
+        width: 84px;
+        height: 76px;
+        aspect-ratio: 21 / 19;
+    }
+}
+
 @media (width <= 640px) {
     .tp-place-thumb-frame.is-rich {
-        width: 84px;
-        height: 84px;
+        width: 88px;
+        height: 88px;
+        aspect-ratio: 1 / 1;
+    }
+
+    .tp-place-thumb-frame:not(.is-rich) {
+        width: 72px;
+        height: 72px;
         aspect-ratio: 1 / 1;
     }
 }

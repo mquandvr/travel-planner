@@ -76,7 +76,7 @@ test('place-image-cache.helper covers mem/LS/IDB URL cache, offline blob store, 
 
     // Read from LS when memory cleared
     imgCache.clearPlaceImageCache();
-    lsMap.set('tp_place_image_cache_v5', JSON.stringify({ k2: { ts: now, url: 'https://img.test/2.jpg', source: 'osm-tag' } }));
+    lsMap.set(`tp_place_image_cache_v${imgCache.CACHE_VERSION}`, JSON.stringify({ k2: { ts: now, url: 'https://img.test/2.jpg', source: 'osm-tag' } }));
     assert.equal(imgCache.readPlaceImageCacheSync('k2', now).url, 'https://img.test/2.jpg');
 
     // saveImageBlobOffline & getCachedImageBlobUrl (empty, blob:, IDB hit, mem hit, miss)

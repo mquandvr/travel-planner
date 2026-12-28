@@ -159,7 +159,7 @@ export function renderPlaceCategoryPickerTab(
                     ${renderTripPlaceCard({
                         id: place.id, kind: stepKind, category: place.category, place: placeInput, lang, platform,
                         layout: isSplitMap ? 'compact' : 'rich', surface: stepKind, isSelected: isPicked, isFocused,
-                        coverUrl: meta.coverUrl, imageState: getItemImageState(`place:${place.id}`), categoryBadgeLabel: t(subLabelMap[subKey]), verifiedSource: place.verifiedSource,
+                        coverUrl: meta.coverUrl, images: meta.images, imageState: getItemImageState(`place:${place.id}`), categoryBadgeLabel: t(subLabelMap[subKey]), verifiedSource: place.verifiedSource,
                         openStatusLabel: openSt.code !== 'unknown' ? openSt.label : undefined, openStatusClass: statusCls,
                         ratingText: meta.hasRating ? meta.ratingText : undefined, ratingScale: '5', highlightText: place.highlight,
                         priceNote: priceDisplay, priceUnitLabel: rawCost > 0 ? shortPriceUnit : undefined,

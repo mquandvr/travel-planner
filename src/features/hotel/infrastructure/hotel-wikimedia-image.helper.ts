@@ -1,3 +1,4 @@
+import { extractCanonicalMediaFilenameKey } from '../../../common';
 import type { HotelOption } from '../../../core';
 import { loadUiPreferences } from '../../../core/ui/ui-preferences.store';
 import {
@@ -11,6 +12,8 @@ import {
 
 export interface HotelWikimediaQuery {
     name: string;
+    englishName?: string;
+    address?: string;
     destination?: string;
     lat?: number;
     lng?: number;
@@ -45,6 +48,8 @@ export async function resolveHotelImageFromWikimedia(
     }
     const resolved = await resolvePlaceRealImage({
         name: input.name,
+        englishName: input.englishName,
+        address: input.address,
         destination: input.destination,
         category: 'hotel',
         lat: input.lat,
@@ -77,21 +82,26 @@ export async function enrichHotelsWithWikimediaImages(
     maxCount = 12
 ): Promise<HotelOption[]> {
     const out = hotels.map(h => ({ ...h }));
-    const targets = out.filter(h => countRealHotelUrls(h) < 1).slice(0, Math.max(0, maxCount));
+    const targets = out.filter(h => countRealHotelUrls(h) < 4).slice(0, Math.max(0, maxCount));
     if (targets.length === 0) return out;
     await batchPreResolveWikipediaImages(
-        targets.map(h => ({ name: h.name, destination, category: 'hotel' as const, lat: h.lat, lng: h.lng, osmTags: osmTagsByHotelId[h.id] })),
+        targets.map(h => ({
+            name: h.name, englishName: h.bilingual?.name?.en, address: h.addressEn || h.address,
+            destination, category: 'hotel' as const, lat: h.lat, lng: h.lng, osmTags: osmTagsByHotelId[h.id]
+        })),
         destination,
         opts
     ).catch(() => undefined);
     const queue = [...targets];
-    const perItemOpts: WikimediaImageOptions = { ...opts, targetCount: opts.targetCount ?? 1 };
+    const perItemOpts: WikimediaImageOptions = { ...opts, targetCount: opts.targetCount ?? TARGET_GALLERY_PHOTOS };
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
             const hotel = queue.shift()!;
             const resolved = await resolveHotelImageFromWikimedia(
                 {
                     name: hotel.name,
+                    englishName: hotel.bilingual?.name?.en,
+                    address: hotel.addressEn || hotel.address,
                     destination,
                     lat: hotel.lat,
                     lng: hotel.lng,
@@ -99,9 +109,16 @@ export async function enrichHotelsWithWikimediaImages(
                 },
                 perItemOpts
             );
-            const existingReal = [hotel.imageUrl, ...(hotel.images || [])]
-                .filter((u): u is string => /^(https?:\/\/|blob:)/i.test(String(u || '').trim()));
-            const merged = [...new Set([...existingReal, ...resolved.urls])];
+            const seen = new Set<string>();
+            const merged: string[] = [];
+            for (const raw of [hotel.imageUrl, ...(hotel.images || []), ...resolved.urls]) {
+                const clean = String(raw || '').trim();
+                if (!/^(https?:\/\/|blob:)/i.test(clean)) continue;
+                const key = extractCanonicalMediaFilenameKey(clean) || clean;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                merged.push(clean);
+            }
             hotel.imageUrl = merged[0];
             hotel.images = merged;
         }

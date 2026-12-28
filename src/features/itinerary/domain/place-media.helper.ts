@@ -1,5 +1,5 @@
 import type { HotelOption, ItineraryBlock, LangCode, PlaceCategory, TripPlace, TripPlan } from '../../../core/types/models';
-import { buildGoogleMapsUrl, isContradictingImageUrlForPlace, isSameOriginHttpUrl } from '../../../common';
+import { buildGoogleMapsUrl, extractCanonicalMediaFilenameKey, isContradictingImageUrlForPlace, isSameOriginHttpUrl } from '../../../common';
 
 export { buildGoogleMapsUrl };
 
@@ -48,14 +48,15 @@ export function getPlaceImages(place: PlaceImageInput): string[] {
     const profileCategory = place.category === 'dining' ? 'food' : (place.category === 'attraction' ? 'play' : place.category);
     const push = (url?: string) => {
         const clean = String(url || '').trim();
-        if (!isValidImageUrl(clean) || seen.has(clean)) return;
+        const key = extractCanonicalMediaFilenameKey(clean) || clean;
+        if (!isValidImageUrl(clean) || seen.has(key)) return;
         if (place.name && isContradictingImageUrlForPlace(clean, {
             name: place.name,
             category: profileCategory,
             highlight: place.highlight,
             signatureItems: place.signatureItems
         })) return;
-        seen.add(clean);
+        seen.add(key);
         result.push(clean);
     };
 

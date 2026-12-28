@@ -1,5 +1,7 @@
 import {
-    isAcceptableRealPhotoUrl, resolvePreferredWikiThumbWidth, scoreImageRelevance,
+    extractCanonicalMediaFilenameKey, extractEnglishQueryName, extractNativeScriptName,
+    hasValidCoords, haversineDistanceMeters, isAcceptableRealPhotoUrl, isForeignDestination,
+    MAX_GEO_FENCE_METERS, resolvePreferredWikiThumbWidth, scoreImageRelevance,
     type PlaceImageEntityProfile
 } from '../common';
 import { FAIL_FAST_TIMEOUT_MS, isOfflineOrDataSaverMode } from '../core';
@@ -32,7 +34,12 @@ function normalizeQueryText(raw: string): string {
 }
 
 export function isGenericDestinationQuery(name: string, destination = ''): boolean {
-    const normName = normalizeQueryText(cleanPrimaryName(name));
+    const raw = String(name || '').trim();
+    if (/[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(raw) && raw.length >= 2) {
+        const cleanCjk = raw.replace(/\s+/g, '');
+        return cleanCjk === '上海' || cleanCjk === '上海市' || cleanCjk === '中国' || cleanCjk === '北京' || cleanCjk === '東京' || cleanCjk === '서울';
+    }
+    const normName = normalizeQueryText(cleanPrimaryName(raw));
     if (normName.length < 3) return true;
     const normDest = normalizeQueryText(destination);
     if (!normDest) return false;
@@ -41,7 +48,7 @@ export function isGenericDestinationQuery(name: string, destination = ''): boole
 
 export async function fetchWikipediaPageImagesBatch(
     titles: string[],
-    lang: 'en' | 'vi',
+    lang: 'en' | 'zh' | 'vi',
     doFetch: LimiterFetchLike,
     signal?: AbortSignal,
     profilesByTitle?: Map<string, PlaceImageEntityProfile>
@@ -49,14 +56,14 @@ export async function fetchWikipediaPageImagesBatch(
     const result = new Map<string, string[]>();
     const thumbWidth = resolvePreferredWikiThumbWidth(loadUiPreferences().imageQuality);
     if (thumbWidth <= 0 || titles.length === 0) return result;
-    const uniqueTitles = [...new Set(titles.map(t => String(t || '').trim()).filter(t => t.length >= 3))];
+    const uniqueTitles = [...new Set(titles.map(t => String(t || '').trim()).filter(t => t.length >= 2))];
     const chunkSize = 30;
     for (let i = 0; i < uniqueTitles.length; i += chunkSize) {
         if (signal?.aborted) break;
         const chunk = uniqueTitles.slice(i, i + chunkSize);
         const params = new URLSearchParams({
             action: 'query', format: 'json', origin: '*', redirects: '1',
-            prop: 'pageimages', piprop: 'thumbnail', pithumbsize: String(thumbWidth),
+            prop: 'pageimages|coordinates', piprop: 'thumbnail', pithumbsize: String(thumbWidth),
             titles: chunk.join('|')
         });
         const res = await fetchWikimediaThrottled(
@@ -70,14 +77,22 @@ export async function fetchWikipediaPageImagesBatch(
             query?: {
                 normalized?: Array<{ from?: string; to?: string }>;
                 redirects?: Array<{ from?: string; to?: string }>;
-                pages?: Record<string, { title?: string; thumbnail?: { source?: string } }>;
+                pages?: Record<string, {
+                    title?: string;
+                    thumbnail?: { source?: string; width?: number; height?: number };
+                    coordinates?: Array<{ lat?: number; lon?: number }>;
+                }>;
             };
         };
         const normMap = new Map<string, string>();
         for (const n of data.query?.normalized || []) { if (n.from && n.to) normMap.set(n.from, n.to); }
         const redirMap = new Map<string, string>();
         for (const r of data.query?.redirects || []) { if (r.from && r.to) redirMap.set(r.from, r.to); }
-        const pageByTitle = new Map<string, { title?: string; thumbnail?: { source?: string } }>();
+        const pageByTitle = new Map<string, {
+            title?: string;
+            thumbnail?: { source?: string; width?: number; height?: number };
+            coordinates?: Array<{ lat?: number; lon?: number }>;
+        }>();
         for (const p of Object.values(data.query?.pages || {})) {
             if (p.title) pageByTitle.set(p.title, p);
         }
@@ -88,12 +103,21 @@ export async function fetchWikipediaPageImagesBatch(
             const src = page?.thumbnail?.source || '';
             if (!src) continue;
             const profile = profilesByTitle?.get(orig);
+            const coord = page?.coordinates?.[0];
+            if (profile && hasValidCoords(profile.lat, profile.lng) && hasValidCoords(coord?.lat, coord?.lon)) {
+                if (haversineDistanceMeters(profile.lat!, profile.lng!, coord!.lat!, coord!.lon!) > MAX_GEO_FENCE_METERS) continue;
+            }
+            const meta = {
+                url: src, title: page?.title || orig,
+                lat: coord?.lat, lng: coord?.lon,
+                width: page?.thumbnail?.width, height: page?.thumbnail?.height
+            };
             if (profile) {
-                if (!scoreImageRelevance({ url: src, title: page?.title || orig }, profile).isAccepted) continue;
-            } else if (!isAcceptableRealPhotoUrl(src, page?.title || orig)) {
+                if (!scoreImageRelevance(meta, profile).isAccepted) continue;
+            } else if (!isAcceptableRealPhotoUrl(src, meta.title, meta)) {
                 continue;
             }
-            result.set(orig, [src]);
+            if (extractCanonicalMediaFilenameKey(src)) result.set(orig, [src]);
         }
     }
     return result;
@@ -120,29 +144,48 @@ export async function batchPreResolveWikipediaImages(
     if (isOfflineOrDataSaverMode() || items.length === 0) return resolved;
     const now = (opts.nowFn || (() => Date.now()))();
     const doFetch = opts.fetchFn || ((u: string, init?: RequestInit) => fetch(u, init));
-    const titleToItems = new Map<string, Array<{ cacheKey: string }>>();
+    const enTitles = new Map<string, Array<{ cacheKey: string }>>();
+    const zhTitles = new Map<string, Array<{ cacheKey: string }>>();
     const profilesByTitle = new Map<string, PlaceImageEntityProfile>();
 
     for (const item of items) {
         const dest = item.destination || destination;
-        const cacheKey = buildPlaceImageCacheKey({ ...item, destination: dest });
+        const profile = { ...item, destination: dest };
+        const cacheKey = buildPlaceImageCacheKey(profile);
         if (opts.negativeCache?.has(cacheKey) && !opts.fetchFn) continue;
         if (findCachedPlaceImageUrlSync(item.name, dest, now)) continue;
-        const primary = cleanPrimaryName(item.name);
-        if (isGenericDestinationQuery(primary, dest)) continue;
-        const list = titleToItems.get(primary) || [];
-        list.push({ cacheKey });
-        titleToItems.set(primary, list);
-        if (!profilesByTitle.has(primary)) profilesByTitle.set(primary, item);
-    }
-    if (titleToItems.size === 0) return resolved;
-    const batchMap = await fetchWikipediaPageImagesBatch([...titleToItems.keys()], 'en', doFetch, opts.signal, profilesByTitle);
-    for (const [title, urls] of batchMap.entries()) {
-        if (!urls.length) continue;
-        for (const { cacheKey } of titleToItems.get(title) || []) {
-            writePlaceImageCache(cacheKey, { ts: now, url: urls[0], urls, source: 'wikipedia-en' });
-            resolved.set(cacheKey, urls);
+        const nativeName = extractNativeScriptName(profile);
+        if (nativeName && !isGenericDestinationQuery(nativeName, dest)) {
+            const list = zhTitles.get(nativeName) || [];
+            list.push({ cacheKey });
+            zhTitles.set(nativeName, list);
+            if (!profilesByTitle.has(nativeName)) profilesByTitle.set(nativeName, profile);
+        }
+        const engName = extractEnglishQueryName(profile);
+        const primary = engName || (isForeignDestination(profile) ? '' : cleanPrimaryName(item.name));
+        if (primary && !isGenericDestinationQuery(primary, dest)) {
+            const list = enTitles.get(primary) || [];
+            list.push({ cacheKey });
+            enTitles.set(primary, list);
+            if (!profilesByTitle.has(primary)) profilesByTitle.set(primary, profile);
         }
     }
+    if (enTitles.size === 0 && zhTitles.size === 0) return resolved;
+    const [enBatch, zhBatch] = await Promise.all([
+        enTitles.size > 0 ? fetchWikipediaPageImagesBatch([...enTitles.keys()], 'en', doFetch, opts.signal, profilesByTitle) : Promise.resolve(new Map<string, string[]>()),
+        zhTitles.size > 0 ? fetchWikipediaPageImagesBatch([...zhTitles.keys()], 'zh', doFetch, opts.signal, profilesByTitle) : Promise.resolve(new Map<string, string[]>())
+    ]);
+    const commitBatch = (batch: Map<string, string[]>, map: Map<string, Array<{ cacheKey: string }>>, source: 'wikipedia-en' | 'wikipedia-zh') => {
+        for (const [title, urls] of batch.entries()) {
+            if (!urls.length) continue;
+            for (const { cacheKey } of map.get(title) || []) {
+                if (resolved.has(cacheKey)) continue;
+                writePlaceImageCache(cacheKey, { ts: now, url: urls[0], urls, source, isPartial: true });
+                resolved.set(cacheKey, urls);
+            }
+        }
+    };
+    commitBatch(zhBatch, zhTitles, 'wikipedia-zh');
+    commitBatch(enBatch, enTitles, 'wikipedia-en');
     return resolved;
 }

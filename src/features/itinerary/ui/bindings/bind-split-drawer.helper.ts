@@ -212,6 +212,27 @@ export function openPlaceDetailDrawer(view: ItineraryViewElement, target: Itiner
     view.renderView('#btn-detail-drawer-close', false, 'none');
 }
 
+export function handleCardPhotoCycleClick(view: ItineraryViewElement, navBtn: HTMLButtonElement): void {
+    const wrap = navBtn.closest<HTMLElement>('.tp-card-media-wrap');
+    const rawPhotos = wrap?.dataset.cardPhotos || '[]';
+    try {
+        const photos = JSON.parse(rawPhotos) as string[];
+        if (!Array.isArray(photos) || photos.length <= 1 || !wrap) return;
+        const delta = navBtn.hasAttribute('data-card-photo-next') ? 1 : -1;
+        const cur = Number(wrap.dataset.cardPhotoIdx || 0);
+        const next = ((cur + delta) % photos.length + photos.length) % photos.length;
+        wrap.dataset.cardPhotoIdx = String(next);
+        const img = wrap.querySelector<HTMLImageElement>('img[data-card-photo-img], img.tp-place-thumb, img');
+        if (img && photos[next]) img.src = photos[next];
+        const badge = wrap.querySelector<HTMLElement>('[data-card-photo-badge]');
+        if (badge) badge.textContent = `${next + 1}/${photos.length}`;
+        const openBtn = wrap.querySelector<HTMLElement>('[data-gallery-idx]');
+        if (openBtn) openBtn.dataset.galleryIdx = String(next);
+        const hotelKey = navBtn.dataset.cardPhotoPrev || navBtn.dataset.cardPhotoNext || '';
+        if (hotelKey.startsWith('hotel:')) view._activePhotoByHotel[hotelKey.slice(6)] = next;
+    } catch { /* ignore invalid JSON */ }
+}
+
 export function closePlaceDetailDrawer(view: ItineraryViewElement): void {
     if (!view._detailDrawerTarget) return;
     view._detailDrawerTarget = null;

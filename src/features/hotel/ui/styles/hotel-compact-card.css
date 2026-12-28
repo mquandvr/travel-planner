@@ -1,0 +1,118 @@
+/* Compact Hotel Card (Split-Map Left Column) with Locked-Aspect Thumbnail & Photo Count Badge */
+
+.tp-hotel-card.is-compact-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-ios), background-color 140ms var(--ease-ios);
+}
+
+.tp-hotel-card.is-compact-list:hover {
+    border-color: var(--brand-500);
+}
+
+.tp-hotel-compact-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.tp-hotel-compact-media {
+    position: relative;
+    flex-shrink: 0;
+    width: 104px;
+    height: 88px;
+    aspect-ratio: 104 / 88;
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+    background: var(--surface-100);
+    border: 1px solid var(--surface-200);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tp-hotel-compact-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.tp-hotel-compact-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tp-hotel-compact-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tp-hotel-compact-head .tp-hotel-name-h {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.3;
+    min-width: 0;
+    flex: 1 1 auto;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.tp-hotel-compact-loc {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tp-hotel-compact-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px dashed var(--surface-200);
+}
+
+.tp-hotel-compact-price {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.78rem;
+    min-width: 0;
+}
+
+.tp-hotel-compact-price .tp-price {
+    font-size: 0.88rem;
+    color: var(--brand-700);
+}
+
+.tp-hotel-compact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+}
+
+@media (width <= 840px) {
+    .tp-hotel-compact-media {
+        width: 88px;
+        height: 80px;
+        aspect-ratio: 11 / 10;
+    }
+}

@@ -1,4 +1,4 @@
-import { isSameOriginHttpUrl } from '../../../common';
+import { extractCanonicalMediaFilenameKey, isSameOriginHttpUrl } from '../../../common';
 import type { HotelOption } from '../../../core/types/models';
 
 export interface HotelGalleryPhoto {
@@ -29,8 +29,9 @@ export function buildHotelGalleryPhotos(hotel: Partial<HotelGalleryInput>): Hote
 
     const push = (raw?: string) => {
         const clean = normalizeHotelAssetUrl(raw || '');
-        if (!isRealHotelImageUrl(clean) || seen.has(clean)) return;
-        seen.add(clean);
+        const key = extractCanonicalMediaFilenameKey(clean) || clean;
+        if (!isRealHotelImageUrl(clean) || seen.has(key)) return;
+        seen.add(key);
         photos.push({
             url: clean,
             captionKey: 'hotel.realPhotoCaption',
