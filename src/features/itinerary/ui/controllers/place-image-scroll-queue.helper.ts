@@ -1,3 +1,4 @@
+import { preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { TripPlan } from '../../../../core';
 import { isOfflineOrDataSaverMode } from '../../../../core';
 import { normalizeEntityNameKey } from '../../domain/place-media.helper';
@@ -15,7 +16,7 @@ const abortByView = new WeakMap<ItineraryViewElement, AbortController>();
 
 const SCROLL_ROOT_MARGIN = '400px 0px';
 const SCROLL_DEBOUNCE_MS = 80;
-const SCROLL_CONCURRENCY = 2;
+const SCROLL_CONCURRENCY = 3;
 
 function getSettledSet(planId: string): Set<string> {
     let set = settledKeysByPlan.get(planId);
@@ -126,33 +127,41 @@ async function processPendingScrollQueue(view: ItineraryViewElement, tab: TabKey
 
         const placePhotosById = new Map<string, string[]>();
         const hotelPhotosById = new Map<string, string[]>();
+        let hasExhausted = false;
         const queue = [...tasks];
         const worker = async () => {
             while (queue.length > 0 && view._plan?.id === startPlanId) {
                 if (signal?.aborted) break;
                 const task = queue.shift()!;
-                const res = task.kind === 'hotel'
-                    ? await resolveHotelImageFromWikimedia(
+                setItemImageState(task.key, 'loading');
+                const res = await (task.kind === 'hotel'
+                    ? resolveHotelImageFromWikimedia(
                         { name: task.name, destination: dest, lat: task.lat, lng: task.lng },
                         { targetCount: 1, signal }
                     )
-                    : await resolvePlaceRealImage(
+                    : resolvePlaceRealImage(
                         {
                             name: task.name, destination: dest, category: task.category,
                             lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
                         },
                         { targetCount: 1, signal }
-                    );
+                    )).catch(() => null);
                 if (signal?.aborted) return;
                 settled.add(task.key);
                 if (res?.urls.length) {
+                    setItemImageState(task.key, 'loaded');
                     if (task.kind === 'hotel') hotelPhotosById.set(task.id, res.urls);
                     else placePhotosById.set(task.id, res.urls);
+                } else {
+                    setItemImageState(task.key, 'exhausted');
+                    hasExhausted = true;
                 }
             }
         };
         await Promise.all(Array.from({ length: Math.min(SCROLL_CONCURRENCY, queue.length) }, () => worker()));
-        if (!signal?.aborted && view._plan?.id === startPlanId && (placePhotosById.size > 0 || hotelPhotosById.size > 0)) {
+        if (!signal?.aborted && !view._mobileMapSheetSurface && view._plan?.id === startPlanId && (placePhotosById.size > 0 || hotelPhotosById.size > 0 || hasExhausted)) {
+            const preloadUrls = [...placePhotosById.values(), ...hotelPhotosById.values()].flatMap(u => u.slice(0, 1));
+            if (preloadUrls.length > 0) void preloadImageUrlsBatch(preloadUrls, { concurrency: 6 });
             const updated = applyResolvedPlacePhotos(
                 view._plan,
                 placePhotosById,
@@ -160,7 +169,6 @@ async function processPendingScrollQueue(view: ItineraryViewElement, tab: TabKey
                 new Map<string, string[]>()
             );
             if (hotelPhotosById.size > 0) view._hotelCache.syncFromPlanHotels(updated.hotels);
-            // Keep timeline blocks synced by normalized name
             const resolvedNames = new Set(tasks.map(t => normalizeEntityNameKey(t.name)));
             if (resolvedNames.size > 0) {
                 view.persistPlan(updated);

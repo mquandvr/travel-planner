@@ -52,7 +52,7 @@ test('isWikimediaUrl detects Wikimedia hosts and bypasses non-Wikimedia URLs', a
     assert.equal(res.status, 200);
 });
 
-test('rate limiter enforces max concurrency <= 2, spacing, rolling 60s window & in-flight dedup', async () => {
+test('rate limiter enforces max concurrency <= 3, spacing, rolling 60s window & in-flight dedup', async () => {
     const sleeps = [];
     let now = 1_000_000;
     limiterMod.configureWikimediaRateLimiter({
@@ -79,7 +79,7 @@ test('rate limiter enforces max concurrency <= 2, spacing, rolling 60s window & 
         limiterMod.fetchWikimediaThrottled(`https://en.wikipedia.org/w/api.php?q=${i}`, undefined, 5000, slowFetch)
     );
     await Promise.all(promises);
-    assert.ok(maxActive <= 2, `Expected maxConcurrent <= 2, got ${maxActive}`);
+    assert.ok(maxActive <= 3, `Expected maxConcurrent <= 3, got ${maxActive}`);
     assert.equal(hits, 4);
     assert.ok(sleeps.some(ms => ms >= 200), 'Expected spacing delay >= 200ms');
     assert.ok(sleeps.some(ms => ms >= 50000), 'Expected rolling minute window delay');
@@ -205,7 +205,7 @@ test('cleanPrimaryName, isGenericDestinationQuery & fetchWikipediaPageImagesBatc
     assert.equal(batchMod.isGenericDestinationQuery('The Bund', 'Shanghai'), false);
     assert.equal(batchMod.isGenericDestinationQuery('The Bund', ''), false);
 
-    const titles = Array.from({ length: 27 }, (_, i) => (i === 0 ? 'bund_spot' : (i === 1 ? 'Alias Spot' : `Spot ${i}`)));
+    const titles = Array.from({ length: 32 }, (_, i) => (i === 0 ? 'bund_spot' : (i === 1 ? 'Alias Spot' : `Spot ${i}`)));
     const batchCalls = [];
     const profiles = new Map([
         ['bund_spot', { name: 'The Bund', category: 'play' }],
@@ -226,7 +226,7 @@ test('cleanPrimaryName, isGenericDestinationQuery & fetchWikipediaPageImagesBatc
         });
     }, undefined, profiles);
 
-    assert.equal(batchCalls.length, 2, '27 titles must chunk into 2 MediaWiki requests');
+    assert.equal(batchCalls.length, 2, '32 titles must chunk into 2 MediaWiki requests');
     assert.equal(out.get('bund_spot')?.[0], 'https://upload.wikimedia.org/The_Bund_Shanghai.jpg');
     assert.equal(out.get('Alias Spot')?.[0], 'https://upload.wikimedia.org/Target_Spot.jpg');
     assert.equal(out.has('Spot 2'), false);

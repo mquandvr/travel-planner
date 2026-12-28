@@ -1,7 +1,7 @@
 import { bindPopoverDismiss, lsGet, type SplitSurfaceId } from '../../../common';
 import { CoreElement, currentLang, defineElement } from '../../../core';
 import type { OptimizedDayRoute, TripPlan } from '../../../core';
-import { HotelBoundsCache, type HotelFilterState } from '../../hotel';
+import { HotelBoundsCache, type GeoBounds, type HotelFilterState } from '../../hotel';
 import {
     DEFAULT_TRAIN_FILTER, type FlightFilterState, type FlightLegTab,
     type PriceDisplayMode, type TrainFilterState, type TransportModeId
@@ -103,7 +103,11 @@ class ItineraryViewBase extends CoreElement {
     _splitMapOpen: Record<SplitSurfaceId, boolean> = { hotels: false, food: false, play: false, map: true, days: true };
     _splitListCollapsed: Record<SplitSurfaceId, boolean> = { hotels: false, food: false, play: false, map: false, days: false };
     _activeAreaBySurface: Record<SplitSurfaceId, string> = { hotels: '', food: '', play: '', map: '', days: '' };
+    _activeBoundsBySurface: Record<SplitSurfaceId, GeoBounds | null> = { hotels: null, food: null, play: null, map: null, days: null };
     _placeMinRating = 0;
+    _foodPriceFilter: 'all' | 'budget' | 'mid' | 'premium' = 'all';
+    _isPlayFreeOnly = false;
+    _placeSort: 'recommended' | 'ratingDesc' | 'priceAsc' = 'recommended';
     _detailDrawerTarget: DetailDrawerTarget | null = null;
     _mobileMapSheetSurface: SplitSurfaceId | null = null;
     _mobileMapReturnParent: HTMLElement | null = null;

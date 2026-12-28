@@ -4,11 +4,15 @@ import {
     formatVnd,
     getDisplayAddress,
     getDisplayPlaceName,
+    getImageQualityMode,
+    getItemImageState,
     getTopicPlaceholderDataUri,
     renderTripPlaceActions,
-    renderVerifiedBadge
+    renderTripSkeletonPlayer,
+    renderVerifiedBadge,
+    resolveCardImageLifecycle
 } from '../../../common';
-import { currentLang, escapeHtml, t } from '../../../core';
+import { currentLang, escapeHtml, isOfflineOrDataSaverMode, t } from '../../../core';
 import type { TripPlan } from '../../../core';
 import type { HotelGroup } from './hotel-filters.helper';
 import {
@@ -42,6 +46,11 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
     const displayPhotos = photos.length > 0 ? photos : localFallbacks;
     const activeIdx = Math.min(Math.max(0, activePhotoByHotel[h.id] || 0), Math.max(0, displayPhotos.length - 1));
     const activePhoto = displayPhotos[activeIdx] || '';
+    const imgLifecycle = resolveCardImageLifecycle({
+        coverUrl: activePhoto,
+        resolutionState: getItemImageState(`hotel:${h.id}`),
+        isOfflineOrTextOnly: isOfflineOrDataSaverMode() || getImageQualityMode() === 'text_only'
+    });
     const isFocused = focusedHotelId === h.id || group.siblings.some(s => s.id === focusedHotelId);
     const ota = buildLiveHotelLinks(h, plan);
     const tripUrl = ota.trip;
@@ -132,8 +141,11 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                     aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(displayName)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
                     <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(displayName)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async">
                     ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}
-                </button>` : `
-                <div class="tp-hotel-media-empty">
+                </button>` : (imgLifecycle !== 'exhausted' ? `
+                <div class="tp-hotel-media tp-img-skeleton" data-img-state="${imgLifecycle}" aria-busy="true">
+                    ${renderTripSkeletonPlayer({ aspect: '16/10', variant: 'stage', isHidden: false })}
+                </div>` : `
+                <div class="tp-hotel-media-empty" data-img-state="exhausted">
                     <img class="tp-hotel-empty-svg" src="${escapeHtml(getTopicPlaceholderDataUri('hotel'))}" alt="${escapeHtml(displayName)}" width="320" height="180" data-no-progressive-img="1" data-topic-placeholder="hotel">
                     <div class="tp-hotel-empty-overlay">
                         <span class="tp-hotel-empty-text">${escapeHtml(t('media.noRealPhoto'))}</span>
@@ -142,7 +154,7 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
                             <a class="tp-empty-ext-link" href="${escapeHtml(tripUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('place.openTripCom'))}</a>
                         </div>
                     </div>
-                </div>`}
+                </div>`)}
             ${amenities.length > 0 ? renderGroupedAmenities(amenities) : ''}
         </div>
         <div class="tp-hotel-body">

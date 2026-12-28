@@ -186,7 +186,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 await checkNoRawI18nKeys(page, `${tag}-${step}`);
                 await checkPrimaryContrast(page, `${tag}-${step}`);
                 if (step === '#tp-tab-play') {
-                    await expect(page.locator('page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-frame.is-list-single-col')).toBeVisible();
+                    await expect(page.locator('page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-frame.tp-list-desktop-grid')).toBeVisible();
                 }
             }
 

@@ -1,4 +1,4 @@
-import { enhanceImageElement } from '../../../../common';
+import { enhanceImageElement, preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { HotelOption, PlaceCategory, TripPlace } from '../../../../core';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
@@ -48,8 +48,17 @@ export function patchCardImageInDom(
         : `[data-place-row-id="${id}"]`;
     const card = root.querySelector<HTMLElement>(selector);
     if (!card) return false;
-    const img = card.querySelector<HTMLImageElement>('img.tp-mg-img, .tp-hotel-media img, .tp-place-thumb img, img');
-    if (!img) return false;
+    let img = card.querySelector<HTMLImageElement>('img.tp-mg-img, .tp-hotel-media img, .tp-place-thumb img, img');
+    if (!img) {
+        const frame = card.querySelector<HTMLElement>('.tp-place-thumb-frame, .tp-hotel-media');
+        if (!frame || typeof document === 'undefined') return false;
+        img = document.createElement('img');
+        img.className = kind === 'hotel' ? 'tp-prog-img' : 'tp-place-thumb tp-prog-img';
+        img.decoding = 'async';
+        img.loading = 'lazy';
+        frame.setAttribute?.('data-img-state', 'loading');
+        frame.appendChild(img);
+    }
     delete img.dataset.progFallbackApplied;
     delete img.dataset.progFailed;
     delete img.dataset.progTimedOut;
@@ -126,6 +135,7 @@ export async function enrichAreaItemsSequentially(opts: SequentialEnrichOptions)
     });
 
     const { enrichPlacesWithRealImages } = await import('../../../../services/place-image.helper');
+    let hasExhausted = false;
     await enrichPlacesWithRealImages(
         asPlaces,
         destination,
@@ -133,11 +143,18 @@ export async function enrichAreaItemsSequentially(opts: SequentialEnrichOptions)
         {
             signal,
             targetCount: 1,
-            concurrency: 2,
+            concurrency: 3,
+            onItemExhausted: exhaustedPlace => {
+                if (signal?.aborted || seq !== view._areaSearchSeq || !view._plan || view._plan.id !== startPlanId) return;
+                setItemImageState(kind === 'hotel' ? `hotel:${exhaustedPlace.id}` : `place:${exhaustedPlace.id}`, 'exhausted');
+                hasExhausted = true;
+            },
             onItemResolved: (resolvedPlace, resolution) => {
                 if (signal?.aborted || seq !== view._areaSearchSeq || !view._plan || view._plan.id !== startPlanId) return;
                 const urls = resolution.urls;
                 if (!urls.length) return;
+                setItemImageState(kind === 'hotel' ? `hotel:${resolvedPlace.id}` : `place:${resolvedPlace.id}`, 'loaded');
+                void preloadImageUrlsBatch(urls.slice(0, 1), { concurrency: 6 });
                 if (kind === 'hotel') {
                     const nextHotels = (view._plan.hotels || []).map(h => {
                         if (h.id !== resolvedPlace.id) return h;
@@ -160,4 +177,7 @@ export async function enrichAreaItemsSequentially(opts: SequentialEnrichOptions)
         },
         asPlaces.length
     );
+    if (hasExhausted && !signal?.aborted && seq === view._areaSearchSeq && view._plan?.id === startPlanId) {
+        view.renderView(undefined, false, 'active');
+    }
 }

@@ -1,6 +1,6 @@
 import { buildHotelStayContext, matchesSelectedAreaKey } from '../../../../common';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
-import { filterAndSortHotels, HotelMapElement } from '../../../hotel';
+import { boundsContains, filterAndSortHotels, HotelMapElement } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
 import { TripMapElement } from '../../../map';
 import { resolveItemDisplayImage } from '../../domain/place-media.helper';
@@ -79,12 +79,14 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
         if (!mapEl) return;
         const preservedTripView = (view._tripMapView && view._tripMapView.destinationKey === destCtx.key) ? view._tripMapView : null;
         const activeArea = view._activeAreaBySurface?.[view._activeTab] || '';
+        const activeBounds = view._activeBoundsBySurface?.[view._activeTab] ?? null;
         const isPriceSurface = view._activeTab === 'food' || view._activeTab === 'play';
         const guests = Math.max(1, Number(view._plan?.request.adults || 1) + Number(view._plan?.request.children || 0));
         const mapPlaces = (isPriceSurface
             ? view.getPlaces().filter(p => p.category === view._activeTab)
             : view.getPlaces()
-        ).filter(p => matchesSelectedAreaKey(p.area, activeArea));
+        ).filter(p => matchesSelectedAreaKey(p.area, activeArea))
+            .filter(p => (activeArea || !activeBounds || boundsContains(activeBounds, p.lat, p.lng)));
         const mapRoutes = view._activeTab === 'map' ? view._routes : [];
         mapEl.setMapData({
             tripId: view._plan?.id, places: mapPlaces, routes: mapRoutes,

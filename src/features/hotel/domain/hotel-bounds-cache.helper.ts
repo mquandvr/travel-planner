@@ -1,3 +1,4 @@
+import { MAX_CANDIDATE_ITEMS, enforceFifoCap } from '../../../common';
 import type { HotelOption } from '../../../core';
 
 export interface GeoBounds {
@@ -46,11 +47,21 @@ export class HotelBoundsCache {
     }
 
     public upsertHotels(hotels: HotelOption[], searchedBounds?: GeoBounds): void {
+        const mergedIncoming: HotelOption[] = [];
         for (const h of hotels) {
             const id = String(h?.id || '').trim();
             if (!id) continue;
             const prev = this.hotelCacheMap.get(id);
-            this.hotelCacheMap.set(id, prev ? { ...prev, ...h, selected: h.selected ?? prev.selected } : h);
+            mergedIncoming.push(prev ? { ...prev, ...h, selected: h.selected ?? prev.selected } : h);
+        }
+        const capped = enforceFifoCap([...this.hotelCacheMap.values()], mergedIncoming, {
+            maxItems: MAX_CANDIDATE_ITEMS,
+            getId: h => h.id,
+            isPinned: h => Boolean(h.selected)
+        });
+        this.hotelCacheMap.clear();
+        for (const h of capped) {
+            this.hotelCacheMap.set(h.id, h);
         }
         if (searchedBounds) {
             this._searchedRegions.push({ ...searchedBounds });
@@ -58,11 +69,21 @@ export class HotelBoundsCache {
     }
 
     public syncFromPlanHotels(hotels: HotelOption[]): void {
+        const mergedIncoming: HotelOption[] = [];
         for (const h of hotels) {
             const id = String(h?.id || '').trim();
             if (!id) continue;
             const prev = this.hotelCacheMap.get(id);
-            this.hotelCacheMap.set(id, prev ? { ...prev, ...h } : h);
+            mergedIncoming.push(prev ? { ...prev, ...h } : h);
+        }
+        const capped = enforceFifoCap([...this.hotelCacheMap.values()], mergedIncoming, {
+            maxItems: MAX_CANDIDATE_ITEMS,
+            getId: h => h.id,
+            isPinned: h => Boolean(h.selected)
+        });
+        this.hotelCacheMap.clear();
+        for (const h of capped) {
+            this.hotelCacheMap.set(h.id, h);
         }
     }
 

@@ -10,6 +10,7 @@
 | `src/common/data/network.helper.ts` | `withAbortTimeout`, `fetchWithTimeout`, `fetchWithMirrorFallback` | External HTTP fetches with fail-fast timeout & mirror fallback |
 | `src/common/data/clipboard.helper.ts` | `registerCommonNotifier`, `copyToClipboard`, `copyButtonWithFeedback` | Clipboard copy with `execCommand('copy')` fallback, `.is-copied` button feedback (`resetMs`, optional `onCopied`) & toast feedback |
 | `src/common/data/chunk-recovery.helper.ts` | `importWithChunkRecovery`, `recoverChunkFromManifest` | Global stale-chunk recovery via `./chunk-manifest.json` (`cache: 'no-store'`) |
+| `src/common/data/fifo-list.helper.ts` | `MAX_CANDIDATE_ITEMS`, `enforceFifoCap`, `enforceCategoryFifoCap` | Hard `100`-item FIFO cap per category (`hotels`, `food`, `play`), always pinning `selected` / day-assigned items |
 
 ## 2. Address, English Copy & Map Links (`src/common/`)
 
@@ -29,7 +30,8 @@
 | :--- | :--- | :--- |
 | `src/common/ui/dom-morph.helper.ts` | `morphElementFromHtml`, `morphChildren` | Fine-grained Light-DOM patching (preserves focus & `<textarea>`) |
 | `src/common/ui/popover-menu.ts` | `computeClampedPopoverPosition`, `positionAnchoredElement`, `positionAnchoredPopover`, `clearAnchoredPopoverPosition`, `renderPopoverMenu`, `bindPopoverDismiss` | Clamps anchored popovers, selects, city comboboxes & desktop filter popovers within `[12px, viewport - 12px]`, auto-flips top/bottom, tracks `scroll`/`resize` (skips mobile `< 768px` fullscreen filter/select sheets) |
-| `src/common/ui/image-progressive-loader.ts` | `DEFAULT_IMAGE_LOAD_TIMEOUT_MS`, `enhanceImageElement`, `initProgressiveImageLoader`, `preloadImageUrls`, `reapplyImagePreferences`, `setImageQualityMode`, `setImageLoadTimeoutMs`, `isFailedImageUrl`, `markFailedImageUrl`, `isTimedOutImageUrl`, `markTimedOutImageUrl` | Progressive loading (`skeleton -> verified image -> topic fallback`) with timeout, failure cache, and eager background `new Image()` preload for finite itinerary URLs (state/DOM helpers in `src/common/ui/image-progressive-state.helper.ts`) |
+| `src/common/ui/image-progressive-loader.ts` | `DEFAULT_IMAGE_LOAD_TIMEOUT_MS`, `CDN_PRELOAD_CONCURRENCY`, `enhanceImageElement`, `initProgressiveImageLoader`, `preloadImageUrls`, `preloadImageUrlsBatch`, `preloadSingleImageUrl`, `reapplyImagePreferences`, `setImageQualityMode`, `setImageLoadTimeoutMs`, `isFailedImageUrl`, `markFailedImageUrl`, `isTimedOutImageUrl`, `markTimedOutImageUrl` | Progressive loading (`skeleton -> verified image -> topic fallback`) with timeout, failure cache, and chunked `Promise.allSettled` CDN preload (`6` concurrent) |
+| `src/common/ui/image-lifecycle.helper.ts` | `ImageResolutionState`, `getItemImageState`, `setItemImageState`, `resetItemImageStates`, `resolveCardImageLifecycle`, `preloadSingleImageUrl`, `preloadImageUrlsBatch` | Skeleton-first image state machine (`'pending' | 'loading' | 'loaded' | 'exhausted'`); never renders *"Chưa có ảnh thực tế"* before resolution finishes |
 | `src/common/ui/image-fallback.helper.ts` | `normalizeMediaTopic`, `getTopicPlaceholderDataUri`, `getFallbackImageDataUri`, `isFallbackDataUri`, `resolveFallbackKind`, `shouldSkipProgressiveImage`, `isAboveTheFoldLcpImage`, `getDestinationCoverDataUri`, `PLACEHOLDER_SVG_SPRITE` | Topic-matched inline SVG fallbacks & LQIP helpers |
 | `src/common/ui/image-url-optimizer.helper.ts` | Image URL normalization & sizing helpers | Lightweight `.webp` / thumbnail URL selection |
 | `src/common/ui/place-image-relevance.helper.ts` | Entity relevance scoring (paired with `src/common/ui/place-image-relevance.data.ts`) | Rejects unrelated/signage stock images |
@@ -79,9 +81,9 @@
 | `src/services/cloud-payload-budget.helper.ts` | Payload size accounting, batching & compaction (including `trains`/`returnTrains`) |
 | `src/services/firebase-env.ts` | `prod` / `test` environment isolation |
 | `src/services/offline-package.service.ts` & `src/services/offline-package-storage.helper.ts` | Offline bundle download/hydrate/cleanup, IndexedDB storage & blob-to-https restoration |
-| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages`, `batchPreResolveWikipediaImages`, `cleanPrimaryName`, `isGenericDestinationQuery`, session negative cache, concurrency `<= 2`, `targetCount: 1` default for lists) |
-| `src/services/wikimedia-rate-limiter.helper.ts` | Shared Wikimedia/Wikidata/Wikipedia rate-limiter (`maxConcurrent <= 2`, pacing, rolling 60s window guard, in-flight GET deduplication, `Retry-After` & exponential backoff retry on HTTP `429`) |
-| `src/services/wikimedia-batch-images.helper.ts` | MediaWiki `titles=A|B|C` batching (25 titles/request with redirect/normalization mapping), query hygiene, and destination-only query blocking |
+| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages`, `batchPreResolveWikipediaImages`, `cleanPrimaryName`, `isGenericDestinationQuery`, session negative cache, chunked `Promise.all` `concurrency <= 3`, `onItemExhausted`, `targetCount: 1` default for lists) |
+| `src/services/wikimedia-rate-limiter.helper.ts` | Shared Wikimedia/Wikidata/Wikipedia rate-limiter (`maxConcurrent <= 3`, spacing `220ms`, rolling 60s window guard, in-flight GET deduplication, `Retry-After` & exponential backoff retry on HTTP `429`) |
+| `src/services/wikimedia-batch-images.helper.ts` | MediaWiki `titles=A|B|C` batching (`30` titles/request with redirect/normalization mapping), query hygiene, and destination-only query blocking |
 | `src/services/place-image-providers.helper.ts` | Wikimedia Commons, Wikidata `P18`, Wikipedia, Mapillary providers (all Wikimedia calls routed through `fetchWikimediaThrottled`) |
 | `src/services/place-image-cache.helper.ts` | Image cache (`buildPlaceImageCacheKey`, `findCachedPlaceImageUrlSync`) & offline blob storage |
 | `src/services/place-reconcile.service.ts` & `src/services/place-reconcile.merge.helper.ts` | Spatial/name deduplication & place record merge |

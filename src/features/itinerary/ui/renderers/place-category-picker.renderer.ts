@@ -2,19 +2,26 @@ import {
     CLOSE_ICON_SVG,
     extractQuickAreaPills,
     formatVnd,
-    matchesSelectedAreaKey,
+    getItemImageState,
     renderSplitMapOverlayChrome,
     renderTripPlaceCard
 } from '../../../../common';
-import { currentLang, escapeHtml, matchesBilingualQuery, t } from '../../../../core';
+import { currentLang, escapeHtml, t } from '../../../../core';
 import type { FoodSubCategory, PlaySubCategory, TripPlace, TripPlan } from '../../../../core';
-import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalog.service';
+import type { GeoBounds } from '../../../hotel';
 import type { PriceDisplayMode } from '../../../transport';
 import { enrichPlaceMeta } from '../../domain/place-media.helper';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import type { PlaceHoursFilter } from './itinerary-map-tab.renderer';
 import { renderPlaceFilterBar } from './place-filter-bar.helper';
+import {
+    buildPlaceSidebarOptions,
+    filterAndSortStepPlaces,
+    type FoodPriceFilter,
+    type PlaceSortKey
+} from './place-picker-filters.helper';
+import { renderSurfaceListSidebar } from './surface-sidebar.renderer';
 
 export type FoodSubFilter = 'all' | FoodSubCategory;
 export type PlaySubFilter = 'all' | PlaySubCategory;
@@ -28,7 +35,11 @@ export interface PlaceCategoryPickerOptions {
     isSplitMap?: boolean;
     isSplitCollapsed?: boolean;
     activeArea?: string;
+    activeBounds?: GeoBounds | null;
     minRating?: number;
+    foodPriceFilter?: FoodPriceFilter;
+    playFreeOnly?: boolean;
+    placeSort?: PlaceSortKey;
     priceMode?: PriceDisplayMode;
 }
 
@@ -79,7 +90,11 @@ export function renderPlaceCategoryPickerTab(
     const isSplitMap = Boolean(opts.isSplitMap);
     const isSplitCollapsed = Boolean(opts.isSplitCollapsed);
     const activeArea = opts.activeArea || '';
+    const activeBounds = opts.activeBounds ?? null;
     const minRating = Number(opts.minRating || 0);
+    const foodPriceFilter = opts.foodPriceFilter || 'all';
+    const isPlayFreeOnly = Boolean(opts.playFreeOnly);
+    const placeSort = opts.placeSort || 'recommended';
     const priceMode = opts.priceMode || 'group';
 
     const stepPlaces = allPlaces.filter(p => p.category === stepKind);
@@ -107,22 +122,13 @@ export function renderPlaceCategoryPickerTab(
             { key: 'entertainment', label: t('play.subEntertainment'), count: countSub('entertainment') },
             { key: 'culture', label: t('play.subCulture'), count: countSub('culture') }
         ];
-    const q = searchQuery.trim();
-    const bilingualCatalog = q ? getCachedBilingualCatalog() : null;
-    const filteredPlaces = stepPlaces.filter(p => {
-        if (subFilter !== 'all' && subById.get(p.id) !== subFilter) return false;
-        if (!matchesSelectedAreaKey(p.area, activeArea)) return false;
-        if (minRating > 0 && Number(p.rating || 0) < minRating) return false;
-        if (hoursFilter === 'open_now') {
-            const st = statusById.get(p.id)!;
-            if (st.code !== 'open' && st.code !== 'closing_soon' && st.code !== 'open_24h') return false;
-        } else if (hoursFilter === 'late_night' && !statusById.get(p.id)!.isLateNight) return false;
-        if (!q) return true;
-        const catalogRec = isFood ? bilingualCatalog?.dining.find(d => d.id === p.id) : bilingualCatalog?.attractions.find(a => a.id === p.id);
-        return matchesBilingualQuery(q, [p.name, p.area, p.address, p.highlight, p.signatureItems || [], catalogRec?.name, catalogRec?.area, catalogRec?.address, catalogRec?.description, catalogRec?.tags]);
+    const filteredPlaces = filterAndSortStepPlaces({
+        stepKind, stepPlaces, subById, statusById, subFilter, activeArea,
+        activeBounds, isSplitMap, hoursFilter, foodPriceFilter, playFreeOnly: isPlayFreeOnly,
+        minRating, searchQuery, placeSort
     });
     const pickedCount = stepPlaces.filter(p => p.selected || getPlaceDays(p, totalDays).length > 0).length;
-    const activeParts = [q ? `“${q}”` : '', subFilter !== 'all' ? (subChipItems.find(item => item.key === subFilter)?.label || subFilter) : '', hoursFilter !== 'all' ? t(hoursFilter === 'open_now' ? 'place.filterOpenNow' : 'place.filterLateNight') : ''].filter(Boolean);
+    const activeParts = [searchQuery.trim() ? `“${searchQuery.trim()}”` : '', subFilter !== 'all' ? (subChipItems.find(item => item.key === subFilter)?.label || subFilter) : '', hoursFilter !== 'all' ? t(hoursFilter === 'open_now' ? 'place.filterOpenNow' : 'place.filterLateNight') : ''].filter(Boolean);
     const summaryText = `${activeParts.length > 0 ? activeParts.join(' · ') : t('filter.summaryAll')} (${filteredPlaces.length}/${stepPlaces.length})`;
 
     const cardsListHtml = `
@@ -144,7 +150,7 @@ export function renderPlaceCategoryPickerTab(
                     ${renderTripPlaceCard({
                         id: place.id, kind: stepKind, category: place.category, place: placeInput, lang,
                         layout: isSplitMap ? 'compact' : 'rich', surface: stepKind, isSelected: isPicked, isFocused,
-                        coverUrl: meta.coverUrl, categoryBadgeLabel: t(subLabelMap[subKey]), verifiedSource: place.verifiedSource,
+                        coverUrl: meta.coverUrl, imageState: getItemImageState(`place:${place.id}`), categoryBadgeLabel: t(subLabelMap[subKey]), verifiedSource: place.verifiedSource,
                         openStatusLabel: openSt.code !== 'unknown' ? openSt.label : undefined, openStatusClass: statusCls,
                         ratingText: meta.hasRating ? meta.ratingText : undefined, ratingScale: '5', highlightText: place.highlight, priceNote: priceDisplay,
                         actions: {
@@ -179,8 +185,16 @@ export function renderPlaceCategoryPickerTab(
         hoursFilter,
         openNowCount,
         lateNightCount,
-        isSplitMap
+        isSplitMap,
+        sortKey: placeSort
     });
+
+    const sidebarHtml = renderSurfaceListSidebar(buildPlaceSidebarOptions({
+        stepKind, destination: destCity, filteredCount: filteredPlaces.length,
+        totalCount: stepPlaces.length, stepPlaces, subChipItems, subFilter,
+        hoursFilter, openNowCount, lateNightCount, foodPriceFilter,
+        playFreeOnly: isPlayFreeOnly, minRating, areaPills
+    }));
 
     const mapCanvasHtml = `
         <div class="tp-atlas-canvas tp-split-map-col">
@@ -205,9 +219,12 @@ export function renderPlaceCategoryPickerTab(
                 ${mapCanvasHtml}
             </div>
         ` : `
-            ${filterBarHtml}
-            <div class="tp-atlas-frame is-list-single-col">
-                <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
+            <div class="tp-atlas-frame tp-list-desktop-grid">
+                ${sidebarHtml}
+                <div class="tp-places-list-col">
+                    ${filterBarHtml}
+                    <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
+                </div>
             </div>
             ${mapCanvasHtml}
         `}

@@ -206,12 +206,12 @@ test('full branch sweep: split-map-shell, sidebars, nearby-places, place-detail,
     assert.ok(mapTabRen.renderMapPlannerTab(edgePlan, edgePlan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: false, hoursFilter: 'all' }).includes('is-list-single-col'));
     assert.ok(pickerRen.renderPlaceCategoryPickerTab(closingPlan, closingPlan.places, 'food', { subFilter: 'all', isSplitMap: true, isSplitCollapsed: false, hoursFilter: 'open_now', priceMode: 'group' }).includes('tp-split-grid'));
     assert.ok(pickerRen.renderPlaceCategoryPickerTab(closingPlan, closingPlan.places, 'food', { subFilter: 'all', isSplitMap: true, isSplitCollapsed: false, hoursFilter: 'all', priceMode: 'perPerson', minRating: 4.5 }).includes('tp-split-grid'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(closingPlan, closingPlan.places, 'food', { subFilter: 'all', isSplitMap: false, hoursFilter: 'late_night', priceMode: 'group' }).includes('is-list-single-col'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'unknown_sub', isSplitMap: false, isSplitCollapsed: true, hoursFilter: 'all' }).includes('is-list-single-col'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'all', isSplitMap: false, isSplitCollapsed: true, hoursFilter: 'all' }).includes('is-list-single-col'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(closingPlan, closingPlan.places, 'food', { subFilter: 'all', isSplitMap: false, hoursFilter: 'late_night', priceMode: 'group' }).includes('tp-list-desktop-grid'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'unknown_sub', isSplitMap: false, isSplitCollapsed: true, hoursFilter: 'all' }).includes('tp-list-desktop-grid'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'all', isSplitMap: false, isSplitCollapsed: true, hoursFilter: 'all' }).includes('tp-list-desktop-grid'));
     assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'food', { subFilter: 'all', isSplitMap: true, isSplitCollapsed: false, priceMode: 'group' }).includes('tp-split-grid'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'all', isSplitMap: false, hoursFilter: 'late_night', minRating: 4.5, activeArea: 'other' }).includes('is-list-single-col'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'all', isSplitMap: false, hoursFilter: 'open_now', minRating: 4.0 }).includes('is-list-single-col'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'all', isSplitMap: false, hoursFilter: 'late_night', minRating: 4.5, activeArea: 'other' }).includes('tp-list-desktop-grid'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(edgePlan, edgePlan.places, 'play', { subFilter: 'all', isSplitMap: false, hoursFilter: 'open_now', minRating: 4.0 }).includes('tp-list-desktop-grid'));
     i18n.setLanguage('vi');
 
     const tInst = Object.create(tripMapMod.TripMapElement.prototype);

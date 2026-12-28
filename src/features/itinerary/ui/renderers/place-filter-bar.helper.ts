@@ -6,6 +6,7 @@ import {
 } from '../../../../common';
 import { escapeHtml, t } from '../../../../core';
 import type { PlaceHoursFilter } from './itinerary-map-tab-sections.renderer';
+import type { PlaceSortKey } from './place-picker-filters.helper';
 
 export interface PlaceFilterBarOptions {
     tabKey: 'food' | 'play' | 'map';
@@ -26,6 +27,7 @@ export interface PlaceFilterBarOptions {
     openNowCount: number;
     lateNightCount: number;
     isSplitMap: boolean;
+    sortKey?: PlaceSortKey;
 }
 
 export function renderPlaceFilterBar(opts: PlaceFilterBarOptions): string {
@@ -35,6 +37,12 @@ export function renderPlaceFilterBar(opts: PlaceFilterBarOptions): string {
     const mapToggleBtn = opts.isSplitMap
         ? `<button type="button" class="btn btn-sm tp-btn-toggle-map tp-btn-gmaps" data-exit-split-map="${escapeHtml(opts.surface)}">${escapeHtml(t('hotel.btnHideMap'))}</button>`
         : `<button type="button" class="btn btn-sm tp-btn-toggle-map" data-enter-split-map="${escapeHtml(opts.surface)}">${escapeHtml(t('hotel.btnShowMap'))}</button>`;
+    const sortSelectHtml = opts.sortKey ? `
+        <select id="tp-place-sort" data-canonical-id="tp-place-sort" class="tp-gf-select tp-place-sort" aria-label="${escapeHtml(t('hotel.sortLabel'))}">
+            <option value="recommended"${opts.sortKey === 'recommended' ? ' selected' : ''}>${escapeHtml(t('hotel.sortRecommended'))}</option>
+            <option value="ratingDesc"${opts.sortKey === 'ratingDesc' ? ' selected' : ''}>${escapeHtml(t('hotel.sortRatingDesc'))}</option>
+            <option value="priceAsc"${opts.sortKey === 'priceAsc' ? ' selected' : ''}>${escapeHtml(t('hotel.sortPriceAsc'))}</option>
+        </select>` : '';
 
     return `
         <div class="${shellCls}" data-place-filter-surface="${escapeHtml(opts.surface)}">
@@ -53,6 +61,7 @@ export function renderPlaceFilterBar(opts: PlaceFilterBarOptions): string {
                         <span class="tp-search-count tp-mono">${opts.filteredCount}/${opts.totalCount} ${escapeHtml(opts.unitLabel)}</span>
                         <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place" data-canonical-id="btn-open-add-place">${escapeHtml(opts.addLabel)}</button>
                         <button type="button" class="btn btn-accent btn-sm tp-btn-search-primary tp-btn-place-search" data-place-search-submit="1">${escapeHtml(t('filter.searchBtn'))}</button>
+                        ${sortSelectHtml}
                         ${mapToggleBtn}
                     </div>
                 </div>

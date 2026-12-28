@@ -235,6 +235,8 @@ test('renderTripPlaceCard and TripPlaceCardElement render skeleton/fallback medi
         place: { name: 'My Khe Beach', destination: 'Da Nang' },
         isSelected: false,
         isFocused: false,
+        coverUrl: '',
+        imageState: 'exhausted',
         categoryBadgeLabel: 'Sightseeing',
         openStatusLabel: 'Open',
         openStatusClass: 'is-open',

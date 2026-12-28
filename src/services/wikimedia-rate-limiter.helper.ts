@@ -28,8 +28,8 @@ export interface WikimediaLimiterStats {
 }
 
 const DEFAULT_CONFIG: Required<Omit<WikimediaLimiterConfig, 'nowFn' | 'sleepFn'>> = {
-    maxConcurrent: 2,
-    minSpacingMs: typeof window !== 'undefined' ? 240 : 0,
+    maxConcurrent: 3,
+    minSpacingMs: typeof window !== 'undefined' ? 220 : 0,
     maxPerMinute: 140,
     maxRetries: 2,
     baseRetryMs: 5000,
@@ -74,7 +74,7 @@ export function isWikimediaUrl(url: string): boolean {
 }
 
 export function configureWikimediaRateLimiter(overrides: WikimediaLimiterConfig): void {
-    if (typeof overrides.maxConcurrent === 'number') cfg.maxConcurrent = Math.max(1, Math.min(2, overrides.maxConcurrent));
+    if (typeof overrides.maxConcurrent === 'number') cfg.maxConcurrent = Math.max(1, Math.min(3, overrides.maxConcurrent));
     if (typeof overrides.minSpacingMs === 'number') cfg.minSpacingMs = Math.max(0, overrides.minSpacingMs);
     if (typeof overrides.maxPerMinute === 'number') cfg.maxPerMinute = Math.max(1, overrides.maxPerMinute);
     if (typeof overrides.maxRetries === 'number') cfg.maxRetries = Math.max(0, overrides.maxRetries);
@@ -91,7 +91,7 @@ export function resetWikimediaRateLimiter(): void {
     pumpAbortCtrl = null;
     cfg = {
         ...DEFAULT_CONFIG,
-        minSpacingMs: typeof window !== 'undefined' ? 240 : 0
+        minSpacingMs: typeof window !== 'undefined' ? 220 : 0
     };
     nowFn = () => Date.now();
     sleepFn = defaultSleep;

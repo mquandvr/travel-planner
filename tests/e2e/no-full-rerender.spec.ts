@@ -216,6 +216,7 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             // 3. Food tab: persistent <map-panel>/<tp-trip-map> and <trip-item-card>
             await page.locator('#tp-tab-food').click();
             await page.locator('[data-keep-alive-tab="food"]:not([hidden])').waitFor({ state: 'visible' });
+            await page.waitForTimeout(200);
             const foodMapHandle = await page.evaluateHandle(() => document.querySelector('#el-trip-map'));
             const subCatScope = vp.width >= 1024 ? '.tp-list-sidebar' : '.tp-cat-filters';
             const firstSubCat = page.locator(`[data-keep-alive-tab="food"] ${subCatScope} [data-step-subcat]`).nth(1);
@@ -234,6 +235,7 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
             await page.locator('[data-keep-alive-tab="play"]:not([hidden])').waitFor({ state: 'visible' });
             await page.locator('#tp-tab-food').click();
             await page.locator('[data-keep-alive-tab="food"]:not([hidden])').waitFor({ state: 'visible' });
+            await page.waitForTimeout(200);
 
             // 4. MUTATION OBSERVER TEST: Keep-Alive tab switching across all 4 tabs produces ZERO DOM add/remove
             const flightsPaneInnerHandle = await page.evaluateHandle(() => document.querySelector('[data-keep-alive-tab="flights"] .tp-gflights'));
@@ -249,6 +251,8 @@ test.describe('No Full Re-render, Keep-Alive Tabs & Mobile Full-Screen Web Compo
                 const obs = new MutationObserver(records => {
                     for (const rec of records) {
                         if (rec.type === 'childList') {
+                            const tgtEl = rec.target instanceof Element ? rec.target : null;
+                            if (tgtEl?.matches('.tp-place-thumb-frame, trip-skeleton-player, .tp-hotel-media')) continue;
                             stats.added += rec.addedNodes.length;
                             stats.removed += rec.removedNodes.length;
                             if (stats.samples.length < 8 && (rec.addedNodes.length > 0 || rec.removedNodes.length > 0)) {

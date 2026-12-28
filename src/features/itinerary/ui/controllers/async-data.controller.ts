@@ -1,3 +1,4 @@
+import { MAX_CANDIDATE_ITEMS, enforceCategoryFifoCap } from '../../../../common';
 import { currentLang, t } from '../../../../core';
 import type {
     BilingualAttractionRecord,
@@ -182,7 +183,10 @@ export class AsyncDataMethods {
                     const curIds = new Set(currentPlaces.map(p => p.id));
                     const uniqueChunk = chunk.filter(p => !curIds.has(p.id));
                     if (uniqueChunk.length === 0) return;
-                    this.persistPlan({ ...this._plan!, updatedAt: new Date().toISOString(), places: [...currentPlaces, ...uniqueChunk] });
+                    const cappedPlaces = enforceCategoryFifoCap(currentPlaces, uniqueChunk, category, MAX_CANDIDATE_ITEMS);
+                    if (this._activeBoundsBySurface) this._activeBoundsBySurface[category] = { ...bounds };
+                    if (this._activeAreaBySurface) this._activeAreaBySurface[category] = '';
+                    this.persistPlan({ ...this._plan!, updatedAt: new Date().toISOString(), places: cappedPlaces });
                     this.renderView(undefined, false, 'active');
                 }
             });

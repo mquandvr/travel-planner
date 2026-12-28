@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 23:25 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 17: khắc phục 5 lỗi Layout & Tương tác Bản đồ trên Steps 2–5 & #timeline`
+- **Cập nhật lần cuối:** `2026-12-28 23:45 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 18: Skeleton-first & batch ảnh Promise.allSettled, FIFO 100 mục & lọc vùng Map Mode, chuẩn hóa Sidebar Filter Món ăn / Vui chơi`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,23 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 18: Skeleton-First Batched Image Loading, FIFO `100` Mục, Lọc Vùng Map Mode & Đồng Bộ Sidebar Filter (`2026-12-28`, DONE)
+- **Hạng mục 1 — Skeleton-First Image Lifecycle & Batch Fetching (`image-lifecycle.helper.ts`, `image-progressive-loader.ts`, `trip-place-card.ts`, `hotel-card.renderer.ts`, `wikimedia-batch-images.helper.ts`, `wikimedia-rate-limiter.helper.ts`, `place-image.helper.ts`, `place-image-sync.controller.ts`, `place-image-scroll-queue.helper.ts`, `map-area-progressive.helper.ts`):**
+  - Tách bạch 4 trạng thái `'pending' | 'loading' | 'loaded' | 'exhausted'`: thẻ chưa có ảnh (hoặc vừa `+ Thêm quán / + Thêm điểm`) bắt buộc hiện `<trip-skeleton-player>` shimmer khóa `aspect-ratio`, chỉ hiện *"Chưa có ảnh thực tế"* sau khi resolver hoàn tất toàn bộ nguồn (`'exhausted'`).
+  - Batch MediaWiki `titles=` nâng lên `30` mục/request, chunked `Promise.all` (`concurrency = 3`, `minSpacingMs = 220ms`, backoff `Retry-After`), CDN preloader `preloadImageUrlsBatch` chạy `Promise.allSettled` **`6` ảnh/lô** (1 ảnh lỗi không làm hỏng cả lô).
+  - Guard `place-image-sync.controller.ts` & `place-image-scroll-queue.helper.ts` không re-render khi `Mobile Map Sheet` đang mở và tránh churn `exhausted`-only.
+- **Hạng mục 2 — Map-Area Scoping & FIFO `100` Mục (`fifo-list.helper.ts`, `hotel-bounds-cache.helper.ts`, `async-data.controller.ts`, `bind-add-place.ts`, `bind-split-drawer.helper.ts`, `markup.controller.ts`, `render-maps.helper.ts`, `itinerary-map-tab.renderer.ts`):**
+  - Giới hạn `MAX_CANDIDATE_ITEMS = 100` theo FIFO cho `hotels`, `food`, `play`, luôn bảo vệ các mục `selected` / đã gán ngày.
+  - Ở `Split Map Mode`, danh sách bên trái chỉ hiển thị các địa điểm nằm trong khu vực pill `area` hoặc `activeBounds` hiện tại.
+- **Hạng mục 3 — Chuẩn hóa Layout Sidebar 2 Cột cho Món ăn & Vui chơi (`place-picker-filters.helper.ts`, `surface-sidebar.renderer.ts`, `place-filter-bar.helper.ts`, `place-category-picker.renderer.ts`, `bind-notebook.ts`, `bind-shell-delegation.helper.ts`, `trip-place-card.css`, `split-map-shell.css`, `dom-morph.helper.ts`, `vi.ts`, `en.ts`):**
+  - Đồng bộ `.tp-atlas-frame.tp-list-desktop-grid` (`260px minmax(0, 1fr)`, `min-height: 0`) giống hệt Step 2 Khách sạn; ẩn hoàn toàn thanh chip ngang khi hiện sidebar dọc; thêm `data-canonical-id="tp-place-sort"` chống trùng ID trên Keep-Alive panes; bỏ ghi đè `#text` dư thừa trên `.tp-cselect-label`.
+- **Tests, Coverage & Live Chrome DevTools (`http://localhost:3730`):**
+  - Thêm `tests/ut/image-lifecycle-and-batch-preload.test.js` & `tests/ut/fifo-cap-and-place-sidebar.test.js`; cập nhật 5 UT & 3 E2E spec.
+  - `npm test`: **`454/454 PASS`**; `npm run test:coverage:domain`: **`99.98% L | 99.74% B | 99.65% F`**; `npm run check:all`: **`16/16 PASS`** (`0` err, startup **`202.3 KB raw / 41.9 KB gz`**); `oxlint src`: **`0/0`**.
+  - Playwright E2E 3-platform: **`88/88 PASS`** (80 + 12 `no-full-rerender` sau fix) trên `desktop`/`tablet`/`mobile`.
+  - Chrome DevTools thực tế: phát hiện & sửa lỗi specificity `.tp-atlas-frame`; xác nhận Desktop `260px` sidebar / `1106px` list / `1380/1382px` Split Map toolbar, Mobile ẩn sidebar, skeleton-first (`prematureEmpty: false`), **`0` HTTP `429`**, **`0` `4xx/5xx`**, **`0` console err/warn**, **`0px` overflow**.
+- **Docs Reverse-Sync:** `docs/shared-catalog.md`, `docs/domain-flows.md`, `HANDOVER.md`.
 
 ### Phiên 17: Khắc Phục 5 Lỗi Layout & Tương Tác Bản Đồ Trên Steps 2–5 & `#timeline` (`2026-12-28`, DONE)
 - **Bug 1 & 3 — Full-Width `List Mode` & Thanh Filter 2 Hàng Chuẩn Step 2 Trên Steps 3/4/5:**
@@ -134,14 +151,14 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-28 23:25 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-28 23:45 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:all` **`16/16 PASS`**; startup **`201.7 KB raw / 41.8 KB gz <= 550 KB`** |
-| `npm run test:coverage` | **`99.86% L`** | **`99.86% Lines \| 99.10% Branches \| 99.50% Functions`** (`0` `/* node:coverage disable */`; đã thêm `async-data-coverage.test.js`) |
+| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:all` **`16/16 PASS`**; startup **`202.3 KB raw / 41.9 KB gz <= 550 KB`** |
+| `npm test` & `npm run test:coverage:domain` | **PASS (`454/454`)** | **`99.98% Lines \| 99.74% Branches \| 99.65% Functions`** (`0` `/* node:coverage disable */`) |
 | Playwright E2E 3-Platform (`npm run test:e2e:all`) | **PASS (`88/88`)** | Toàn bộ `desktop` (`1440×900`), `tablet` (`834×1194`), `mobile` (`375×812`, `23` platform-skipped): `0` err/warn, `0px` overflow |
-| Live Chrome DevTools (`http://localhost:3730`) | **PASS** | Steps 3/4/5 `List Mode` `1382/1382px`, `Split Map` click chỉ focus popup (`drawerOpen: false`), `#timeline` `1382×650px` / `484×420px`, `0` console err/warn |
+| Live Chrome DevTools (`http://localhost:3730`) | **PASS** | Hotels/Food/Play `260px` sidebar + `1106px` list, Split Map `1380/1382px`, skeleton-first, **`0` HTTP `429`**, `0` console err/warn |
 
 ---
 

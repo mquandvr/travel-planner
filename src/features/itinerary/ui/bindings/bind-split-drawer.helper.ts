@@ -154,7 +154,11 @@ export function exitSplitMapSurface(view: ItineraryViewElement, surface: SplitSu
     }
     view._splitMapOpen[surface] = false;
     view._splitListCollapsed[surface] = false;
-    if (surface === 'hotels') view._shouldShowHotelMap = false;
+    if (view._activeBoundsBySurface) view._activeBoundsBySurface[surface] = null;
+    if (surface === 'hotels') {
+        view._shouldShowHotelMap = false;
+        view._hotelCache.setActiveBounds?.(null);
+    }
     view.renderView(undefined, false, 'active');
 }
 
@@ -168,6 +172,8 @@ export function handleAreaPillSelection(view: ItineraryViewElement, surface: Spl
     const prev = view._activeAreaBySurface[surface] || '';
     const next = areaKey && prev === areaKey ? '' : areaKey;
     view._activeAreaBySurface[surface] = next;
+    if (view._activeBoundsBySurface) view._activeBoundsBySurface[surface] = null;
+    if (surface === 'hotels' && next) view._hotelCache.setActiveBounds?.(null);
     view.renderView(undefined, false, 'active');
     if (next && typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
         requestAnimationFrame(() => {

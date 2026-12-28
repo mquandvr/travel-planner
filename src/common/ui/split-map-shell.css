@@ -1,7 +1,7 @@
 /* Shared 3-Tier List <-> Split Map Shell, Map Preview Sidebar, Quick Area Pills & Mobile Map Sheet */
 
 .tp-list-desktop-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; min-height: 0; width: 100%; overflow: visible; }
-.tp-atlas-frame.tp-list-desktop-grid { overflow: visible; border: none; background: transparent; box-shadow: none; }
+.tp-atlas-frame.tp-list-desktop-grid { grid-template-columns: 260px minmax(0, 1fr); min-height: 0; overflow: visible; border: none; background: transparent; box-shadow: none; }
 .tp-atlas-frame.tp-list-desktop-grid .tp-atlas-sidebar { height: auto; border-right: none; border: 1px solid var(--surface-200); border-radius: var(--radius-md); background: var(--card-bg); box-shadow: var(--shadow-card); overflow: hidden; }
 
 .tp-list-sidebar {
@@ -257,7 +257,8 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
 }
 
 @media (width <= 1023px) {
-    .tp-list-desktop-grid { grid-template-columns: minmax(0, 1fr); }
+    .tp-list-desktop-grid,
+    .tp-atlas-frame.tp-list-desktop-grid { grid-template-columns: minmax(0, 1fr); }
     .tp-list-sidebar { display: none; }
 
     .tp-mobile-map-chip,

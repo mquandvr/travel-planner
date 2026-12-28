@@ -108,7 +108,8 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
 
         const placeRatingBtn = target.closest<HTMLButtonElement>('[data-place-rating]');
         if (placeRatingBtn) {
-            view._placeMinRating = Number(placeRatingBtn.dataset.placeRating || 0);
+            const nextRating = Number(placeRatingBtn.dataset.placeRating || 0);
+            view._placeMinRating = view._placeMinRating === nextRating ? 0 : nextRating;
             view.renderView(undefined, false, 'active');
             return;
         }

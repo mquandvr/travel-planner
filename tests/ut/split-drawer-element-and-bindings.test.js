@@ -288,7 +288,7 @@ test('renderers cover List Mode, Split Map Mode, Rich TripPlaceCard, and Map pan
     assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: false }).includes('is-list-single-col'));
     assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
     assert.ok(pickerRen.renderPlaceCategoryPickerTab(plan, plan.places, 'food', { subFilter: 'all', isSplitMap: true, isSplitCollapsed: true, priceMode: 'perPerson', minRating: 4.5 }).includes('is-split-map'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(plan, plan.places, 'play', { subFilter: 'all', isSplitMap: false, minRating: 4.0 }).includes('is-list-single-col'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(plan, plan.places, 'play', { subFilter: 'all', isSplitMap: false, minRating: 4.0 }).includes('tp-list-desktop-grid'));
 
     let hRendered = 0;
     const hInst = Object.create(hotelMapMod.HotelMapBase.prototype);

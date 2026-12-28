@@ -1,3 +1,4 @@
+import { MAX_CANDIDATE_ITEMS, enforceCategoryFifoCap, setItemImageState } from '../../../../common';
 import {
     currentLang,
     FAIL_FAST_TIMEOUT_MS,
@@ -20,6 +21,7 @@ import {
 import { reverseGeocodeCoordinate } from '../../infrastructure/osm-reverse-geocode.service';
 import { showToast } from '../../../notifications';
 import { reconcileAndUpsertPlaces } from '../../../../services/place-reconcile.service';
+import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 import type { AddPlaceUi } from '../itinerary-view.element';
 
@@ -238,10 +240,15 @@ export class BindAddPlaceMethods {
                     focusId = editingId;
                 } else {
                     const newPlace = createCustomPlace(input, existing, currentLang(), destCenter);
-                    nextPlaces = [newPlace, ...existing];
+                    nextPlaces = (newPlace.category === 'food' || newPlace.category === 'play')
+                        ? enforceCategoryFifoCap(existing, [newPlace], newPlace.category, MAX_CANDIDATE_ITEMS, true)
+                        : [newPlace, ...existing];
                     if (newPlace.category === 'hotel') {
                         nextHotels = [createCustomHotelOption(newPlace, input, this._plan, currentLang()), ...this._plan.hotels];
                         this._hotelCache.resetForDestination(this._hotelDestKey || destCenter.key, nextHotels);
+                    }
+                    if (!newPlace.imageUrl) {
+                        setItemImageState(newPlace.category === 'hotel' ? `hotel:ht-custom-${newPlace.id}` : `place:${newPlace.id}`, 'loading');
                     }
                     focusId = newPlace.id;
                 }
@@ -274,6 +281,9 @@ export class BindAddPlaceMethods {
 
                 this.syncPlacesAndItinerary(nextPlaces, undefined, nextHotels);
                 this.renderView(`[data-place-focus="${focusId}"]`);
+                if (!editingId && !savedPlace?.imageUrl) {
+                    void enrichSinglePlaceImage(this, focusId);
+                }
                 showToast(t(editingId ? 'toast.placeUpdated' : 'toast.placeAdded'), 'success');
             } finally {
                 isSubmitting = false;

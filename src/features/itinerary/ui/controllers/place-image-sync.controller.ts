@@ -1,4 +1,4 @@
-import { preloadImageUrls } from '../../../../common';
+import { preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { PlaceCategory, TripPlan } from '../../../../core';
 import { isOfflineOrDataSaverMode } from '../../../../core';
 import { normalizeEntityNameKey } from '../../domain/place-media.helper';
@@ -14,7 +14,7 @@ import {
 export { collectPlanPreloadImageUrls };
 
 const inFlightPlans = new WeakMap<ItineraryViewElement, number>();
-const ENRICH_CONCURRENCY = 2;
+const ENRICH_CONCURRENCY = 3;
 const INITIAL_VIEWPORT_BATCH = 10;
 const FLUSH_DEBOUNCE_MS = 120;
 
@@ -28,7 +28,7 @@ function commitResolvedBatch(
     const updated = applyResolvedPlacePhotos(plan, placePhotosById, hotelPhotosById, blockPhotosByName);
     if (hotelPhotosById.size > 0) view._hotelCache.syncFromPlanHotels(updated.hotels);
     const urls = collectPlanPreloadImageUrls(updated).slice(0, INITIAL_VIEWPORT_BATCH);
-    if (urls.length > 0) preloadImageUrls(urls);
+    if (urls.length > 0) void preloadImageUrlsBatch(urls, { concurrency: 6 });
     view.persistPlan(updated);
     view.renderView();
 }
@@ -44,7 +44,7 @@ export async function enrichMissingPlanImages(
     const seq = (inFlightPlans.get(view) || 0) + 1;
     inFlightPlans.set(view, seq);
 
-    preloadImageUrls(collectPlanPreloadImageUrls(plan).slice(0, INITIAL_VIEWPORT_BATCH));
+    void preloadImageUrlsBatch(collectPlanPreloadImageUrls(plan).slice(0, INITIAL_VIEWPORT_BATCH), { concurrency: 6 });
     const allTasks = buildEnrichImageTasks(plan, view.getPlaces(), preferredCategory);
     const priorityTasks = allTasks.filter(task => task.priority === 0);
     const secondaryTasks = allTasks.filter(task => task.priority > 0).slice(0, INITIAL_VIEWPORT_BATCH);
@@ -81,7 +81,12 @@ export async function enrichMissingPlanImages(
         const flushIfCurrent = () => {
             clearFlushTimer();
             if (!hasPendingFlush || !view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
+            if (view._mobileMapSheetSurface) return;
             hasPendingFlush = false;
+            if (placePhotosById.size === 0 && hotelPhotosById.size === 0 && blockPhotosByName.size === 0) {
+                view.renderView(undefined, false, 'active');
+                return;
+            }
             commitResolvedBatch(view, view._plan, placePhotosById, hotelPhotosById, blockPhotosByName);
         };
 
@@ -94,21 +99,29 @@ export async function enrichMissingPlanImages(
             while (queue.length > 0) {
                 if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
                 const task = queue.shift()!;
-                const res = task.kind === 'hotel'
-                    ? await resolveHotelImageFromWikimedia(
+                const stateKey = task.kind === 'hotel' ? `hotel:${task.id}` : `place:${task.id}`;
+                setItemImageState(stateKey, 'loading');
+                const res = await (task.kind === 'hotel'
+                    ? resolveHotelImageFromWikimedia(
                         { name: task.name, destination: dest, lat: task.lat, lng: task.lng },
                         { targetCount: 1 }
                     )
-                    : await resolvePlaceRealImage({
+                    : resolvePlaceRealImage({
                         name: task.name, destination: dest, category: task.category,
                         lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
-                    }, { targetCount: 1 });
-                if (!res?.urls.length) continue;
+                    }, { targetCount: 1 })).catch(() => null);
+                if (!res?.urls.length) {
+                    setItemImageState(stateKey, 'exhausted');
+                    hasPendingFlush = hasPendingFlush || task.priority === 0;
+                    if (task.priority === 0) schedulePriorityFlush();
+                    continue;
+                }
+                setItemImageState(stateKey, 'loaded');
                 if (task.kind === 'hotel') hotelPhotosById.set(task.id, res.urls);
                 else if (task.kind === 'place') placePhotosById.set(task.id, res.urls);
                 else blockPhotosByName.set(normalizeEntityNameKey(task.name), res.urls);
                 hasPendingFlush = true;
-                preloadImageUrls(res.urls.slice(0, 1));
+                void preloadImageUrlsBatch(res.urls.slice(0, 1), { concurrency: 6 });
                 if (task.priority === 0) schedulePriorityFlush();
             }
         };
@@ -138,17 +151,31 @@ export async function enrichSinglePlaceImage(
         const placeMap = new Map<string, string[]>();
         const hotelMap = new Map<string, string[]>();
         if (targetHotel) {
+            setItemImageState(`hotel:${placeId}`, 'loading');
             const { resolveHotelImageFromWikimedia } = await import('../../../hotel/infrastructure/hotel-wikimedia-image.helper');
             const res = await resolveHotelImageFromWikimedia({ name: targetHotel.name, destination: dest, lat: targetHotel.lat, lng: targetHotel.lng });
-            if (!res?.urls.length || !view._plan || view._plan.id !== startPlanId) return;
+            if (!view._plan || view._plan.id !== startPlanId) return;
+            if (!res?.urls.length) {
+                setItemImageState(`hotel:${placeId}`, 'exhausted');
+                view.renderView(undefined, false, 'active');
+                return;
+            }
+            setItemImageState(`hotel:${placeId}`, 'loaded');
             hotelMap.set(placeId, res.urls);
         } else if (targetPlace) {
+            setItemImageState(`place:${placeId}`, 'loading');
             const { resolvePlaceRealImage } = await import('../../../../services/place-image.helper');
             const res = await resolvePlaceRealImage({
                 name: targetPlace.name, destination: dest, category: targetPlace.category,
                 lat: targetPlace.lat, lng: targetPlace.lng, highlight: targetPlace.highlight, signatureItems: targetPlace.signatureItems
             });
-            if (!res?.urls.length || !view._plan || view._plan.id !== startPlanId) return;
+            if (!view._plan || view._plan.id !== startPlanId) return;
+            if (!res?.urls.length) {
+                setItemImageState(`place:${placeId}`, 'exhausted');
+                view.renderView(undefined, false, 'active');
+                return;
+            }
+            setItemImageState(`place:${placeId}`, 'loaded');
             placeMap.set(placeId, res.urls);
         }
         commitResolvedBatch(view, view._plan, placeMap, hotelMap, new Map());

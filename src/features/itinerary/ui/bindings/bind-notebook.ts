@@ -98,6 +98,27 @@ export class BindNotebookMethods {
             }, { signal: this.getBindSignal() });
         });
 
+        root.querySelectorAll<HTMLButtonElement>('[data-food-price]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const raw = (btn.dataset.foodPrice || 'all') as typeof this._foodPriceFilter;
+                this._foodPriceFilter = raw === this._foodPriceFilter ? 'all' : raw;
+                this.renderView(`[data-food-price="${raw}"]`, false, 'active');
+            }, { signal: this.getBindSignal() });
+        });
+
+        root.querySelectorAll<HTMLButtonElement>('[data-play-free]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this._isPlayFreeOnly = btn.dataset.playFree === '1';
+                this.renderView('[data-play-free]', false, 'active');
+            }, { signal: this.getBindSignal() });
+        });
+
+        root.querySelector<HTMLSelectElement>('#tp-place-sort')?.addEventListener('change', e => {
+            const val = (e.target as HTMLSelectElement).value as typeof this._placeSort;
+            this._placeSort = val || 'recommended';
+            this.renderView('#tp-place-sort', false, 'active');
+        }, { signal: this.getBindSignal() });
+
         root.querySelectorAll<HTMLButtonElement>('[data-place-pick]').forEach(btn => {
             btn.addEventListener('click', e => {
                 e.stopPropagation();

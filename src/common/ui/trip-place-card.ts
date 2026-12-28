@@ -1,7 +1,9 @@
-import { BaseElement, currentLang, defineElement, escapeHtml, t, type LangCode } from '../../core';
+import { BaseElement, currentLang, defineElement, escapeHtml, isOfflineOrDataSaverMode, t, type LangCode } from '../../core';
 import { getDisplayAddress, getDisplayPlaceName, type PlaceAddressInput } from '../place-address-service';
 import { renderVerifiedBadge } from './action-cluster';
 import { getTopicPlaceholderDataUri, normalizeMediaTopic } from './image-fallback.helper';
+import { getItemImageState, resolveCardImageLifecycle, type ImageResolutionState } from './image-lifecycle.helper';
+import { getImageQualityMode } from './image-progressive-state.helper';
 import { renderSafeImage } from './safe-image';
 import { renderTripPlaceActions, type TripPlaceActionsOptions } from './trip-place-actions';
 import { renderTripSkeletonPlayer } from './trip-skeleton-player';
@@ -17,6 +19,7 @@ export interface TripPlaceCardOptions {
     isSelected: boolean;
     isFocused: boolean;
     coverUrl?: string;
+    imageState?: ImageResolutionState;
     categoryBadgeLabel: string;
     verifiedSource?: string;
     openStatusLabel?: string;
@@ -38,11 +41,16 @@ export function renderTripPlaceCard(opts: TripPlaceCardOptions): string {
     const displayAddr = getDisplayAddress(opts.place, lang);
     const topic = normalizeMediaTopic(opts.category);
     const hasCover = Boolean(String(opts.coverUrl || '').trim());
+    const lifecycle = resolveCardImageLifecycle({
+        coverUrl: opts.coverUrl,
+        resolutionState: opts.imageState ?? getItemImageState(`place:${opts.id}`),
+        isOfflineOrTextOnly: isOfflineOrDataSaverMode() || getImageQualityMode() === 'text_only'
+    });
     const imgW = isRich ? 148 : 44;
     const imgH = isRich ? 104 : 44;
     const fallbackImg = `<img class="tp-place-thumb is-fallback is-loaded is-instant" src="${escapeHtml(getTopicPlaceholderDataUri(topic))}" alt="${escapeHtml(displayName)}" width="${imgW}" height="${imgH}" data-no-progressive-img="1" data-topic-placeholder="${escapeHtml(topic)}">`;
     const mediaHtml = hasCover
-        ? `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} tp-img-skeleton">${renderTripSkeletonPlayer({ aspect: isRich ? '16/10' : '1/1', variant: 'thumb', isHidden: false })}${renderSafeImage({
+        ? `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} tp-img-skeleton" data-img-state="loading">${renderTripSkeletonPlayer({ aspect: isRich ? '16/10' : '1/1', variant: 'thumb', isHidden: false })}${renderSafeImage({
             src: opts.coverUrl,
             alt: displayName,
             className: 'tp-place-thumb',
@@ -52,7 +60,9 @@ export function renderTripPlaceCard(opts: TripPlaceCardOptions): string {
             topic: opts.category,
             placeName: opts.place.name || displayName
         })}</span>`
-        : `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} is-fallback">${fallbackImg}</span>`;
+        : (lifecycle !== 'exhausted'
+            ? `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} tp-img-skeleton" data-img-state="${lifecycle}" aria-busy="true">${renderTripSkeletonPlayer({ aspect: isRich ? '16/10' : '1/1', variant: 'thumb', isHidden: false })}</span>`
+            : `<span class="tp-place-thumb-frame${isRich ? ' is-rich' : ''} is-fallback" data-img-state="exhausted">${fallbackImg}</span>`);
     const scoreSuffix = opts.ratingScale === '10' ? '/10' : '/5';
     const surfaceAttr = opts.surface ? ` data-detail-surface="${escapeHtml(opts.surface)}"` : '';
 

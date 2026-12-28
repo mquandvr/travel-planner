@@ -189,7 +189,8 @@ function morphNode(existing: Node, next: Node, options?: MorphOptions, extraPres
                 if (nextSelected) innerSelect.value = nextSelected.value;
                 const triggerLabel = exEl.querySelector<HTMLElement>('.tp-cselect-trigger-label, .tp-cselect-label');
                 const selectedOpt = innerSelect.options[innerSelect.selectedIndex];
-                if (triggerLabel && selectedOpt) triggerLabel.textContent = selectedOpt.textContent || '';
+                const nextLabel = selectedOpt?.textContent || '';
+                if (triggerLabel && selectedOpt && triggerLabel.textContent !== nextLabel) triggerLabel.textContent = nextLabel;
                 exEl.querySelectorAll<HTMLButtonElement>('.tp-cselect-opt').forEach(btn => {
                     const isSel = btn.dataset.cval === innerSelect.value;
                     btn.classList.toggle('is-selected', isSel);

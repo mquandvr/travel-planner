@@ -52,7 +52,11 @@ export class MarkupMethods {
                 isSplitMap: this._splitMapOpen[effectiveTab],
                 isSplitCollapsed: this._splitListCollapsed[effectiveTab],
                 activeArea: this._activeAreaBySurface[effectiveTab],
+                activeBounds: this._activeBoundsBySurface[effectiveTab],
                 minRating: this._placeMinRating,
+                foodPriceFilter: this._foodPriceFilter,
+                playFreeOnly: this._isPlayFreeOnly,
+                placeSort: this._placeSort,
                 priceMode: this._priceMode
             });
         }
@@ -65,7 +69,8 @@ export class MarkupMethods {
                 hoursFilter: this._placeHoursFilter,
                 isSplitMap: this._splitMapOpen.map,
                 isSplitCollapsed: this._splitListCollapsed.map,
-                activeArea: this._activeAreaBySurface.map
+                activeArea: this._activeAreaBySurface.map,
+                activeBounds: this._activeBoundsBySurface.map
             })}`;
         }
         if (effectiveTab === 'sources') {
@@ -78,7 +83,8 @@ export class MarkupMethods {
             hotelPage: this._hotelPage, isHotelsLoading: this._isHotelsLoading, focusedHotelId: this._focusedHotelId,
             shouldShowHotelMap: this._shouldShowHotelMap, isSplitCollapsed: this._splitListCollapsed.hotels,
             activeArea: this._activeAreaBySurface.hotels, priceMode: this._priceMode, activeFlightLeg: this._activeFlightLeg,
-            regionHotels: this._hotelCache.getHotelsInActiveBounds(), outOfBoundsSelected: this._hotelCache.getSelectedOutsideActiveBounds()
+            regionHotels: this._shouldShowHotelMap ? this._hotelCache.getHotelsInActiveBounds() : this._hotelCache.getAllCached(),
+            outOfBoundsSelected: this._shouldShowHotelMap ? this._hotelCache.getSelectedOutsideActiveBounds() : []
         };
         return effectiveTab === 'flights' ? renderFlightsStep(plan, stayOpts) : renderHotelsStep(plan, stayOpts);
     }

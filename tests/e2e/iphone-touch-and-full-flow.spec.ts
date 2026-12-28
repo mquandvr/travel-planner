@@ -320,13 +320,14 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('.tp-list-sidebar [data-hotel-star="5"]').click();
         await page.locator('.tp-list-sidebar [data-hotel-star="5"]').click();
 
-        // Play step CRUD + Category/Hours + Offline IndexedDB cache
+        // Play step CRUD + Unified Sidebar Category/Hours + Offline IndexedDB cache
         await page.locator('#tp-tab-play').click();
-        await expect(page.locator('.tp-place-filters-bar .tp-cat-filters')).toBeVisible();
-        await expect(page.locator('.tp-place-filters-bar .tp-hours-filters')).toBeVisible();
+        await expect(page.locator('[data-keep-alive-tab="play"] .tp-list-sidebar [data-step-subcat]').first()).toBeVisible();
+        await expect(page.locator('[data-keep-alive-tab="play"] .tp-list-sidebar [data-place-hours]').first()).toBeVisible();
+        await expect(page.locator('[data-keep-alive-tab="play"] .tp-place-filters-bar')).toBeHidden();
         await expect(page.locator('.tp-filter-group-lbl')).toHaveCount(0);
-        await page.locator('[data-place-hours="late_night"]').click();
-        await page.locator('[data-place-hours="all"]').first().click();
+        await page.locator('[data-keep-alive-tab="play"] .tp-list-sidebar [data-place-hours="late_night"]').click();
+        await page.locator('[data-keep-alive-tab="play"] .tp-list-sidebar [data-place-hours="all"]').first().click();
         await page.locator('#btn-open-add-place').click();
         await page.locator('#tp-add-name').fill('E2E Test Cafe');
         await page.locator('#tp-add-address').fill('12 Nanjing East Rd, Shanghai');

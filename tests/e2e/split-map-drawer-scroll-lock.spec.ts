@@ -211,13 +211,15 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-split-surface.is-list-mode')).toBeVisible();
             }
 
-            // 2. Food (Step 3) & Play (Step 4): Full-width List Mode + Full-width 2-row filter bar + Click-only map invariant
+            // 2. Food (Step 3) & Play (Step 4): Unified 2-column Sidebar List Mode matching Hotels + Click-only map invariant
             for (const stepTab of ['food', 'play'] as const) {
                 await page.locator(`page-planner #tp-tab-${stepTab}`).click();
                 await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"]:not([hidden]) trip-place-card`).first().waitFor({ state: 'visible' });
                 const listGeo = await page.evaluate(t => {
                     const ws = document.querySelector<HTMLElement>(`page-planner [data-keep-alive-tab="${t}"] .tp-split-surface`);
                     const frame = ws?.querySelector<HTMLElement>('.tp-atlas-frame');
+                    const sidebar = ws?.querySelector<HTMLElement>('.tp-list-sidebar');
+                    const chipsBar = ws?.querySelector<HTMLElement>('.tp-place-filters-bar');
                     const filter = ws?.querySelector<HTMLElement>('.tp-place-filter-shell');
                     const wR = ws?.getBoundingClientRect();
                     const fR = frame?.getBoundingClientRect();
@@ -225,14 +227,21 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                     const dupChip = ws?.querySelectorAll('.tp-mobile-map-chip').length ?? 0;
                     return {
                         wsW: wR?.width ?? 0, frameW: fR?.width ?? 0,
-                        barW: barR?.width ?? 0, barLeftDiff: Math.abs((barR?.left ?? 0) - (wR?.left ?? 0)),
+                        barW: barR?.width ?? 0,
+                        hasSidebarVisible: Boolean(sidebar && getComputedStyle(sidebar).display !== 'none'),
+                        isChipsBarHidden: Boolean(chipsBar && getComputedStyle(chipsBar).display === 'none'),
                         dupChip
                     };
                 }, stepTab);
                 expect(listGeo.frameW, `${stepTab} List Mode must fill >= 90% width`).toBeGreaterThanOrEqual(listGeo.wsW * 0.9);
-                expect(listGeo.barW, `${stepTab} Filter bar must fill >= 95% width`).toBeGreaterThanOrEqual(listGeo.wsW * 0.95);
-                expect(listGeo.barLeftDiff, `${stepTab} Filter bar must align with left edge`).toBeLessThanOrEqual(4);
                 expect(listGeo.dupChip, `${stepTab} must not duplicate map chip inside filter chips`).toBe(0);
+                if (isDesktop) {
+                    expect(listGeo.hasSidebarVisible, `${stepTab} Desktop List Mode must show left sidebar matching Hotels`).toBe(true);
+                    expect(listGeo.isChipsBarHidden, `${stepTab} Desktop List Mode must hide duplicate horizontal chips bar`).toBe(true);
+                } else if (isMobile) {
+                    expect(listGeo.hasSidebarVisible, `${stepTab} Mobile List Mode must hide 260px sidebar`).toBe(false);
+                    expect(listGeo.barW, `${stepTab} Filter bar must fill >= 95% width`).toBeGreaterThanOrEqual(listGeo.wsW * 0.95);
+                }
 
                 // In List Mode, clicking card opens Detail Drawer (and 0 map popup)
                 await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-open-detail-place]`).first().click();

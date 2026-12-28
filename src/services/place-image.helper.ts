@@ -48,6 +48,7 @@ export interface PlaceImageResolveOptions {
     targetCount?: number;
     concurrency?: number;
     onItemResolved?: (place: TripPlace, resolution: PlaceImageResolution) => void;
+    onItemExhausted?: (place: TripPlace) => void;
 }
 
 const negativeImageCache = new Set<string>();
@@ -252,25 +253,30 @@ export async function enrichPlacesWithRealImages(
         destination,
         opts
     ).catch(() => undefined);
-    const queue = [...targets];
     const perItemOpts: PlaceImageResolveOptions = { ...opts, targetCount: desiredCount };
-    const worker = async () => {
-        while (queue.length > 0 && !opts.signal?.aborted) {
-            const place = queue.shift()!;
-            const resolved = await resolvePlaceRealImage({
-                name: place.name, destination, category: place.category, lat: place.lat, lng: place.lng,
-                highlight: place.highlight, signatureItems: place.signatureItems,
-                osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
-            }, perItemOpts);
-            if (resolved?.urls.length) {
-                const merged = [...new Set([...place.images.filter(u => /^https?:\/\//i.test(u)), ...resolved.urls])];
-                place.imageUrl = merged[0];
-                place.images = merged;
-                opts.onItemResolved?.(place, resolved);
-            }
+    const concurrency = Math.max(1, Math.min(3, opts.concurrency ?? 3));
+    const resolveOne = async (place: TripPlace) => {
+        if (opts.signal?.aborted) return null;
+        const resolved = await resolvePlaceRealImage({
+            name: place.name, destination, category: place.category, lat: place.lat, lng: place.lng,
+            highlight: place.highlight, signatureItems: place.signatureItems,
+            osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
+        }, perItemOpts);
+        if (opts.signal?.aborted) return null;
+        if (resolved?.urls.length) {
+            const merged = [...new Set([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...resolved.urls])];
+            place.imageUrl = merged[0];
+            place.images = merged;
+            opts.onItemResolved?.(place, resolved);
+            return resolved;
         }
+        opts.onItemExhausted?.(place);
+        return null;
     };
-    const concurrency = Math.max(1, Math.min(2, opts.concurrency ?? 2));
-    await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, () => worker()));
+    for (let i = 0; i < targets.length; i += concurrency) {
+        if (opts.signal?.aborted) break;
+        const chunk = targets.slice(i, i + concurrency);
+        await Promise.all(chunk.map(place => resolveOne(place).catch(() => null)));
+    }
     return out;
 }

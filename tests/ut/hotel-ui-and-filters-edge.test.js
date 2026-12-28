@@ -109,7 +109,7 @@ test('hotel-filters.helper covers prop types, quick flags, budgets, bed types, s
     assert.equal(g[0].siblings.length, 2);
 });
 
-test('hotel-card.renderer and hotel-list.renderer cover gallery dialog, map/list cards, siblings, OOB pinned, and pagination', () => {
+test('hotel-card.renderer and hotel-list.renderer cover gallery dialog, map/list cards, siblings, OOB pinned, and pagination', async () => {
     const plan = {
         id: 'p1', headline: 'DN',
         request: { origin: 'HN', destination: 'Đà Nẵng', departDate: '2026-06-01', returnDate: '2026-06-04', days: 4, adults: 2, children: 0, hotelRooms: 1 },
@@ -132,7 +132,12 @@ test('hotel-card.renderer and hotel-list.renderer cover gallery dialog, map/list
     const fullWithImg = cardMod.renderHotelGroupCard({ lead: hLead, areaLabel: '36 Lam Hoanh', siblings: [hSib] }, plan, cardCtx);
     assert.ok(fullWithImg.includes('tp-hotel-sublist') && fullWithImg.includes('tp-hotel-media'));
     const fullNoImg = cardMod.renderHotelGroupCard({ lead: hNoImg, areaLabel: '', siblings: [] }, plan, { ...cardCtx, priceMode: 'group' });
-    assert.ok(fullNoImg.includes('tp-hotel-media-empty'));
+    assert.ok(fullNoImg.includes('tp-img-skeleton') && fullNoImg.includes('trip-skeleton-player'));
+    const lifecycleMod = await loadTsModule(path.join(ROOT, 'src/common/ui/image-lifecycle.helper.ts'));
+    lifecycleMod.setItemImageState(`hotel:${hNoImg.id}`, 'exhausted');
+    const fullExhausted = cardMod.renderHotelGroupCard({ lead: hNoImg, areaLabel: '', siblings: [] }, plan, { ...cardCtx, priceMode: 'group' });
+    assert.ok(fullExhausted.includes('tp-hotel-media-empty'));
+    lifecycleMod.resetItemImageStates();
 
     // renderHotelsSection: loading, OOB pinned selected, map mode, empty filter, lazy pagination (>40 groups)
     const manyHotels = Array.from({ length: 42 }, (_, i) => mkHotel(`m${i}`, { name: `Unique Hotel ${i}`, address: `${i + 1} Street ${i}, Da Nang` }));

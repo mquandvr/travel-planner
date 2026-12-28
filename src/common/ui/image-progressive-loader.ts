@@ -6,12 +6,16 @@ import { isContradictingImageUrlForPlace } from './place-image-relevance.helper'
 import { isExternalHttpImageUrl, optimizeWebImageUrl } from './image-url-optimizer.helper';
 import { setHostSkeletonVisible } from './trip-skeleton-player';
 import {
-    FAILED_IMAGE_URLS, IMAGE_TIMEOUT_MAP, LOADING_STARTED_AT, PRELOADED_IMAGE_URLS, TIMED_OUT_IMAGE_URLS,
+    FAILED_IMAGE_URLS, IMAGE_TIMEOUT_MAP, LOADING_STARTED_AT, TIMED_OUT_IMAGE_URLS,
     applyImageLoadingAttributes, applyLqipBackdrop, clearImageTimeout, clearLqipState,
     findMediaHost, getImageLoadTimeoutMs, getImageQualityMode, resolveDisplaySlot
 } from './image-progressive-state.helper';
+import { preloadImageUrlsBatch } from './image-lifecycle.helper';
 
 export { getFallbackImageDataUri };
+export {
+    CDN_PRELOAD_CONCURRENCY, preloadImageUrlsBatch, preloadSingleImageUrl
+} from './image-lifecycle.helper';
 export {
     DEFAULT_IMAGE_LOAD_TIMEOUT_MS, getImageLoadTimeoutMs, getImageQualityMode,
     isFailedImageUrl, isTimedOutImageUrl, markFailedImageUrl, markTimedOutImageUrl,
@@ -200,15 +204,7 @@ function enhanceSubtreeImages(node: Node): void {
 export function preloadImageUrls(urls: string[]): void {
     if (typeof Image === 'undefined' || isOfflineOrDataSaverMode()) return;
     if (getImageQualityMode() === 'text_only') return;
-    for (const raw of urls) {
-        const clean = String(raw || '').trim();
-        if (!isExternalHttpImageUrl(clean) || PRELOADED_IMAGE_URLS.has(clean)) continue;
-        if (FAILED_IMAGE_URLS.has(clean) || TIMED_OUT_IMAGE_URLS.has(clean)) continue;
-        PRELOADED_IMAGE_URLS.add(clean);
-        const loader = new Image();
-        loader.decoding = 'async';
-        loader.src = optimizeWebImageUrl(clean, { quality: getImageQualityMode(), slot: 'list' });
-    }
+    void preloadImageUrlsBatch(urls, { concurrency: 6 });
 }
 
 export function initProgressiveImageLoader(): void {

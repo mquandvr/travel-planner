@@ -50,7 +50,7 @@ export async function fetchWikipediaPageImagesBatch(
     const thumbWidth = resolvePreferredWikiThumbWidth(loadUiPreferences().imageQuality);
     if (thumbWidth <= 0 || titles.length === 0) return result;
     const uniqueTitles = [...new Set(titles.map(t => String(t || '').trim()).filter(t => t.length >= 3))];
-    const chunkSize = 25;
+    const chunkSize = 30;
     for (let i = 0; i < uniqueTitles.length; i += chunkSize) {
         if (signal?.aborted) break;
         const chunk = uniqueTitles.slice(i, i + chunkSize);

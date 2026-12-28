@@ -3,6 +3,7 @@ import {
     buildHotelStayContext,
     extractQuickAreaPills,
     getDisplayPlaceName,
+    getItemImageState,
     matchesSelectedAreaKey,
     renderDaySelectorPills,
     renderSplitMapOverlayChrome,
@@ -10,6 +11,7 @@ import {
 } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import type { OptimizedDayRoute, TripPlace, TripPlan } from '../../../../core';
+import { boundsContains, type GeoBounds } from '../../../hotel';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import { enrichPlaceMeta } from '../../domain/place-media.helper';
@@ -37,6 +39,7 @@ export interface MapPlannerTabOptions {
     isSplitMap?: boolean;
     isSplitCollapsed?: boolean;
     activeArea?: string;
+    activeBounds?: GeoBounds | null;
 }
 
 export function renderMapPlannerTab(
@@ -53,7 +56,8 @@ export function renderMapPlannerTab(
         hoursFilter = 'all',
         isSplitMap = true,
         isSplitCollapsed = false,
-        activeArea = ''
+        activeArea = '',
+        activeBounds = null
     } = opts;
     const lang = currentLang();
     const destCity = plan.request.destination;
@@ -82,7 +86,8 @@ export function renderMapPlannerTab(
     const q = searchQuery.trim();
     const areaPills = extractQuickAreaPills(places, activeArea, lang);
     const filteredPlaces = filterMapTabPlaces(places, { activeCategory, hoursFilter, query: q, statusById })
-        .filter(p => matchesSelectedAreaKey(p.area, activeArea));
+        .filter(p => matchesSelectedAreaKey(p.area, activeArea))
+        .filter(p => (!isSplitMap || activeArea || !activeBounds || boundsContains(activeBounds, p.lat, p.lng)));
     const activeRoute = activeDay > 0 ? routes.find(r => r.day === activeDay) : null;
     const visibleRoutes = activeRoute ? [activeRoute] : routes;
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};
@@ -147,7 +152,7 @@ export function renderMapPlannerTab(
                     ${renderTripPlaceCard({
                         id: place.id, kind: 'place', category: place.category, place: placeInput, lang,
                         layout: isSplitMap ? 'compact' : 'rich', surface: 'map',
-                        isSelected: isSelectedAny, isFocused, coverUrl: meta.coverUrl,
+                        isSelected: isSelectedAny, isFocused, coverUrl: meta.coverUrl, imageState: getItemImageState(`place:${place.id}`),
                         categoryBadgeLabel: t(`map.cat.${place.category}`), verifiedSource: place.verifiedSource,
                         openStatusLabel: openSt && openSt.code !== 'unknown' ? openSt.label : undefined,
                         openStatusClass: statusCls, ratingText: meta.hasRating ? meta.ratingText : undefined,

@@ -78,6 +78,24 @@ trip-place-card .tp-place-price {
     white-space: nowrap;
 }
 
+.tp-places-list-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tp-place-sort {
+    height: 34px;
+    max-width: 148px;
+}
+
+@media (width >= 1024px) {
+    .tp-step-picker-ws.is-list-mode .tp-place-filters-bar {
+        display: none;
+    }
+}
+
 @media (width <= 640px) {
     .tp-place-thumb-frame.is-rich {
         width: 84px;
