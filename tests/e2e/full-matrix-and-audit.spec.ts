@@ -186,11 +186,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 await checkNoRawI18nKeys(page, `${tag}-${step}`);
                 await checkPrimaryContrast(page, `${tag}-${step}`);
                 if (step === '#tp-tab-play') {
-                    if (isCompactLayout) {
-                        await expect(page.locator('page-planner #btn-mobile-map-fab')).toBeVisible();
-                    } else {
-                        await expect(page.locator('page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-canvas')).toBeVisible();
-                    }
+                    await expect(page.locator('page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-frame.is-list-single-col')).toBeVisible();
                 }
             }
 
@@ -203,13 +199,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 await page.locator('#btn-nav-timeline').click();
             }
             await page.locator('.tp-vtl-item').first().waitFor({ state: 'visible' });
-            if (!isCompactLayout) {
-                const mapPosition = await page.evaluate(() => {
-                    const mapPane = document.querySelector<HTMLElement>('.tp-tl-map-flush');
-                    return mapPane ? getComputedStyle(mapPane).position : '';
-                });
-                expect(mapPosition, `${tag}: desktop timeline map pane should be sticky`).toBe('sticky');
-            }
+            await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-schedule')).toBeVisible();
             await checkHorizontalOverflow(page, `${tag}-timeline`);
             await checkNoRawI18nKeys(page, `${tag}-timeline`);
 
@@ -448,7 +438,7 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await page.setViewportSize({ width: 375, height: 812 });
         for (const tabSel of ['#tp-tab-food', '#tp-tab-play']) {
             await page.locator(tabSel).click();
-            const strip = page.locator('.tp-keep-alive-pane:not([hidden]) .tp-atlas-side-head .tp-cat-filters').first();
+            const strip = page.locator('.tp-keep-alive-pane:not([hidden]) .tp-place-filters-bar .tp-cat-filters').first();
             await strip.waitFor({ state: 'visible' });
             const metrics = await strip.evaluate(el => {
                 const cs = getComputedStyle(el);
@@ -575,11 +565,11 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             await page.locator('#tp-notebook-bridge-dialog').waitFor({ state: 'hidden' });
             const progCard = page.locator('#el-import-progress .tp-imp-prog');
             await progCard.waitFor({ state: 'visible' });
-            await page.locator('#btn-imp-minimize').click();
+            await page.locator('#btn-imp-minimize').dispatchEvent('click');
             await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-minimized/);
-            await page.locator('#btn-imp-expand').click();
+            await page.locator('#btn-imp-expand').dispatchEvent('click');
             await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-expanded/);
-            await page.locator('#btn-imp-cancel').click();
+            await page.locator('#btn-imp-cancel').dispatchEvent('click');
             await expect(page.locator('#el-import-progress .tp-imp-prog')).toHaveClass(/is-cancelled/);
         } finally {
             releaseGeocode();

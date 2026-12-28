@@ -174,8 +174,7 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
             expect(addr).not.toMatch(SYNTHETIC_ADDR_RE);
         }
         if (!isMobile) {
-            // Switch off split-map compact mode to verify full hotel card media
-            await page.locator('#btn-toggle-hotel-map').click();
+            // Hotels starts in List Mode with full hotel card media
             await page.locator('.tp-hotel-media img').first().waitFor({ state: 'visible' });
             const isHotelImgOk = await page.locator('.tp-hotel-media img').first().evaluate(
                 (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
@@ -201,6 +200,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
                 document.querySelector<HTMLButtonElement>('page-planner [data-pin-id="pl-sh-bund"]')?.click();
             });
         } else {
+            const openPlayMapBtn = page.locator('page-planner [data-keep-alive-tab="play"] .tp-btn-toggle-map[data-enter-split-map="play"]');
+            if (await openPlayMapBtn.isVisible()) await openPlayMapBtn.click();
             await page.locator('page-planner [data-pin-id="pl-sh-bund"]').click();
         }
         const popupAddr = await page.locator('page-planner .tp-map-popup-addr').textContent();
@@ -316,13 +317,13 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('[data-flight-stops="direct"]').click();
         await page.locator('[data-flight-sort="cheapest"]').click();
         await page.locator('#tp-tab-hotels').click();
-        await page.locator('[data-hotel-star="5"]').click();
-        await page.locator('[data-hotel-star="5"]').click();
+        await page.locator('.tp-list-sidebar [data-hotel-star="5"]').click();
+        await page.locator('.tp-list-sidebar [data-hotel-star="5"]').click();
 
         // Play step CRUD + Category/Hours + Offline IndexedDB cache
         await page.locator('#tp-tab-play').click();
-        await expect(page.locator('.tp-atlas-side-head .tp-cat-filters')).toBeVisible();
-        await expect(page.locator('.tp-atlas-side-head .tp-hours-filters')).toBeVisible();
+        await expect(page.locator('.tp-place-filters-bar .tp-cat-filters')).toBeVisible();
+        await expect(page.locator('.tp-place-filters-bar .tp-hours-filters')).toBeVisible();
         await expect(page.locator('.tp-filter-group-lbl')).toHaveCount(0);
         await page.locator('[data-place-hours="late_night"]').click();
         await page.locator('[data-place-hours="all"]').first().click();
@@ -334,6 +335,8 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('[data-place-row-id]:has-text("E2E Test Cafe") [data-place-remove]').first().click();
 
         // Download offline map into IndexedDB (du-hi-offline-maps) and test zoom z16-z18
+        const openPlayMapBtn = page.locator('page-planner [data-keep-alive-tab="play"] .tp-btn-toggle-map[data-enter-split-map="play"]');
+        if (await openPlayMapBtn.isVisible()) await openPlayMapBtn.click();
         await page.locator('#btn-map-offline-dl').click();
         await page.waitForFunction(() => new Promise(resolve => {
             const req = indexedDB.open('du-hi-offline-maps');
@@ -362,7 +365,9 @@ test.describe('Step 2 — Comprehensive E2E, WWWW Stress Test & iPhone Touch QA'
         await page.locator('#btn-nav-timeline').click();
         await page.locator('page-itinerary [data-price-mode="perPerson"]').click();
         await page.locator('page-itinerary [data-price-mode="group"]').click();
+        await page.locator('page-itinerary #btn-toggle-budget-rail').click();
         await page.locator('page-itinerary [data-check-id="ck-1"]').check();
+        await page.locator('page-itinerary #btn-budget-fs-close').click();
         await page.locator('page-itinerary trip-header-bar .tp-wx-inline-trigger').click();
         await page.locator('page-itinerary #tp-wx-fs-dialog #btn-wx-fs-close').click();
 

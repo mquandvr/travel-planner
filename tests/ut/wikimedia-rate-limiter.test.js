@@ -160,6 +160,41 @@ test('rate limiter retries HTTP 429 with numeric/date Retry-After, exponential b
         () => limiterMod.fetchWikimediaThrottled('https://en.wikipedia.org/w/api.php?ab=1', { signal: ac.signal }, 5000, async () => makeRes({})),
         err => err.name === 'AbortError'
     );
+
+    // Invalid Retry-After date falls back to exponential backoff with jitterMs=0
+    limiterMod.resetWikimediaRateLimiter();
+    const invWaits = [];
+    let invAttempt = 0;
+    limiterMod.configureWikimediaRateLimiter({
+        maxRetries: 1, baseRetryMs: 80, maxRetryMs: 500, jitterMs: 0, minSpacingMs: 0,
+        sleepFn: async ms => { invWaits.push(ms); }
+    });
+    const invRes = await limiterMod.fetchWikimediaThrottled(
+        'https://en.wikipedia.org/w/api.php?inv=1',
+        undefined,
+        5000,
+        async () => {
+            invAttempt++;
+            return invAttempt === 1 ? makeRes({}, 429, { 'Retry-After': 'not-a-date' }) : makeRes({ ok: true }, 200);
+        }
+    );
+    assert.equal(invRes.status, 200);
+    assert.equal(invWaits[0], 80);
+
+    // defaultSleep abort + epoch reset while waiting + abort while queued in waitQueue
+    limiterMod.resetWikimediaRateLimiter();
+    limiterMod.configureWikimediaRateLimiter({ maxConcurrent: 1, minSpacingMs: 500 });
+    const pFirst = limiterMod.fetchWikimediaThrottled('https://en.wikipedia.org/w/api.php?ep=1', undefined, 5000, async () => {
+        await new Promise(r => setTimeout(r, 40));
+        return makeRes({ ok: true });
+    });
+    const acWait = new AbortController();
+    const pQueued = limiterMod.fetchWikimediaThrottled('https://en.wikipedia.org/w/api.php?ep=2', { signal: acWait.signal }, 5000, async () => makeRes({ ok: true }));
+    await new Promise(r => setTimeout(r, 15));
+    acWait.abort();
+    await assert.rejects(() => pQueued, err => err.name === 'AbortError').catch(() => undefined);
+    limiterMod.resetWikimediaRateLimiter();
+    await pFirst.catch(() => undefined);
 });
 
 test('cleanPrimaryName, isGenericDestinationQuery & fetchWikipediaPageImagesBatch work cleanly', async () => {

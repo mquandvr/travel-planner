@@ -3,7 +3,7 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 23:20 +07:00`
+- **Cập nhật lần cuối:** `2026-12-28 23:25 +07:00`
 - **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 17: khắc phục 5 lỗi Layout & Tương tác Bản đồ trên Steps 2–5 & #timeline`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
@@ -134,14 +134,14 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-28 09:35 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-28 23:25 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs`/`check:patterns`/`check:i18n`/`check:deps` `0/0`; `check:rules` `0 err / 10 warn`; startup **`193.3 KB raw / 40.6 KB gz <= 550 KB`** |
-| `npm run test:coverage` & `npm run test:coverage:domain` | **PASS (`100%`)** | **`100.00% Lines \| 100.00% Branches \| 100.00% Functions`** (`427/427 PASS`, `exit code 0`, `0` `/* node:coverage disable */`) |
-| Playwright E2E 3-Platform (5 core suites) | **PASS (`40/40`)** | `full-site-audit`, `random-user-journey`, `no-full-rerender`, `viewport-budget`, `split-map-drawer-scroll-lock` trên `1440×900`, `834×1194`, `375×812` (`VI/EN × Light/Dark`): `0` err/warn, `0px` overflow |
-| Visual Screenshot QA (Playwright Chromium) | **PASS** | `mobile-dark.png`, `desktop-light.png`, `desktop-dark.png`: `#btn-guide` pill `1px` border (`44px` mobile), weather inline underlined sau giờ, `Ngân sách & Checklist` full-width (`355/355px`), Step 1 filter bar `94px` không cắt dọc |
+| `npm run check`, `npm run lint` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:all` **`16/16 PASS`**; startup **`201.7 KB raw / 41.8 KB gz <= 550 KB`** |
+| `npm run test:coverage` | **`99.86% L`** | **`99.86% Lines \| 99.10% Branches \| 99.50% Functions`** (`0` `/* node:coverage disable */`; đã thêm `async-data-coverage.test.js`) |
+| Playwright E2E 3-Platform (`npm run test:e2e:all`) | **PASS (`88/88`)** | Toàn bộ `desktop` (`1440×900`), `tablet` (`834×1194`), `mobile` (`375×812`, `23` platform-skipped): `0` err/warn, `0px` overflow |
+| Live Chrome DevTools (`http://localhost:3730`) | **PASS** | Steps 3/4/5 `List Mode` `1382/1382px`, `Split Map` click chỉ focus popup (`drawerOpen: false`), `#timeline` `1382×650px` / `484×420px`, `0` console err/warn |
 
 ---
 

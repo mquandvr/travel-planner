@@ -114,17 +114,28 @@ test('scroll-queue IntersectionObserver settles 60+ items cleanly and deduplicat
             persistPlan(u) { this._plan = u; },
             renderView() {}
         };
-        global.fetch = async () => makeRes({
-            query: {
-                pages: {
-                    1: { title: 'The Bund', thumbnail: { source: 'https://upload.wikimedia.org/The_Bund_Shanghai.jpg' } },
-                    2: { title: 'Peace Hotel', thumbnail: { source: 'https://upload.wikimedia.org/Peace_Hotel_Shanghai.jpg' } }
-                }
+        global.fetch = async url => {
+            const u = String(url);
+            if (u.includes('action=query')) {
+                return makeRes({
+                    query: {
+                        pages: {
+                            1: { title: 'The Bund', thumbnail: { source: 'https://upload.wikimedia.org/The_Bund_Shanghai.jpg' } },
+                            2: { title: 'Peace Hotel', thumbnail: { source: 'https://upload.wikimedia.org/Peace_Hotel_Shanghai.jpg' } }
+                        },
+                        search: [{ title: 'The Bund' }]
+                    }
+                });
             }
-        });
+            return makeRes({ query: { pages: {} } });
+        };
+        limiterMod.configureWikimediaRateLimiter({ minSpacingMs: 0 });
         scrollQueueMod.attachPlaceImageScrollObserver(placeView, placePane, 'play');
         const placeObs = observers[observers.length - 1];
-        placeObs.cb([{ isIntersecting: false, target: placeNodes[1] }, ...placeNodes.map(target => ({ isIntersecting: true, target }))]);
+        // Trigger first batch and immediately queue a second item to hit finally re-invocation
+        placeObs.cb([{ isIntersecting: false, target: placeNodes[1] }, { isIntersecting: true, target: placeNodes[1] }, { isIntersecting: true, target: placeNodes[3] }]);
+        await new Promise(r => setTimeout(r, 120));
+        placeObs.cb(placeNodes.map(target => ({ isIntersecting: true, target })));
         await new Promise(r => setTimeout(r, 320));
 
         // Second attach on same view while timer pending clears debounce timer (covers lines 44-46)

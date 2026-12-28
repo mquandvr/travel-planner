@@ -267,6 +267,13 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
 @media (width <= 767px) {
     .tp-split-surface.is-split-map .tp-split-grid { display: block; border: none; background: transparent; }
 
+    .tp-place-filters-bar .tp-single-chip-row,
+    .tp-place-filters-bar .tp-cat-filters,
+    .tp-place-filters-bar .tp-hours-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+
+    .tp-place-filters-bar .tp-cat-btn,
+    .tp-place-filters-bar .tp-hours-chip { flex-shrink: 0; white-space: nowrap; }
+
     .tp-tab-panel:not(.is-mobile-map-mode) .tp-split-surface.is-split-map .tp-split-map-col,
     .tp-split-close-map-btn,
     .tp-split-collapse-btn { display: none; }
