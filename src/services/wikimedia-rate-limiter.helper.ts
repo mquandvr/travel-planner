@@ -148,10 +148,6 @@ function pumpQueue(): void {
     isPumping = true;
     const epoch = limiterEpoch;
     const step = () => {
-        if (epoch !== limiterEpoch) {
-            isPumping = false;
-            return;
-        }
         if (waitQueue.length === 0 || activeCount >= cfg.maxConcurrent) {
             isPumping = false;
             return;

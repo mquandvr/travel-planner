@@ -224,11 +224,14 @@ test('full branch sweep: split-map-shell, sidebars, nearby-places, place-detail,
     bindSplit.openPlaceDetailDrawer({ _plan: null }, { kind: 'hotel', id: 'x', surface: 'hotels' });
     bindSplit.openMobileMapSheet({ _plan: null, querySelector: () => null }, 'map');
     const origDoc = globalThis.document;
-    globalThis.document = { createElement: () => ({ innerHTML: '', firstElementChild: null }) };
-    bindSplit.openMobileMapSheet({
-        _plan: edgePlan, _activeAreaBySurface: { map: '' }, getPlaces: () => edgePlan.places,
-        querySelector: sel => (sel.includes('data-keep-alive-tab') ? {} : (sel === '#el-trip-map' ? { parentElement: {} } : null))
-    }, 'map');
-    bindSplit.exitSplitMapSurface({ _mobileMapSheetSurface: null, _splitMapOpen: { map: true }, _splitListCollapsed: { map: false }, renderView() {} }, 'map');
-    globalThis.document = origDoc;
+    try {
+        globalThis.document = { createElement: () => ({ innerHTML: '', firstElementChild: null }) };
+        bindSplit.openMobileMapSheet({
+            _plan: edgePlan, _activeAreaBySurface: { map: '' }, getPlaces: () => edgePlan.places,
+            querySelector: sel => (sel.includes('data-keep-alive-tab') ? {} : (sel === '#el-trip-map' ? { parentElement: {} } : null))
+        }, 'map');
+        bindSplit.exitSplitMapSurface({ _mobileMapSheetSurface: null, _splitMapOpen: { map: true }, _splitListCollapsed: { map: false }, renderView() {} }, 'map');
+    } finally {
+        globalThis.document = origDoc;
+    }
 });

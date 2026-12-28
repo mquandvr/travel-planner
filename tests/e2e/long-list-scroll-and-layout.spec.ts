@@ -135,7 +135,7 @@ test.describe('Long-List Scroll Queue, Sidebar Scroll & Full-Width Split Map Too
             });
             await page.locator('page-planner [data-keep-alive-tab="hotels"] [data-exit-split-map]').click();
         } else if (!isMobile) {
-            await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-mobile-map-chip[data-enter-split-map]').click();
+            await page.locator('page-planner [data-keep-alive-tab="hotels"] #btn-toggle-hotel-map').click();
             await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-split-surface.is-split-map')).toBeVisible();
             await assertFullWidthTopToolbar(page, 'hotels', 'hotels-tablet-split');
             await page.locator('page-planner [data-keep-alive-tab="hotels"] [data-exit-split-map]').click();

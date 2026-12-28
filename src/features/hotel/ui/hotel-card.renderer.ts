@@ -12,8 +12,7 @@ import {
     renderVerifiedBadge,
     resolveCardImageLifecycle
 } from '../../../common';
-import { currentLang, escapeHtml, isOfflineOrDataSaverMode, t } from '../../../core';
-import type { TripPlan } from '../../../core';
+import { currentLang, escapeHtml, getActiveUiPlatform, isOfflineOrDataSaverMode, t, type TripPlan, type UiPlatform } from '../../../core';
 import type { HotelGroup } from './hotel-filters.helper';
 import {
     buildHotelPlaceInput,
@@ -33,10 +32,13 @@ export interface HotelCardContext {
     nights: number;
     rooms: number;
     scaleHotelPrice: (vnd: number) => number;
+    platform?: UiPlatform;
 }
 
 export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: HotelCardContext): string {
     const { activePhotoByHotel, focusedHotelId, shouldShowHotelMap, priceMode, nights, rooms, scaleHotelPrice } = ctx;
+    const platform = ctx.platform ?? getActiveUiPlatform();
+    const isTabletMinimal = platform === 'tablet';
     const h = group.lead;
     const amenities = (h.amenities && h.amenities.length > 0 ? h.amenities : h.highlights) || [];
     const photos = getHotelImages(h);
@@ -169,17 +171,17 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
             <p class="tp-option-reason" title="${escapeHtml(h.reason)}">${escapeHtml(h.reason)}</p>
             ${renderReviews(h, true)}
         </div>
-        <div class="tp-hotel-aside">
+        <div class="tp-hotel-aside${isTabletMinimal ? ' is-tablet-minimal' : ''}">
             <div class="tp-hotel-price-box">
                 <div class="tp-price tp-mono">${h.estimatedNightlyVnd > 0 ? `${escapeHtml(formatVnd(scaleHotelPrice(h.estimatedNightlyVnd)))} <small>${escapeHtml(t(priceMode === 'perPerson' ? 'price.perNightPax' : 'res.perNight'))}</small>` : escapeHtml(t('hotel.checkLivePrice'))}</div>
-                ${totalStayVnd > 0 ? `<div class="tp-muted">${escapeHtml(t('res.totalStay'))}: <strong class="tp-mono">${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</strong></div>` : ''}
+                ${!isTabletMinimal && totalStayVnd > 0 ? `<div class="tp-muted tp-hotel-total-note">${escapeHtml(t('res.totalStay'))}: <strong class="tp-mono">${escapeHtml(formatVnd(scaleHotelPrice(totalStayVnd)))}</strong></div>` : ''}
             </div>
             <div class="tp-hotel-cta-stack">
                 <button type="button" class="btn${h.selected ? ' btn-accent' : ''}" data-select-hotel-id="${escapeHtml(h.id)}">${escapeHtml(h.selected ? t('hotel.btnSelected') : t('hotel.btnSelect'))}</button>
-                <div class="tp-hotel-ota-links">
+                ${isTabletMinimal ? '' : `<div class="tp-hotel-ota-links">
                     <a class="btn btn-sm tp-btn-gmaps" href="${escapeHtml(googleUrl)}" target="_blank" rel="noopener noreferrer">Google ↗</a>
                     <a class="btn btn-sm" href="${escapeHtml(tripUrl)}" target="_blank" rel="noopener noreferrer">Trip.com ↗</a>
-                </div>
+                </div>`}
             </div>
         </div>
         ${siblingsHtml}

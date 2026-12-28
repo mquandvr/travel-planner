@@ -90,7 +90,7 @@ trip-place-card .tp-place-price {
     max-width: 148px;
 }
 
-@media (width >= 1024px) {
+@media (width >= 1200px) {
     .tp-step-picker-ws.is-list-mode .tp-place-filters-bar {
         display: none;
     }

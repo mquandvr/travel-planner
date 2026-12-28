@@ -6,8 +6,7 @@ import {
     renderSplitMapOverlayChrome,
     renderTripPlaceCard
 } from '../../../../common';
-import { currentLang, escapeHtml, t } from '../../../../core';
-import type { FoodSubCategory, PlaySubCategory, TripPlace, TripPlan } from '../../../../core';
+import { currentLang, escapeHtml, getActiveUiPlatform, t, type FoodSubCategory, type PlaySubCategory, type TripPlace, type TripPlan, type UiPlatform } from '../../../../core';
 import type { GeoBounds } from '../../../hotel';
 import type { PriceDisplayMode } from '../../../transport';
 import { enrichPlaceMeta } from '../../domain/place-media.helper';
@@ -15,6 +14,7 @@ import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import type { PlaceHoursFilter } from './itinerary-map-tab.renderer';
 import { renderPlaceFilterBar } from './place-filter-bar.helper';
+import { renderPlaceTabletFilterBar } from './place-tablet-filter-bar.helper';
 import {
     buildPlaceSidebarOptions,
     filterAndSortStepPlaces,
@@ -41,6 +41,7 @@ export interface PlaceCategoryPickerOptions {
     playFreeOnly?: boolean;
     placeSort?: PlaceSortKey;
     priceMode?: PriceDisplayMode;
+    platform?: UiPlatform;
 }
 
 const CAFE_RE = /c[aà]\s*ph[eê]|coffee|cafe|espresso|latte|matcha|bakery|patisserie|dessert|gelato|kem|ch[eè]|tr[aà]\s*s[uữ]a|boba|ti[eệ]m\s*b[aá]nh|pastry|tea\s*house/i;
@@ -96,6 +97,12 @@ export function renderPlaceCategoryPickerTab(
     const isPlayFreeOnly = Boolean(opts.playFreeOnly);
     const placeSort = opts.placeSort || 'recommended';
     const priceMode = opts.priceMode || 'group';
+    const platform = opts.platform ?? getActiveUiPlatform();
+    const isDesktopPlatform = platform === 'desktop';
+    const isTabletPlatform = platform === 'tablet';
+    const shortPriceUnit = priceMode === 'perPerson'
+        ? (lang === 'en' ? '/person' : '/người')
+        : (lang === 'en' ? '/group' : '/nhóm');
 
     const stepPlaces = allPlaces.filter(p => p.category === stepKind);
     const statusById = new Map(stepPlaces.map(p => [p.id, checkOpeningStatus(p.openHours, destTz, undefined, lang)]));
@@ -143,16 +150,19 @@ export function renderPlaceCategoryPickerTab(
                 const subLabelMap: Record<string, string> = { specialty: 'food.subSpecialty', restaurant: 'food.subRestaurant', cafe: 'food.subCafe', sightseeing: 'play.subSightseeing', entertainment: 'play.subEntertainment', culture: 'play.subCulture' };
                 const meta = enrichPlaceMeta(place, lang);
                 const rawCost = Math.max(0, Number(place.priceVnd || 0));
-                const priceDisplay = rawCost > 0 ? formatVnd(priceMode === 'perPerson' ? rawCost : rawCost * guests) : place.priceNote;
+                const rawPriceNote = String(place.priceNote || '').trim();
+                const localizedNote = /^mi[eễ]n\s*ph[ií]$|^free$/i.test(rawPriceNote) ? t('tl.freeLabel') : rawPriceNote;
+                const priceDisplay = rawCost > 0 ? formatVnd(priceMode === 'perPerson' ? rawCost : rawCost * guests) : localizedNote;
                 const placeInput = { name: place.name, address: place.address, addressEn: place.addressEn, addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area, destination: destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId, bilingual: place.bilingual };
                 return `
                 <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}">
                     ${renderTripPlaceCard({
-                        id: place.id, kind: stepKind, category: place.category, place: placeInput, lang,
+                        id: place.id, kind: stepKind, category: place.category, place: placeInput, lang, platform,
                         layout: isSplitMap ? 'compact' : 'rich', surface: stepKind, isSelected: isPicked, isFocused,
                         coverUrl: meta.coverUrl, imageState: getItemImageState(`place:${place.id}`), categoryBadgeLabel: t(subLabelMap[subKey]), verifiedSource: place.verifiedSource,
                         openStatusLabel: openSt.code !== 'unknown' ? openSt.label : undefined, openStatusClass: statusCls,
-                        ratingText: meta.hasRating ? meta.ratingText : undefined, ratingScale: '5', highlightText: place.highlight, priceNote: priceDisplay,
+                        ratingText: meta.hasRating ? meta.ratingText : undefined, ratingScale: '5', highlightText: place.highlight,
+                        priceNote: priceDisplay, priceUnitLabel: rawCost > 0 ? shortPriceUnit : undefined,
                         actions: {
                             variant: 'compact',
                             selectAction: { attrName: 'data-place-pick', value: place.id, label: t(isPicked ? `${prefix}.btnPicked` : `${prefix}.btnPick`), isSelected: isPicked, extraClass: 'tp-place-pick-btn' },
@@ -189,12 +199,22 @@ export function renderPlaceCategoryPickerTab(
         sortKey: placeSort
     });
 
-    const sidebarHtml = renderSurfaceListSidebar(buildPlaceSidebarOptions({
+    const listFilterBarHtml = isTabletPlatform
+        ? renderPlaceTabletFilterBar({
+            stepKind, headingTitle: t(`${prefix}.pickerTitle`), filteredCount: filteredPlaces.length,
+            totalCount: stepPlaces.length, unitLabel: t(isFood ? 'step5.foodsUnit' : 'step5.activitiesUnit'),
+            addLabel: t(`${prefix}.btnAdd`), searchQuery, searchPlaceholder: t(`${prefix}.searchPh`),
+            categoryItems: subChipItems, activeCategoryValue: subFilter, hoursFilter, openNowCount, lateNightCount,
+            foodPriceFilter, isPlayFreeOnly, minRating, sortKey: placeSort, areaPills
+        })
+        : filterBarHtml;
+
+    const sidebarHtml = isDesktopPlatform ? renderSurfaceListSidebar(buildPlaceSidebarOptions({
         stepKind, destination: destCity, filteredCount: filteredPlaces.length,
         totalCount: stepPlaces.length, stepPlaces, subChipItems, subFilter,
         hoursFilter, openNowCount, lateNightCount, foodPriceFilter,
         playFreeOnly: isPlayFreeOnly, minRating, areaPills
-    }));
+    })) : '';
 
     const mapCanvasHtml = `
         <div class="tp-atlas-canvas tp-split-map-col">
@@ -219,10 +239,10 @@ export function renderPlaceCategoryPickerTab(
                 ${mapCanvasHtml}
             </div>
         ` : `
-            <div class="tp-atlas-frame tp-list-desktop-grid">
+            <div class="tp-atlas-frame ${isDesktopPlatform ? 'tp-list-desktop-grid' : 'is-list-single-col'}">
                 ${sidebarHtml}
                 <div class="tp-places-list-col">
-                    ${filterBarHtml}
+                    ${listFilterBarHtml}
                     <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
                 </div>
             </div>

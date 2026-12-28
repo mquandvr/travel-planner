@@ -7,6 +7,7 @@ export * from './ui/form-validation.helper';
 export * from './i18n';
 export * from './plugins/theme.registry';
 export * from './network/network-mode.helper';
+export * from './platform/device-profile';
 
 export function escapeHtml(value: unknown): string {
     return String(value ?? '')

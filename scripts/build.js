@@ -193,6 +193,23 @@ async function buildAll() {
         await esbuild.build({ entryPoints: [itineraryCssIn], outfile: path.join(OUT, 'itinerary.min.css'), bundle: true, minify: true });
     }
 
+    const platformCssEntries = [
+        ['desktop', 'app/platform/ui-desktop/desktop-shell.css'],
+        ['tablet', 'app/platform/ui-tablet/tablet-shell.css'],
+        ['mobile', 'app/platform/ui-mobile/mobile-shell.css']
+    ];
+    for (const [platformName, relCss] of platformCssEntries) {
+        const platformCssIn = path.join(SRC, relCss);
+        if (fs.existsSync(platformCssIn)) {
+            await esbuild.build({
+                entryPoints: [platformCssIn],
+                outfile: path.join(OUT, `platform-${platformName}.min.css`),
+                bundle: true,
+                minify: true
+            });
+        }
+    }
+
     const tokensIn = path.join(SRC, 'core', 'ui', 'styles', 'theme-tokens.css');
     if (fs.existsSync(tokensIn)) {
         const tokensOut = path.join(OUT, 'core', 'ui', 'styles');

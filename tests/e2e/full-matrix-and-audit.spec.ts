@@ -186,7 +186,10 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 await checkNoRawI18nKeys(page, `${tag}-${step}`);
                 await checkPrimaryContrast(page, `${tag}-${step}`);
                 if (step === '#tp-tab-play') {
-                    await expect(page.locator('page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-frame.tp-list-desktop-grid')).toBeVisible();
+                    const frameSel = viewport.width >= 1200
+                        ? 'page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-frame.tp-list-desktop-grid'
+                        : 'page-planner .tp-keep-alive-pane:not([hidden]) .tp-atlas-frame.is-list-single-col';
+                    await expect(page.locator(frameSel)).toBeVisible();
                 }
             }
 
@@ -616,12 +619,19 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
             { name: 'Mobile EN Light', width: 375, height: 812, lang: 'en', scheme: 'light' }
         ];
 
-        for (const c of combos) {
+        for (let idx = 0; idx < combos.length; idx++) {
+            const c = combos[idx];
+            const comboDnTrip = {
+                ...baseDnTrip,
+                id: `trip-train-dn-${idx}`,
+                updatedAt: new Date(Date.now() + 60_000 + idx * 1000).toISOString()
+            };
             await page.setViewportSize({ width: c.width, height: c.height });
             await page.goto('/');
-            await seedTrips(page, [baseDnTrip, pqcTrip]);
+            await seedTrips(page, [comboDnTrip, pqcTrip]);
             await applyPreferences(page, c.lang, c.scheme);
-            await openFirstTripFromHistory(page, 'edit');
+            await page.locator(`[data-open-id="${comboDnTrip.id}"]`).first().click();
+            await page.locator('#tp-res-headline').waitFor({ state: 'visible' });
 
             // 1. Train tab unlocked (no coming-soon badge), Bus stays disabled
             const trainTab = page.locator('[data-transport-mode="train"]');
@@ -677,7 +687,8 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
         await page.goto('/');
         await seedTrips(page, [pqcTrip]);
         await applyPreferences(page, 'vi', 'light');
-        await openFirstTripFromHistory(page, 'edit');
+        await page.locator(`[data-open-id="${pqcTrip.id}"]`).first().click();
+        await page.locator('#tp-res-headline').waitFor({ state: 'visible' });
         await page.locator('[data-transport-mode="train"]').click();
         await expect(page.locator('.tp-train-empty-corridor')).toBeVisible();
         await expect(page.locator('.tp-train-multimodal-box')).toContainText(/phà cao tốc|Ga Sài Gòn/i);

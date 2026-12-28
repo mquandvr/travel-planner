@@ -23,7 +23,7 @@ import { type LiveClockElement } from './elements/live-clock';
 import { type TripHeaderBarElement } from './elements/trip-header-bar';
 import { renderInlineWeatherBar } from './renderers/itinerary-weather.renderer';
 import { markTabsDirty, resetScopedAbort, resolveEffectiveTab, resolveHeaderNotebookScope } from './controllers/keep-alive.helper';
-import { closeMobileMapSheet } from './bindings/bind-split-drawer.helper';
+import { closeMobileMapSheet, handlePlatformShellSwap } from './bindings/bind-split-drawer.helper';
 import { disconnectPlaceImageScrollObserver } from './controllers/place-image-scroll-queue.helper';
 import {
     applyItineraryViewMixins,
@@ -142,6 +142,7 @@ class ItineraryViewBase extends CoreElement {
     _tripMapView: { destinationKey: string; lat: number; lng: number; zoom: number } | null = null;
     _hotelDestKey = '';
     _detachPopoverDismiss: (() => void) | null = null; _localClockTimer: number | null = null;
+    _platformAbort: AbortController | null = null;
     _eventsAbort: AbortController | null = null; _shellAbort: AbortController | null = null;
     _railAbort: AbortController | null = null; _dialogsAbort: AbortController | null = null;
     _paneAborts: Map<TabKey, AbortController> = new Map();
@@ -225,11 +226,12 @@ class ItineraryViewBase extends CoreElement {
         if (this._localClockTimer === null) {
             this._localClockTimer = window.setInterval(() => this.syncLocalClockDisplay(), 30000);
         }
+        if (!this._platformAbort) {
+            this._platformAbort = new AbortController();
+            window.addEventListener('tp:platform-changed', () => handlePlatformShellSwap(this), { signal: this._platformAbort.signal });
+        }
         if (!this._detachPopoverDismiss) {
-            this._detachPopoverDismiss = bindPopoverDismiss(
-                this,
-                'details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open]'
-            );
+            this._detachPopoverDismiss = bindPopoverDismiss(this, 'details.tp-filter-pop[open], details.tp-dir-more[open], details.tp-pop-menu[open], details.tp-more-menu[open]');
         }
     }
 
@@ -237,6 +239,7 @@ class ItineraryViewBase extends CoreElement {
         closeMobileMapSheet(this);
         this.abortPendingSearches();
         this._eventsAbort?.abort(); this._eventsAbort = null;
+        this._platformAbort?.abort(); this._platformAbort = null;
         this._shellAbort?.abort(); this._shellAbort = null;
         this._railAbort?.abort(); this._railAbort = null;
         this._dialogsAbort?.abort(); this._dialogsAbort = null;

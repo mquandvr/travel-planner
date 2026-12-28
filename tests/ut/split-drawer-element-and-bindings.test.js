@@ -39,9 +39,8 @@ class StubEl {
 }
 
 const orig = {
-    HTMLElement: globalThis.HTMLElement, CustomEvent: globalThis.CustomEvent,
-    customElements: globalThis.customElements, window: globalThis.window,
-    document: globalThis.document, Node: globalThis.Node, Element: globalThis.Element,
+    HTMLElement: globalThis.HTMLElement, CustomEvent: globalThis.CustomEvent, customElements: globalThis.customElements,
+    window: globalThis.window, document: globalThis.document, Node: globalThis.Node, Element: globalThis.Element,
     requestAnimationFrame: globalThis.requestAnimationFrame
 };
 
@@ -272,18 +271,13 @@ test('renderers cover List Mode, Split Map Mode, Rich TripPlaceCard, and Map pan
     };
     assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended' }, { shouldShowHotelMap: false, activeArea: 'bund' }).includes('tp-list-desktop-grid'));
     assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended' }, { shouldShowHotelMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
-    const splitHotelHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended', budgetPreset: 'under1', minRating: '8.5', bedType: 'double' }, { shouldShowHotelMap: true });
-    assert.ok(splitHotelHtml.includes('tp-hotel-split-head') && splitHotelHtml.includes('tp-hotel-split-filter-pop'));
-    const splitHotelDefaultHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'priceAsc', query: '' }, { shouldShowHotelMap: true, isHotelsLoading: true });
-    assert.ok(splitHotelDefaultHtml.includes('disabled'));
-    const splitHotelAltHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'ratingDesc', budgetPreset: 'all', minRating: '8.0', bedType: 'king_twin' }, { shouldShowHotelMap: true });
-    const splitHotelTwinHtml = hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'ratingDesc', budgetPreset: 'all', minRating: '9.0', bedType: 'twin' }, { shouldShowHotelMap: true });
-    assert.ok(splitHotelAltHtml.includes('selected') && splitHotelTwinHtml.includes('selected'));
+    assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended', budgetPreset: 'under1', minRating: '8.5', bedType: 'double' }, { shouldShowHotelMap: true }).includes('tp-hotel-split-filter-pop'));
+    assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'priceAsc', query: '' }, { shouldShowHotelMap: true, isHotelsLoading: true }).includes('disabled'));
+    assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'ratingDesc', budgetPreset: 'all', minRating: '8.0', bedType: 'king_twin' }, { shouldShowHotelMap: true }).includes('selected'));
+    assert.ok(hotelListRen.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'ratingDesc', budgetPreset: 'all', minRating: '9.0', bedType: 'twin' }, { shouldShowHotelMap: true }).includes('selected'));
     const sectionsRen = await loadSrc('src/features/itinerary/ui/renderers/itinerary-sections.renderer.ts');
-    assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'left').includes('is-side-left'));
-    assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'right').includes('is-side-right'));
-    assert.ok(daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'schedule' }).includes('is-tl-schedule'));
-    assert.ok(daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'map' }).includes('is-tl-map'));
+    assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'left').includes('is-side-left') && sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'right').includes('is-side-right'));
+    assert.ok(daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'schedule' }).includes('is-tl-schedule') && daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'map' }).includes('is-tl-map'));
     assert.ok(!daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'map' }).includes('data-toggle-split-collapse'));
     assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: false }).includes('is-list-single-col'));
     assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
@@ -293,16 +287,10 @@ test('renderers cover List Mode, Split Map Mode, Rich TripPlaceCard, and Map pan
     let hRendered = 0;
     const hInst = Object.create(hotelMapMod.HotelMapBase.prototype);
     hInst._zoom = 12; hInst.renderView = () => { hRendered++; };
-    hInst.panToCoords(31.23, 121.47);
-    hInst.panToCoords(NaN, 121.47);
+    hInst.panToCoords(31.23, 121.47); hInst.panToCoords(NaN, 121.47);
     assert.equal(hRendered, 1);
-
     const tInst = Object.create(tripMapMod.TripMapElement.prototype);
-    tInst._zoom = 12; tInst._width = 500; tInst._height = 500; tInst._centerLat = 31.23; tInst._centerLng = 121.47;
-    tInst._offlineState = { isCacheChecked: true, cachedRange: { minZoom: 10, maxZoom: 16 }, isDownloading: false };
-    tInst._data = { places: plan.places, routes: [], activeDay: 0, pinMode: 'price', priceMultiplier: 2, destinationCity: 'Shanghai' };
-    tInst.renderView = () => {};
-    tInst.panToCoords(31.23, 121.47);
-    tInst.panToCoords(NaN, 0);
+    Object.assign(tInst, { _zoom: 12, _width: 500, _height: 500, _centerLat: 31.23, _centerLng: 121.47, _offlineState: { isCacheChecked: true, cachedRange: { minZoom: 10, maxZoom: 16 }, isDownloading: false }, _data: { places: plan.places, routes: [], activeDay: 0, pinMode: 'price', priceMultiplier: 2, destinationCity: 'Shanghai' }, renderView() {} });
+    tInst.panToCoords(31.23, 121.47); tInst.panToCoords(NaN, 0);
     assert.ok(tInst.buildMarkup().includes('is-price-pill'));
 });

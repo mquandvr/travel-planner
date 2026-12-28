@@ -63,8 +63,9 @@
 | `<tp-import-progress>` | `src/features/notebook-bridge/ui/import-progress.element.ts` | Non-blocking background import/hydration progress pill |
 | `<trip-header-bar>`, `<trip-plan-tabs>`, `<selection-summary-strip>`, `<budget-summary>`, `<live-clock>`, `<map-panel>` | `src/features/itinerary/ui/elements/` | Itinerary/planner chrome primitives |
 
-## 5. Core i18n, Motion & Localization (`src/core/`)
+## 5. Core i18n, Motion, Platform & Localization (`src/core/`)
 
+- `src/core/platform/device-profile.ts` — `UiPlatform`, `detectUiPlatform()`, `getActiveUiPlatform()`, `isPhoneHardware()`, `isTabletHardware()`, `shouldWatchPlatformResize()`, `watchUiPlatformChanges()` (paired with `src/app/platform/platform-shell.loader.ts` & isolated `ui-desktop/`, `ui-tablet/`, `ui-mobile/` shells).
 - `src/core/ui/glider.helper.ts` — `syncGliders()` sliding pill indicator for nav, price-mode toggle, and tabs.
 - `src/core/i18n/index.ts` — `t()`, `currentLang()`, `vi`/`en` dictionaries (`src/core/i18n/locales/vi.ts`, `src/core/i18n/locales/en.ts`).
 - `src/core/i18n/place-title.helper.ts` — Protected brand names & country rules.

@@ -7,13 +7,13 @@ import {
     renderSplitMapOverlayChrome,
     renderTripMediaGallery
 } from '../../../common';
-import { currentLang, escapeHtml, t } from '../../../core';
-import type { HotelOption, TripPlan } from '../../../core';
+import { currentLang, escapeHtml, getActiveUiPlatform, t, type HotelOption, type TripPlan, type UiPlatform } from '../../../core';
 import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
 import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
 import { renderHotelListSidebar } from './hotel-sidebar.renderer';
+import { renderHotelTabletCompactToolbar } from './hotel-tablet-toolbar.renderer';
 import { renderHotelSplitCompactHeader, renderHotelToolbar } from './hotel-toolbar.renderer';
 
 export type {
@@ -82,6 +82,7 @@ export interface HotelsSectionOptions {
     priceMode?: 'group' | 'perPerson';
     regionHotels?: HotelOption[];
     outOfBoundsSelected?: HotelOption[];
+    platform?: UiPlatform;
 }
 
 export function renderHotelsSection(
@@ -90,6 +91,9 @@ export function renderHotelsSection(
     opts: HotelsSectionOptions = {}
 ): string {
     const lang = currentLang();
+    const platform = opts.platform ?? getActiveUiPlatform();
+    const isDesktopPlatform = platform === 'desktop';
+    const isTabletPlatform = platform === 'tablet';
     const activePhotoByHotel = opts.activePhotoByHotel ?? {};
     const hotelPage = opts.hotelPage ?? 1;
     const isHotelsLoading = opts.isHotelsLoading ?? false;
@@ -136,7 +140,7 @@ export function renderHotelsSection(
             </ul>
         </aside>` : '';
 
-    const cardCtx = { activePhotoByHotel, focusedHotelId, shouldShowHotelMap, priceMode, nights, rooms, scaleHotelPrice };
+    const cardCtx = { activePhotoByHotel, focusedHotelId, shouldShowHotelMap, priceMode, nights, rooms, scaleHotelPrice, platform };
     const listInnerHtml = `
         ${pinnedOobHtml}
         ${visibleHotels.length === 0 ? `
@@ -167,9 +171,13 @@ export function renderHotelsSection(
     const sectionCls = ['tp-group tp-hotel-section', shouldShowHotelMap ? 'is-split-map' : 'is-list-mode'].join(' ');
     const splitHeaderHtml = renderHotelSplitCompactHeader({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap });
 
+    const listToolbarHtml = isTabletPlatform
+        ? renderHotelTabletCompactToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, areaPills })
+        : renderHotelToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap });
+
     return `
     <section class="${sectionCls}" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
-        ${shouldShowHotelMap ? '' : renderHotelToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap })}
+        ${shouldShowHotelMap ? '' : listToolbarHtml}
 
         ${isHotelsLoading ? `
             <div class="tp-inline-scraper-wrap">
@@ -200,14 +208,14 @@ export function renderHotelsSection(
                     </aside>
                 </div>
             ` : `
-                <div class="tp-list-desktop-grid">
-                    ${renderHotelListSidebar({
+                <div class="${isDesktopPlatform ? 'tp-list-desktop-grid' : 'tp-list-adaptive-single'}">
+                    ${isDesktopPlatform ? renderHotelListSidebar({
                         destination: plan.request.destination,
                         allHotels,
                         visibleCount: visibleHotels.length,
                         state,
                         areaPills
-                    })}
+                    }) : ''}
                     <div class="tp-hotels-list-col">${listInnerHtml}</div>
                 </div>
                 <aside class="tp-hotels-map-col tp-split-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">

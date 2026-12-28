@@ -147,6 +147,8 @@ export function renderMapPlannerTab(
                     hotelStay: place.category === 'hotel' ? hotelStay : undefined, bilingual: place.bilingual
                 };
                 const displayName = getDisplayPlaceName(placeInput, lang);
+                const rawPriceNote = String(place.priceNote || '').trim();
+                const localizedPriceNote = /^mi[eễ]n\s*ph[ií]$|^free$/i.test(rawPriceNote) ? t('tl.freeLabel') : place.priceNote;
                 return `
                 <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}"${placeColor ? ` style="--day-color:${placeColor};"` : ''}>
                     ${renderTripPlaceCard({
@@ -156,7 +158,7 @@ export function renderMapPlannerTab(
                         categoryBadgeLabel: t(`map.cat.${place.category}`), verifiedSource: place.verifiedSource,
                         openStatusLabel: openSt && openSt.code !== 'unknown' ? openSt.label : undefined,
                         openStatusClass: statusCls, ratingText: meta.hasRating ? meta.ratingText : undefined,
-                        ratingScale: '5', highlightText: place.highlight, priceNote: place.priceNote,
+                        ratingScale: '5', highlightText: place.highlight, priceNote: localizedPriceNote,
                         leadingHtml: `<label class="tp-place-check-wrap"><input type="checkbox" name="place-check-${escapeHtml(place.id)}" data-place-toggle="${escapeHtml(place.id)}"${isCheckedForView ? ' checked' : ''} aria-label="${escapeHtml(displayName)}"></label>`,
                         controlsLeadingHtml: renderDaySelectorPills({
                             placeId: place.id, placeName: displayName, totalDays, assignedDays,

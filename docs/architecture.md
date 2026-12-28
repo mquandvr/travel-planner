@@ -45,8 +45,12 @@ Keep-alive invariants:
   - `ensureItineraryReady()` dynamically imports `src/features/itinerary/lazy-entry.ts`, registers custom elements, and awaits `customElements.whenDefined('tp-itinerary-view')`.
   - `createServerlessPlanLazy()` creates and enriches plans without inflating startup payload.
 - Optional export helpers live behind lazy entries (`src/features/itinerary/ui/visa-export.lazy.ts`).
-- Stale-chunk recovery is centralized in `importWithChunkRecovery()` / `recoverChunkFromManifest()` (`src/common/data/chunk-recovery.helper.ts`), fetching `./chunk-manifest.json` (`cache: 'no-store'`) across `src/app/guide-hint.ts`, `src/app/lazy-itinerary.ts`, `src/app/boot-trip-events.ts`, `src/app/boot-trip-history-events.ts`, `src/features/map/index.ts`, `src/features/itinerary/ui/bindings/trip-tool-actions.helper.ts`, and `src/features/itinerary/ui/controllers/async-data.controller.ts`.
-- `scripts/build.js` emits `dist-web/`, `chunk-manifest.json`, and `sw.js`.
+- Stale-chunk recovery is centralized in `importWithChunkRecovery()` / `recoverChunkFromManifest()` (`src/common/data/chunk-recovery.helper.ts`), fetching `./chunk-manifest.json` (`cache: 'no-store'`) across `src/app/guide-hint.ts`, `src/app/lazy-itinerary.ts`, `src/app/boot-trip-events.ts`, `src/app/boot-trip-history-events.ts`, `src/app/platform/platform-shell.loader.ts`, `src/features/map/index.ts`, `src/features/itinerary/ui/bindings/trip-tool-actions.helper.ts`, and `src/features/itinerary/ui/controllers/async-data.controller.ts`.
+- **3-Tier Isolated Adaptive UI & Live Shell Swap:**
+  - `src/core/platform/device-profile.ts` (`detectUiPlatform`, `getActiveUiPlatform`, `shouldWatchPlatformResize`, `watchUiPlatformChanges`) resolves `'desktop' | 'tablet' | 'mobile'` by priority: `?platform=`/`?ui=` override → Tablet hardware (iPad `744×1133`/`834×1194`/`1194×834`, iPadOS Mac-masquerade with `maxTouchPoints > 1`, Android Tablet) → Phone hardware lock (`iPhone`/Android Mobile locked `'mobile'` even in landscape `812×375`) or `< 744px` → PC/Mac window split (`744–1199px` `'tablet'`, `>= 1200px` `'desktop'`).
+  - `src/app/platform/platform-shell.loader.ts` sets `html[data-platform]` at boot, dynamically imports ONLY the active isolated shell (`src/app/platform/ui-desktop/desktop.shell.ts`, `ui-tablet/tablet.shell.ts`, or `ui-mobile/mobile.shell.ts`) and scoped CSS (`platform-desktop.min.css`, `platform-tablet.min.css`, `platform-mobile.min.css`), and caches loaded shells/stylesheets in RAM.
+  - On Desktop PC/Mac window resize across `1200px`/`744px` (`120ms` debounce), `tp:platform-changed` triggers `handlePlatformShellSwap()` on `<tp-itinerary-view>`, re-morphing from the same Headless RAM state with `0` page reload and `0` extra API requests.
+- `scripts/build.js` emits `dist-web/`, `platform-{desktop,tablet,mobile}.min.css`, `chunk-manifest.json`, and `sw.js`.
 
 ## 5. Persistence: `localStorage`, `IndexedDB` & Service Worker
 

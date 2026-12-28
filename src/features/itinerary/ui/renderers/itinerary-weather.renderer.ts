@@ -1,8 +1,40 @@
 import { BACK_ARROW_ICON_SVG } from '../../../../common';
-import { currentLang, escapeHtml, formatDateDdMmYyyy, t } from '../../../../core';
+import { currentLang, escapeHtml, formatDateDdMmYyyy, t, type LangCode } from '../../../../core';
 import type { CityWeatherReport, DailyWeatherSummary, TripPlan } from '../../../../core';
 import { buildWeatherPackingAdvice } from '../../domain/weather-advisory.helper';
+import { WEATHER_PATTERNS_EN, WEATHER_PATTERNS_VI } from '../../domain/weather-simulation.data';
 import { resolveWeatherIconSvg } from './weather-icons.data';
+
+const EXTRA_WEATHER_COND_PAIRS: ReadonlyArray<readonly [string, string]> = [
+    ['Nắng nhẹ, trời quang', 'Clear & bright skies'],
+    ['Trời quang mây', 'Clear skies'],
+    ['Quang mây', 'Clear skies'],
+    ['Ít mây', 'Partly cloudy'],
+    ['Nhiều mây', 'Cloudy'],
+    ['Mưa nhẹ', 'Light rain'],
+    ['Mưa rào', 'Rain showers'],
+    ['Mưa phùn', 'Light drizzle'],
+    ['Sương mù', 'Foggy'],
+    ['Se lạnh', 'Chilly'],
+    ['Có giông', 'Thunderstorms']
+];
+
+const VI_TO_EN_COND = new Map<string, string>([
+    ...WEATHER_PATTERNS_VI.map((p, idx): [string, string] => [p.condition.toLowerCase(), WEATHER_PATTERNS_EN[idx]?.condition || p.condition]),
+    ...EXTRA_WEATHER_COND_PAIRS.map(([vi, en]): [string, string] => [vi.toLowerCase(), en])
+]);
+
+const EN_TO_VI_COND = new Map<string, string>([
+    ...WEATHER_PATTERNS_EN.map((p, idx): [string, string] => [p.condition.toLowerCase(), WEATHER_PATTERNS_VI[idx]?.condition || p.condition]),
+    ...EXTRA_WEATHER_COND_PAIRS.map(([vi, en]): [string, string] => [en.toLowerCase(), vi])
+]);
+
+export function localizeWeatherCondition(raw: string, lang: LangCode = currentLang()): string {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    const key = trimmed.toLowerCase();
+    return lang === 'en' ? (VI_TO_EN_COND.get(key) ?? trimmed) : (EN_TO_VI_COND.get(key) ?? trimmed);
+}
 
 export function renderSafeWeatherIcon(icon: string): string {
     const resolved = resolveWeatherIconSvg(icon);
@@ -18,7 +50,7 @@ function cityTempText(report: CityWeatherReport): string {
 
 function renderCityComparisonCard(report: CityWeatherReport, roleLabel: string): string {
     const icon = renderSafeWeatherIcon(report.currentIcon || '');
-    const cond = report.currentCondition || report.rainyDaysHint || '';
+    const cond = localizeWeatherCondition(report.currentCondition || report.rainyDaysHint || '', currentLang());
     const metaParts: string[] = [];
     if (typeof report.currentHumidityPct === 'number') metaParts.push(`${t('wx.humidity')} ${report.currentHumidityPct}%`);
     if (typeof report.currentWindKmh === 'number') metaParts.push(`${t('wx.wind')} ${report.currentWindKmh} km/h`);
@@ -45,7 +77,7 @@ function renderDailyTempChartRows(days: DailyWeatherSummary[]): string {
         <li class="tp-wx-pop-day">
             <div class="tp-wx-pop-day-top">
                 <span class="tp-mono tp-wx-pop-date">${escapeHtml(t('res.dayPrefix'))} ${idx + 1} · ${escapeHtml(formatDateDdMmYyyy(d.date).slice(0, 5))}</span>
-                <span class="tp-wx-pop-cond">${renderSafeWeatherIcon(d.icon)}<span>${escapeHtml(d.condition)}</span></span>
+                <span class="tp-wx-pop-cond">${renderSafeWeatherIcon(d.icon)}<span>${escapeHtml(localizeWeatherCondition(d.condition, currentLang()))}</span></span>
                 <span class="tp-mono tp-wx-pop-mm">${d.minC}–${d.maxC}°C · ${d.rainProb}% ${escapeHtml(t('wx.rainShort'))}${escapeHtml(windText)}</span>
             </div>
             <div class="tp-wx-bar-track" aria-hidden="true">
@@ -57,16 +89,18 @@ function renderDailyTempChartRows(days: DailyWeatherSummary[]): string {
 
 export function renderInlineWeatherBar(plan: TripPlan, isLoading = false): string {
     const wx = plan.weather;
+    const lang = currentLang();
     const destDays = wx?.destination.days || [];
     const firstDay = destDays[0] || wx?.origin.days[0];
     const destIcon = renderSafeWeatherIcon(wx?.destination.currentIcon || firstDay?.icon || 'partlyCloudy');
     const destTemp = wx ? cityTempText(wx.destination) : '';
-    const rawCond = String(wx?.destination.currentCondition || firstDay?.condition || '').trim();
+    const rawCond = localizeWeatherCondition(String(wx?.destination.currentCondition || firstDay?.condition || '').trim(), lang);
     const shortCond = rawCond ? ` · ${rawCond}` : '';
     const rainText = firstDay && firstDay.rainProb > 0 ? ` · ${firstDay.rainProb}%` : '';
     const routeCompare = wx
         ? `${wx.origin.city} ${cityTempText(wx.origin)} → ${wx.destination.city} ${destTemp}`
         : t('wx.forecastHint');
+    const visibleText = wx ? `${destTemp}${shortCond}${rainText}` : t('wx.title');
 
     const summaryContent = wx
         ? `${destIcon}<span class="tp-wx-inline-text"><strong class="tp-mono tp-wx-pill-temp">${escapeHtml(destTemp)}</strong>${shortCond ? `<span class="tp-wx-pill-cond">${escapeHtml(shortCond)}</span>` : ''}${rainText ? `<span class="tp-mono tp-wx-pill-rain">${escapeHtml(rainText)}</span>` : ''}</span>`
@@ -74,7 +108,7 @@ export function renderInlineWeatherBar(plan: TripPlan, isLoading = false): strin
 
     return `
     <span class="tp-wx-inline-host">
-        <button type="button" class="tp-wx-inline-trigger${isLoading ? ' is-loading' : ''}" id="btn-open-weather-fs" data-open-weather-fs="1" aria-haspopup="dialog" title="${escapeHtml(routeCompare)}" aria-label="${escapeHtml(`${t('wx.title')}: ${routeCompare}`)}">
+        <button type="button" class="tp-wx-inline-trigger${isLoading ? ' is-loading' : ''}" id="btn-open-weather-fs" data-open-weather-fs="1" aria-haspopup="dialog" title="${escapeHtml(routeCompare)}" aria-label="${escapeHtml(`${visibleText} — ${t('wx.title')}: ${routeCompare}`)}">
             <span class="tp-wx-inline-summary">${summaryContent}</span>
         </button>
     </span>`;

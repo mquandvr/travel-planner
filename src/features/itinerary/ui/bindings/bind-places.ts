@@ -1,4 +1,4 @@
-import { t } from '../../../../core';
+import { getActiveUiPlatform, t } from '../../../../core';
 import type { TripPlan } from '../../../../core';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { type PlaceFilter, type PlaceHoursFilter } from '../renderers/itinerary-map-tab.renderer';
@@ -77,14 +77,8 @@ export class BindPlacesMethods {
                 if (!id) return;
                 this._focusedPlaceId = id;
                 const surface = this._activeTab === 'food' || this._activeTab === 'play' ? this._activeTab : 'map';
-                if (typeof window !== 'undefined' && window.innerWidth <= 900 && !this._isMobileMapMode) {
-                    if (window.innerWidth < 768) {
-                        enterSplitMapSurface(this, surface, id);
-                    } else {
-                        this._isMobileMapMode = true;
-                        this.renderView(undefined, false, 'none');
-                        requestAnimationFrame(() => { this.syncMapElement(); this.querySelector<TripMapElement>('#el-trip-map')?.focusPlace(id); });
-                    }
+                if (getActiveUiPlatform() === 'mobile' && !this._isMobileMapMode) {
+                    enterSplitMapSurface(this, surface, id);
                 } else if (!this._splitMapOpen[surface]) {
                     enterSplitMapSurface(this, surface, id);
                 } else {

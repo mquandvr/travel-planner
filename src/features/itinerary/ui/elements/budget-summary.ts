@@ -21,6 +21,8 @@ export class BudgetSummaryElement extends BaseElement {
             buttonElement.classList.toggle('is-open', isOpen);
             this.toggleAttr(buttonElement, 'aria-expanded', true, isOpen ? 'true' : 'false');
             if (tooltip) this.toggleAttr(buttonElement, 'title', true, tooltip);
+            const ariaCombined = [label, amount].filter(Boolean).join(': ');
+            if (ariaCombined) this.toggleAttr(buttonElement, 'aria-label', true, ariaCombined);
         }
         const amountEl = this.querySelector<HTMLElement>('[data-bind="budget-amount"]');
         if (amountEl && amount) this.patchText(amountEl, amount);

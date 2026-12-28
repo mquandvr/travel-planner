@@ -1,4 +1,4 @@
-import { BaseElement, currentLang, defineElement, escapeHtml, isOfflineOrDataSaverMode, t, type LangCode } from '../../core';
+import { BaseElement, currentLang, defineElement, escapeHtml, getActiveUiPlatform, isOfflineOrDataSaverMode, t, type LangCode, type UiPlatform } from '../../core';
 import { getDisplayAddress, getDisplayPlaceName, type PlaceAddressInput } from '../place-address-service';
 import { renderVerifiedBadge } from './action-cluster';
 import { getTopicPlaceholderDataUri, normalizeMediaTopic } from './image-fallback.helper';
@@ -14,6 +14,7 @@ export interface TripPlaceCardOptions {
     category: string;
     place: PlaceAddressInput;
     lang?: LangCode;
+    platform?: UiPlatform;
     layout?: 'compact' | 'rich';
     surface?: 'hotels' | 'food' | 'play' | 'map' | 'days';
     isSelected: boolean;
@@ -28,6 +29,7 @@ export interface TripPlaceCardOptions {
     ratingScale?: '10' | '5';
     highlightText?: string;
     priceNote?: string;
+    priceUnitLabel?: string;
     leadingHtml?: string;
     controlsLeadingHtml?: string;
     actions: Omit<TripPlaceActionsOptions, 'place'>;
@@ -35,8 +37,10 @@ export interface TripPlaceCardOptions {
 
 export function renderTripPlaceCard(opts: TripPlaceCardOptions): string {
     const lang = opts.lang ?? currentLang();
+    const platform = opts.platform ?? getActiveUiPlatform();
     const layout = opts.layout ?? 'compact';
     const isRich = layout === 'rich';
+    const isTabletMinimal = platform === 'tablet' && isRich;
     const displayName = getDisplayPlaceName(opts.place, lang);
     const displayAddr = getDisplayAddress(opts.place, lang);
     const topic = normalizeMediaTopic(opts.category);
@@ -83,14 +87,15 @@ export function renderTripPlaceCard(opts: TripPlaceCardOptions): string {
                         <span class="tp-place-row-sub">
                             <span class="tp-cat-pill is-${escapeHtml(opts.category)}">${escapeHtml(opts.categoryBadgeLabel)}</span>
                             ${opts.openStatusLabel ? `<span class="tp-open-badge ${escapeHtml(opts.openStatusClass || 'is-unknown')}">${escapeHtml(opts.openStatusLabel)}</span>` : ''}
-                            ${opts.priceNote ? `<span class="tp-mono tp-place-price">${escapeHtml(opts.priceNote)}</span>` : ''}
+                            ${!isTabletMinimal && opts.priceNote ? `<span class="tp-mono tp-place-price">${escapeHtml(opts.priceNote)}</span>` : ''}
                         </span>
                         <span class="tp-place-row-addr" title="${escapeHtml(displayAddr)}">📍 ${escapeHtml(displayAddr)}</span>
-                        ${isRich && opts.highlightText ? `<span class="tp-place-row-hl">${escapeHtml(opts.highlightText)}</span>` : ''}
+                        ${isRich && !isTabletMinimal && opts.highlightText ? `<span class="tp-place-row-hl">${escapeHtml(opts.highlightText)}</span>` : ''}
                     </span>
                 </span>
             </button>
-            <div class="tp-place-row-controls">
+            <div class="tp-place-row-controls${isTabletMinimal ? ' tp-place-tablet-aside' : ''}">
+                ${isTabletMinimal && opts.priceNote ? `<div class="tp-place-tablet-price-box"><strong class="tp-mono tp-place-tablet-price">${escapeHtml(opts.priceNote)}</strong>${opts.priceUnitLabel ? `<span class="tp-place-tablet-unit">${escapeHtml(opts.priceUnitLabel)}</span>` : ''}</div>` : ''}
                 ${opts.controlsLeadingHtml || ''}
                 ${renderTripPlaceActions({
                     ...opts.actions,

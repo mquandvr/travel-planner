@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../core';
+import { escapeHtml, getActiveUiPlatform } from '../../core';
 
 export interface PopoverMenuOptions {
     id?: string;
@@ -183,7 +183,9 @@ export function positionAnchoredPopover(
         return null;
     }
     const isFilterPop = detailsEl.classList?.contains('tp-filter-pop') || bodyEl.classList?.contains('tp-filter-pop-body');
-    if (isFilterPop && win && win.innerWidth < FILTER_POP_MIN_CLAMP_WIDTH) {
+    const isTabletDrawer = Boolean(detailsEl.classList?.contains('tp-tablet-filter-drawer'));
+    const isMobilePlatform = getActiveUiPlatform(detailsEl.ownerDocument ?? null, win ?? null) === 'mobile';
+    if (isTabletDrawer || (isFilterPop && (isMobilePlatform || (win && win.innerWidth < FILTER_POP_MIN_CLAMP_WIDTH)))) {
         clearAnchoredPopoverPosition(bodyEl);
         return null;
     }

@@ -1,3 +1,4 @@
+import { getActiveUiPlatform } from '../../../../core';
 import { type MapBounds } from '../../infrastructure/osm-places.api';
 import { filterAndSortHotels, HOTELS_PER_PAGE } from '../../../hotel';
 import { HotelMapElement } from '../../../hotel';
@@ -45,7 +46,7 @@ export class BindHotelsMethods {
 
         const focusHotelCard = (id: string) => {
             this._focusedHotelId = id;
-            if (!this._shouldShowHotelMap || (typeof window !== 'undefined' && window.innerWidth < 768)) {
+            if (!this._shouldShowHotelMap || getActiveUiPlatform() === 'mobile') {
                 enterSplitMapSurface(this, 'hotels', id);
             } else {
                 root.querySelector<HotelMapElement>('#el-hotel-map')?.focusHotel(id);
@@ -62,7 +63,7 @@ export class BindHotelsMethods {
             card.addEventListener('click', e => {
                 const targetElement = e.target as HTMLElement | null;
                 if (targetElement?.closest('a, button, summary, details, input, trip-place-actions')) return;
-                const isSplitMapActive = this._shouldShowHotelMap && (typeof window === 'undefined' || window.innerWidth >= 768);
+                const isSplitMapActive = this._shouldShowHotelMap && getActiveUiPlatform() !== 'mobile';
                 if (isSplitMapActive) {
                     focusHotelCard(id);
                     return;

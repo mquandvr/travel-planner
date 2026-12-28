@@ -1,0 +1,129 @@
+/* Isolated Desktop UI Shell (html[data-platform="desktop"], >= 1200px Fluid 1200px -> 2560px+) */
+
+html[data-platform="desktop"] .tp-shell,
+html[data-platform="desktop"] body[data-layout="topbar"] .tp-shell {
+    width: 100%;
+    max-width: min(1920px, 100%);
+    margin: 0 auto;
+    padding: 0 clamp(16px, 2vw, 28px) 28px;
+}
+
+html[data-platform="desktop"] .tp-content-col {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+html[data-platform="desktop"] .tp-hotel-search-row .tp-filter-labeled.is-search {
+    flex: 1 1 auto;
+    min-width: 220px;
+}
+
+html[data-platform="desktop"] .tp-hotel-search-row .tp-hotel-search {
+    width: 100%;
+    max-width: none;
+}
+
+/* List Mode: Fluid 2-column (260px sticky sidebar + full-width right list) */
+html[data-platform="desktop"] .tp-list-desktop-grid,
+html[data-platform="desktop"] .tp-atlas-frame.tp-list-desktop-grid {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: clamp(14px, 1.4vw, 20px);
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+}
+
+html[data-platform="desktop"] .tp-list-sidebar {
+    display: flex;
+    position: sticky;
+    top: var(--tp-sticky-top, 112px);
+    max-height: calc(100vh - var(--tp-sticky-top, 112px) - 16px);
+    max-height: calc(100dvh - var(--tp-sticky-top, 112px) - 16px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+html[data-platform="desktop"] .tp-hotel-section.is-list-mode > .tp-hotel-filters,
+html[data-platform="desktop"] .tp-step-picker-ws.is-list-mode .tp-place-filters-bar,
+html[data-platform="desktop"] .tp-mobile-map-chip,
+html[data-platform="desktop"] .tp-cat-btn.tp-mobile-map-chip {
+    display: none;
+}
+
+/* Full 3-zone fluid horizontal hotel cards on Desktop */
+html[data-platform="desktop"] .tp-hotel-card:not(.is-compact-list) {
+    display: grid;
+    grid-template-columns: clamp(210px, 21vw, 260px) minmax(0, 1fr) clamp(190px, 18vw, 232px);
+    gap: 14px 16px;
+    align-items: start;
+}
+
+html[data-platform="desktop"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    min-width: 0;
+    padding-left: 14px;
+    border-left: 1px solid var(--surface-200);
+}
+
+/* Split Map Mode: Full-width top toolbar + fluid 34% / 66% list & map columns */
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-grid {
+    display: grid;
+    grid-template-columns: var(--tp-platform-split-cols, minmax(360px, 34%) minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100vh - var(--tp-split-top-offset, 128px));
+    height: calc(100dvh - var(--tp-split-top-offset, 128px));
+    min-height: 480px;
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map.is-list-collapsed .tp-split-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-list-col {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-map-col {
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+/* Desktop #timeline: 100% Schedule <-> 100% Full-Height Map */
+html[data-platform="desktop"] .tp-tl-main-pair.is-tl-map .tp-tl-map-flush {
+    width: 100%;
+    height: calc(100vh - var(--tp-timeline-map-offset, 250px));
+    height: calc(100dvh - var(--tp-timeline-map-offset, 250px));
+    min-height: 540px;
+}
+
+/* Desktop Drawers: Slide-Over full 100dvh with background scroll lock */
+html[data-platform="desktop"] dialog.tp-detail-drawer,
+html[data-platform="desktop"] dialog.tp-detail-drawer[open] {
+    inset: 0 0 0 auto;
+    width: min(920px, 78vw);
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+}
+
+html[data-platform="desktop"] dialog.tp-budget-fs-dialog,
+html[data-platform="desktop"] dialog.tp-budget-fs-dialog[open] {
+    width: min(460px, 90vw);
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+}

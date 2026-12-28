@@ -1,5 +1,5 @@
 import { lsSet, type SplitSurfaceId } from '../../../../common';
-import { bindAutoClearErrors, clearFieldError } from '../../../../core';
+import { bindAutoClearErrors, clearFieldError, getActiveUiPlatform } from '../../../../core';
 import { type HotelRatingFilter } from '../../../hotel';
 import { type PriceDisplayMode } from '../../../transport';
 import { bindCityComboboxes, findCityEntry } from '../../../trip-form';
@@ -78,7 +78,7 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
             const id = placeDetailBtn.dataset.openDetailPlace || '';
             const surface = (placeDetailBtn.dataset.detailSurface || (view._activeTab === 'food' || view._activeTab === 'play' ? view._activeTab : 'map')) as 'food' | 'play' | 'map';
             if (id) {
-                const isSplitMapActive = Boolean(view._splitMapOpen[surface]) && (typeof window === 'undefined' || window.innerWidth >= 768);
+                const isSplitMapActive = Boolean(view._splitMapOpen[surface]) && getActiveUiPlatform() !== 'mobile';
                 if (isSplitMapActive) {
                     view._focusedPlaceId = id;
                     const pane = placeDetailBtn.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;

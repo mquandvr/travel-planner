@@ -5,13 +5,35 @@ import {
     renderMobileMapSheetDialog,
     type SplitSurfaceId
 } from '../../../../common';
-import { currentLang, t } from '../../../../core';
+import { currentLang, getActiveUiPlatform, t } from '../../../../core';
+import { syncGliders } from '../../../../core/ui/glider.helper';
 import type { HotelMapElement } from '../../../hotel';
 import type { TripMapElement } from '../../../map';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
+import { markTabsDirty } from '../controllers/keep-alive.helper';
 
 function isMobileViewport(): boolean {
-    return typeof window !== 'undefined' && window.innerWidth < 768;
+    return getActiveUiPlatform() === 'mobile';
+}
+
+export function handlePlatformShellSwap(view: ItineraryViewElement): void {
+    if (!view._plan || !view.isConnected) return;
+    const activePlatform = getActiveUiPlatform();
+    view.captureActiveMapViewports();
+    if (activePlatform !== 'mobile' && view._mobileMapSheetSurface) {
+        closeMobileMapSheet(view);
+    }
+    if (activePlatform === 'mobile' && view._isMobileMapMode) {
+        view._isMobileMapMode = false;
+    }
+    markTabsDirty(view, 'all');
+    view._lastRailHash = '';
+    view._lastDialogsHash = '';
+    view.renderView(undefined, false, 'all');
+    requestAnimationFrame(() => {
+        view.invalidateVisibleMaps();
+        syncGliders(document);
+    });
 }
 
 function resolveMapElementForSurface(view: ItineraryViewElement, surface: SplitSurfaceId): HTMLElement | null {

@@ -211,7 +211,7 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
 .tp-mobile-map-sheet-stage .tp-map-stage,
 .tp-mobile-map-sheet-stage .tp-hmap-stage { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; }
 
-@media (width >= 1024px) {
+@media (width >= 1200px) {
     .tp-hotel-section.is-list-mode > .tp-hotel-filters { display: none; }
 }
 
@@ -245,8 +245,8 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
     .tp-split-surface.is-split-map .tp-split-map-col .tp-map-stage { height: 100%; min-height: 0; }
 }
 
-@media (768px <= width <= 1023px) {
-    .tp-split-surface.is-split-map .tp-split-grid { grid-template-columns: minmax(300px, 40%) minmax(0, 1fr); }
+@media (744px <= width <= 1199px) {
+    .tp-split-surface.is-split-map .tp-split-grid { grid-template-columns: clamp(290px, 36vw, 320px) minmax(0, 1fr); }
     .tp-split-surface.is-split-map .tp-split-map-col { display: block; position: relative; order: 0; }
     .tp-split-surface.is-split-map .tp-split-top-toolbar.tp-hotel-split-head { flex-flow: column nowrap; align-items: stretch; gap: 5px; padding: 6px 10px; }
     .tp-split-surface.is-split-map .tp-split-top-toolbar.tp-hotel-split-head .tp-place-search-row { flex: 0 0 auto; width: 100%; }
@@ -256,7 +256,7 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
     .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-single-chip-row .tp-hours-filters { flex-wrap: nowrap; flex-shrink: 0; }
 }
 
-@media (width <= 1023px) {
+@media (width <= 1199px) {
     .tp-list-desktop-grid,
     .tp-atlas-frame.tp-list-desktop-grid { grid-template-columns: minmax(0, 1fr); }
     .tp-list-sidebar { display: none; }
@@ -265,7 +265,7 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
     .tp-cat-btn.tp-mobile-map-chip { display: inline-flex; align-items: center; gap: 4px; }
 }
 
-@media (width <= 767px) {
+@media (width <= 743px) {
     .tp-split-surface.is-split-map .tp-split-grid { display: block; border: none; background: transparent; }
 
     .tp-place-filters-bar .tp-single-chip-row,

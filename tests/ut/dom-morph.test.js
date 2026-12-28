@@ -282,16 +282,11 @@ test('dom-morph preserves keyed nodes, runtime classes, loaded images, open deta
     const emptyHost = new FakeElement('DIV');
     domMorph.morphElementFromHtml(emptyHost, '<span>raw</span>');
     assert.equal(emptyHost.innerHTML, '<span>raw</span>');
-
     const filledHost = new FakeElement('DIV', {}, [new FakeElement('SPAN', { id: 'from-html' }, [new FakeNode(3, 'old')])]);
     domMorph.morphElementFromHtml(filledHost, 'updated');
     assert.equal(filledHost.childNodes[0].childNodes[0].textContent, 'updated');
-
     // Progressive image preservation: optimized src + data-orig-src + data-prog-* survive Light-DOM morph
-    const progImg = new FakeImage('IMG', {
-        class: 'tp-vtl-thumb tp-prog-img is-loading', src: 'https://img.test/330px-a.jpg',
-        'data-orig-src': 'https://img.test/500px-a.jpg', 'data-prog-img-bound': '1', 'data-safe-img-bound': '1', 'data-prog-failed': '0'
-    });
+    const progImg = new FakeImage('IMG', { class: 'tp-vtl-thumb tp-prog-img is-loading', src: 'https://img.test/330px-a.jpg', 'data-orig-src': 'https://img.test/500px-a.jpg', 'data-prog-img-bound': '1', 'data-safe-img-bound': '1', 'data-prog-failed': '0' });
     const progWrap = new FakeElement('DIV', {}, [progImg]);
     domMorph.morphChildren(progWrap, new FakeElement('DIV', {}, [new FakeImage('IMG', { class: 'tp-vtl-thumb', src: 'https://img.test/500px-a.jpg' })]));
     assert.equal(progImg.getAttribute('src'), 'https://img.test/330px-a.jpg');

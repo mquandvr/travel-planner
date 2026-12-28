@@ -27,9 +27,11 @@ import { installShellListeners } from './boot-shell';
 import { installTripEvents } from './boot-trip-events';
 import { maybeShowFirstVisitGuideHint } from './guide-hint';
 import { attachBilingualAssertIfTest } from './lazy-itinerary';
+import { startPlatformRuntime } from './platform/platform-shell.loader';
 
 export function boot(): void {
     initTestTelemetry();
+    startPlatformRuntime(document, window);
     registerAppShell();
     registerAppRouter();
     registerPageTrips();

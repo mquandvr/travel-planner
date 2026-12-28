@@ -283,20 +283,22 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
             // Verify clicking Hotel filter keeps header visible and stable without clipping/overflow
             await page.evaluate(() => window.scrollTo(0, 0));
             const headerBeforeFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
-            if (vp.width >= 1024) {
+            if (vp.width >= 1200) {
                 const sidebarStarBtn = page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-list-sidebar [data-hotel-star]').first();
                 await sidebarStarBtn.click();
                 await sidebarStarBtn.click();
+            } else if (vp.width >= 744) {
+                const tabletDrawerSummary = page.locator('page-planner #tp-hotel-tablet-filter-drawer > summary');
+                await tabletDrawerSummary.scrollIntoViewIfNeeded();
+                await tabletDrawerSummary.click();
+                await expect(page.locator('page-planner #tp-hotel-tablet-filter-drawer')).toHaveAttribute('open', '');
+                await page.locator('page-planner #tp-hotel-tablet-filter-drawer .tp-fs-done-btn').click();
             } else {
                 const budgetPopSummary = page.locator('page-planner #tp-hotel-budget-pop > summary');
                 await budgetPopSummary.scrollIntoViewIfNeeded();
                 await budgetPopSummary.click();
                 await expect(page.locator('page-planner #tp-hotel-budget-pop')).toHaveAttribute('open', '');
-                if (vp.width < 768) {
-                    await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
-                } else {
-                    await budgetPopSummary.click();
-                }
+                await page.locator('page-planner #tp-hotel-budget-pop .tp-fs-back-btn').click();
             }
             const headerAfterFilter = await page.locator('page-planner trip-header-bar .tp-trip-sticky-bar').boundingBox();
             expect(headerAfterFilter && headerBeforeFilter && Math.abs(headerAfterFilter.y - headerBeforeFilter.y) <= 2, `Header bar must stay at stable Y after opening/closing hotel filter (before=${headerBeforeFilter?.y}, after=${headerAfterFilter?.y})`).toBe(true);
