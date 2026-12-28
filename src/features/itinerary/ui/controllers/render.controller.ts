@@ -12,6 +12,7 @@ import { syncCollapsedFilterClass } from '../bindings/filter-collapse.helper';
 import { closeMobileMapSheet } from '../bindings/bind-split-drawer.helper';
 import { toggleBudgetRail } from '../bindings/bind-shell-delegation.helper';
 import { logPerfPatch, logTabSwitch } from '../../../../services/test-telemetry.service';
+import { attachPlaceImageScrollObserver } from './place-image-scroll-queue.helper';
 import {
     captureActiveMapViewportsForView,
     syncHotelMapForView,
@@ -108,6 +109,7 @@ export class RenderMethods {
                 if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
                 const nextHotelList = activePane.querySelector<HTMLElement>('.tp-hotels-list-col');
                 if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
+                attachPlaceImageScrollObserver(this, activePane, effectiveTab);
             }
             this.syncMapElement();
             this.syncHotelMapElement();
@@ -130,6 +132,7 @@ export class RenderMethods {
             syncShellChrome(this, effectiveTab);
             const activePane = activateKeepAlivePane(tabPanelEl, effectiveTab);
             syncCollapsedFilterClass(this, effectiveTab, activePane);
+            attachPlaceImageScrollObserver(this, activePane, effectiveTab);
             this.invalidateVisibleMaps();
             if (focusSelector) {
                 this.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });

@@ -1,6 +1,7 @@
 import type { HotelOption } from '../../../core';
 import { loadUiPreferences } from '../../../core/ui/ui-preferences.store';
 import {
+    batchPreResolveWikipediaImages,
     clearPlaceImageCache,
     resolvePlaceRealImage,
     TARGET_GALLERY_PHOTOS,
@@ -76,8 +77,15 @@ export async function enrichHotelsWithWikimediaImages(
     maxCount = 12
 ): Promise<HotelOption[]> {
     const out = hotels.map(h => ({ ...h }));
-    const targets = out.filter(h => countRealHotelUrls(h) < 3).slice(0, Math.max(0, maxCount));
+    const targets = out.filter(h => countRealHotelUrls(h) < 1).slice(0, Math.max(0, maxCount));
+    if (targets.length === 0) return out;
+    await batchPreResolveWikipediaImages(
+        targets.map(h => ({ name: h.name, destination, category: 'hotel' as const, lat: h.lat, lng: h.lng, osmTags: osmTagsByHotelId[h.id] })),
+        destination,
+        opts
+    ).catch(() => undefined);
     const queue = [...targets];
+    const perItemOpts: WikimediaImageOptions = { ...opts, targetCount: opts.targetCount ?? 1 };
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
             const hotel = queue.shift()!;
@@ -89,7 +97,7 @@ export async function enrichHotelsWithWikimediaImages(
                     lng: hotel.lng,
                     osmTags: osmTagsByHotelId[hotel.id]
                 },
-                opts
+                perItemOpts
             );
             const existingReal = [hotel.imageUrl, ...(hotel.images || [])]
                 .filter((u): u is string => /^(https?:\/\/|blob:)/i.test(String(u || '').trim()));
@@ -98,7 +106,7 @@ export async function enrichHotelsWithWikimediaImages(
             hotel.images = merged;
         }
     };
-    const concurrency = Math.min(4, targets.length);
+    const concurrency = Math.max(1, Math.min(2, opts.concurrency ?? 2, targets.length));
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
     return out;
 }

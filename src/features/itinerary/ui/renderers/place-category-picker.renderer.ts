@@ -165,7 +165,7 @@ export function renderPlaceCategoryPickerTab(
         </ul>`;
 
     const filterHeaderHtml = `
-        <div class="tp-atlas-side-head${isSplitMap ? ' tp-split-sticky-bar' : ''}">
+        <div class="tp-atlas-side-head${isSplitMap ? ' tp-split-top-toolbar tp-split-sticky-bar' : ''}">
             ${renderFilterSummaryBar({ tabKey: stepKind, summaryText, activeCount: activeParts.length, expandLabel: t('filter.expandBtn') })}
             <div class="tp-atlas-filter-body">
                 <div class="tp-atlas-side-title-row">
@@ -215,7 +215,8 @@ export function renderPlaceCategoryPickerTab(
     <div class="${surfaceCls}" data-split-surface="${stepKind}">
         ${isSplitMap ? `
             <div class="tp-atlas-frame tp-split-grid">
-                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${filterHeaderHtml}${cardsListHtml}</aside>
+                ${filterHeaderHtml}
+                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
                 ${mapCanvasHtml}
             </div>
         ` : `

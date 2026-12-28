@@ -24,6 +24,7 @@ import { type TripHeaderBarElement } from './elements/trip-header-bar';
 import { renderInlineWeatherBar } from './renderers/itinerary-weather.renderer';
 import { markTabsDirty, resetScopedAbort, resolveEffectiveTab, resolveHeaderNotebookScope } from './controllers/keep-alive.helper';
 import { closeMobileMapSheet } from './bindings/bind-split-drawer.helper';
+import { disconnectPlaceImageScrollObserver } from './controllers/place-image-scroll-queue.helper';
 import {
     applyItineraryViewMixins,
     registerItinerarySubElements,
@@ -114,6 +115,7 @@ class ItineraryViewBase extends CoreElement {
     _isAddPlaceOpen = false;
     _editingPlaceId: string | null = null;
     _hotelLazyObserver: IntersectionObserver | null = null;
+    _imageScrollObserver: IntersectionObserver | null = null;
     _isWeatherLoading = false;
     _isEditingTripBar = false;
     _viewMode: 'workspace' | 'timeline' = 'workspace';
@@ -237,6 +239,7 @@ class ItineraryViewBase extends CoreElement {
         for (const ctrl of this._paneAborts.values()) ctrl.abort();
         this._paneAborts.clear();
         this._hotelLazyObserver?.disconnect(); this._hotelLazyObserver = null;
+        disconnectPlaceImageScrollObserver(this);
         if (this._localClockTimer !== null) { window.clearInterval(this._localClockTimer); this._localClockTimer = null; }
         this._detachPopoverDismiss?.(); this._detachPopoverDismiss = null;
     }

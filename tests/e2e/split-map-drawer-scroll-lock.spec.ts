@@ -195,11 +195,10 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 await expect(closeMapBtn.locator('svg')).toHaveCount(1);
                 const mapColBoxBefore = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotels-map-col').boundingBox();
                 expect(mapColBoxBefore?.width ?? 0, 'Hotels Split Map column must not be squeezed (< 300px)').toBeGreaterThanOrEqual(isDesktop ? 420 : 300);
-                // Bug 2 assertion: Hotels Split Map uses compact left-column header <= 96px, zero full-width .tp-hotel-filters above grid
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-filters')).toHaveCount(0);
                 const splitHeadBox = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-split-head').boundingBox();
-                expect(splitHeadBox?.height ?? 0, 'Hotels Split Map compact sticky header <= 96px').toBeGreaterThan(0);
-                expect(splitHeadBox?.height ?? 999, 'Hotels Split Map compact sticky header <= 96px').toBeLessThanOrEqual(96);
+                expect(splitHeadBox?.height ?? 0, 'Hotels Split Map top filter bar <= 96px').toBeGreaterThan(0);
+                expect(splitHeadBox?.height ?? 999, 'Hotels Split Map top filter bar <= 96px').toBeLessThanOrEqual(96);
                 await page.locator('page-planner [data-keep-alive-tab="hotels"] [data-toggle-split-collapse]').click();
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-split-surface')).toHaveClass(/is-list-collapsed/);
                 const mapColBoxCollapsed = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotels-map-col').boundingBox();

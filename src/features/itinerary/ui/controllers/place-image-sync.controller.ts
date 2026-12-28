@@ -14,7 +14,8 @@ import {
 export { collectPlanPreloadImageUrls };
 
 const inFlightPlans = new WeakMap<ItineraryViewElement, number>();
-const ENRICH_CONCURRENCY = 5;
+const ENRICH_CONCURRENCY = 2;
+const INITIAL_VIEWPORT_BATCH = 10;
 const FLUSH_DEBOUNCE_MS = 120;
 
 function commitResolvedBatch(
@@ -26,7 +27,7 @@ function commitResolvedBatch(
 ): void {
     const updated = applyResolvedPlacePhotos(plan, placePhotosById, hotelPhotosById, blockPhotosByName);
     if (hotelPhotosById.size > 0) view._hotelCache.syncFromPlanHotels(updated.hotels);
-    const urls = collectPlanPreloadImageUrls(updated);
+    const urls = collectPlanPreloadImageUrls(updated).slice(0, INITIAL_VIEWPORT_BATCH);
     if (urls.length > 0) preloadImageUrls(urls);
     view.persistPlan(updated);
     view.renderView();
@@ -43,16 +44,26 @@ export async function enrichMissingPlanImages(
     const seq = (inFlightPlans.get(view) || 0) + 1;
     inFlightPlans.set(view, seq);
 
-    preloadImageUrls(collectPlanPreloadImageUrls(plan));
-    const tasks = buildEnrichImageTasks(plan, view.getPlaces(), preferredCategory);
+    preloadImageUrls(collectPlanPreloadImageUrls(plan).slice(0, INITIAL_VIEWPORT_BATCH));
+    const allTasks = buildEnrichImageTasks(plan, view.getPlaces(), preferredCategory);
+    const priorityTasks = allTasks.filter(task => task.priority === 0);
+    const secondaryTasks = allTasks.filter(task => task.priority > 0).slice(0, INITIAL_VIEWPORT_BATCH);
+    const tasks = [...priorityTasks, ...secondaryTasks];
     if (tasks.length === 0) return;
 
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     try {
-        const [{ resolvePlaceRealImage }, { resolveHotelImageFromWikimedia }] = await Promise.all([
+        const [{ batchPreResolveWikipediaImages, resolvePlaceRealImage }, { resolveHotelImageFromWikimedia }] = await Promise.all([
             import('../../../../services/place-image.helper'),
             import('../../../hotel/infrastructure/hotel-wikimedia-image.helper')
         ]);
+        await batchPreResolveWikipediaImages(
+            tasks.map(task => ({
+                name: task.name, destination: dest, category: task.category,
+                lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
+            })),
+            dest
+        ).catch(() => undefined);
 
         const placePhotosById = new Map<string, string[]>();
         const hotelPhotosById = new Map<string, string[]>();
@@ -84,11 +95,14 @@ export async function enrichMissingPlanImages(
                 if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
                 const task = queue.shift()!;
                 const res = task.kind === 'hotel'
-                    ? await resolveHotelImageFromWikimedia({ name: task.name, destination: dest, lat: task.lat, lng: task.lng })
+                    ? await resolveHotelImageFromWikimedia(
+                        { name: task.name, destination: dest, lat: task.lat, lng: task.lng },
+                        { targetCount: 1 }
+                    )
                     : await resolvePlaceRealImage({
                         name: task.name, destination: dest, category: task.category,
                         lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
-                    });
+                    }, { targetCount: 1 });
                 if (!res?.urls.length) continue;
                 if (task.kind === 'hotel') hotelPhotosById.set(task.id, res.urls);
                 else if (task.kind === 'place') placePhotosById.set(task.id, res.urls);

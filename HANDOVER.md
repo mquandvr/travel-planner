@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 09:35 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất xử lý 8 lỗi thực tế (Production, Mobile 375×812 & Desktop 1440×900)`
+- **Cập nhật lần cuối:** `2026-12-28 22:40 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất khắc phục 3 lỗi nghiêm trọng: List Mode Sidebar Scroll, Full-Width Split Map Top Toolbar & Wikimedia HTTP 429`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,15 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 15: Khắc Phục List Mode Sidebar Scroll, Full-Width Split Map Top Filter Bar & Wikimedia HTTP 429 (`2026-12-28`, DONE)
+- **Bug 1 — List Mode Left Sidebar Independent Scroll (`src/common/ui/split-map-shell.css`):** Đặt `.tp-atlas-frame.tp-list-desktop-grid { overflow: visible }`, `.tp-list-sidebar { position: sticky; top: var(--tp-sticky-top, 112px); max-height: calc(100dvh - var(--tp-sticky-top, 112px) - 16px); overflow: hidden auto; overscroll-behavior: contain; padding-bottom: 24px }` kèm scrollbar mảnh Light/Dark và `flex-shrink: 0` trên `.tp-map-preview-card`.
+- **Bug 2 — Full-Width Split Map Top Filter Toolbar (`hotel-list.renderer.ts`, `hotel-toolbar.renderer.ts`, `place-category-picker.renderer.ts`, `itinerary-map-tab.renderer.ts`, `split-map-shell.css`):** Nhấc thanh filter ra khỏi cột trái hẹp làm `.tp-split-top-toolbar` (`grid-column: 1 / -1`, `width: 100%`) nằm sát trên cả List & Map (`45px` Food/Play, `86px` Hotels), sửa lỗi specificity `flex-direction: column` gây kéo cao `637px` trên Food/Play.
+- **Bug 3 — Wikimedia HTTP 429 Rate-Limiter, Batching & Scroll Queue (`wikimedia-rate-limiter.helper.ts`, `wikimedia-batch-images.helper.ts`, `place-image.helper.ts`, `place-image-providers.helper.ts`, `hotel-wikimedia-image.helper.ts`, `place-image-scroll-queue.helper.ts`, `place-image-sync.controller.ts`):**
+  - Hàng đợi dùng chung `<= 2` concurrent, spacing `240ms` (browser), rolling 60s window guard, in-flight GET dedup, `Retry-After` / exponential backoff retry không rớt item, `limiterEpoch` reset sạch timer.
+  - Batching MediaWiki `titles=A|B|C` (`25` mục/request), làm sạch từ khóa + chặn query lặp tên thành phố, negative cache theo session, `IntersectionObserver` (`rootMargin: '400px 0px'`) cuộn tới đâu load tới đó (`AbortController` hủy khi disconnect).
+- **Tests & Live Chrome DevTools (`http://localhost:3730`):** Thêm `tests/ut/wikimedia-rate-limiter-and-scroll-queue.test.js` & `tests/e2e/long-list-scroll-and-layout.spec.ts`. Kiểm định trực tiếp cache lạnh với **56 khách sạn + 30 quán ăn + 30 điểm vui chơi Thượng Hải**: `86` Wikimedia API requests, **`0` HTTP `429`**, **`0` `4xx/5xx`**, **`0` console errors/warnings**, `loadingImgs: 0`, sidebar cuộn độc lập (`942/772px`), Top Filter Toolbar `1380/1382px` (`86px` Hotels, `45px` Food/Play).
+- **Docs Reverse-Sync:** `docs/shared-catalog.md`, `docs/domain-flows.md`, `HANDOVER.md`.
 
 ### Phiên 14: Khắc Phục 8 Lỗi Thực Tế (CARTO Tile Fallback, Mobile Filter/Budget/Header, Weather Inline, Flight Sync & Time-Slot Parity) (`2026-12-28`, DONE)
 - **Bug 1 — CARTO Basemaps API Key & Cache v2:** `cloudflare-worker/worker.js` thêm route `GET /api/map-tile/:z/:x/:y.png` đọc `env.CARTO_API_KEY` phía server và fallback sang OpenStreetMap; `server/api-router.js` chỉ gọi CARTO khi có `process.env.CARTO_API_KEY`; `src/features/map/domain/map-tile-bounds.helper.ts` hỗ trợ `proxyBaseUrl` và đổi CORS fallback sang `tile.openstreetmap.org` (loại bỏ `cartocdn.com` không key); `src/common/data/storage.helper.ts` truyền `oldVersion`; `src/features/map/infrastructure/map-tile-indexeddb.store.ts` nâng `OFFLINE_MAPS_DB_VERSION = 2` / `tp-map-tiles-v2` xóa store/cache cũ khi upgrade; cập nhật bản quyền `© OpenStreetMap contributors, © CARTO`.

@@ -79,8 +79,10 @@
 | `src/services/cloud-payload-budget.helper.ts` | Payload size accounting, batching & compaction (including `trains`/`returnTrains`) |
 | `src/services/firebase-env.ts` | `prod` / `test` environment isolation |
 | `src/services/offline-package.service.ts` & `src/services/offline-package-storage.helper.ts` | Offline bundle download/hydrate/cleanup, IndexedDB storage & blob-to-https restoration |
-| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages` with configurable `concurrency` 4–6 & `onItemResolved`) |
-| `src/services/place-image-providers.helper.ts` | Wikimedia Commons, Wikidata `P18`, Wikipedia, Mapillary providers |
+| `src/services/place-image.helper.ts` | Real image resolution orchestrator (`resolvePlaceRealImage`, `enrichPlacesWithRealImages`, `batchPreResolveWikipediaImages`, `cleanPrimaryName`, `isGenericDestinationQuery`, session negative cache, concurrency `<= 2`, `targetCount: 1` default for lists) |
+| `src/services/wikimedia-rate-limiter.helper.ts` | Shared Wikimedia/Wikidata/Wikipedia rate-limiter (`maxConcurrent <= 2`, pacing, rolling 60s window guard, in-flight GET deduplication, `Retry-After` & exponential backoff retry on HTTP `429`) |
+| `src/services/wikimedia-batch-images.helper.ts` | MediaWiki `titles=A|B|C` batching (25 titles/request with redirect/normalization mapping), query hygiene, and destination-only query blocking |
+| `src/services/place-image-providers.helper.ts` | Wikimedia Commons, Wikidata `P18`, Wikipedia, Mapillary providers (all Wikimedia calls routed through `fetchWikimediaThrottled`) |
 | `src/services/place-image-cache.helper.ts` | Image cache (`buildPlaceImageCacheKey`, `findCachedPlaceImageUrlSync`) & offline blob storage |
 | `src/services/place-reconcile.service.ts` & `src/services/place-reconcile.merge.helper.ts` | Spatial/name deduplication & place record merge |
 | `src/services/bilingual-catalog.service.ts` & `src/services/bilingual-record-mappers.helper.ts` & `src/services/bilingual-store.service.ts` | Dynamic bilingual catalog cache, record mappers & collection store |

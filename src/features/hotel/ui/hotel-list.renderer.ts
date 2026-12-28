@@ -183,7 +183,8 @@ export function renderHotelsSection(
         <div class="${surfaceCls}" data-split-surface="hotels" aria-busy="${isHotelsLoading ? 'true' : 'false'}">
             ${shouldShowHotelMap ? `
                 <div class="tp-split-grid">
-                    <div class="tp-hotels-list-col tp-split-list-col">${splitHeaderHtml}${listInnerHtml}</div>
+                    ${splitHeaderHtml}
+                    <div class="tp-hotels-list-col tp-split-list-col">${listInnerHtml}</div>
                     <aside class="tp-hotels-map-col tp-split-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
                         ${renderSplitMapOverlayChrome({
                             surface: 'hotels',

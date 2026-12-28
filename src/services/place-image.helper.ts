@@ -5,19 +5,24 @@ import {
 import type { PlaceCategory, TripPlace } from '../core';
 import { isOfflineOrDataSaverMode } from '../core';
 import {
-    buildPlaceImageCacheKey, clearPlaceImageCache, findCachedPlaceImageUrlSync,
+    buildPlaceImageCacheKey, clearPlaceImageCache as clearPlaceImageCacheStore, findCachedPlaceImageUrlSync,
     readPlaceImageCache, stableHash, writePlaceImageCache, type PlaceImageSource
 } from './place-image-cache.helper';
 import {
     fetchMapillaryStreetPhoto, fetchWikidataP18Image, fetchWikimediaCommonsByTitle, fetchWikipediaPageImage,
     geosearchWikimediaCommons, searchWikidataEntityImages, searchWikimediaCommons, type FetchLike
 } from './place-image-providers.helper';
+import {
+    batchPreResolveWikipediaImages as batchPreResolveWiki,
+    cleanPrimaryName,
+    isGenericDestinationQuery
+} from './wikimedia-batch-images.helper';
 
 export type { ImageRelevanceScore, PlaceImageEntityProfile, PlaceImageSource, WikimediaFileMeta };
 export {
-    buildPlaceImageCacheKey, clearPlaceImageCache, extractFoodSearchKeyword,
+    buildPlaceImageCacheKey, cleanPrimaryName, extractFoodSearchKeyword,
     findCachedPlaceImageUrlSync, isAcceptableRealPhotoUrl,
-    isContradictingImageUrlForPlace, scoreImageRelevance, stableHash
+    isContradictingImageUrlForPlace, isGenericDestinationQuery, scoreImageRelevance, stableHash
 };
 
 export const TARGET_GALLERY_PHOTOS = 4;
@@ -45,14 +50,24 @@ export interface PlaceImageResolveOptions {
     onItemResolved?: (place: TripPlace, resolution: PlaceImageResolution) => void;
 }
 
-function cleanPrimaryName(raw: string): string {
-    const base = String(raw || '')
-        .replace(/\([^)]*\)/g, ' ')
-        .split(/[&/·–—]/)[0]
-        .replace(/^\s*(danh thắng|bán đảo|bãi biển|sun world|quán|nhà hàng)\s+/i, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    return base.length >= 3 ? base : String(raw || '').trim();
+const negativeImageCache = new Set<string>();
+
+export function clearPlaceImageCache(): void {
+    negativeImageCache.clear();
+    clearPlaceImageCacheStore();
+}
+
+export async function batchPreResolveWikipediaImages(
+    items: PlaceImageQuery[],
+    destination: string,
+    opts: PlaceImageResolveOptions = {}
+): Promise<Map<string, string[]>> {
+    return batchPreResolveWiki(items, destination, {
+        fetchFn: opts.fetchFn,
+        signal: opts.signal,
+        nowFn: opts.nowFn,
+        negativeCache: negativeImageCache
+    });
 }
 
 function resolveMapillaryToken(explicit?: string): string {
@@ -83,6 +98,9 @@ export async function resolvePlaceRealImage(input: PlaceImageQuery, opts: PlaceI
         const cachedUrls = (Array.isArray(cached.urls) && cached.urls.length > 0 ? cached.urls : [cached.url])
             .filter(u => isAcceptableRealPhotoUrl(u) && !isContradictingImageUrlForPlace(u, input));
         if (cachedUrls.length > 0) return { url: cachedUrls[0], urls: cachedUrls, source: cached.source, isCached: true };
+    }
+    if (targetCount === 1 && !opts.fetchFn && negativeImageCache.has(cacheKey)) {
+        return null;
     }
     const shouldUseInFlight = !opts.fetchFn && !opts.signal;
     if (shouldUseInFlight) {
@@ -135,10 +153,12 @@ async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount
     const doFetch = opts.fetchFn || ((u: string, init?: RequestInit) => fetch(u, init));
     const isFood = input.category === 'food' || input.category === 'restaurant' || input.category === 'cafe' || input.category === 'street_food';
     const primaryName = cleanPrimaryName(input.name);
-    const searchQuery = [primaryName, input.destination].filter(Boolean).join(' ').trim();
+    const isGeneric = isGenericDestinationQuery(primaryName, input.destination);
+    const searchQuery = isGeneric ? '' : [primaryName, input.destination].filter(Boolean).join(' ').trim();
     const hasCoords = typeof input.lat === 'number' && typeof input.lng === 'number'
         && Number.isFinite(input.lat) && Number.isFinite(input.lng)
         && (Math.abs(input.lat) > 0.001 || Math.abs(input.lng) > 0.001);
+    let hasError = false;
 
     try {
         // Tier 1: Direct OSM tags (image, wikimedia_commons, wikipedia, wikidata P18)
@@ -167,7 +187,7 @@ async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount
         }
 
         // Tier 1.5: Wikidata entity search (Q-ID -> P18 & Commons depicts) for exact entity match
-        if (needMore() && primaryName && !wikidataTag) {
+        if (needMore() && primaryName && !isGeneric && !wikidataTag) {
             addUrls(await searchWikidataEntityImages(primaryName, input, doFetch, opts.signal, targetCount), 'wikidata-entity');
         }
 
@@ -199,12 +219,15 @@ async function runPlaceImageResolution({ input, opts, cacheKey, now, targetCount
         // Zero Wrong-Photo Policy: NO generic category top-up. If no entity/dish photo matches,
         // return null so <trip-media-gallery> renders the topic SVG Placeholder.
     } catch {
-        // Return whatever verified real photos were already collected.
+        hasError = true;
     }
 
     if (collected.length > 0 && primarySource) {
         writePlaceImageCache(cacheKey, { ts: now, url: collected[0], urls: collected, source: primarySource });
         return { url: collected[0], urls: collected, source: primarySource, isCached: false };
+    }
+    if (!hasError && !opts.signal?.aborted && !opts.fetchFn) {
+        negativeImageCache.add(cacheKey);
     }
     return null;
 }
@@ -221,9 +244,16 @@ export async function enrichPlacesWithRealImages(
         const cleanPrimary = p.imageUrl && /^https?:\/\//i.test(p.imageUrl) && !isContradictingImageUrlForPlace(p.imageUrl, { ...p, destination }) ? p.imageUrl : (cleanExisting[0] || '');
         return { ...p, imageUrl: cleanPrimary, images: cleanExisting.length > 0 ? cleanExisting : (cleanPrimary ? [cleanPrimary] : []) };
     });
-    const targets = out.filter(p => (p.images?.length || 0) < 3).slice(0, Math.max(0, maxCount));
+    const desiredCount = Math.max(1, Math.min(8, opts.targetCount ?? 1));
+    const targets = out.filter(p => (p.images?.length || 0) < desiredCount).slice(0, Math.max(0, maxCount));
     if (targets.length === 0) return out;
+    await batchPreResolveWikipediaImages(
+        targets.map(p => ({ name: p.name, destination, category: p.category, lat: p.lat, lng: p.lng, highlight: p.highlight, signatureItems: p.signatureItems, osmTags: osmTagsByPlaceId[p.id] })),
+        destination,
+        opts
+    ).catch(() => undefined);
     const queue = [...targets];
+    const perItemOpts: PlaceImageResolveOptions = { ...opts, targetCount: desiredCount };
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
             const place = queue.shift()!;
@@ -231,7 +261,7 @@ export async function enrichPlacesWithRealImages(
                 name: place.name, destination, category: place.category, lat: place.lat, lng: place.lng,
                 highlight: place.highlight, signatureItems: place.signatureItems,
                 osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
-            }, opts);
+            }, perItemOpts);
             if (resolved?.urls.length) {
                 const merged = [...new Set([...place.images.filter(u => /^https?:\/\//i.test(u)), ...resolved.urls])];
                 place.imageUrl = merged[0];
@@ -240,7 +270,7 @@ export async function enrichPlacesWithRealImages(
             }
         }
     };
-    const concurrency = Math.max(1, Math.min(6, opts.concurrency ?? 5));
+    const concurrency = Math.max(1, Math.min(2, opts.concurrency ?? 2));
     await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, () => worker()));
     return out;
 }

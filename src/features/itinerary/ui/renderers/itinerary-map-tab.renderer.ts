@@ -99,7 +99,7 @@ export function renderMapPlannerTab(
     const mapSummaryText = `${mapSummaryParts.length > 0 ? mapSummaryParts.join(' · ') : t('filter.summaryAll')} (${filteredPlaces.length}/${places.length})`;
 
     const filterHeaderHtml = `
-        <div class="tp-atlas-side-head${isSplitMap ? ' tp-split-sticky-bar' : ''}">
+        <div class="tp-atlas-side-head${isSplitMap ? ' tp-split-top-toolbar tp-split-sticky-bar' : ''}">
             ${renderFilterSummaryBar({ tabKey: 'map', summaryText: mapSummaryText, activeCount: mapSummaryParts.length, expandLabel: t('filter.expandBtn') })}
             <div class="tp-atlas-filter-body">
                 <div class="tp-atlas-side-title-row">
@@ -204,7 +204,8 @@ export function renderMapPlannerTab(
         ${renderMapDayRouteOptions(activeDay, selectedPlaces, dayPref)}
         ${isSplitMap ? `
             <div class="tp-atlas-frame tp-split-grid">
-                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${filterHeaderHtml}${listHtml}</aside>
+                ${filterHeaderHtml}
+                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${listHtml}</aside>
                 ${mapCanvasHtml}
             </div>
         ` : `

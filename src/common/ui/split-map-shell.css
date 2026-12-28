@@ -1,7 +1,29 @@
 /* Shared 3-Tier List <-> Split Map Shell, Map Preview Sidebar, Quick Area Pills & Mobile Map Sheet */
 
-.tp-list-desktop-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; width: 100%; }
-.tp-list-sidebar { position: sticky; top: 74px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tp-list-desktop-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; min-height: 0; width: 100%; overflow: visible; }
+.tp-atlas-frame.tp-list-desktop-grid { overflow: visible; border: none; background: transparent; box-shadow: none; }
+.tp-atlas-frame.tp-list-desktop-grid .tp-atlas-sidebar { height: auto; border-right: none; border: 1px solid var(--surface-200); border-radius: var(--radius-md); background: var(--card-bg); box-shadow: var(--shadow-card); overflow: hidden; }
+
+.tp-list-sidebar {
+    position: sticky;
+    top: var(--tp-sticky-top, 112px);
+    max-height: calc(100vh - var(--tp-sticky-top, 112px) - 16px);
+    max-height: calc(100dvh - var(--tp-sticky-top, 112px) - 16px);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding-bottom: 24px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-300) transparent;
+}
+.tp-list-sidebar::-webkit-scrollbar { width: 6px; }
+.tp-list-sidebar::-webkit-scrollbar-track { background: transparent; }
+.tp-list-sidebar::-webkit-scrollbar-thumb { background: var(--surface-300); border-radius: var(--radius-full); }
+.tp-list-sidebar::-webkit-scrollbar-thumb:hover { background: var(--surface-400); }
 .tp-sidebar-filter-card { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--surface-200); background: var(--card-bg); }
 .tp-sidebar-filter-group { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--surface-200); }
 .tp-sidebar-filter-group:first-child { padding-top: 0; border-top: none; }
@@ -26,7 +48,7 @@
 
 /* Map Preview Card in Desktop List Sidebar */
 .tp-map-preview-card {
-    position: relative; height: 118px; border-radius: var(--radius-md); border: 1px solid var(--surface-200); overflow: hidden;
+    position: relative; height: 118px; flex-shrink: 0; border-radius: var(--radius-md); border: 1px solid var(--surface-200); overflow: hidden;
     background: linear-gradient(135deg, color-mix(in srgb, var(--brand-500) 14%, var(--surface-100)), var(--surface-100));
 }
 
@@ -66,21 +88,29 @@
 
 /* Split Map Workspace (Desktop / Landscape Tablet) */
 .tp-split-surface.is-split-map .tp-split-grid {
-    display: grid; grid-template-columns: minmax(360px, 35%) minmax(0, 1fr); gap: 0; align-items: stretch;
+    display: grid; grid-template-columns: minmax(360px, 35%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; align-items: stretch;
     border: 1px solid var(--surface-200); border-radius: var(--radius-md); background: var(--card-bg); overflow: hidden; min-width: 0;
 }
 
 .tp-split-surface.is-split-map.is-list-collapsed .tp-split-grid { grid-template-columns: minmax(0, 1fr); }
 .tp-split-surface.is-split-map.is-list-collapsed .tp-split-list-col { display: none; }
 .tp-split-surface:not(.is-split-map) .tp-split-map-col { display: none; }
-.tp-split-list-col { min-width: 0; display: flex; flex-direction: column; }
+.tp-split-list-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+.tp-split-top-toolbar {
+    grid-column: 1 / -1; width: 100%; min-width: 0; display: flex; flex-flow: row wrap;
+    align-items: center; gap: 6px 8px; padding: 6px 12px;
+    border-bottom: 1px solid var(--surface-200); background: var(--card-bg); position: relative; z-index: 6;
+}
+.tp-hotel-section.is-split-map, .tp-atlas-workspace.is-split-map { margin-top: 0; padding-top: 0; }
 
 .tp-split-surface.is-split-map .tp-split-list-col {
     border-right: 1px solid var(--surface-200); max-height: calc(100vh - 110px);
     overflow-y: auto; overscroll-behavior: contain;
 }
 
-.tp-split-sticky-bar { position: sticky; top: 0; z-index: 6; background: var(--card-bg); border-bottom: 1px solid var(--surface-200); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tp-split-sticky-bar { position: sticky; top: 0; z-index: 6; background: var(--card-bg); border-bottom: 1px solid var(--surface-200); padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tp-split-top-toolbar.tp-split-sticky-bar { position: relative; flex-flow: row wrap; align-items: center; gap: 6px 8px; padding: 6px 12px; }
 .tp-split-sticky-bar .tp-single-chip-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 .tp-split-sticky-bar .tp-single-chip-row::-webkit-scrollbar { display: none; }
 
@@ -169,13 +199,23 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
 
 @media (width >= 768px) {
     .tp-split-surface.is-split-map .tp-split-grid {
-        height: calc(100vh - var(--tp-chrome-offset, 184px));
-        height: calc(100dvh - var(--tp-chrome-offset, 184px));
+        height: calc(100vh - var(--tp-split-top-offset, 128px));
+        height: calc(100dvh - var(--tp-split-top-offset, 128px));
         min-height: 460px;
     }
 
-    .is-timeline-view .tp-split-surface.is-split-map .tp-split-grid { --tp-chrome-offset: 210px; }
-    .tp-split-surface.is-split-map .tp-split-list-col { height: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+    .tp-split-surface.is-split-map .tp-split-top-toolbar { flex-flow: row wrap; height: auto; }
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-atlas-filter-body { display: flex; flex-flow: row wrap; align-items: center; gap: 6px 8px; width: 100%; min-width: 0; }
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-atlas-side-title-row { flex: 0 0 auto; gap: 6px; }
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-atlas-side-title-row h3 { display: none; }
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-place-search-row { flex: 0 1 260px; min-width: 170px; display: flex; align-items: center; gap: 6px; }
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-single-chip-row { flex: 1 1 320px; flex-flow: row wrap; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: visible; }
+
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-single-chip-row .tp-cat-filters,
+    .tp-split-surface.is-split-map .tp-split-top-toolbar .tp-single-chip-row .tp-hours-filters { flex-wrap: wrap; flex-shrink: 1; overflow: visible; padding: 0; }
+
+    .is-timeline-view .tp-split-surface.is-split-map .tp-split-grid { --tp-split-top-offset: 210px; }
+    .tp-split-surface.is-split-map .tp-split-list-col { height: 100%; max-height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
     .tp-split-surface.is-split-map .tp-split-map-col { height: 100%; min-height: 0; position: relative; top: 0; }
 
     .tp-split-surface.is-split-map .tp-split-map-col map-panel,
@@ -190,6 +230,10 @@ dialog.tp-mobile-map-sheet::backdrop { background: rgb(15 23 42 / 60%); overflow
 @media (768px <= width <= 1023px) {
     .tp-split-surface.is-split-map .tp-split-grid { grid-template-columns: minmax(300px, 40%) minmax(0, 1fr); }
     .tp-split-surface.is-split-map .tp-split-map-col { display: block; position: relative; order: 0; }
+    .tp-split-top-toolbar .tp-single-chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+
+    .tp-split-top-toolbar .tp-single-chip-row .tp-cat-filters,
+    .tp-split-top-toolbar .tp-single-chip-row .tp-hours-filters { flex-wrap: nowrap; flex-shrink: 0; }
 }
 
 @media (width <= 1023px) {

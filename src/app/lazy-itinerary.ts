@@ -102,8 +102,8 @@ export async function enrichPlanWithOsmLazy(plan: TripPlan, lang: LangCode): Pro
             : (plan.places || []);
         const rawHotels = osmRes.isOk && osmRes.hotels.length > 0 ? osmRes.hotels : plan.hotels;
         const [enrichedHotels, enrichedPlaces] = await Promise.all([
-            enrichHotelsWithWikimediaImages(rawHotels, dest, osmRes.osmTagsByHotelId),
-            enrichPlacesWithRealImages(rawPlaces, dest, osmRes.osmTagsByPlaceId, {}, 14)
+            enrichHotelsWithWikimediaImages(rawHotels, dest, osmRes.osmTagsByHotelId, { targetCount: 1, concurrency: 2 }, 10),
+            enrichPlacesWithRealImages(rawPlaces, dest, osmRes.osmTagsByPlaceId, { targetCount: 1, concurrency: 2 }, 10)
         ]);
         return {
             ...plan,

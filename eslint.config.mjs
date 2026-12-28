@@ -24,6 +24,7 @@ export default [
             'tests/e2e/offline-skeleton-placeholder.spec.ts',
             'tests/e2e/random-user-journey.spec.ts',
             'tests/e2e/split-map-drawer-scroll-lock.spec.ts',
+            'tests/e2e/long-list-scroll-and-layout.spec.ts',
             'tests/e2e/fixtures/trip-fixtures.ts',
             'tests/e2e/fixtures/random-journey.helper.ts',
             'tests/e2e/fixtures/place-actions-audit.helper.ts',

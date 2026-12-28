@@ -134,6 +134,7 @@ describe('remaining functions & branches in plan.factory, osm, timezone, export,
         const mergedPlaces = await placeImg.enrichPlacesWithRealImages([
             { id: 'p1', name: 'Dragon Bridge', category: 'play', imageUrl: 'https://a.test/1.jpg', images: ['https://a.test/1.jpg'] }
         ], 'Da Nang', { p1: { image: 'File:Dragon_Bridge_Da_Nang.jpg' } }, {
+            targetCount: 2,
             fetchFn: async () => ({ ok: true, json: async () => ({ query: { pages: { '1': { imageinfo: [{ url: 'https://upload.wikimedia.org/wikipedia/commons/1/11/Dragon_Bridge_Da_Nang.jpg' }] } } } }) })
         });
         assert.equal(mergedPlaces[0].images.length, 2);

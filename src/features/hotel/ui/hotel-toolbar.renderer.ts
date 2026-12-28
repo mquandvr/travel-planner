@@ -152,7 +152,7 @@ export function renderHotelSplitCompactHeader(opts: RenderHotelToolbarOptions): 
     const { plan, state, allHotels, visibleCount, rooms, isHotelsLoading } = opts;
     const summary = buildHotelFilterSummary(state, visibleCount, allHotels.length);
     const budgetPreset = state.budgetPreset || 'all'; const minRating = state.minRating || 'all'; const bedType = state.bedType || 'any';
-    return `<div class="tp-split-sticky-bar tp-hotel-split-head">
+    return `<div class="tp-split-top-toolbar tp-split-sticky-bar tp-hotel-split-head">
             <div class="tp-place-search-row">
                 <input type="search" id="tp-hotel-search" class="tp-hotel-search tp-place-search"
                     value="${escapeHtml(state.query || '')}" placeholder="${escapeHtml(t('hotel.searchCombinedPh'))}" aria-label="${escapeHtml(t('hotel.searchCombinedPh'))}">
