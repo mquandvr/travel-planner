@@ -85,9 +85,27 @@ export interface PlaceDetailDrawerModel {
 
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
 
+function deduplicateCanonicalImages(urls: string[]): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of urls) {
+        const clean = String(raw || '').trim();
+        if (!clean) continue;
+        const canonical = clean.split('?')[0].split('#')[0].replace(/\/\d+px-/i, '/');
+        if (seen.has(canonical)) continue;
+        seen.add(canonical);
+        out.push(clean);
+    }
+    return out;
+}
+
 function renderBentoGalleryHtml(model: PlaceDetailDrawerModel, displayName: string): string {
     const topic = normalizeMediaTopic(model.category);
-    const allImages = sanitizeGalleryImages(model.images || [], 20);
+    const placeProfile = {
+        name: displayName,
+        category: (topic === 'food' ? 'food' : (topic === 'hotel' ? 'hotel' : 'play')) as 'food' | 'hotel' | 'play'
+    };
+    const allImages = deduplicateCanonicalImages(sanitizeGalleryImages(model.images || [], 20, placeProfile));
     const shownImages = allImages.slice(0, 5);
     const count = shownImages.length;
     const extraCount = Math.max(0, allImages.length - 5);

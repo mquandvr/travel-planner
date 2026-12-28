@@ -95,11 +95,16 @@ export abstract class TripMapBase extends CoreElement {
         }
     }
 
-    public invalidateSize(_options: { pan?: boolean } = { pan: false }): void {
+    public invalidateSize(options: { pan?: boolean; animate?: boolean; fitBounds?: boolean } = { pan: false }): void {
         if (this._isDragging) return;
         const prevW = this._width;
         const prevH = this._height;
         this.measureViewport();
+        if (options.fitBounds) {
+            this.computeFitBounds();
+            this.renderView();
+            return;
+        }
         if (Math.abs(this._width - prevW) > 4 || Math.abs(this._height - prevH) > 4) {
             this.renderView();
         }
@@ -217,7 +222,7 @@ export abstract class TripMapBase extends CoreElement {
             this.handleDocumentPointerDown = (e: PointerEvent) => {
                 if (!this._data.focusedPlaceId) return;
                 const targetElement = e.target as HTMLElement | null;
-                if (targetElement?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], [data-tl-focus-id], [data-tl-place-id], .tp-map-controls')) return;
+                if (targetElement?.closest('.tp-map-popup, [data-pin-id], [data-place-focus], [data-open-detail-place], [data-tl-focus-id], [data-tl-place-id], .tp-map-controls')) return;
                 this.closePopup(true);
             };
             document.addEventListener('pointerdown', this.handleDocumentPointerDown);

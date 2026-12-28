@@ -146,13 +146,13 @@ test.describe('Long-List Scroll Queue, Sidebar Scroll & Full-Width Split Map Too
             await page.locator(`page-planner #tp-tab-${tab}`).click();
             await page.locator(`page-planner [data-keep-alive-tab="${tab}"]:not([hidden]) trip-place-card`).first().waitFor({ state: 'visible' });
             if (isDesktop) {
-                await page.locator(`page-planner [data-keep-alive-tab="${tab}"] .tp-list-sidebar [data-enter-split-map]`).click();
+                await page.locator(`page-planner [data-keep-alive-tab="${tab}"] .tp-btn-toggle-map[data-enter-split-map]`).click();
                 await assertFullWidthTopToolbar(page, tab, `${tab}-split`);
                 await page.evaluate(t => {
                     const col = document.querySelector<HTMLElement>(`page-planner [data-keep-alive-tab="${t}"] .tp-split-list-col`);
                     if (col) col.scrollTop = col.scrollHeight;
                 }, tab);
-                await page.locator(`page-planner [data-keep-alive-tab="${tab}"] [data-exit-split-map]`).click();
+                await page.locator(`page-planner [data-keep-alive-tab="${tab}"] [data-exit-split-map]`).first().click();
             }
         }
 

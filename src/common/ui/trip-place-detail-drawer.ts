@@ -29,6 +29,27 @@ export class TripPlaceDetailDrawerElement extends BaseElement {
             });
         }
 
+        if (typeof this.querySelectorAll === 'function') {
+            this.querySelectorAll<HTMLImageElement>('.tp-drawer-bento-tile img').forEach(img => {
+                this.listen(img, 'error', () => {
+                    const tile = img.closest('.tp-drawer-bento-tile');
+                    const bento = img.closest('.tp-drawer-bento');
+                    const grid = img.closest('.tp-drawer-bento-grid');
+                    tile?.remove();
+                    if (!bento || !grid) return;
+                    const remaining = grid.querySelectorAll('.tp-drawer-bento-tile').length;
+                    if (remaining === 0) {
+                        grid.remove();
+                        bento.className = 'tp-drawer-bento is-single is-count-1';
+                    } else {
+                        const total = remaining + 1;
+                        bento.className = `tp-drawer-bento is-count-${total}`;
+                        grid.className = `tp-drawer-bento-grid is-tiles-${remaining}`;
+                    }
+                });
+            });
+        }
+
         this.listen(this, 'click', ev => {
             const target = ev.target as HTMLElement | null;
             if (!target) return;

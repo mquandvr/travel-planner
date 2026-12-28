@@ -26,7 +26,10 @@ export class BindTimelineMethods {
                     this._tlMobilePane = pane;
                     this.renderView(`[data-tl-pane="${pane}"]`, false, 'active');
                     if (pane === 'map') {
-                        requestAnimationFrame(() => this.invalidateVisibleMaps());
+                        requestAnimationFrame(() => {
+                            this.syncMapElement();
+                            this.querySelector<TripMapElement>('#el-timeline-map')?.invalidateSize({ animate: false, fitBounds: true });
+                        });
                     }
                 }
             }, { signal: this.getBindSignal() });
@@ -67,7 +70,7 @@ export class BindTimelineMethods {
                 e.stopPropagation();
                 const placeId = btn.dataset.tlFocusId || null;
                 if (!placeId) return;
-                if (typeof window !== 'undefined' && window.innerWidth >= 768 && !this._splitMapOpen.days) {
+                if (this._tlMobilePane !== 'map') {
                     enterSplitMapSurface(this, 'days', placeId);
                     void this.enrichPlaceAddress(placeId);
                     void enrichSinglePlaceImage(this, placeId);

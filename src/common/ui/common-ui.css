@@ -206,7 +206,7 @@ body[data-layout="topbar"] .tp-prefs .tp-customize-trigger {
 
 /* Mid-width container safety for 4:6 split */
 @container tp-main (max-width: 980px) {
-    .tp-atlas-frame {
+    .tp-split-surface.is-split-map .tp-atlas-frame {
         grid-template-columns: minmax(320px, 4fr) minmax(0, 6fr);
     }
 }

@@ -5,9 +5,6 @@ import {
     getDisplayPlaceName,
     matchesSelectedAreaKey,
     renderDaySelectorPills,
-    renderFilterChipGroup,
-    renderFilterSummaryBar,
-    renderMobileMapChip,
     renderSplitMapOverlayChrome,
     renderTripPlaceCard
 } from '../../../../common';
@@ -26,7 +23,7 @@ import {
     type PlaceFilter,
     type PlaceHoursFilter
 } from './itinerary-map-tab-sections.renderer';
-import { renderSurfaceListSidebar } from './surface-sidebar.renderer';
+import { renderPlaceFilterBar } from './place-filter-bar.helper';
 
 export { dayColorFor };
 export type { PlaceFilter, PlaceHoursFilter };
@@ -98,36 +95,26 @@ export function renderMapPlannerTab(
     if (hoursFilter !== 'all') mapSummaryParts.push(t(hoursFilter === 'open_now' ? 'place.filterOpenNow' : 'place.filterLateNight'));
     const mapSummaryText = `${mapSummaryParts.length > 0 ? mapSummaryParts.join(' · ') : t('filter.summaryAll')} (${filteredPlaces.length}/${places.length})`;
 
-    const filterHeaderHtml = `
-        <div class="tp-atlas-side-head${isSplitMap ? ' tp-split-top-toolbar tp-split-sticky-bar' : ''}">
-            ${renderFilterSummaryBar({ tabKey: 'map', summaryText: mapSummaryText, activeCount: mapSummaryParts.length, expandLabel: t('filter.expandBtn') })}
-            <div class="tp-atlas-filter-body">
-                <div class="tp-atlas-side-title-row">
-                    <h3 id="tp-picker-heading" data-canonical-id="tp-picker-heading" title="${escapeHtml(t('map.pickerTitle'))}">${escapeHtml(t('map.pickerTitle'))}</h3>
-                    <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place" data-canonical-id="btn-open-add-place">${escapeHtml(t('map.btnAddPlace'))}</button>
-                </div>
-                <div class="tp-place-search-row">
-                    <input type="search" id="tp-place-search" data-canonical-id="tp-place-search" class="tp-place-search"
-                        value="${escapeHtml(searchQuery)}" placeholder="${escapeHtml(t('map.searchPh'))}" aria-label="${escapeHtml(t('map.searchPh'))}">
-                    <button type="button" class="btn btn-accent btn-sm tp-btn-place-search" data-place-search-submit="1">${escapeHtml(t('filter.searchBtn'))}</button>
-                </div>
-                <div class="tp-single-chip-row">
-                    ${renderFilterChipGroup({
-                        items: categories, dataAttr: 'data-place-cat', activeValue: activeCategory,
-                        ariaLabel: t('map.catFilterAria'), listClass: 'tp-cat-filters', chipClass: 'tp-cat-btn',
-                        trailingHtml: renderMobileMapChip({ surface: 'map', label: t('map.showOnMap') })
-                    })}
-                    ${renderFilterChipGroup({
-                        items: [
-                            { key: 'open_now', label: t('place.filterOpenNow'), count: openNowCount, value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
-                            { key: 'late_night', label: t('place.filterLateNight'), count: lateNightCount, value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
-                        ],
-                        dataAttr: 'data-place-hours', ariaLabel: t('map.filterGroupHours'),
-                        listClass: 'tp-hours-filters', chipClass: 'tp-hours-chip', isPressable: true
-                    })}
-                </div>
-            </div>
-        </div>`;
+    const filterBarHtml = renderPlaceFilterBar({
+        tabKey: 'map',
+        surface: 'map',
+        headingTitle: t('map.pickerTitle'),
+        summaryText: mapSummaryText,
+        activeSummaryCount: mapSummaryParts.length,
+        filteredCount: filteredPlaces.length,
+        totalCount: places.length,
+        unitLabel: t('step5.activitiesUnit'),
+        addLabel: t('map.btnAddPlace'),
+        searchQuery,
+        searchPlaceholder: t('map.searchPh'),
+        categoryItems: categories,
+        categoryDataAttr: 'data-place-cat',
+        activeCategoryValue: activeCategory,
+        hoursFilter,
+        openNowCount,
+        lateNightCount,
+        isSplitMap
+    });
 
     const listHtml = `
         <ul class="tp-place-list" id="tp-place-list" data-canonical-id="tp-place-list">
@@ -204,22 +191,14 @@ export function renderMapPlannerTab(
         ${renderMapDayRouteOptions(activeDay, selectedPlaces, dayPref)}
         ${isSplitMap ? `
             <div class="tp-atlas-frame tp-split-grid">
-                ${filterHeaderHtml}
+                ${filterBarHtml}
                 <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${listHtml}</aside>
                 ${mapCanvasHtml}
             </div>
         ` : `
-            <div class="tp-atlas-frame tp-list-desktop-grid">
-                ${renderSurfaceListSidebar({
-                    surface: 'map', destination: destCity, countLabel: `${filteredPlaces.length}/${places.length}`,
-                    popularItems: [
-                        { label: t('place.filterOpenNow'), count: openNowCount, dataAttr: 'data-place-hours', value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
-                        { label: t('place.filterLateNight'), count: lateNightCount, dataAttr: 'data-place-hours', value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
-                    ],
-                    categoryItems: categories.map(c => ({ label: c.label, count: c.count, dataAttr: 'data-place-cat', value: c.key, isActive: activeCategory === c.key })),
-                    areaPills
-                })}
-                <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${filterHeaderHtml}${listHtml}</aside>
+            ${filterBarHtml}
+            <div class="tp-atlas-frame is-list-single-col">
+                <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${listHtml}</aside>
             </div>
             ${mapCanvasHtml}
         `}

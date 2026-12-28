@@ -175,9 +175,10 @@ test('split-map-shell.helper extracts area pills, matches area keys, and renders
 
     const overlayCollapsed = shell.renderSplitMapOverlayChrome({
         surface: 'days', closeLabel: 'Close', collapseLabel: 'Collapse', expandLabel: 'Expand',
-        isListCollapsed: true, areaPills: [], areaAriaLabel: 'Areas', allAreasLabel: 'All'
+        isListCollapsed: true, hideCollapseBtn: true, areaPills: [], areaAriaLabel: 'Areas', allAreasLabel: 'All'
     });
-    assert.ok(overlayCollapsed.includes('aria-expanded="false"'));
+    assert.ok(!overlayCollapsed.includes('data-toggle-split-collapse'));
+    assert.ok(overlayCollapsed.includes('data-exit-split-map="days"'));
 
     assert.equal(shell.renderMobileMapSheetDialog({ isOpen: false, surface: 'play', title: 'Map', backLabel: 'Back', areaPills: [], areaAriaLabel: 'Areas', allAreasLabel: 'All' }), '');
     const sheetHtml = shell.renderMobileMapSheetDialog({ isOpen: true, surface: 'play', title: 'Map', backLabel: 'Back', areaPills: pills, areaAriaLabel: 'Areas', allAreasLabel: 'All' });
@@ -241,6 +242,8 @@ test('place-detail.helper builds synchronized view models across Hotel, Place, a
     assert.ok(b7.includes('is-count-5') && b7.includes('+2 photos'));
     const b7Vi = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: mkImgs(7), lang: 'vi' });
     assert.ok(b7Vi.includes('+2 ảnh'));
+    const bDup = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: ['https://upload.wikimedia.org/wiki/640px-same.jpg?w=640', 'https://upload.wikimedia.org/wiki/320px-same.jpg?w=320'] });
+    assert.ok(bDup.includes('is-single is-count-1'));
     const b0 = drawer.renderPlaceDetailDrawerMarkup({ ...hotelVm, images: undefined });
     assert.ok(b0.includes('is-count-1'));
 

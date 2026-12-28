@@ -3,9 +3,6 @@ import {
     extractQuickAreaPills,
     formatVnd,
     matchesSelectedAreaKey,
-    renderFilterChipGroup,
-    renderFilterSummaryBar,
-    renderMobileMapChip,
     renderSplitMapOverlayChrome,
     renderTripPlaceCard
 } from '../../../../common';
@@ -17,7 +14,7 @@ import { enrichPlaceMeta } from '../../domain/place-media.helper';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
 import type { PlaceHoursFilter } from './itinerary-map-tab.renderer';
-import { renderSurfaceListSidebar } from './surface-sidebar.renderer';
+import { renderPlaceFilterBar } from './place-filter-bar.helper';
 
 export type FoodSubFilter = 'all' | FoodSubCategory;
 export type PlaySubFilter = 'all' | PlaySubCategory;
@@ -164,38 +161,26 @@ export function renderPlaceCategoryPickerTab(
             }).join('')}
         </ul>`;
 
-    const filterHeaderHtml = `
-        <div class="tp-atlas-side-head${isSplitMap ? ' tp-split-top-toolbar tp-split-sticky-bar' : ''}">
-            ${renderFilterSummaryBar({ tabKey: stepKind, summaryText, activeCount: activeParts.length, expandLabel: t('filter.expandBtn') })}
-            <div class="tp-atlas-filter-body">
-                <div class="tp-atlas-side-title-row">
-                    <h3 id="tp-picker-heading" data-canonical-id="tp-picker-heading" title="${escapeHtml(t(`${prefix}.pickerTitle`))}">${escapeHtml(t(`${prefix}.pickerTitle`))}</h3>
-                    <div class="tp-atlas-side-btns">
-                        <button type="button" class="btn btn-sm tp-btn-add-place" id="btn-open-add-place" data-canonical-id="btn-open-add-place">${escapeHtml(t(`${prefix}.btnAdd`))}</button>
-                    </div>
-                </div>
-                <div class="tp-place-search-row">
-                    <input type="search" id="tp-place-search" data-canonical-id="tp-place-search" class="tp-place-search"
-                        value="${escapeHtml(searchQuery)}" placeholder="${escapeHtml(t(`${prefix}.searchPh`))}" aria-label="${escapeHtml(t(`${prefix}.searchPh`))}">
-                    <button type="button" class="btn btn-accent btn-sm tp-btn-place-search" data-place-search-submit="1">${escapeHtml(t('filter.searchBtn'))}</button>
-                </div>
-                <div class="tp-single-chip-row">
-                    ${renderFilterChipGroup({
-                        items: subChipItems, dataAttr: 'data-step-subcat', activeValue: subFilter,
-                        ariaLabel: t('map.catFilterAria'), listClass: 'tp-cat-filters', chipClass: 'tp-cat-btn',
-                        trailingHtml: renderMobileMapChip({ surface: stepKind, label: t('map.showOnMap') })
-                    })}
-                    ${renderFilterChipGroup({
-                        items: [
-                            { key: 'open_now', label: t('place.filterOpenNow'), count: openNowCount, value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
-                            { key: 'late_night', label: t('place.filterLateNight'), count: lateNightCount, value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
-                        ],
-                        dataAttr: 'data-place-hours', ariaLabel: t('map.filterGroupHours'),
-                        listClass: 'tp-hours-filters', chipClass: 'tp-hours-chip', isPressable: true
-                    })}
-                </div>
-            </div>
-        </div>`;
+    const filterBarHtml = renderPlaceFilterBar({
+        tabKey: stepKind,
+        surface: stepKind,
+        headingTitle: t(`${prefix}.pickerTitle`),
+        summaryText,
+        activeSummaryCount: activeParts.length,
+        filteredCount: filteredPlaces.length,
+        totalCount: stepPlaces.length,
+        unitLabel: t(isFood ? 'step5.foodsUnit' : 'step5.activitiesUnit'),
+        addLabel: t(`${prefix}.btnAdd`),
+        searchQuery,
+        searchPlaceholder: t(`${prefix}.searchPh`),
+        categoryItems: subChipItems,
+        categoryDataAttr: 'data-step-subcat',
+        activeCategoryValue: subFilter,
+        hoursFilter,
+        openNowCount,
+        lateNightCount,
+        isSplitMap
+    });
 
     const mapCanvasHtml = `
         <div class="tp-atlas-canvas tp-split-map-col">
@@ -215,26 +200,14 @@ export function renderPlaceCategoryPickerTab(
     <div class="${surfaceCls}" data-split-surface="${stepKind}">
         ${isSplitMap ? `
             <div class="tp-atlas-frame tp-split-grid">
-                ${filterHeaderHtml}
+                ${filterBarHtml}
                 <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
                 ${mapCanvasHtml}
             </div>
         ` : `
-            <div class="tp-atlas-frame tp-list-desktop-grid">
-                ${renderSurfaceListSidebar({
-                    surface: stepKind, destination: destCity, countLabel: `${filteredPlaces.length}/${stepPlaces.length}`,
-                    popularItems: [
-                        { label: t('place.filterOpenNow'), count: openNowCount, dataAttr: 'data-place-hours', value: hoursFilter === 'open_now' ? 'all' : 'open_now', isActive: hoursFilter === 'open_now' },
-                        { label: t('place.filterLateNight'), count: lateNightCount, dataAttr: 'data-place-hours', value: hoursFilter === 'late_night' ? 'all' : 'late_night', isActive: hoursFilter === 'late_night' }
-                    ],
-                    categoryItems: subChipItems.map(c => ({ label: c.label, count: c.count, dataAttr: 'data-step-subcat', value: c.key, isActive: subFilter === c.key })),
-                    ratingItems: [
-                        { label: '4.5★+', dataAttr: 'data-place-rating', value: minRating === 4.5 ? '0' : '4.5', isActive: minRating === 4.5 },
-                        { label: '4.0★+', dataAttr: 'data-place-rating', value: minRating === 4.0 ? '0' : '4.0', isActive: minRating === 4.0 }
-                    ],
-                    areaPills
-                })}
-                <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${filterHeaderHtml}${cardsListHtml}</aside>
+            ${filterBarHtml}
+            <div class="tp-atlas-frame is-list-single-col">
+                <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
             </div>
             ${mapCanvasHtml}
         `}

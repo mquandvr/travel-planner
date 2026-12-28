@@ -79,6 +79,28 @@ test('TripPlaceDetailDrawerElement handles mount, Esc cancel, backdrop click, be
     assert.equal(dlg.open, true);
     assert.equal(lockMod.getModalScrollLockCount(), 1);
 
+    // Bento side tile error fallback collapses to single hero when 0 tiles remain
+    const bentoImg = new StubEl('IMG');
+    const bentoTile = new StubEl('BUTTON');
+    const bentoGrid = new StubEl('DIV');
+    const bentoWrap = new StubEl('DIV');
+    bentoGrid.children = [bentoTile];
+    bentoGrid.querySelectorAll = () => bentoGrid.children;
+    bentoTile.remove = () => { bentoGrid.children = bentoGrid.children.filter(x => x !== bentoTile); };
+    bentoImg._closestMap = { '.tp-drawer-bento-tile': bentoTile, '.tp-drawer-bento': bentoWrap, '.tp-drawer-bento-grid': bentoGrid };
+    const bentoImg2 = new StubEl('IMG');
+    const bentoTile2 = new StubEl('BUTTON');
+    bentoGrid.children.push(bentoTile2);
+    bentoTile2.remove = () => { bentoGrid.children = bentoGrid.children.filter(x => x !== bentoTile2); };
+    bentoImg2._closestMap = { '.tp-drawer-bento-tile': bentoTile2, '.tp-drawer-bento': bentoWrap, '.tp-drawer-bento-grid': bentoGrid };
+    host.querySelectorAll = () => [bentoImg, bentoImg2];
+    host.onMount();
+    bentoImg.emit('error', {});
+    assert.equal(bentoWrap.className, 'tp-drawer-bento is-count-2');
+    bentoImg2.emit('error', {});
+    assert.equal(bentoWrap.className, 'tp-drawer-bento is-single is-count-1');
+    host.querySelectorAll = () => [];
+
     const bentoBtn = new StubEl('BUTTON', { dataset: { drawerBentoIdx: '2' } });
     bentoBtn._closestMap = { '[data-drawer-bento-idx]': bentoBtn };
     host.emit('click', { target: bentoBtn, stopPropagation() {} });
@@ -165,7 +187,10 @@ test('bind-split-drawer.helper manages desktop split toggle, collapse, area pan,
     assert.equal(view._shouldShowHotelMap, true);
     assert.equal(calls.focusHotel, 'ht-1');
     helper.enterSplitMapSurface(view, 'days', 'pl-1');
+    assert.equal(view._tlMobilePane, 'map');
     assert.equal(calls.focusPlace, 'pl-1');
+    helper.exitSplitMapSurface(view, 'days');
+    assert.equal(view._tlMobilePane, 'schedule');
     helper.enterSplitMapSurface(view, 'food', 'pl-2');
     assert.equal(view._focusedPlaceId, 'pl-2');
     helper.toggleSplitListCollapse(view, 'hotels');
@@ -257,12 +282,13 @@ test('renderers cover List Mode, Split Map Mode, Rich TripPlaceCard, and Map pan
     const sectionsRen = await loadSrc('src/features/itinerary/ui/renderers/itinerary-sections.renderer.ts');
     assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'left').includes('is-side-left'));
     assert.ok(sectionsRen.renderBudgetFullscreenDialog(true, plan, [], 'group', 'right').includes('is-side-right'));
-    assert.ok(daysRen.renderDaysTab(plan, 0, null, { isSplitMap: false }).includes('tp-list-sidebar'));
-    assert.ok(daysRen.renderDaysTab(plan, 0, null, { isSplitMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
-    assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: false }).includes('tp-list-sidebar'));
+    assert.ok(daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'schedule' }).includes('is-tl-schedule'));
+    assert.ok(daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'map' }).includes('is-tl-map'));
+    assert.ok(!daysRen.renderDaysTab(plan, 0, null, { mobilePane: 'map' }).includes('data-toggle-split-collapse'));
+    assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: false }).includes('is-list-single-col'));
     assert.ok(mapTabRen.renderMapPlannerTab(plan, plan.places, [], { activeDay: 0, activeCategory: 'all', isSplitMap: true, isSplitCollapsed: true }).includes('is-list-collapsed'));
     assert.ok(pickerRen.renderPlaceCategoryPickerTab(plan, plan.places, 'food', { subFilter: 'all', isSplitMap: true, isSplitCollapsed: true, priceMode: 'perPerson', minRating: 4.5 }).includes('is-split-map'));
-    assert.ok(pickerRen.renderPlaceCategoryPickerTab(plan, plan.places, 'play', { subFilter: 'all', isSplitMap: false, minRating: 4.0 }).includes('tp-place-empty'));
+    assert.ok(pickerRen.renderPlaceCategoryPickerTab(plan, plan.places, 'play', { subFilter: 'all', isSplitMap: false, minRating: 4.0 }).includes('is-list-single-col'));
 
     let hRendered = 0;
     const hInst = Object.create(hotelMapMod.HotelMapBase.prototype);

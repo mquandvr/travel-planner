@@ -105,6 +105,19 @@ export function openMobileMapSheet(view: ItineraryViewElement, surface: SplitSur
 }
 
 export function enterSplitMapSurface(view: ItineraryViewElement, surface: SplitSurfaceId, focusId?: string): void {
+    if (surface === 'days') {
+        view._tlMobilePane = 'map';
+        view._splitMapOpen.days = true;
+        if (focusId) view._tlFocusedPlaceId = focusId;
+        view.renderView('[data-tl-pane="map"]', false, 'active');
+        requestAnimationFrame(() => {
+            view.syncMapElement();
+            const mapEl = resolveMapElementForSurface(view, 'days') as TripMapElement | null;
+            mapEl?.invalidateSize({ animate: false, fitBounds: !focusId });
+            if (focusId) mapEl?.focusPlace?.(focusId);
+        });
+        return;
+    }
     if (isMobileViewport()) {
         openMobileMapSheet(view, surface, focusId);
         return;
@@ -114,7 +127,6 @@ export function enterSplitMapSurface(view: ItineraryViewElement, surface: SplitS
     if (surface === 'hotels') view._shouldShowHotelMap = true;
     if (focusId) {
         if (surface === 'hotels') view._focusedHotelId = focusId;
-        else if (surface === 'days') view._tlFocusedPlaceId = focusId;
         else view._focusedPlaceId = focusId;
     }
     view.renderView(undefined, false, 'active');
@@ -133,6 +145,12 @@ export function enterSplitMapSurface(view: ItineraryViewElement, surface: SplitS
 export function exitSplitMapSurface(view: ItineraryViewElement, surface: SplitSurfaceId): void {
     if (view._mobileMapSheetSurface === surface) {
         closeMobileMapSheet(view);
+    }
+    if (surface === 'days') {
+        view._tlMobilePane = 'schedule';
+        view._splitMapOpen.days = false;
+        view.renderView('[data-tl-pane="schedule"]', false, 'active');
+        return;
     }
     view._splitMapOpen[surface] = false;
     view._splitListCollapsed[surface] = false;

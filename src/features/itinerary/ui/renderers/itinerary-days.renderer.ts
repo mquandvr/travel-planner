@@ -14,7 +14,6 @@ import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezon
 import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
 import { dayColorFor } from './itinerary-map-tab.renderer';
-import { renderSurfaceListSidebar } from './surface-sidebar.renderer';
 
 export { renderChecklistCard, renderBudgetChecklistRail, renderBudgetFullscreenDialog, renderBudgetBreakdownCard, renderSourcesTab, type BudgetPanelSide } from './itinerary-sections.renderer';
 export { renderFlightsStep, renderHotelsStep, renderMissingPrereqNote, type StaySubTab, type StayTabViewOptions } from './itinerary-stay-steps.renderer';
@@ -58,7 +57,6 @@ export function renderDaysTab(
     const routes = opts.routes || [];
     const priceMode = opts.priceMode || 'group';
     const mobilePane = opts.mobilePane === 'map' ? 'map' : 'schedule';
-    const isSplitMap = opts.isSplitMap !== false;
     const isSplitCollapsed = Boolean(opts.isSplitCollapsed);
     const activeArea = opts.activeArea || '';
     const destCity = plan.request.destination;
@@ -72,10 +70,10 @@ export function renderDaysTab(
     const visibleDays = activeDay === 0 ? plan.itinerary : plan.itinerary.filter(d => d.day === activeDay);
 
     const dayTotalCost = (dayNum: number): number => budgetReport.daySchedules[dayNum].dayTotalVnd;
-    const surfaceCls = ['tp-tab-stack tp-tl-readonly-wrap tp-split-surface', isSplitMap ? 'is-split-map' : 'is-list-mode', isSplitCollapsed && isSplitMap ? 'is-list-collapsed' : ''].filter(Boolean).join(' ');
+    const isMapView = mobilePane === 'map';
 
     return `
-    <div class="${surfaceCls}" data-split-surface="days">
+    <div class="tp-tab-stack tp-tl-readonly-wrap${isMapView ? ' is-tl-map-active' : ' is-tl-schedule-active'}" data-tl-surface="days">
         <trip-filter-bar active-value="${activeDay}">
         <div class="tp-day-pills tp-tl-day-strip" role="group" aria-label="${escapeHtml(t('res.tabDays'))}">
             ${plan.itinerary.map(d => {
@@ -102,15 +100,8 @@ export function renderDaysTab(
             <button type="button" role="tab" class="tp-tl-mob-tab${mobilePane === 'map' ? ' is-active' : ''}" aria-selected="${mobilePane === 'map' ? 'true' : 'false'}" data-tl-pane="map">${escapeHtml(t('tl.viewMapTab'))}</button>
         </div>
 
-        <div class="tp-tl-main-pair is-mob-${mobilePane}${isSplitMap ? ' tp-split-grid' : ' tp-list-desktop-grid'}">
-            ${!isSplitMap ? renderSurfaceListSidebar({
-                surface: 'days', destination: destCity, countLabel: `${plan.itinerary.length} ${t('res.metaDays')}`, popularItems: [], areaPills,
-                categoryItems: [
-                    { label: t('tl.totalShort'), dataAttr: 'data-day-filter', value: '0', isActive: activeDay === 0 },
-                    ...plan.itinerary.map(d => ({ label: `${t('res.dayPrefix')} ${d.day}`, count: d.blocks.length, dataAttr: 'data-day-filter', value: String(d.day), isActive: activeDay === d.day }))
-                ]
-            }) : ''}
-            <div class="tp-days-list tp-tl-scroll-col${isSplitMap ? ' tp-split-list-col' : ''}">
+        <div class="tp-tl-main-pair is-tl-${mobilePane} is-mob-${mobilePane}">
+            <div class="tp-days-list tp-tl-scroll-col">
                 ${visibleDays.map(day => {
                     const dayWx = findDayWeather(plan.weather, day.date);
                     const dc = dayColorFor(day.day);
@@ -255,13 +246,15 @@ export function renderDaysTab(
                 }).join('')}
             </div>
 
-            <aside class="tp-timeline-map-col tp-tl-map-flush tp-split-map-col" aria-label="${escapeHtml(t('res.routeMapTitle'))}">
-                ${isSplitMap ? renderSplitMapOverlayChrome({
+            <aside class="tp-timeline-map-col tp-tl-map-flush" aria-label="${escapeHtml(t('res.routeMapTitle'))}">
+                ${renderSplitMapOverlayChrome({
                     surface: 'days', closeLabel: t('map.closeMap'), collapseLabel: t('map.collapseList'),
-                    expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, areaPills,
+                    expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, hideCollapseBtn: true, areaPills,
                     areaAriaLabel: t('map.areaPillsAria'), allAreasLabel: t('map.allAreas')
-                }) : ''}
-                <tp-trip-map id="el-timeline-map"></tp-trip-map>
+                })}
+                <map-panel visible="true">
+                    <tp-trip-map id="el-timeline-map"></tp-trip-map>
+                </map-panel>
             </aside>
         </div>
     </div>`;

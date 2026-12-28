@@ -62,6 +62,11 @@ export class BindHotelsMethods {
             card.addEventListener('click', e => {
                 const targetElement = e.target as HTMLElement | null;
                 if (targetElement?.closest('a, button, summary, details, input, trip-place-actions')) return;
+                const isSplitMapActive = this._shouldShowHotelMap && (typeof window === 'undefined' || window.innerWidth >= 768);
+                if (isSplitMapActive) {
+                    focusHotelCard(id);
+                    return;
+                }
                 openPlaceDetailDrawer(this, { kind: 'hotel', id, surface: 'hotels' });
                 void this.enrichHotelAddress(id);
             }, { signal: this.getBindSignal() });

@@ -124,6 +124,7 @@ export interface SplitMapOverlayOptions {
     collapseLabel: string;
     expandLabel: string;
     isListCollapsed: boolean;
+    hideCollapseBtn?: boolean;
     areaPills: AreaPillItem[];
     areaAriaLabel: string;
     allAreasLabel: string;
@@ -152,11 +153,11 @@ export function renderSplitMapOverlayChrome(opts: SplitMapOverlayOptions): strin
         </div>` : '';
 
     return `
-        <button type="button" class="tp-split-collapse-btn" data-toggle-split-collapse="${escapeHtml(opts.surface)}"
+        ${opts.hideCollapseBtn ? '' : `<button type="button" class="tp-split-collapse-btn" data-toggle-split-collapse="${escapeHtml(opts.surface)}"
             aria-label="${escapeHtml(collapseBtnLabel)}" title="${escapeHtml(collapseBtnLabel)}"
             aria-expanded="${opts.isListCollapsed ? 'false' : 'true'}">
             ${collapseIcon}
-        </button>
+        </button>`}
         <button type="button" class="tp-split-close-map-btn" data-exit-split-map="${escapeHtml(opts.surface)}"
             aria-label="${escapeHtml(opts.closeLabel)}" title="${escapeHtml(opts.closeLabel)}">
             ${CLOSE_ICON_SVG}<span>${escapeHtml(opts.closeLabel)}</span>

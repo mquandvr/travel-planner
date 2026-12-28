@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-28 22:50 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất task lẻ: Tìm ... tại khu vực này 100% bất đồng bộ, progressive append & ảnh tuần tự`
+- **Cập nhật lần cuối:** `2026-12-28 23:20 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 17: khắc phục 5 lỗi Layout & Tương tác Bản đồ trên Steps 2–5 & #timeline`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -17,6 +17,21 @@
 
 ## 2. Completed Work
 
+### Phiên 17: Khắc Phục 5 Lỗi Layout & Tương Tác Bản Đồ Trên Steps 2–5 & `#timeline` (`2026-12-28`, DONE)
+- **Bug 1 & 3 — Full-Width `List Mode` & Thanh Filter 2 Hàng Chuẩn Step 2 Trên Steps 3/4/5:**
+  - Tạo `src/features/itinerary/ui/renderers/place-filter-bar.helper.ts` (`renderPlaceFilterBar`): Hàng 1 gồm input search (`flex: 1`) + đếm + `+ Thêm` + `Tìm kiếm` + **1 nút toggle `Hiện/Đóng bản đồ` duy nhất**; Hàng 2 gồm hàng chip lọc full-width (bỏ `renderMobileMapChip` trùng lặp, dùng `sr-only` chuẩn cho heading ẩn).
+  - Cập nhật `place-category-picker.renderer.ts`, `itinerary-map-tab.renderer.ts`, `itinerary-flights.css`, `common-ui.css`, `split-map-shell.css`, `trip-filter-bar.css`: `.tp-atlas-frame` mặc định `minmax(0, 1fr)` (`.is-list-single-col` rộng `100%`), fix specificity tablet/desktop (`<= 107px`).
+- **Bug 2 — `Split Map Mode` Click Thẻ Chỉ Focus Bản Đồ + Bento 1 Ảnh:**
+  - `bind-hotels.ts` & `bind-shell-delegation.helper.ts`: ở `Split Map Mode` (`>= 768px`), click thẻ chỉ highlight + focus marker/popup bản đồ, **không** mở Detail Drawer; `trip-map.base.ts` allowlist `[data-open-detail-place]`.
+  - `trip-place-detail-drawer.renderer.ts` & `trip-place-detail-drawer.ts`: khử trùng URL canonical và tự thu về `is-single is-count-1` khi ảnh phụ lỗi tải.
+- **Bug 4 — `#timeline` (`<page-itinerary>`) Toggle 100% `Lịch trình` ↔ 100% Full-Height `Bản đồ`:**
+  - `split-map-shell.helper.ts` (`hideCollapseBtn`), `itinerary-days.renderer.ts`, `itinerary-timeline.css`, `itinerary-mobile-responsive.css`, `bind-timeline.ts`, `bind-split-drawer.helper.ts`, `trip-map.base.ts` (`invalidateSize({ fitBounds })`): cả 2 tab chiếm `100%` bề rộng, bản đồ cao trọn khung nhìn (`650px` desktop `1440×900`, `>= 420px` mobile), ẩn nút `<`, `Đóng bản đồ` về `Lịch trình`, pin `📍` nhảy thẳng tab `Bản đồ` & focus marker.
+- **Tests, Coverage & Live Chrome DevTools (`http://localhost:3730`):**
+  - Tách bộ UT Wikimedia/scroll-queue (`351L`) thành `tests/ut/wikimedia-rate-limiter.test.js` & `tests/ut/place-image-scroll-queue.test.js`; thêm `tests/ut/async-data-and-address-enrichment.test.js` (V8 coverage đạt `99.84% L | 99.00% B | 99.42% F`, tăng từ `99.31% L`).
+  - Playwright E2E `split-map-drawer-scroll-lock.spec.ts` + `long-list-scroll-and-layout.spec.ts`: **`9/9 PASS`** trên `desktop`, `tablet`, `mobile`.
+  - Chrome DevTools thực tế trên trip Thượng Hải: Steps 3/4/5 `List Mode` `1382/1382px` (`100%`), `dupChip: 0`, `Split Map` click chỉ mở popup (`drawerOpen: false`), `#timeline` `Lịch trình` `1382/1382px` & `Bản đồ` `1382×650px` (`hasCollapseBtn: false`, `backToSched: true`, `pinJump` mở popup), **`0` console errors/warnings**, **`0px` overflow**.
+- **Docs Reverse-Sync:** `docs/domain-flows.md`, `docs/shared-catalog.md`, `HANDOVER.md`.
+
 ### Phiên 16: Non-Blocking Progressive Map Area Search (`<tp-hotel-map>` & `<tp-trip-map>`) (`2026-12-28`, DONE)
 - **Không chặn trang & không disable UI:** Bỏ `_isHotelsLoading = true` và `renderView('#btn-search-hotels')` trong `searchHotelsInMapBounds()`; thêm `getBounds()`, `setAreaSearching()`, pill `#btn-tmap-search-area` & event `tp:trip-map-search-bounds` trên `<tp-trip-map>` (`trip-map.base.ts`, `trip-map.element.ts`, `trip-map.renderer.ts`, `hotel-map.element.ts`, `render-maps.helper.ts`, `bind-places.ts`), luôn cho bấm tìm vùng mới khi `_isAreaDirty` (`AbortController` hủy request cũ).
 - **Overpass area fetcher & Progressive Append:** Tạo `src/features/itinerary/infrastructure/osm-area-places.api.ts` (food/play `<= 35 km`, dedup, fallback cục bộ) và `src/features/itinerary/ui/controllers/map-area-progressive.helper.ts` (`appendItemsProgressively` `4` thẻ/`rAF`, `sortViewportFirst`, `patchCardImageInDom` qua `enhanceImageElement`, `enrichAreaItemsSequentially` qua `enrichPlacesWithRealImages` `onItemResolved`).
@@ -28,7 +43,7 @@
 - **Bug 3 — Wikimedia HTTP 429 Rate-Limiter, Batching & Scroll Queue (`wikimedia-rate-limiter.helper.ts`, `wikimedia-batch-images.helper.ts`, `place-image.helper.ts`, `place-image-providers.helper.ts`, `hotel-wikimedia-image.helper.ts`, `place-image-scroll-queue.helper.ts`, `place-image-sync.controller.ts`):**
   - Hàng đợi dùng chung `<= 2` concurrent, spacing `240ms` (browser), rolling 60s window guard, in-flight GET dedup, `Retry-After` / exponential backoff retry không rớt item, `limiterEpoch` reset sạch timer.
   - Batching MediaWiki `titles=A|B|C` (`25` mục/request), làm sạch từ khóa + chặn query lặp tên thành phố, negative cache theo session, `IntersectionObserver` (`rootMargin: '400px 0px'`) cuộn tới đâu load tới đó (`AbortController` hủy khi disconnect).
-- **Tests & Live Chrome DevTools (`http://localhost:3730`):** Thêm `tests/ut/wikimedia-rate-limiter-and-scroll-queue.test.js` & `tests/e2e/long-list-scroll-and-layout.spec.ts`. Kiểm định trực tiếp cache lạnh với **56 khách sạn + 30 quán ăn + 30 điểm vui chơi Thượng Hải**: `86` Wikimedia API requests, **`0` HTTP `429`**, **`0` `4xx/5xx`**, **`0` console errors/warnings**, `loadingImgs: 0`, sidebar cuộn độc lập (`942/772px`), Top Filter Toolbar `1380/1382px` (`86px` Hotels, `45px` Food/Play).
+- **Tests & Live Chrome DevTools (`http://localhost:3730`):** Thêm `tests/ut/wikimedia-rate-limiter.test.js` + `tests/ut/place-image-scroll-queue.test.js` (tách từ file cũ >300 dòng) & `tests/e2e/long-list-scroll-and-layout.spec.ts`. Kiểm định trực tiếp cache lạnh với **56 khách sạn + 30 quán ăn + 30 điểm vui chơi Thượng Hải**: `86` Wikimedia API requests, **`0` HTTP `429`**, **`0` `4xx/5xx`**, **`0` console errors/warnings**, `loadingImgs: 0`, sidebar cuộn độc lập (`942/772px`), Top Filter Toolbar `1380/1382px` (`86px` Hotels, `45px` Food/Play).
 - **Docs Reverse-Sync:** `docs/shared-catalog.md`, `docs/domain-flows.md`, `HANDOVER.md`.
 
 ### Phiên 14: Khắc Phục 8 Lỗi Thực Tế (CARTO Tile Fallback, Mobile Filter/Budget/Header, Weather Inline, Flight Sync & Time-Slot Parity) (`2026-12-28`, DONE)

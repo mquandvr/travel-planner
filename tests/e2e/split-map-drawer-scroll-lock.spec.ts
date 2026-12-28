@@ -195,6 +195,10 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 await expect(closeMapBtn.locator('svg')).toHaveCount(1);
                 const mapColBoxBefore = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotels-map-col').boundingBox();
                 expect(mapColBoxBefore?.width ?? 0, 'Hotels Split Map column must not be squeezed (< 300px)').toBeGreaterThanOrEqual(isDesktop ? 420 : 300);
+                // Bug 2 invariant: in Split Map Mode, clicking a hotel card focuses marker + popup and NEVER opens Detail Drawer
+                await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card[data-hotel-card-id] .tp-hotel-name-h').first().click();
+                await expect(drawer).toBeHidden();
+                await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-card.is-map-focused')).toHaveCount(1);
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-filters')).toHaveCount(0);
                 const splitHeadBox = await page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-hotel-split-head').boundingBox();
                 expect(splitHeadBox?.height ?? 0, 'Hotels Split Map top filter bar <= 96px').toBeGreaterThan(0);
@@ -207,33 +211,50 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 await expect(page.locator('page-planner [data-keep-alive-tab="hotels"] .tp-split-surface.is-list-mode')).toBeVisible();
             }
 
-            // 2. Food (Step 3) & Play (Step 4): Click card opens Drawer (Click-Only Map Invariant -> 0 map popup), Esc unlocks scroll
+            // 2. Food (Step 3) & Play (Step 4): Full-width List Mode + Full-width 2-row filter bar + Click-only map invariant
             for (const stepTab of ['food', 'play'] as const) {
                 await page.locator(`page-planner #tp-tab-${stepTab}`).click();
                 await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"]:not([hidden]) trip-place-card`).first().waitFor({ state: 'visible' });
-                if (isDesktop) {
-                    await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-list-sidebar`)).toBeVisible();
-                    await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-atlas-side-head .tp-single-chip-row`)).toBeHidden();
-                }
+                const listGeo = await page.evaluate(t => {
+                    const ws = document.querySelector<HTMLElement>(`page-planner [data-keep-alive-tab="${t}"] .tp-split-surface`);
+                    const frame = ws?.querySelector<HTMLElement>('.tp-atlas-frame');
+                    const filter = ws?.querySelector<HTMLElement>('.tp-place-filter-shell');
+                    const wR = ws?.getBoundingClientRect();
+                    const fR = frame?.getBoundingClientRect();
+                    const barR = filter?.getBoundingClientRect();
+                    const dupChip = ws?.querySelectorAll('.tp-mobile-map-chip').length ?? 0;
+                    return {
+                        wsW: wR?.width ?? 0, frameW: fR?.width ?? 0,
+                        barW: barR?.width ?? 0, barLeftDiff: Math.abs((barR?.left ?? 0) - (wR?.left ?? 0)),
+                        dupChip
+                    };
+                }, stepTab);
+                expect(listGeo.frameW, `${stepTab} List Mode must fill >= 90% width`).toBeGreaterThanOrEqual(listGeo.wsW * 0.9);
+                expect(listGeo.barW, `${stepTab} Filter bar must fill >= 95% width`).toBeGreaterThanOrEqual(listGeo.wsW * 0.95);
+                expect(listGeo.barLeftDiff, `${stepTab} Filter bar must align with left edge`).toBeLessThanOrEqual(4);
+                expect(listGeo.dupChip, `${stepTab} must not duplicate map chip inside filter chips`).toBe(0);
+
+                // In List Mode, clicking card opens Detail Drawer (and 0 map popup)
                 await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-open-detail-place]`).first().click();
                 await expect(drawer).toBeVisible();
                 await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-map-popup`)).toHaveCount(0);
                 await page.keyboard.press('Escape');
                 await expect(drawer).toBeHidden();
 
-                // Enter Split Map / Mobile Map Sheet via Show on Map CTA
-                const mapBtn = isDesktop
-                    ? page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-list-sidebar [data-enter-split-map]`)
-                    : page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-mobile-map-chip[data-enter-split-map]`);
-                if (await mapBtn.isVisible()) {
-                    await mapBtn.click();
-                    if (isMobile) {
-                        await expect(page.locator('page-planner #tp-mobile-map-sheet-dialog')).toBeVisible();
-                        await page.locator('page-planner #btn-mobile-map-sheet-close').click();
-                    } else {
-                        await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-pin-id]`).first()).toBeVisible();
-                        await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-exit-split-map]`).click();
-                    }
+                // Enter Split Map / Mobile Map Sheet via the single Show on Map toggle button
+                const mapBtn = page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-btn-toggle-map[data-enter-split-map]`);
+                await expect(mapBtn).toBeVisible();
+                await mapBtn.click();
+                if (isMobile) {
+                    await expect(page.locator('page-planner #tp-mobile-map-sheet-dialog')).toBeVisible();
+                    await page.locator('page-planner #btn-mobile-map-sheet-close').click();
+                } else {
+                    await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-pin-id]`).first()).toBeVisible();
+                    // Bug 2 invariant: in Split Map Mode, clicking a card focuses marker + popup and NEVER opens Detail Drawer
+                    await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-open-detail-place]`).first().click();
+                    await expect(drawer).toBeHidden();
+                    await expect(page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] .tp-map-popup`)).toBeVisible();
+                    await page.locator(`page-planner [data-keep-alive-tab="${stepTab}"] [data-exit-split-map]`).first().click();
                 }
             }
 
@@ -243,7 +264,7 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
             await page.locator('page-planner #btn-map-apply').click();
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
 
-            // Bug 3 & Bug 4 assertions on #timeline: Budget closed by default + compact single-row sub-bar
+            // Bug 3 & Bug 4 assertions on #timeline: Budget closed by default + compact single-row sub-bar + 100% Schedule <-> 100% Map
             await expect(page.locator('page-itinerary #tp-budget-rail')).toBeHidden();
             if (vp.width >= 768) {
                 const tlBar = await page.evaluate(() => {
@@ -256,6 +277,29 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 expect(tlBar.gW, '#timeline tab pills must be compact (< 50% viewport)').toBeLessThan(tlBar.vpW * 0.5);
                 expect(tlBar.topDiff, '#timeline tabs and budget pill must share the same row').toBeLessThanOrEqual(6);
             }
+
+            // #timeline Schedule tab spans >= 95% width
+            const tlSchedGeo = await page.evaluate(() => {
+                const pair = document.querySelector<HTMLElement>('page-itinerary .tp-tl-main-pair');
+                const col = document.querySelector<HTMLElement>('page-itinerary .tp-tl-scroll-col');
+                return { pairW: pair?.getBoundingClientRect().width ?? 0, colW: col?.getBoundingClientRect().width ?? 0 };
+            });
+            expect(tlSchedGeo.colW, '#timeline schedule must span >= 95% width').toBeGreaterThanOrEqual(tlSchedGeo.pairW * 0.95);
+
+            // Switch to #timeline Map tab: spans >= 95% width, full height, < collapse hidden, Close map returns to Schedule
+            await page.locator('page-itinerary [data-tl-pane="map"]').click();
+            await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-map')).toBeVisible();
+            await expect(page.locator('page-itinerary .tp-split-collapse-btn')).toHaveCount(0);
+            const tlMapGeo = await page.evaluate(() => {
+                const pair = document.querySelector<HTMLElement>('page-itinerary .tp-tl-main-pair');
+                const mapCol = document.querySelector<HTMLElement>('page-itinerary .tp-tl-map-flush');
+                const mR = mapCol?.getBoundingClientRect();
+                return { pairW: pair?.getBoundingClientRect().width ?? 0, mapW: mR?.width ?? 0, mapH: mR?.height ?? 0 };
+            });
+            expect(tlMapGeo.mapW, '#timeline map must span >= 95% width').toBeGreaterThanOrEqual(tlMapGeo.pairW * 0.95);
+            expect(tlMapGeo.mapH, '#timeline map height must fill viewport').toBeGreaterThanOrEqual(isMobile ? 420 : 540);
+            await page.locator('page-itinerary [data-exit-split-map="days"]').click();
+            await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-schedule')).toBeVisible();
 
             // Open Detail Drawer on #timeline block, verify scroll lock + close cleanly
             const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');

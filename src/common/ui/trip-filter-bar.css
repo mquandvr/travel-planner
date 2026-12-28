@@ -181,7 +181,8 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
     .tp-single-chip-row .tp-hours-chip,
     .tp-hotel-filters .tp-cat-btn,
     .tp-btn-expand-filter,
-    .tp-btn-place-search {
+    .tp-btn-place-search,
+    .tp-btn-toggle-map {
         position: relative;
         height: 30px;
         min-height: 30px;
@@ -204,6 +205,7 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
     .tp-hotel-filters .tp-cat-btn::after,
     .tp-btn-expand-filter::after,
     .tp-btn-place-search::after,
+    .tp-btn-toggle-map::after,
     .tp-atlas-bar-right .btn::after {
         content: "";
         position: absolute;
@@ -240,6 +242,36 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
         display: flex;
     }
 
+    .tp-place-filters-bar .tp-single-chip-row,
+    .tp-place-filters-bar .tp-cat-filters,
+    .tp-place-filters-bar .tp-hours-filters {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .tp-place-filters-bar {
+        padding: 5px 8px;
+        gap: 4px;
+    }
+
+    .tp-place-toolbar {
+        padding: 5px 8px;
+        gap: 4px;
+    }
+
+    .tp-place-toolbar-row {
+        gap: 6px;
+    }
+
+    .tp-place-toolbar-row .tp-step-search-action {
+        width: 100%;
+        margin-left: 0;
+        justify-content: space-between;
+        height: auto;
+        gap: 5px;
+    }
+
     .tp-keep-alive-pane.is-filter-collapsed .tp-hotel-search-row,
     .tp-keep-alive-pane.is-filter-collapsed .tp-hotel-filters,
     .tp-keep-alive-pane.is-filter-collapsed .tp-flight-filter-row,
@@ -250,7 +282,8 @@ html body[data-color-scheme="dark"] .tp-btn-expand-filter {
 
     .tp-keep-alive-pane.is-filter-collapsed .tp-hotels-toolbar,
     .tp-keep-alive-pane.is-filter-collapsed .tp-flight-search-bar,
-    .tp-keep-alive-pane.is-filter-collapsed .tp-atlas-side-head {
+    .tp-keep-alive-pane.is-filter-collapsed .tp-atlas-side-head,
+    .tp-keep-alive-pane.is-filter-collapsed .tp-place-toolbar {
         padding: 4px 8px;
         margin-bottom: 4px;
         gap: 0;

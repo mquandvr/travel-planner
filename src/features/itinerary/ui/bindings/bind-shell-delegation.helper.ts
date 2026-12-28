@@ -4,7 +4,9 @@ import { type HotelRatingFilter } from '../../../hotel';
 import { type PriceDisplayMode } from '../../../transport';
 import { bindCityComboboxes, findCityEntry } from '../../../trip-form';
 import { hapticTap } from '../../../../services/ux.service';
+import type { TripMapElement } from '../../../map';
 import type { NotebookScope } from '../../../notebook-bridge';
+import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
 import {
     closePlaceDetailDrawer, enterSplitMapSurface, exitSplitMapSurface,
@@ -75,7 +77,24 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         if (placeDetailBtn) {
             const id = placeDetailBtn.dataset.openDetailPlace || '';
             const surface = (placeDetailBtn.dataset.detailSurface || (view._activeTab === 'food' || view._activeTab === 'play' ? view._activeTab : 'map')) as 'food' | 'play' | 'map';
-            if (id) openPlaceDetailDrawer(view, { kind: 'place', id, surface });
+            if (id) {
+                const isSplitMapActive = Boolean(view._splitMapOpen[surface]) && (typeof window === 'undefined' || window.innerWidth >= 768);
+                if (isSplitMapActive) {
+                    view._focusedPlaceId = id;
+                    const pane = placeDetailBtn.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;
+                    pane.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
+                        row.classList.toggle('is-focused', row.dataset.placeRowId === id || row.querySelector<HTMLElement>('[data-place-focus]')?.dataset.placeFocus === id);
+                    });
+                    pane.querySelectorAll<HTMLElement>('trip-place-card').forEach(card => {
+                        card.setAttribute('focused', card.dataset.itemId === id ? 'true' : 'false');
+                    });
+                    pane.querySelector<TripMapElement>('tp-trip-map')?.focusPlace(id);
+                    void view.enrichPlaceAddress(id);
+                    void enrichSinglePlaceImage(view, id);
+                } else {
+                    openPlaceDetailDrawer(view, { kind: 'place', id, surface });
+                }
+            }
             return;
         }
 

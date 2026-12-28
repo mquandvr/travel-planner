@@ -274,7 +274,7 @@
     body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-map-stage,
     body:has(.tp-tab-panel.is-mobile-map-mode, .tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-hmap-stage {
         flex: 1 1 0;
-        min-height: 0;
+        min-height: 420px;
         height: 100%;
     }
 }
