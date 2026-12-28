@@ -2,313 +2,174 @@
 
 html[data-platform="tablet"] .tp-shell,
 html[data-platform="tablet"] body[data-layout="topbar"] .tp-shell {
-    width: 100%;
-    max-width: 100%;
-    padding: 0 clamp(12px, 2vw, 20px) 28px;
+    width: 100%; max-width: 100%; padding: 0 clamp(12px, 2vw, 20px) 28px;
 }
 
 /* 1. Never render fixed 260px left vertical sidebar in List Mode */
 html[data-platform="tablet"] .tp-list-desktop-grid,
 html[data-platform="tablet"] .tp-atlas-frame.tp-list-desktop-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    width: 100%;
-    min-width: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; min-width: 0;
 }
 
 html[data-platform="tablet"] .tp-list-sidebar,
-html[data-platform="tablet"] .tp-mobile-map-dock {
-    display: none !important;
-}
+html[data-platform="tablet"] .tp-mobile-map-dock,
+html[data-platform="tablet"] .tp-budget-rail { display: none !important; }
 
 /* 2. Compact Horizontal Top Filter Bar + Slide-Over Filter Drawer */
 html[data-platform="tablet"] .tp-tablet-filter-bar {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: 100%;
-    min-width: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--surface-200);
-    border-radius: var(--radius-md);
-    background: var(--card-bg);
-    box-shadow: var(--shadow-card);
-    box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0;
+    padding: 10px 12px; border: 1px solid var(--surface-200); border-radius: var(--radius-md);
+    background: var(--card-bg); box-shadow: var(--shadow-card); box-sizing: border-box;
 }
 
 html[data-platform="tablet"] .tp-tablet-filter-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-width: 0;
-    flex-wrap: nowrap;
+    display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; flex-wrap: nowrap;
 }
 
 html[data-platform="tablet"] .tp-tablet-filter-row input[type="search"],
 html[data-platform="tablet"] .tp-tablet-filter-row .tp-hotel-search {
-    flex: 1 1 auto;
-    width: 100%;
-    max-width: none;
-    min-width: 140px;
-    height: 40px;
-    min-height: 40px;
+    flex: 1 1 auto; width: 100%; max-width: none; min-width: 140px; height: 40px; min-height: 40px;
 }
 
 html[data-platform="tablet"] .tp-tablet-chips-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0;
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
 }
 
-html[data-platform="tablet"] .tp-tablet-chips-row::-webkit-scrollbar {
-    display: none;
-}
+html[data-platform="tablet"] .tp-tablet-chips-row::-webkit-scrollbar { display: none; }
 
 html[data-platform="tablet"] .tp-tablet-chips-row .tp-cat-btn,
 html[data-platform="tablet"] .tp-tablet-chips-row .tp-hours-chip,
 html[data-platform="tablet"] .tp-tablet-filter-trigger,
 html[data-platform="tablet"] .tp-tablet-map-pill {
-    min-height: 44px;
-    height: 44px;
-    padding: 0 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    white-space: nowrap;
-    flex-shrink: 0;
+    min-height: 44px; height: 44px; padding: 0 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; white-space: nowrap; flex-shrink: 0;
 }
 
 html[data-platform="tablet"] .tp-tablet-map-pill,
 html[data-platform="tablet"] #btn-toggle-hotel-map {
-    display: inline-flex;
-    margin-left: auto;
-    border-radius: var(--radius-full);
-    font-weight: 700;
+    display: inline-flex; margin-left: auto; border-radius: var(--radius-full); font-weight: 700;
 }
 
-/* Slide-Over Filter Drawer for Tablet (<details class="tp-filter-pop tp-tablet-filter-drawer">) */
+/* Slide-Over Filter Drawer (<details class="tp-filter-pop tp-tablet-filter-drawer">) */
 html[data-platform="tablet"] body[data-layout="topbar"] .tp-content-col,
 html[data-platform="tablet"] body[data-layout="sidebar"] .tp-content-col,
-html[data-platform="tablet"] .tp-content-col {
-    position: static;
-    z-index: auto;
-    container-type: normal;
-}
+html[data-platform="tablet"] .tp-content-col { position: static; z-index: auto; container-type: normal; }
 
 html[data-platform="tablet"] page-planner,
 html[data-platform="tablet"] page-itinerary,
-html[data-platform="tablet"] .tp-keep-alive-pane {
-    contain: style;
-}
+html[data-platform="tablet"] .tp-keep-alive-pane { contain: style; }
 
-html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] {
-    position: static;
-    z-index: 1700;
-}
+html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] { position: static; z-index: 1700; }
 
 html[data-platform="tablet"] details.tp-tablet-filter-drawer[open]::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    background: rgb(15 23 42 / 44%);
-    z-index: 1680;
-    pointer-events: none;
+    content: ""; position: fixed; inset: 0; background: rgb(15 23 42 / 44%);
+    z-index: 1680; pointer-events: none;
 }
 
 html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] > trip-fullscreen-view.tp-filter-pop-body {
-    position: fixed;
-    inset: 0 0 0 auto;
-    width: min(390px, 86vw);
-    max-width: 92vw;
-    min-width: 300px;
-    height: 100vh;
-    height: 100dvh;
-    max-height: 100vh;
-    max-height: 100dvh;
-    transform: none;
-    z-index: 1700;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-left: 1px solid var(--surface-300);
+    position: fixed; inset: 0 0 0 auto; width: min(390px, 86vw); max-width: 92vw; min-width: 300px;
+    height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+    transform: none; z-index: 1700; margin: 0; padding: 0;
+    border: none; border-left: 1px solid var(--surface-300);
     border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-    background: var(--card-bg);
-    color: var(--surface-900);
+    background: var(--card-bg); color: var(--surface-900);
     box-shadow: -16px 0 48px rgb(15 23 42 / 24%);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    display: flex; flex-direction: column; overflow: hidden;
 }
 
 html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] > trip-fullscreen-view > .tp-fs-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-    min-height: 56px;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--surface-200);
-    background: var(--card-bg);
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0; min-height: 56px;
+    padding: 10px 14px; border-bottom: 1px solid var(--surface-200); background: var(--card-bg);
 }
 
 html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] > trip-fullscreen-view > .tp-fs-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 14px;
-    gap: 14px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; gap: 14px;
 }
 
 html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] > trip-fullscreen-view > .tp-fs-footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    padding: 10px 14px 14px;
-    border-top: 1px solid var(--surface-200);
-    background: var(--card-bg);
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    padding: 10px 14px 14px; border-top: 1px solid var(--surface-200); background: var(--card-bg);
 }
 
 html[data-platform="tablet"] details.tp-tablet-filter-drawer[open] > trip-fullscreen-view .tp-fs-done-btn {
-    width: 100%;
-    min-height: 44px;
-    font-weight: 700;
+    width: 100%; min-height: 44px; font-weight: 700;
 }
 
 /* 3. Minimal Right Price Column (128px-144px) on Hotel & Place Cards */
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) {
     display: grid;
     grid-template-columns: clamp(132px, 19vw, 168px) minmax(0, 1fr) var(--tp-tablet-aside-width, clamp(128px, 17vw, 144px));
-    gap: 12px;
-    padding: 12px;
-    align-items: stretch;
+    gap: 12px; padding: 12px; align-items: stretch;
 }
 
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-media-amenities,
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-total-note,
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-ota-links,
-html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-reviews {
-    display: none;
-}
+html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-reviews,
+html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-row-hl,
+html[data-platform="tablet"] .tp-budget-pill-toggle .tp-budget-pill-left { display: none; }
 
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-addr-row {
-    flex-wrap: wrap;
-    gap: 4px 8px;
+    flex-wrap: wrap; gap: 4px 8px;
 }
 
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-aside {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: stretch;
-    gap: 8px;
-    width: 100%;
-    min-width: 128px;
-    max-width: 144px;
-    padding-left: 12px;
-    border-left: 1px solid var(--surface-200);
+    display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 8px;
+    width: 100%; min-width: 128px; max-width: 144px;
+    padding-left: 12px; border-left: 1px solid var(--surface-200);
 }
 
-html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-price-box {
-    text-align: right;
-}
+html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-price-box { text-align: right; }
 
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-price-box .tp-price {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    font-size: 0.98rem;
-    line-height: 1.25;
-    font-variant-numeric: tabular-nums;
+    display: flex; flex-direction: column; align-items: flex-end;
+    font-size: 0.98rem; line-height: 1.25; font-variant-numeric: tabular-nums;
 }
 
 html[data-platform="tablet"] .tp-hotel-card:not(.is-compact-list) .tp-hotel-cta-stack .btn,
 html[data-platform="tablet"] trip-place-card .tp-place-pick-btn {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
+    width: 100%; min-height: 44px; justify-content: center;
 }
 
 html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-row-content.is-rich {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--tp-tablet-aside-width, clamp(128px, 17vw, 144px));
-    gap: 10px;
-    align-items: center;
-}
-
-html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-row-hl {
-    display: none;
+    gap: 10px; align-items: center;
 }
 
 html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-aside {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    gap: 6px;
-    padding-left: 10px;
-    border-left: 1px solid var(--surface-200);
-    text-align: right;
+    display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px;
+    padding-left: 10px; border-left: 1px solid var(--surface-200); text-align: right;
 }
 
 html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-price {
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: var(--brand-700);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    font-size: 0.92rem; font-weight: 700; color: var(--brand-700);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 
 html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-unit {
-    font-size: 0.72rem;
-    color: var(--surface-500);
-    white-space: nowrap;
+    font-size: 0.72rem; color: var(--surface-500); white-space: nowrap;
 }
 
 /* 4. Single Compact Total-Only Budget Pill on Tablet Nav */
-html[data-platform="tablet"] .tp-budget-rail {
-    display: none !important;
-}
-
 html[data-platform="tablet"] .tp-tabs:not(.has-inline-wx) {
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 8px;
+    flex-wrap: nowrap; align-items: center; gap: 8px;
 }
 
 html[data-platform="tablet"] .tp-tabs:not(.has-inline-wx) .tp-tabs-left-track {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-x: auto;
+    flex: 1 1 auto; min-width: 0; overflow-x: auto;
 }
 
 html[data-platform="tablet"] .tp-tabs-right-cluster,
 html[data-platform="tablet"] .tp-tabs:not(.has-inline-wx) .tp-tabs-right-cluster {
-    width: auto !important;
-    margin-left: auto !important;
-    flex-shrink: 0;
+    width: auto !important; margin-left: auto !important; flex-shrink: 0;
 }
 
 html[data-platform="tablet"] .tp-budget-pill-toggle {
-    min-height: 40px;
-    height: 40px;
-    padding: 0 12px;
-    width: auto;
-    border-radius: var(--radius-full);
-    font-size: 0.84rem;
-}
-
-html[data-platform="tablet"] .tp-budget-pill-toggle .tp-budget-pill-left {
-    display: none;
+    min-height: 40px; height: 40px; padding: 0 12px; width: auto;
+    border-radius: var(--radius-full); font-size: 0.84rem;
 }
 
 /* 5. Split Map Mode & #timeline on Tablet */
@@ -327,19 +188,11 @@ html[data-platform="tablet"] .tp-split-surface.is-split-map.is-list-collapsed .t
 
 html[data-platform="tablet"] .tp-split-collapse-btn,
 html[data-platform="tablet"] .tp-split-close-map-btn,
-html[data-platform="tablet"] .tp-area-pill {
-    min-width: 44px;
-    min-height: 44px;
-}
+html[data-platform="tablet"] .tp-area-pill { min-width: 44px; min-height: 44px; }
 
 html[data-platform="tablet"] .tp-vtl-cost,
 html[data-platform="tablet"] .tp-vtl-cost-note,
 html[data-platform="tablet"] .tp-vtl-transit-cost {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 7px;
-    border-radius: var(--radius-full);
-    background: var(--surface-100);
-    border: 1px solid var(--surface-200);
-    font-size: 0.74rem;
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-full);
+    background: var(--surface-100); border: 1px solid var(--surface-200); font-size: 0.74rem;
 }
