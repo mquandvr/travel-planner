@@ -95,9 +95,22 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
 
         const tlDetailTrigger = target.closest<HTMLElement>('[data-open-detail-tl-day]');
         if (tlDetailTrigger && !target.closest('a, button, summary, details, trip-place-actions')) {
+            const tlPlaceId = tlDetailTrigger.closest<HTMLElement>('[data-tl-place-id]')?.dataset.tlPlaceId || '';
+            if (getActiveUiPlatform() === 'desktop' && view._splitMapOpen.days && tlPlaceId) {
+                view._tlFocusedPlaceId = tlPlaceId;
+                const pane = tlDetailTrigger.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;
+                pane.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
+                    const isMatch = li.dataset.tlPlaceId === tlPlaceId;
+                    li.classList.toggle('is-selected', isMatch);
+                    li.classList.toggle('is-map-focused', isMatch);
+                });
+                pane.querySelector<TripMapElement>('#el-timeline-map')?.focusPlace(tlPlaceId);
+                void view.enrichPlaceAddress(tlPlaceId);
+                void enrichSinglePlaceImage(view, tlPlaceId);
+                return;
+            }
             const dayNum = Number(tlDetailTrigger.dataset.openDetailTlDay || 0);
-            const blockIdx = Number(tlDetailTrigger.dataset.openDetailTlIdx || 0);
-            if (dayNum > 0) openPlaceDetailDrawer(view, { kind: 'timeline-block', dayNum, blockIdx, surface: 'days' });
+            if (dayNum > 0) openPlaceDetailDrawer(view, { kind: 'timeline-block', dayNum, blockIdx: Number(tlDetailTrigger.dataset.openDetailTlIdx || 0), surface: 'days' });
             return;
         }
 
@@ -145,30 +158,15 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         }
 
         const expandBtn = target.closest<HTMLButtonElement>('[data-expand-filters]');
-        if (expandBtn) {
-            expandTabFilters(view, (expandBtn.dataset.expandFilters || view._activeTab) as TabKey);
-            return;
-        }
+        if (expandBtn) { expandTabFilters(view, (expandBtn.dataset.expandFilters || view._activeTab) as TabKey); return; }
 
         const tabBtn = target.closest<HTMLButtonElement>('button[data-tab]');
-        if (tabBtn) {
-            const key = tabBtn.dataset.tab as TabKey | undefined;
-            if (key && key !== view._activeTab) { hapticTap(8); view.switchTab(key); }
-            return;
-        }
+        if (tabBtn) { const key = tabBtn.dataset.tab as TabKey | undefined; if (key && key !== view._activeTab) { hapticTap(8); view.switchTab(key); } return; }
 
-        if (target.closest('button[data-open-timeline]')) {
-            hapticTap(8);
-            view.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true }));
-            return;
-        }
+        if (target.closest('button[data-open-timeline]')) { hapticTap(8); view.dispatchEvent(new CustomEvent('tp:open-timeline-view', { bubbles: true })); return; }
 
         const nextTabBtn = target.closest<HTMLButtonElement>('button[data-next-tab]');
-        if (nextTabBtn) {
-            const next = nextTabBtn.dataset.nextTab as TabKey | undefined;
-            if (next) view.switchTab(next, true);
-            return;
-        }
+        if (nextTabBtn) { const next = nextTabBtn.dataset.nextTab as TabKey | undefined; if (next) view.switchTab(next, true); return; }
 
         const priceBtn = target.closest<HTMLButtonElement>('button[data-price-mode]');
         if (priceBtn) {

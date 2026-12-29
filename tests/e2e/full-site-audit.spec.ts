@@ -461,31 +461,44 @@ test.describe('Full-Site Audit Gate (4 Independent Pages, Guide 503 Guard, Clean
                 expect(itineraryChrome.h, `Itinerary sticky header (${itineraryChrome.h}px) must stay <= 42% of ${itineraryChrome.innerH}px`).toBeLessThanOrEqual(Math.round(itineraryChrome.innerH * 0.42));
             }
 
-            // Verify no bottom Save button on <page-itinerary>, card-body click opens Detail Drawer without jumping map, and only explicit pin button locates on map
+            // Verify no bottom Save button on <page-itinerary>; on Desktop #timeline opens in simultaneous 4:6 Split-Map (clicking item focuses map, List Mode opens Detail Drawer); on Tablet/Mobile clicking title opens Detail Drawer without jumping map
             expect(await page.locator('page-itinerary [data-tl-save-plan]').count(), 'Timeline must not show bottom Save button').toBe(0);
+            const isDesktopTl = vp.width >= 1200;
             const tlTitle = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-slot-title-static').first();
-            await tlTitle.click();
             const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');
-            await expect(tlDrawer).toBeVisible();
-            if (isCompact) {
-                await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+            if (isDesktopTl) {
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-desktop-split')).toBeVisible();
+                await tlTitle.click();
+                await page.locator('page-itinerary #el-timeline-map .tp-map-popup').first().waitFor({ state: 'visible', timeout: 5_000 });
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-map-popup', `map-popup-${lang}-${scheme}`);
+                await page.locator('page-itinerary [data-exit-split-map="days"]').click();
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-desktop-list')).toBeVisible();
+                await tlTitle.click();
+                await expect(tlDrawer).toBeVisible();
+                await tlDrawer.locator('#btn-detail-drawer-close').click();
+                await expect(tlDrawer).toBeHidden();
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: false });
+                await page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first().click();
+                await page.locator('page-itinerary .tp-map-popup').first().waitFor({ state: 'visible', timeout: 5_000 });
             } else {
-                await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
-            }
-            await tlDrawer.locator('#btn-detail-drawer-close').click();
-            await expect(tlDrawer).toBeHidden();
-            await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: false });
-            const tlFocusBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
-            await tlFocusBtn.click();
-            if (isCompact) {
+                await tlTitle.click();
+                await expect(tlDrawer).toBeVisible();
+                if (isCompact) {
+                    await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+                } else {
+                    await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
+                }
+                await tlDrawer.locator('#btn-detail-drawer-close').click();
+                await expect(tlDrawer).toBeHidden();
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', `timeline-${lang}-${scheme}`, { shouldCheckPopoverClamp: true, expectHotelStayUrl: false });
+                const tlFocusBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
+                await tlFocusBtn.click();
                 const popupCard = page.locator('page-itinerary .tp-map-popup');
                 await popupCard.first().waitFor({ state: 'visible', timeout: 5_000 });
                 await assertPlaceActionsInScope(page, 'page-itinerary .tp-map-popup', `map-popup-${lang}-${scheme}`);
-                await page.locator('page-itinerary [data-tl-pane="schedule"]').click();
-            } else {
-                const popupCard = page.locator('page-itinerary .tp-map-popup');
-                await popupCard.first().waitFor({ state: 'visible', timeout: 5_000 });
-                await assertPlaceActionsInScope(page, 'page-itinerary .tp-map-popup', `map-popup-${lang}-${scheme}`);
+                if (isCompact) {
+                    await page.locator('page-itinerary [data-tl-pane="schedule"]').click();
+                }
             }
             for (const tlTab of ['#tp-tab-days', '#tp-tab-sources']) {
                 await page.locator(`page-itinerary ${tlTab}`).click();

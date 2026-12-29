@@ -12,7 +12,7 @@ export default [
       parser: tseslint.parser,
       parserOptions: {
         projectService: {
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 24,
           allowDefaultProject: [
             'playwright.config.ts',
             'tests/e2e/iphone-touch-and-full-flow.spec.ts',
@@ -26,6 +26,7 @@ export default [
             'tests/e2e/split-map-drawer-scroll-lock.spec.ts',
             'tests/e2e/long-list-scroll-and-layout.spec.ts',
             'tests/e2e/adaptive-three-platform-shell.spec.ts',
+            'tests/e2e/desktop-workspace-shell.spec.ts',
             'tests/e2e/fixtures/trip-fixtures.ts',
             'tests/e2e/fixtures/random-journey.helper.ts',
             'tests/e2e/fixtures/place-actions-audit.helper.ts',

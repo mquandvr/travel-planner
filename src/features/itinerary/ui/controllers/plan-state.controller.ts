@@ -155,7 +155,7 @@ export class PlanStateMethods {
             }).catch(() => undefined);
         }
         if (!plan.weather) void this.refreshWeather(false);
-        void enrichMissingPlanImages(this, this._activeCategory === 'selected' ? 'all' : this._activeCategory);
+        void enrichMissingPlanImages(this, this._activeCategory === 'selected' || this._activeCategory === 'unassigned' ? 'all' : this._activeCategory);
     }
 
     resolveDestinationCoords(this: ItineraryViewElement): { key: string; city: string; lat: number; lng: number } {

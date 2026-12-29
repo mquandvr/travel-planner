@@ -1,0 +1,203 @@
+/* Unified Desktop Workspace Shell (html[data-platform="desktop"], >= 1200px ONLY)
+ * Master Layout Skeleton for all 5 surfaces: Hotels, Food, Play, Step 5 Planner, #timeline
+ */
+
+html[data-platform="desktop"] .tp-step-note-banner {
+    width: 100%; padding: 8px 14px; margin: 0 0 8px; box-sizing: border-box;
+}
+
+/* Zone A + Zone B Unified Toolbar Shell */
+html[data-platform="desktop"] .tp-ws-toolbar-shell {
+    width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 0;
+    margin: 0 0 12px; border: 1px solid var(--surface-200); border-radius: var(--radius-md);
+    background: var(--card-bg); box-shadow: var(--shadow-card); box-sizing: border-box;
+}
+
+html[data-platform="desktop"] .tp-ws-toolbar-shell.tp-split-top-toolbar,
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-ws-toolbar-shell.tp-split-top-toolbar {
+    grid-column: 1 / -1; margin: 0 0 12px; padding: 0;
+    border: 1px solid var(--surface-200); border-radius: var(--radius-md);
+    background: var(--card-bg); box-shadow: var(--shadow-card);
+    flex-flow: column nowrap; align-items: stretch; gap: 0; height: auto;
+}
+
+/* Zone A: Fixed 1-Row Full-Width Top Bar (48-52px) */
+html[data-platform="desktop"] .tp-ws-top-bar {
+    display: flex; flex-flow: row nowrap; align-items: center; justify-content: space-between;
+    gap: 10px; width: 100%; min-width: 0; min-height: 48px; padding: 6px 12px; box-sizing: border-box;
+}
+
+html[data-platform="desktop"] .tp-ws-top-left {
+    display: flex; flex-flow: row nowrap; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0;
+}
+
+html[data-platform="desktop"] .tp-ws-top-right {
+    display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-end; gap: 8px; flex: 0 0 auto; min-width: 0;
+}
+
+/* Unified search input: always flush left, never drifting right */
+html[data-platform="desktop"] .tp-ws-top-bar input[type="search"],
+html[data-platform="desktop"] .tp-ws-top-bar .tp-place-search,
+html[data-platform="desktop"] .tp-ws-top-bar .tp-hotel-search {
+    flex: 1 1 260px; min-width: 200px; width: auto; max-width: none;
+    height: 34px; min-height: 34px; margin: 0; padding: 0 11px;
+    border-radius: var(--radius-sm); border: 1px solid var(--surface-300);
+    background: var(--card-bg); color: var(--surface-900); font-size: 0.84rem; box-sizing: border-box;
+}
+
+/* Anti-wrap guard for ALL toolbar buttons, selects, counters, and map toggle */
+html[data-platform="desktop"] .tp-ws-top-bar button,
+html[data-platform="desktop"] .tp-ws-top-bar select,
+html[data-platform="desktop"] .tp-ws-top-bar .tp-search-count,
+html[data-platform="desktop"] .tp-ws-top-bar .tp-cselect-wrap,
+html[data-platform="desktop"] .tp-ws-top-bar .tp-cselect-trigger,
+html[data-platform="desktop"] .tp-ws-map-toggle,
+html[data-platform="desktop"] .tp-btn-toggle-map {
+    white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; height: 34px; min-height: 34px; line-height: 1.2; box-sizing: border-box;
+}
+
+html[data-platform="desktop"] .tp-ws-top-bar .tp-cselect-wrap { width: auto; min-width: 138px; max-width: 190px; }
+
+html[data-platform="desktop"] .tp-ws-top-bar .tp-place-sort,
+html[data-platform="desktop"] .tp-ws-top-bar #tp-hotel-sort {
+    width: auto; min-width: 138px; max-width: 185px; padding: 0 10px;
+    border-radius: var(--radius-sm); border: 1px solid var(--surface-300);
+    background: var(--card-bg); color: var(--surface-900); font-size: 13px;
+}
+
+html[data-platform="desktop"] .tp-ws-top-bar .tp-day-pills {
+    display: flex; flex-flow: row nowrap; align-items: center; gap: 6px;
+    flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 0;
+}
+
+html[data-platform="desktop"] .tp-ws-top-bar .tp-day-pills::-webkit-scrollbar { display: none; }
+html[data-platform="desktop"] .tp-ws-top-bar .tp-pill { white-space: nowrap; flex-shrink: 0; }
+
+html[data-platform="desktop"] .tp-ws-top-bar[data-ws-top-bar="map"] .tp-place-search {
+    flex: 1 1 180px; min-width: 160px; max-width: 280px;
+}
+
+html[data-platform="desktop"] .tp-ws-top-bar[data-ws-top-bar="days"] { min-height: 54px; }
+
+html[data-platform="desktop"] .tp-ws-top-bar[data-ws-top-bar="days"] .tp-day-card-pill {
+    height: 38px; min-height: 38px; padding: 2px 11px; border-radius: 12px;
+}
+
+/* Zone B: Full-Width Filter Strip (Hidden in List Mode on Steps 2-4; Visible 100% in Split-Map & Step 5) */
+html[data-platform="desktop"] .tp-ws-filter-strip {
+    display: flex; flex-flow: row wrap; align-items: center; gap: 6px 8px;
+    width: 100%; min-width: 0; padding: 6px 12px;
+    border-top: 1px solid var(--surface-200); box-sizing: border-box;
+}
+
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-cat-filters,
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-hours-filters,
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-single-chip-row {
+    display: flex; flex-flow: row wrap; align-items: center; gap: 6px 8px;
+    width: auto; flex: 0 1 auto; min-width: 0; overflow: visible; padding: 0; border: none;
+}
+
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-cat-btn,
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-hours-chip,
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-pop-trigger,
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-gf-select {
+    height: 30px; min-height: 30px; padding: 0 10px; font-size: 12.5px;
+    white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center;
+}
+
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-cselect-wrap { width: auto; min-width: 118px; max-width: 165px; flex-shrink: 0; }
+html[data-platform="desktop"] .tp-ws-filter-strip .tp-cselect-trigger { height: 30px; min-height: 30px; font-size: 12.5px; padding: 0 10px; white-space: nowrap; }
+
+/* Zone C & D: List Mode (260px Sidebar + 1fr Cards on Steps 2/3/4; 1120px Centered on Step 5 & #timeline) */
+html[data-platform="desktop"] .tp-list-desktop-grid,
+html[data-platform="desktop"] .tp-atlas-frame.tp-list-desktop-grid {
+    display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start;
+    width: 100%; min-width: 0; min-height: 0; overflow: visible;
+}
+
+html[data-platform="desktop"] .tp-step-picker-ws.is-list-mode .tp-place-thumb-frame.is-rich {
+    width: 180px; height: 126px; aspect-ratio: 10 / 7;
+}
+
+html[data-platform="desktop"] .tp-atlas-frame.is-list-single-col {
+    width: 100%; max-width: 1120px; margin-inline: auto;
+}
+
+/* Zone C & D: Unified Split-Map Mode 4:6 across Steps 2, 3, 4, 5 */
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-grid {
+    display: grid;
+    grid-template-columns: var(--tp-platform-split-cols, minmax(400px, 4fr) minmax(0, 6fr));
+    grid-template-rows: auto minmax(0, 1fr); gap: 0 16px; align-items: start;
+    height: auto; min-height: 0; border: none; border-radius: 0;
+    background: transparent; box-shadow: none; overflow: visible;
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map.is-list-collapsed .tp-split-grid {
+    grid-template-columns: minmax(0, 1fr); gap: 0;
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-list-col {
+    height: calc(100vh - var(--tp-split-offset, 230px));
+    height: calc(100dvh - var(--tp-split-offset, 230px));
+    min-height: 540px;
+    max-height: calc(100vh - var(--tp-split-offset, 230px));
+    max-height: calc(100dvh - var(--tp-split-offset, 230px));
+    overflow-y: auto; overscroll-behavior: contain;
+    border: 1px solid var(--surface-200); border-radius: var(--radius-md);
+    background: var(--card-bg); box-shadow: var(--shadow-card);
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-map-col {
+    display: block; position: sticky; top: var(--tp-sticky-top, 12px);
+    height: calc(100vh - var(--tp-split-offset, 230px));
+    height: calc(100dvh - var(--tp-split-offset, 230px));
+    min-height: 540px; border: 1px solid var(--surface-200); border-radius: var(--radius-md);
+    background: var(--card-bg); box-shadow: var(--shadow-card); overflow: hidden;
+}
+
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-map-col .tp-hmap-stage,
+html[data-platform="desktop"] .tp-split-surface.is-split-map .tp-split-map-col .tp-map-stage {
+    height: 100%; min-height: 540px;
+}
+
+/* Desktop #timeline: Hide Mobile 2-tab Switcher + Simultaneous 4:6 List & Map by default */
+html[data-platform="desktop"] .tp-tl-mobile-switcher { display: none !important; }
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split {
+    display: grid;
+    grid-template-columns: var(--tp-platform-split-cols, minmax(400px, 4fr) minmax(0, 6fr));
+    gap: 16px; align-items: start; width: 100%; min-width: 0;
+}
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split .tp-tl-scroll-col {
+    display: block;
+    height: calc(100vh - var(--tp-split-offset, 230px));
+    height: calc(100dvh - var(--tp-split-offset, 230px));
+    min-height: 540px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px;
+}
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush {
+    display: block; position: sticky; top: var(--tp-sticky-top, 12px); grid-column: auto;
+    width: 100%;
+    height: calc(100vh - var(--tp-split-offset, 230px));
+    height: calc(100dvh - var(--tp-split-offset, 230px));
+    min-height: 540px; border: 1px solid var(--surface-200); border-radius: var(--radius-md);
+    overflow: hidden; box-shadow: var(--shadow-card);
+}
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush map-panel,
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush tp-trip-map,
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush .tp-map-card,
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush .tp-map-stage {
+    width: 100%; height: 100%; min-height: 540px;
+}
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-list { display: block; width: 100%; }
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-list .tp-tl-scroll-col {
+    display: block; width: 100%; max-width: 1120px; margin-inline: auto;
+}
+
+html[data-platform="desktop"] .tp-tl-main-pair.is-desktop-list .tp-tl-map-flush { display: none; }
+html[data-platform="desktop"] .tp-tl-map-flush .tp-map-offline-bar { left: 12px; max-width: calc(100% - 88px); }

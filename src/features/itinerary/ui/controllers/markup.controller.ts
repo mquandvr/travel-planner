@@ -97,7 +97,7 @@ export class MarkupMethods {
         const plan = this._plan;
         if (!plan) return '';
         const galleryHtml = renderHotelGalleryDialog(this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null, this._galleryIdx);
-        const defaultAddCat = effectiveTab === 'play' ? 'play' : effectiveTab === 'food' ? 'food' : (this._activeCategory === 'all' || this._activeCategory === 'selected' ? 'food' : this._activeCategory);
+        const defaultAddCat = effectiveTab === 'play' ? 'play' : effectiveTab === 'food' ? 'food' : (this._activeCategory === 'all' || this._activeCategory === 'selected' || this._activeCategory === 'unassigned' ? 'food' : this._activeCategory);
         const addPlaceHtml = renderAddPlaceDialog(this._isAddPlaceOpen, defaultAddCat, plan.request.days, this._mapDay > 0 ? this._mapDay : 1, this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null, plan.request.destination);
         const notebookHtml = renderNotebookBridgeDialog({
             isOpen: this._isNotebookOpen, scope: this._notebookScope, detailLevel: this._notebookDetailLevel,

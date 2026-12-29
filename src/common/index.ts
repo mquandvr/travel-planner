@@ -31,4 +31,5 @@ export * from './ui/trip-skeleton-player';
 export * from './ui/trip-media-gallery';
 export * from './ui/modal-scroll-lock.helper';
 export * from './ui/split-map-shell.helper';
+export * from './ui/desktop-workspace-shell.helper';
 export * from './ui/trip-place-detail-drawer';

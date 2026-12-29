@@ -128,10 +128,11 @@ export function openMobileMapSheet(view: ItineraryViewElement, surface: SplitSur
 
 export function enterSplitMapSurface(view: ItineraryViewElement, surface: SplitSurfaceId, focusId?: string): void {
     if (surface === 'days') {
-        view._tlMobilePane = 'map';
+        const isDesktop = getActiveUiPlatform() === 'desktop';
+        if (!isDesktop) view._tlMobilePane = 'map';
         view._splitMapOpen.days = true;
         if (focusId) view._tlFocusedPlaceId = focusId;
-        view.renderView('[data-tl-pane="map"]', false, 'active');
+        view.renderView(isDesktop ? '[data-exit-split-map="days"]' : '[data-tl-pane="map"]', false, 'active');
         requestAnimationFrame(() => {
             view.syncMapElement();
             const mapEl = resolveMapElementForSurface(view, 'days') as TripMapElement | null;
@@ -169,9 +170,10 @@ export function exitSplitMapSurface(view: ItineraryViewElement, surface: SplitSu
         closeMobileMapSheet(view);
     }
     if (surface === 'days') {
-        view._tlMobilePane = 'schedule';
+        const isDesktop = getActiveUiPlatform() === 'desktop';
+        if (!isDesktop) view._tlMobilePane = 'schedule';
         view._splitMapOpen.days = false;
-        view.renderView('[data-tl-pane="schedule"]', false, 'active');
+        view.renderView(isDesktop ? '[data-enter-split-map="days"]' : '[data-tl-pane="schedule"]', false, 'active');
         return;
     }
     view._splitMapOpen[surface] = false;

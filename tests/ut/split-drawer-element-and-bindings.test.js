@@ -186,10 +186,16 @@ test('bind-split-drawer.helper manages desktop split toggle, collapse, area pan,
     assert.equal(view._shouldShowHotelMap, true);
     assert.equal(calls.focusHotel, 'ht-1');
     helper.enterSplitMapSurface(view, 'days', 'pl-1');
-    assert.equal(view._tlMobilePane, 'map');
+    assert.equal(view._splitMapOpen.days, true);
     assert.equal(calls.focusPlace, 'pl-1');
     helper.exitSplitMapSurface(view, 'days');
+    assert.equal(view._splitMapOpen.days, false);
+    globalThis.window.innerWidth = 834;
+    helper.enterSplitMapSurface(view, 'days', 'pl-1');
+    assert.equal(view._tlMobilePane, 'map');
+    helper.exitSplitMapSurface(view, 'days');
     assert.equal(view._tlMobilePane, 'schedule');
+    globalThis.window.innerWidth = 1440;
     helper.enterSplitMapSurface(view, 'food', 'pl-2');
     assert.equal(view._focusedPlaceId, 'pl-2');
     helper.toggleSplitListCollapse(view, 'hotels');

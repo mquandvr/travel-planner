@@ -12,6 +12,7 @@ import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
 import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
+import { renderHotelDesktopToolbar } from './hotel-desktop-toolbar.renderer';
 import { renderHotelListSidebar } from './hotel-sidebar.renderer';
 import { renderHotelTabletCompactToolbar } from './hotel-tablet-toolbar.renderer';
 import { renderHotelSplitCompactHeader, renderHotelToolbar } from './hotel-toolbar.renderer';
@@ -169,11 +170,16 @@ export function renderHotelsSection(
     ].filter(Boolean).join(' ');
 
     const sectionCls = ['tp-group tp-hotel-section', shouldShowHotelMap ? 'is-split-map' : 'is-list-mode'].join(' ');
-    const splitHeaderHtml = renderHotelSplitCompactHeader({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap });
+    const toolbarOpts = { plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap };
+    const splitHeaderHtml = isDesktopPlatform
+        ? renderHotelDesktopToolbar(toolbarOpts)
+        : renderHotelSplitCompactHeader(toolbarOpts);
 
-    const listToolbarHtml = isTabletPlatform
-        ? renderHotelTabletCompactToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, areaPills })
-        : renderHotelToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap });
+    const listToolbarHtml = isDesktopPlatform
+        ? renderHotelDesktopToolbar(toolbarOpts)
+        : (isTabletPlatform
+            ? renderHotelTabletCompactToolbar({ plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, areaPills })
+            : renderHotelToolbar(toolbarOpts));
 
     return `
     <section class="${sectionCls}" aria-label="${escapeHtml(t('res.hotelsTitle'))}">
@@ -200,6 +206,7 @@ export function renderHotelsSection(
                             collapseLabel: t('map.collapseList'),
                             expandLabel: t('map.expandList'),
                             isListCollapsed: isSplitCollapsed,
+                            hideCloseBtn: isDesktopPlatform,
                             areaPills,
                             areaAriaLabel: t('map.areaPillsAria'),
                             allAreasLabel: t('map.allAreas')

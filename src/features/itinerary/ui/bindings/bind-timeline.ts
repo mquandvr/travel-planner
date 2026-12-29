@@ -1,5 +1,5 @@
 import { bindSafeImages } from '../../../../common';
-import { t } from '../../../../core';
+import { getActiveUiPlatform, t } from '../../../../core';
 import { bindDirectionsClusters, TripMapElement } from '../../../map';
 import { type TimelineMobilePane } from '../renderers/itinerary-days.renderer';
 import { showToast } from '../../../notifications';
@@ -70,7 +70,8 @@ export class BindTimelineMethods {
                 e.stopPropagation();
                 const placeId = btn.dataset.tlFocusId || null;
                 if (!placeId) return;
-                if (this._tlMobilePane !== 'map') {
+                const isDesktopSplitOpen = getActiveUiPlatform() === 'desktop' && this._splitMapOpen.days;
+                if (!isDesktopSplitOpen && this._tlMobilePane !== 'map') {
                     enterSplitMapSurface(this, 'days', placeId);
                     void this.enrichPlaceAddress(placeId);
                     void enrichSinglePlaceImage(this, placeId);
@@ -119,6 +120,16 @@ export class BindTimelineMethods {
         }, { signal: this.getBindSignal() });
         root.querySelector<HTMLButtonElement>('[data-place-search-submit]')?.addEventListener('click', () => {
             collapseTabFiltersAndFocus(this, this._activeTab);
+        }, { signal: this.getBindSignal() });
+
+        root.querySelector<HTMLSelectElement>('[data-food-price-select]')?.addEventListener('change', e => {
+            this._foodPriceFilter = ((e.target as HTMLSelectElement).value || 'all') as typeof this._foodPriceFilter;
+            this.renderView('[data-food-price-select]', false, 'active');
+        }, { signal: this.getBindSignal() });
+
+        root.querySelector<HTMLSelectElement>('[data-place-rating-select]')?.addEventListener('change', e => {
+            this._placeMinRating = Number((e.target as HTMLSelectElement).value || 0);
+            this.renderView('[data-place-rating-select]', false, 'active');
         }, { signal: this.getBindSignal() });
 
         root.querySelector('[data-canonical-id="btn-open-add-place"], #btn-open-add-place')?.addEventListener('click', () => {

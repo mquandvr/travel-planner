@@ -18,7 +18,7 @@ export class BindPlacesMethods {
                 if (cat) {
                     this._activeCategory = cat;
                     this.renderView(`[data-place-cat="${cat}"]`, false, 'active');
-                    void enrichMissingPlanImages(this, cat === 'selected' ? 'all' : cat);
+                    void enrichMissingPlanImages(this, cat === 'selected' || cat === 'unassigned' ? 'all' : cat);
                 }
             }, { signal: this.getBindSignal() });
         });

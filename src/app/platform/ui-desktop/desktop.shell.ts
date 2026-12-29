@@ -3,8 +3,8 @@ import type { PlatformShellAdapter, PlatformShellCapabilities } from '../platfor
 export const DESKTOP_SIDEBAR_WIDTH_PX = 260;
 export const DESKTOP_DRAWER_MAX_WIDTH_PX = 920;
 export const DESKTOP_BUDGET_DRAWER_WIDTH_PX = 460;
-export const DESKTOP_SPLIT_MIN_LIST_PX = 360;
-export const DESKTOP_TIMELINE_MAP_OFFSET_PX = 250;
+export const DESKTOP_SPLIT_MIN_LIST_PX = 400;
+export const DESKTOP_TIMELINE_MAP_OFFSET_PX = 230;
 
 export const DESKTOP_SHELL_CAPABILITIES: PlatformShellCapabilities = {
     hasDesktopSidebar: true,
@@ -13,7 +13,7 @@ export const DESKTOP_SHELL_CAPABILITIES: PlatformShellCapabilities = {
     usesFullscreenMapSheet: false,
     hasCompactTotalBudgetPill: false,
     hasFullWidthBudgetPill: false,
-    splitListColumns: 'minmax(360px, 34%) minmax(0, 1fr)',
+    splitListColumns: 'minmax(400px, 4fr) minmax(0, 6fr)',
     maxAboveFoldChromeRatio: 0.35,
     minTapTargetPx: 36
 };
@@ -36,7 +36,7 @@ export const DESKTOP_LAYOUT_PROFILE: DesktopLayoutProfile = {
     detailDrawerWidth: `min(${DESKTOP_DRAWER_MAX_WIDTH_PX}px, 78vw)`,
     budgetDrawerWidth: `min(${DESKTOP_BUDGET_DRAWER_WIDTH_PX}px, 90vw)`,
     stickyTopPx: 112,
-    splitTopOffsetPx: 128,
+    splitTopOffsetPx: 230,
     timelineMapOffsetPx: DESKTOP_TIMELINE_MAP_OFFSET_PX,
     cardZones: ['media', 'details', 'pricing'],
     shouldHideDuplicateChipBar: true
@@ -49,6 +49,7 @@ export function applyDesktopChrome(doc: Document): void {
     root.dataset.platformSidebar = 'visible';
     root.dataset.platformPriceMode = 'full';
     root.style?.setProperty?.('--tp-sticky-top', `${DESKTOP_LAYOUT_PROFILE.stickyTopPx}px`);
+    root.style?.setProperty?.('--tp-split-offset', `${DESKTOP_LAYOUT_PROFILE.splitTopOffsetPx}px`);
     root.style?.setProperty?.('--tp-split-top-offset', `${DESKTOP_LAYOUT_PROFILE.splitTopOffsetPx}px`);
     root.style?.setProperty?.('--tp-timeline-map-offset', `${DESKTOP_LAYOUT_PROFILE.timelineMapOffsetPx}px`);
     root.style?.setProperty?.('--tp-platform-split-cols', DESKTOP_LAYOUT_PROFILE.splitListColumns);
@@ -60,6 +61,7 @@ export function teardownDesktopChrome(doc: Document): void {
     delete root.dataset.platformSidebar;
     delete root.dataset.platformPriceMode;
     root.style?.removeProperty?.('--tp-platform-split-cols');
+    root.style?.removeProperty?.('--tp-split-offset');
 }
 
 export function describeDesktopSurfaceContract(): {

@@ -158,7 +158,7 @@ describe('itinerary-days.renderer.ts full block, weather alert, duration & mobil
                 }
             ]
         };
-        const html1 = itinDays.renderDaysTab(plan, 0, 'pl1', { routes: [], mobilePane: 'map' });
+        const html1 = itinDays.renderDaysTab(plan, 0, 'pl1', { routes: [], mobilePane: 'map', platform: 'mobile' });
         assert.match(html1, /is-mob-map|data-tl-pane="map"[^>]*is-active/);
         assert.match(html1, /tp-vtl-wx-alert is-rain/);
         assert.match(html1, /tp-vtl-wx-alert is-cold/);
@@ -172,7 +172,15 @@ describe('itinerary-days.renderer.ts full block, weather alert, duration & mobil
             places: undefined,
             weather: { destination: { days: [{ date: '2026-05-01', minC: 25, maxC: 30, condition: 'Nắng', icon: '☀️', rainProb: 0 }] } },
             itinerary: [{ day: 1, date: '2026-05-01', title: 'Empty', blocks: [] }]
-        }, 1, null, { routes: [], mobilePane: 'schedule' });
+        }, 1, null, { routes: [], mobilePane: 'schedule', platform: 'mobile' });
         assert.match(html2, /data-tl-pane="schedule"/);
+
+        // Desktop platform renders unified top bar & simultaneous 4:6 split-map by default
+        const htmlDesktop = itinDays.renderDaysTab(plan, 0, 'pl1', { routes: [], platform: 'desktop', isSplitMap: true });
+        assert.match(htmlDesktop, /tp-tl-main-pair is-desktop-split/);
+        assert.match(htmlDesktop, /data-ws-top-bar="days"/);
+        assert.doesNotMatch(htmlDesktop, /tp-tl-mobile-switcher/);
+        const htmlDesktopList = itinDays.renderDaysTab(plan, 0, null, { routes: [], platform: 'desktop', isSplitMap: false });
+        assert.match(htmlDesktopList, /tp-tl-main-pair is-desktop-list/);
     });
 });

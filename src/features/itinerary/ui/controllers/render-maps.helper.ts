@@ -134,6 +134,6 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
             focusedPlaceId: view._tlFocusedPlaceId, destinationKey: destCtx.key,
             destinationCity: view._plan?.request.destination || '', destLat: destCtx.lat, destLng: destCtx.lng
         }, !view._tlFocusedPlaceId);
-        requestAnimationFrame(() => tlMap.invalidateSize());
+        requestAnimationFrame(() => tlMap.invalidateSize({ animate: false, fitBounds: !view._tlFocusedPlaceId }));
     }
 }

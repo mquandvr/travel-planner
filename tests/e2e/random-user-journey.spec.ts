@@ -162,25 +162,35 @@ test.describe('E2E Random User Journey Audit (A → Z)', () => {
             await page.locator('page-itinerary:not([hidden])').waitFor({ state: 'visible' });
             await assertItineraryDailyPriceSync(page, `random-journey-seed-${journey.seed}`);
             expect(await page.locator('page-itinerary [data-tl-save-plan]').count(), 'Timeline must auto-save without bottom Save CTA').toBe(0);
-            const isCompactView = (page.viewportSize()?.width ?? 1440) <= 920;
+            const vpW = page.viewportSize()?.width ?? 1440;
+            const isCompactView = vpW <= 920;
+            const isDesktopView = vpW >= 1200;
             const tlCardTitle = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-slot-title-static').first();
-            await tlCardTitle.click();
             const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');
-            await expect(tlDrawer).toBeVisible();
-            if (isCompactView) {
-                await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+            if (isDesktopView) {
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-desktop-split')).toBeVisible();
+                await tlCardTitle.click();
+                await page.locator('page-itinerary #el-timeline-map .tp-map-popup').first().waitFor({ state: 'visible', timeout: 8_000 });
+                expect(await page.locator('page-itinerary #el-timeline-map [data-pin-id]').count(), 'Timeline map must render destination pins').toBeGreaterThan(0);
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
             } else {
-                await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
-            }
-            await tlDrawer.locator('#btn-detail-drawer-close').click();
-            await expect(tlDrawer).toBeHidden();
-            await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
-            const tlFocusPinBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
-            await tlFocusPinBtn.click();
-            await page.locator('page-itinerary #el-timeline-map .tp-map-popup').first().waitFor({ state: 'visible', timeout: 8_000 });
-            expect(await page.locator('page-itinerary #el-timeline-map [data-pin-id]').count(), 'Timeline map must render destination pins').toBeGreaterThan(0);
-            if (isCompactView) {
-                await page.locator('page-itinerary [data-tl-pane="schedule"]').click();
+                await tlCardTitle.click();
+                await expect(tlDrawer).toBeVisible();
+                if (isCompactView) {
+                    await expect(page.locator('page-itinerary [data-tl-pane="schedule"]')).toHaveAttribute('aria-selected', 'true');
+                } else {
+                    await expect(page.locator('page-itinerary .tp-map-popup')).toHaveCount(0);
+                }
+                await tlDrawer.locator('#btn-detail-drawer-close').click();
+                await expect(tlDrawer).toBeHidden();
+                await assertPlaceActionsInScope(page, 'page-itinerary .tp-vtl-item[data-tl-place-id]', 'journey-timeline');
+                const tlFocusPinBtn = page.locator('page-itinerary .tp-vtl-item[data-tl-place-id] .tp-btn-locate-map[data-tl-focus-id]').first();
+                await tlFocusPinBtn.click();
+                await page.locator('page-itinerary #el-timeline-map .tp-map-popup').first().waitFor({ state: 'visible', timeout: 8_000 });
+                expect(await page.locator('page-itinerary #el-timeline-map [data-pin-id]').count(), 'Timeline map must render destination pins').toBeGreaterThan(0);
+                if (isCompactView) {
+                    await page.locator('page-itinerary [data-tl-pane="schedule"]').click();
+                }
             }
             await assertCleanViewport(page, 'itinerary-days');
 

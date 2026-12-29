@@ -196,7 +196,11 @@ export function renderPlaceCategoryPickerTab(
         openNowCount,
         lateNightCount,
         isSplitMap,
-        sortKey: placeSort
+        sortKey: placeSort,
+        platform,
+        foodPriceFilter,
+        isPlayFreeOnly,
+        minRating
     });
 
     const listFilterBarHtml = isTabletPlatform
@@ -220,7 +224,7 @@ export function renderPlaceCategoryPickerTab(
         <div class="tp-atlas-canvas tp-split-map-col">
             ${isSplitMap ? renderSplitMapOverlayChrome({
                 surface: stepKind, closeLabel: t('map.closeMap'), collapseLabel: t('map.collapseList'),
-                expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, areaPills,
+                expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, hideCloseBtn: isDesktopPlatform, areaPills,
                 areaAriaLabel: t('map.areaPillsAria'), allAreasLabel: t('map.allAreas')
             }) : ''}
             <map-panel visible="true">
@@ -239,10 +243,11 @@ export function renderPlaceCategoryPickerTab(
                 ${mapCanvasHtml}
             </div>
         ` : `
+            ${isDesktopPlatform ? listFilterBarHtml : ''}
             <div class="tp-atlas-frame ${isDesktopPlatform ? 'tp-list-desktop-grid' : 'is-list-single-col'}">
                 ${sidebarHtml}
                 <div class="tp-places-list-col">
-                    ${listFilterBarHtml}
+                    ${isDesktopPlatform ? '' : listFilterBarHtml}
                     <aside class="tp-atlas-sidebar" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
                 </div>
             </div>

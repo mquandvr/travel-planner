@@ -10,7 +10,9 @@ import type { ItineraryViewElement } from '../itinerary-view.element';
 export class BindHotelsMethods {
     bindHotelList(this: ItineraryViewElement): void {
         const root = this.getBindRoot();
-        root.querySelector('#btn-toggle-hotel-map')?.addEventListener('click', () => {
+        const toggleMapBtn = root.querySelector<HTMLButtonElement>('#btn-toggle-hotel-map');
+        toggleMapBtn?.addEventListener('click', () => {
+            if (toggleMapBtn.hasAttribute('data-enter-split-map') || toggleMapBtn.hasAttribute('data-exit-split-map')) return;
             if (this._shouldShowHotelMap) exitSplitMapSurface(this, 'hotels');
             else enterSplitMapSurface(this, 'hotels');
         }, { signal: this.getBindSignal() });

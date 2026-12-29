@@ -125,6 +125,7 @@ export interface SplitMapOverlayOptions {
     expandLabel: string;
     isListCollapsed: boolean;
     hideCollapseBtn?: boolean;
+    hideCloseBtn?: boolean;
     areaPills: AreaPillItem[];
     areaAriaLabel: string;
     allAreasLabel: string;
@@ -158,10 +159,10 @@ export function renderSplitMapOverlayChrome(opts: SplitMapOverlayOptions): strin
             aria-expanded="${opts.isListCollapsed ? 'false' : 'true'}">
             ${collapseIcon}
         </button>`}
-        <button type="button" class="tp-split-close-map-btn" data-exit-split-map="${escapeHtml(opts.surface)}"
+        ${opts.hideCloseBtn ? '' : `<button type="button" class="tp-split-close-map-btn" data-exit-split-map="${escapeHtml(opts.surface)}"
             aria-label="${escapeHtml(opts.closeLabel)}" title="${escapeHtml(opts.closeLabel)}">
             ${CLOSE_ICON_SVG}<span>${escapeHtml(opts.closeLabel)}</span>
-        </button>
+        </button>`}
         ${pillsHtml}`;
 }
 

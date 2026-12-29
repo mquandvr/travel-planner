@@ -5,7 +5,7 @@ import { getCachedBilingualCatalog } from '../../../../services/bilingual-catalo
 import type { OpeningStatusResult } from '../../domain/timezone-hours.helper';
 import { DAY_COLORS } from '../../../map';
 
-export type PlaceFilter = 'selected' | 'all' | PlaceCategory;
+export type PlaceFilter = 'selected' | 'unassigned' | 'all' | PlaceCategory;
 export type PlaceHoursFilter = 'all' | 'open_now' | 'late_night';
 
 export function dayColorFor(day: number): string {
@@ -24,7 +24,8 @@ export function filterMapTabPlaces(
     const bilingualCatalog = opts.query ? getCachedBilingualCatalog() : null;
     return places.filter(p => {
         if (opts.activeCategory === 'selected' && !p.selected) return false;
-        if (opts.activeCategory !== 'all' && opts.activeCategory !== 'selected' && p.category !== opts.activeCategory) return false;
+        if (opts.activeCategory === 'unassigned' && (p.selected || (Array.isArray(p.days) && p.days.length > 0))) return false;
+        if (opts.activeCategory !== 'all' && opts.activeCategory !== 'selected' && opts.activeCategory !== 'unassigned' && p.category !== opts.activeCategory) return false;
         if (opts.hoursFilter === 'open_now') {
             const st = opts.statusById.get(p.id);
             if (!st || (st.code !== 'open' && st.code !== 'closing_soon' && st.code !== 'open_24h')) return false;

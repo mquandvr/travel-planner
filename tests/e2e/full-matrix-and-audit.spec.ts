@@ -202,7 +202,10 @@ test.describe('Full UI Matrix, NotebookLM Import, Image Timeout & Tour Spotlight
                 await page.locator('#btn-nav-timeline').click();
             }
             await page.locator('.tp-vtl-item').first().waitFor({ state: 'visible' });
-            await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-schedule')).toBeVisible();
+            const tlPairSel = (page.viewportSize()?.width ?? 1440) >= 1200
+                ? 'page-itinerary .tp-tl-main-pair.is-desktop-split'
+                : 'page-itinerary .tp-tl-main-pair.is-tl-schedule';
+            await expect(page.locator(tlPairSel)).toBeVisible();
             await checkHorizontalOverflow(page, `${tag}-timeline`);
             await checkNoRawI18nKeys(page, `${tag}-timeline`);
 

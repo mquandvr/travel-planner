@@ -219,7 +219,7 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                     const ws = document.querySelector<HTMLElement>(`page-planner [data-keep-alive-tab="${t}"] .tp-split-surface`);
                     const frame = ws?.querySelector<HTMLElement>('.tp-atlas-frame');
                     const sidebar = ws?.querySelector<HTMLElement>('.tp-list-sidebar');
-                    const chipsBar = ws?.querySelector<HTMLElement>('.tp-place-filters-bar');
+                    const chipsBar = ws?.querySelector<HTMLElement>('.tp-place-filters-bar, .tp-ws-filter-strip');
                     const filter = ws?.querySelector<HTMLElement>('.tp-place-filter-shell');
                     const wR = ws?.getBoundingClientRect();
                     const fR = frame?.getBoundingClientRect();
@@ -229,7 +229,7 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                         wsW: wR?.width ?? 0, frameW: fR?.width ?? 0,
                         barW: barR?.width ?? 0,
                         hasSidebarVisible: Boolean(sidebar && getComputedStyle(sidebar).display !== 'none'),
-                        isChipsBarHidden: Boolean(chipsBar && getComputedStyle(chipsBar).display === 'none'),
+                        isChipsBarHidden: !chipsBar || getComputedStyle(chipsBar).display === 'none',
                         dupChip
                     };
                 }, stepTab);
@@ -287,36 +287,62 @@ test.describe('3-Tier Split Map, Slide-Over Detail Drawer & Modal Scroll Lock', 
                 expect(tlBar.topDiff, '#timeline tabs and budget pill must share the same row').toBeLessThanOrEqual(6);
             }
 
-            // #timeline Schedule tab spans >= 95% width
-            const tlSchedGeo = await page.evaluate(() => {
-                const pair = document.querySelector<HTMLElement>('page-itinerary .tp-tl-main-pair');
-                const col = document.querySelector<HTMLElement>('page-itinerary .tp-tl-scroll-col');
-                return { pairW: pair?.getBoundingClientRect().width ?? 0, colW: col?.getBoundingClientRect().width ?? 0 };
-            });
-            expect(tlSchedGeo.colW, '#timeline schedule must span >= 95% width').toBeGreaterThanOrEqual(tlSchedGeo.pairW * 0.95);
-
-            // Switch to #timeline Map tab: spans >= 95% width, full height, < collapse hidden, Close map returns to Schedule
-            await page.locator('page-itinerary [data-tl-pane="map"]').click();
-            await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-map')).toBeVisible();
-            await expect(page.locator('page-itinerary .tp-split-collapse-btn')).toHaveCount(0);
-            const tlMapGeo = await page.evaluate(() => {
-                const pair = document.querySelector<HTMLElement>('page-itinerary .tp-tl-main-pair');
-                const mapCol = document.querySelector<HTMLElement>('page-itinerary .tp-tl-map-flush');
-                const mR = mapCol?.getBoundingClientRect();
-                return { pairW: pair?.getBoundingClientRect().width ?? 0, mapW: mR?.width ?? 0, mapH: mR?.height ?? 0 };
-            });
-            expect(tlMapGeo.mapW, '#timeline map must span >= 95% width').toBeGreaterThanOrEqual(tlMapGeo.pairW * 0.95);
-            expect(tlMapGeo.mapH, '#timeline map height must fill viewport').toBeGreaterThanOrEqual(isMobile ? 420 : 540);
-            await page.locator('page-itinerary [data-exit-split-map="days"]').click();
-            await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-schedule')).toBeVisible();
-
-            // Open Detail Drawer on #timeline block, verify scroll lock + close cleanly
             const tlDrawer = page.locator('page-itinerary #tp-place-detail-drawer');
-            await page.locator('page-itinerary .tp-vtl-detail-trigger[data-open-detail-tl-day] .tp-slot-title-static').first().click();
-            await expect(tlDrawer).toBeVisible();
-            await assertBackgroundScrollLocked(page, 'page-itinerary #tp-place-detail-drawer', '.tp-drawer-scroll-body', `timeline-drawer-${lang}-${scheme}`);
-            await tlDrawer.locator('#btn-detail-drawer-close').click();
-            await expect(tlDrawer).toBeHidden();
+            if (vp.width >= 1200) {
+                // Desktop #timeline: simultaneous 4:6 List + Map by default, no mobile 2-tab switcher
+                await expect(page.locator('page-itinerary .tp-tl-mobile-switcher')).toHaveCount(0);
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-desktop-split')).toBeVisible();
+                const tlSplitGeo = await page.evaluate(() => {
+                    const listCol = document.querySelector<HTMLElement>('page-itinerary .tp-tl-scroll-col');
+                    const mapCol = document.querySelector<HTMLElement>('page-itinerary .tp-tl-map-flush');
+                    const lR = listCol?.getBoundingClientRect();
+                    const mR = mapCol?.getBoundingClientRect();
+                    return { listW: lR?.width ?? 0, mapW: mR?.width ?? 0, mapH: mR?.height ?? 0 };
+                });
+                expect(tlSplitGeo.listW, 'Desktop #timeline list col width > 380').toBeGreaterThan(380);
+                expect(tlSplitGeo.mapW, 'Desktop #timeline map col width > 500').toBeGreaterThan(500);
+                expect(tlSplitGeo.mapH, 'Desktop #timeline map height >= 540').toBeGreaterThanOrEqual(540);
+                // Close map -> List Mode -> click opens Detail Drawer + background scroll lock
+                await page.locator('page-itinerary [data-exit-split-map="days"]').click();
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-desktop-list')).toBeVisible();
+                await page.locator('page-itinerary .tp-vtl-detail-trigger[data-open-detail-tl-day] .tp-slot-title-static').first().click();
+                await expect(tlDrawer).toBeVisible();
+                await assertBackgroundScrollLocked(page, 'page-itinerary #tp-place-detail-drawer', '.tp-drawer-scroll-body', `timeline-drawer-${lang}-${scheme}`);
+                await tlDrawer.locator('#btn-detail-drawer-close').click();
+                await expect(tlDrawer).toBeHidden();
+                await page.locator('page-itinerary [data-enter-split-map="days"]').click();
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-desktop-split')).toBeVisible();
+            } else {
+                // Tablet/Mobile #timeline Schedule tab spans >= 95% width
+                const tlSchedGeo = await page.evaluate(() => {
+                    const pair = document.querySelector<HTMLElement>('page-itinerary .tp-tl-main-pair');
+                    const col = document.querySelector<HTMLElement>('page-itinerary .tp-tl-scroll-col');
+                    return { pairW: pair?.getBoundingClientRect().width ?? 0, colW: col?.getBoundingClientRect().width ?? 0 };
+                });
+                expect(tlSchedGeo.colW, '#timeline schedule must span >= 95% width').toBeGreaterThanOrEqual(tlSchedGeo.pairW * 0.95);
+
+                // Switch to #timeline Map tab: spans >= 95% width, full height, < collapse hidden, Close map returns to Schedule
+                await page.locator('page-itinerary [data-tl-pane="map"]').click();
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-map')).toBeVisible();
+                await expect(page.locator('page-itinerary .tp-split-collapse-btn')).toHaveCount(0);
+                const tlMapGeo = await page.evaluate(() => {
+                    const pair = document.querySelector<HTMLElement>('page-itinerary .tp-tl-main-pair');
+                    const mapCol = document.querySelector<HTMLElement>('page-itinerary .tp-tl-map-flush');
+                    const mR = mapCol?.getBoundingClientRect();
+                    return { pairW: pair?.getBoundingClientRect().width ?? 0, mapW: mR?.width ?? 0, mapH: mR?.height ?? 0 };
+                });
+                expect(tlMapGeo.mapW, '#timeline map must span >= 95% width').toBeGreaterThanOrEqual(tlMapGeo.pairW * 0.95);
+                expect(tlMapGeo.mapH, '#timeline map height must fill viewport').toBeGreaterThanOrEqual(isMobile ? 420 : 540);
+                await page.locator('page-itinerary [data-exit-split-map="days"]').click();
+                await expect(page.locator('page-itinerary .tp-tl-main-pair.is-tl-schedule')).toBeVisible();
+
+                // Open Detail Drawer on #timeline block, verify scroll lock + close cleanly
+                await page.locator('page-itinerary .tp-vtl-detail-trigger[data-open-detail-tl-day] .tp-slot-title-static').first().click();
+                await expect(tlDrawer).toBeVisible();
+                await assertBackgroundScrollLocked(page, 'page-itinerary #tp-place-detail-drawer', '.tp-drawer-scroll-body', `timeline-drawer-${lang}-${scheme}`);
+                await tlDrawer.locator('#btn-detail-drawer-close').click();
+                await expect(tlDrawer).toBeHidden();
+            }
 
             // Verify background scroll is completely unlocked after closing Drawer
             const scrollAfterUnlock = await page.evaluate(() => {

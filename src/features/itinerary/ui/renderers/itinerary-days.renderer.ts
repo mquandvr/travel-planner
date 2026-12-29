@@ -1,10 +1,11 @@
 import {
     extractQuickAreaPills, formatVnd, getDisplayAddress, getDisplayPlaceName,
-    getTopicPlaceholderDataUri, normalizeMediaTopic, renderSafeImage, renderSplitMapOverlayChrome,
-    renderTripPlaceActions, renderTripSkeletonPlayer
+    getTopicPlaceholderDataUri, normalizeMediaTopic, renderDesktopMapToggleBtn,
+    renderDesktopWorkspaceToolbarShell, renderDesktopWorkspaceTopBar, renderSafeImage,
+    renderSplitMapOverlayChrome, renderTripPlaceActions, renderTripSkeletonPlayer
 } from '../../../../common';
-import { currentLang, escapeHtml, t } from '../../../../core';
-import type { OptimizedDayRoute, TripPlan } from '../../../../core';
+import { currentLang, escapeHtml, getActiveUiPlatform, t } from '../../../../core';
+import type { OptimizedDayRoute, TripPlan, UiPlatform } from '../../../../core';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { type PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
@@ -51,9 +52,13 @@ export function renderDaysTab(
         isSplitMap?: boolean;
         isSplitCollapsed?: boolean;
         activeArea?: string;
+        platform?: UiPlatform;
     } = {}
 ): string {
     const lang = currentLang();
+    const platform = opts.platform ?? getActiveUiPlatform();
+    const isDesktopPlatform = platform === 'desktop';
+    const isDesktopSplit = isDesktopPlatform && opts.isSplitMap !== false;
     const routes = opts.routes || [];
     const priceMode = opts.priceMode || 'group';
     const mobilePane = opts.mobilePane === 'map' ? 'map' : 'schedule';
@@ -71,36 +76,42 @@ export function renderDaysTab(
 
     const dayTotalCost = (dayNum: number): number => budgetReport.daySchedules[dayNum].dayTotalVnd;
     const isMapView = mobilePane === 'map';
-
-    return `
-    <div class="tp-tab-stack tp-tl-readonly-wrap${isMapView ? ' is-tl-map-active' : ' is-tl-schedule-active'}" data-tl-surface="days">
-        <trip-filter-bar active-value="${activeDay}">
+    const dayPillsStripHtml = `<trip-filter-bar active-value="${activeDay}">
         <div class="tp-day-pills tp-tl-day-strip" role="group" aria-label="${escapeHtml(t('res.tabDays'))}">
             ${plan.itinerary.map(d => {
                 const dc = dayColorFor(d.day);
                 const dCost = dayTotalCost(d.day);
-                const subText = dCost > 0
-                    ? formatCompactVnd(dCost, lang)
-                    : `${d.blocks.length} ${t('tl.activitiesUnit')}`;
-                return `
-                <button type="button" class="tp-pill tp-day-card-pill${activeDay === d.day ? ' is-active' : ''}" data-day-filter="${d.day}" data-day-total-vnd="${dCost}" style="--day-color:${dc};">
-                    <span class="tp-day-pill-title">${escapeHtml(t('res.dayPrefix'))} ${d.day}</span>
-                    <span class="tp-day-pill-sub tp-mono">${escapeHtml(subText)}</span>
-                </button>`;
+                const subText = dCost > 0 ? formatCompactVnd(dCost, lang) : `${d.blocks.length} ${t('tl.activitiesUnit')}`;
+                return `<button type="button" class="tp-pill tp-day-card-pill${activeDay === d.day ? ' is-active' : ''}" data-day-filter="${d.day}" data-day-total-vnd="${dCost}" style="--day-color:${dc};"><span class="tp-day-pill-title">${escapeHtml(t('res.dayPrefix'))} ${d.day}</span><span class="tp-day-pill-sub tp-mono">${escapeHtml(subText)}</span></button>`;
             }).join('')}
-            <button type="button" class="tp-pill tp-day-card-pill${activeDay === 0 ? ' is-active' : ''}" data-day-filter="0">
-                <span class="tp-day-pill-title">${escapeHtml(t('tl.totalShort'))}</span>
-                <span class="tp-day-pill-sub tp-mono">${plan.itinerary.length} ${escapeHtml(t('res.metaDays'))}</span>
-            </button>
+            <button type="button" class="tp-pill tp-day-card-pill${activeDay === 0 ? ' is-active' : ''}" data-day-filter="0"><span class="tp-day-pill-title">${escapeHtml(t('tl.totalShort'))}</span><span class="tp-day-pill-sub tp-mono">${plan.itinerary.length} ${escapeHtml(t('res.metaDays'))}</span></button>
         </div>
-        </trip-filter-bar>
+        </trip-filter-bar>`;
 
+    const topBarHtml = isDesktopPlatform
+        ? renderDesktopWorkspaceToolbarShell({
+            surface: 'days',
+            isSplitMap: isDesktopSplit,
+            topBarHtml: renderDesktopWorkspaceTopBar({
+                surface: 'days',
+                leftHtml: dayPillsStripHtml,
+                rightHtml: renderDesktopMapToggleBtn({ surface: 'days', isMapOpen: isDesktopSplit, showLabel: t('map.btnShowMap'), closeLabel: t('map.closeMap') })
+            })
+        })
+        : `${dayPillsStripHtml}
         <div class="tp-tl-mobile-switcher" role="tablist" aria-label="${escapeHtml(t('res.tabDays'))}">
             <button type="button" role="tab" class="tp-tl-mob-tab${mobilePane === 'schedule' ? ' is-active' : ''}" aria-selected="${mobilePane === 'schedule' ? 'true' : 'false'}" data-tl-pane="schedule">${escapeHtml(t('tl.viewScheduleTab'))}</button>
             <button type="button" role="tab" class="tp-tl-mob-tab${mobilePane === 'map' ? ' is-active' : ''}" aria-selected="${mobilePane === 'map' ? 'true' : 'false'}" data-tl-pane="map">${escapeHtml(t('tl.viewMapTab'))}</button>
-        </div>
+        </div>`;
 
-        <div class="tp-tl-main-pair is-tl-${mobilePane} is-mob-${mobilePane}">
+    const pairModeCls = isDesktopPlatform
+        ? (isDesktopSplit ? 'is-desktop-split' : 'is-desktop-list')
+        : `is-tl-${mobilePane} is-mob-${mobilePane}`;
+
+    return `
+    <div class="tp-tab-stack tp-tl-readonly-wrap${isMapView ? ' is-tl-map-active' : ' is-tl-schedule-active'}" data-tl-surface="days">
+        ${topBarHtml}
+        <div class="tp-tl-main-pair ${pairModeCls}">
             <div class="tp-days-list tp-tl-scroll-col">
                 ${visibleDays.map(day => {
                     const dayWx = findDayWeather(plan.weather, day.date);
@@ -108,14 +119,10 @@ export function renderDaysTab(
                     const daySchedule = budgetReport.daySchedules[day.day];
                     const dCost = dayTotalCost(day.day);
                     const firstTime = day.blocks[0]?.time ? formatShortClock(day.blocks[0].time) : '';
-                    const lastTime = day.blocks.length > 1 && day.blocks[day.blocks.length - 1]?.time
-                        ? formatShortClock(day.blocks[day.blocks.length - 1].time)
-                        : '';
+                    const lastTime = day.blocks.length > 1 && day.blocks[day.blocks.length - 1]?.time ? formatShortClock(day.blocks[day.blocks.length - 1].time) : '';
                     const timeSpan = firstTime && lastTime ? `${firstTime} – ${lastTime}` : firstTime;
                     const periodSlots = dayWx ? buildPeriodSummarySlots(dayWx, lang) : [];
-                    const dayWxMeta: string[] = [];
-                    if (dayWx && typeof dayWx.humidityPct === 'number') dayWxMeta.push(`${t('wx.humidity')} ${dayWx.humidityPct}%`);
-                    if (dayWx && typeof dayWx.windSpeedKmh === 'number') dayWxMeta.push(`${t('wx.wind')} ${dayWx.windSpeedKmh} km/h`);
+                    const dayWxMeta = [dayWx && typeof dayWx.humidityPct === 'number' ? `${t('wx.humidity')} ${dayWx.humidityPct}%` : '', dayWx && typeof dayWx.windSpeedKmh === 'number' ? `${t('wx.wind')} ${dayWx.windSpeedKmh} km/h` : ''].filter(Boolean);
                     return `
                     <article class="tp-day-card has-day-color" data-day-num="${day.day}" data-day-total-vnd="${dCost}" style="--day-color:${dc};">
                         <header class="tp-day-head">
@@ -247,14 +254,8 @@ export function renderDaysTab(
             </div>
 
             <aside class="tp-timeline-map-col tp-tl-map-flush" aria-label="${escapeHtml(t('res.routeMapTitle'))}">
-                ${renderSplitMapOverlayChrome({
-                    surface: 'days', closeLabel: t('map.closeMap'), collapseLabel: t('map.collapseList'),
-                    expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, hideCollapseBtn: true, areaPills,
-                    areaAriaLabel: t('map.areaPillsAria'), allAreasLabel: t('map.allAreas')
-                })}
-                <map-panel visible="true">
-                    <tp-trip-map id="el-timeline-map"></tp-trip-map>
-                </map-panel>
+                ${renderSplitMapOverlayChrome({ surface: 'days', closeLabel: t('map.closeMap'), collapseLabel: t('map.collapseList'), expandLabel: t('map.expandList'), isListCollapsed: isSplitCollapsed, hideCollapseBtn: true, hideCloseBtn: isDesktopPlatform, areaPills, areaAriaLabel: t('map.areaPillsAria'), allAreasLabel: t('map.allAreas') })}
+                <map-panel visible="true"><tp-trip-map id="el-timeline-map"></tp-trip-map></map-panel>
             </aside>
         </div>
     </div>`;

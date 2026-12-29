@@ -175,11 +175,12 @@ describe('place-category-picker.renderer.ts classification & rendering', () => {
         assert.match(foodFiltered, /data-place-row-id="f1"/);
         assert.doesNotMatch(foodFiltered, /data-place-row-id="f2"/);
 
-        // Food late_night + unknown subFilter fallback + empty result
+        // Food late_night + unknown subFilter fallback + empty result (mobile summary bar displays active subFilter)
         const foodEmpty = renderPlaceCategoryPickerTab(plan, places, 'food', {
             subFilter: 'custom_unknown',
             hoursFilter: 'late_night',
-            searchQuery: 'zzznomatch'
+            searchQuery: 'zzznomatch',
+            platform: 'mobile'
         });
         assert.match(foodEmpty, /tp-place-empty/);
         assert.match(foodEmpty, /custom_unknown/);
