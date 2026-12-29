@@ -157,17 +157,20 @@ export function buildPlaceSidebarOptions(input: BuildPlaceSidebarInput): Surface
         isActive: input.foodPriceFilter === item.key
     })) : undefined;
 
-    const ratingItems: SidebarChipOption[] = [
-        { key: '4.5', label: t('place.rating45') },
-        { key: '4.0', label: t('place.rating40') },
-        { key: '3.5', label: t('place.rating35') }
-    ].map(item => ({
-        label: item.label,
-        count: input.stepPlaces.filter(p => Number(p.rating || 0) >= Number(item.key)).length,
-        dataAttr: 'data-place-rating',
-        value: item.key,
-        isActive: input.minRating === Number(item.key)
-    }));
+    const hasAnyRating = input.stepPlaces.some(p => Number(p.rating || 0) > 0);
+    const ratingItems: SidebarChipOption[] = hasAnyRating
+        ? [
+            { key: '4.5', label: t('place.rating45') },
+            { key: '4.0', label: t('place.rating40') },
+            { key: '3.5', label: t('place.rating35') }
+        ].map(item => ({
+            label: item.label,
+            count: input.stepPlaces.filter(p => Number(p.rating || 0) >= Number(item.key)).length,
+            dataAttr: 'data-place-rating',
+            value: item.key,
+            isActive: input.minRating === Number(item.key)
+        }))
+        : [];
 
     return {
         surface: input.stepKind,

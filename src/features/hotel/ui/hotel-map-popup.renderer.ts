@@ -66,7 +66,11 @@ export function renderHotelMapPopup(
     const addr = getDisplayAddress(hotelPlace, opts.lang);
     const amenities = (focusedHotel.amenities && focusedHotel.amenities.length > 0 ? focusedHotel.amenities : focusedHotel.highlights) || [];
     const shownVnd = focusedHotel.estimatedNightlyVnd > 0 ? Math.round(focusedHotel.estimatedNightlyVnd / opts.priceDivisor) : 0;
-    const liveUrl = focusedHotel.otaLinks?.googleHotels || focusedHotel.bookingUrl || '';
+    const stay = opts.hotelStay;
+    const query = [displayName, opts.destinationCity].filter(Boolean).join(' ');
+    const liveUrl = stay?.checkInDate && stay?.checkOutDate
+        ? `https://www.google.com/travel/hotels?q=${encodeURIComponent(query)}&checkin=${encodeURIComponent(stay.checkInDate)}&checkout=${encodeURIComponent(stay.checkOutDate)}&adults=${Math.max(1, Number(stay.guests || 2))}&curr=VND`
+        : (focusedHotel.otaLinks?.googleHotels || focusedHotel.bookingUrl || '');
     return `
     <aside class="tp-map-popup tp-hmap-popup" role="dialog" aria-label="${escapeHtml(displayName)}">
         ${renderTripMediaGallery({

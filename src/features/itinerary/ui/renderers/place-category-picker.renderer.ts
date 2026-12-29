@@ -3,11 +3,12 @@ import {
     extractQuickAreaPills,
     formatVnd,
     getItemImageState,
+    matchesSelectedAreaKey,
     renderSplitMapOverlayChrome,
     renderTripPlaceCard
 } from '../../../../common';
 import { currentLang, escapeHtml, getActiveUiPlatform, t, type FoodSubCategory, type PlaySubCategory, type TripPlace, type TripPlan, type UiPlatform } from '../../../../core';
-import type { GeoBounds } from '../../../hotel';
+import { boundsContains, type GeoBounds } from '../../../hotel';
 import type { PriceDisplayMode } from '../../../transport';
 import { enrichPlaceMeta } from '../../domain/place-media.helper';
 import { getPlaceDays } from '../../domain/route-optimizer';
@@ -108,13 +109,16 @@ export function renderPlaceCategoryPickerTab(
     const statusById = new Map(stepPlaces.map(p => [p.id, checkOpeningStatus(p.openHours, destTz, undefined, lang)]));
     const subById = new Map(stepPlaces.map(p => [p.id, isFood ? classifyFoodSubCategory(p) : classifyPlaySubCategory(p)]));
     const areaPills = extractQuickAreaPills(stepPlaces, activeArea, lang);
+    const scopedStepPlaces = stepPlaces
+        .filter(p => matchesSelectedAreaKey(p.area, activeArea))
+        .filter(p => (!isSplitMap || activeArea || !activeBounds || boundsContains(activeBounds, p.lat, p.lng)));
 
-    const openNowCount = stepPlaces.filter(p => {
+    const openNowCount = scopedStepPlaces.filter(p => {
         const st = statusById.get(p.id)!;
         return st.code === 'open' || st.code === 'closing_soon' || st.code === 'open_24h';
     }).length;
-    const lateNightCount = stepPlaces.filter(p => statusById.get(p.id)!.isLateNight).length;
-    const countSub = (key: string) => key === 'all' ? stepPlaces.length : stepPlaces.filter(p => subById.get(p.id) === key).length;
+    const lateNightCount = scopedStepPlaces.filter(p => statusById.get(p.id)!.isLateNight).length;
+    const countSub = (key: string) => key === 'all' ? scopedStepPlaces.length : scopedStepPlaces.filter(p => subById.get(p.id) === key).length;
 
     const subChipItems = isFood
         ? [
@@ -136,7 +140,7 @@ export function renderPlaceCategoryPickerTab(
     });
     const pickedCount = stepPlaces.filter(p => p.selected || getPlaceDays(p, totalDays).length > 0).length;
     const activeParts = [searchQuery.trim() ? `“${searchQuery.trim()}”` : '', subFilter !== 'all' ? (subChipItems.find(item => item.key === subFilter)?.label || subFilter) : '', hoursFilter !== 'all' ? t(hoursFilter === 'open_now' ? 'place.filterOpenNow' : 'place.filterLateNight') : ''].filter(Boolean);
-    const summaryText = `${activeParts.length > 0 ? activeParts.join(' · ') : t('filter.summaryAll')} (${filteredPlaces.length}/${stepPlaces.length})`;
+    const summaryText = `${activeParts.length > 0 ? activeParts.join(' · ') : t('filter.summaryAll')} (${filteredPlaces.length}/${scopedStepPlaces.length})`;
 
     const cardsListHtml = `
         <ul class="tp-place-list" id="tp-place-list" data-canonical-id="tp-place-list">
@@ -184,7 +188,7 @@ export function renderPlaceCategoryPickerTab(
         summaryText,
         activeSummaryCount: activeParts.length,
         filteredCount: filteredPlaces.length,
-        totalCount: stepPlaces.length,
+        totalCount: scopedStepPlaces.length,
         unitLabel: t(isFood ? 'step5.foodsUnit' : 'step5.activitiesUnit'),
         addLabel: t(`${prefix}.btnAdd`),
         searchQuery,
@@ -206,7 +210,7 @@ export function renderPlaceCategoryPickerTab(
     const listFilterBarHtml = isTabletPlatform
         ? renderPlaceTabletFilterBar({
             stepKind, headingTitle: t(`${prefix}.pickerTitle`), filteredCount: filteredPlaces.length,
-            totalCount: stepPlaces.length, unitLabel: t(isFood ? 'step5.foodsUnit' : 'step5.activitiesUnit'),
+            totalCount: scopedStepPlaces.length, unitLabel: t(isFood ? 'step5.foodsUnit' : 'step5.activitiesUnit'),
             addLabel: t(`${prefix}.btnAdd`), searchQuery, searchPlaceholder: t(`${prefix}.searchPh`),
             categoryItems: subChipItems, activeCategoryValue: subFilter, hoursFilter, openNowCount, lateNightCount,
             foodPriceFilter, isPlayFreeOnly, minRating, sortKey: placeSort, areaPills
@@ -215,7 +219,7 @@ export function renderPlaceCategoryPickerTab(
 
     const sidebarHtml = isDesktopPlatform ? renderSurfaceListSidebar(buildPlaceSidebarOptions({
         stepKind, destination: destCity, filteredCount: filteredPlaces.length,
-        totalCount: stepPlaces.length, stepPlaces, subChipItems, subFilter,
+        totalCount: scopedStepPlaces.length, stepPlaces: scopedStepPlaces, subChipItems, subFilter,
         hoursFilter, openNowCount, lateNightCount, foodPriceFilter,
         playFreeOnly: isPlayFreeOnly, minRating, areaPills
     })) : '';

@@ -148,4 +148,101 @@ test.describe('Unified Desktop Workspace Shell (5 Surfaces)', () => {
         expect(errors).toEqual([]);
         expect(warnings).toEqual([]);
     });
+
+    test('enforces live DOM data truthfulness & geometric hygiene across all 3 platforms (desktop, tablet, mobile)', async ({ page }) => {
+        const errors: string[] = [];
+        const warnings: string[] = [];
+        const failedUrls: string[] = [];
+        page.on('console', msg => {
+            if (msg.type() === 'error') errors.push(msg.text());
+            if (msg.type() === 'warning') warnings.push(msg.text());
+        });
+        page.on('pageerror', err => errors.push(err.message));
+        page.on('response', res => {
+            if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`);
+        });
+
+        await page.route('**/*', route => {
+            const url = route.request().url();
+            if (url.startsWith('http://127.0.0.1:') || url.startsWith('http://localhost:') || url.startsWith('data:') || url.startsWith('blob:')) {
+                return route.continue();
+            }
+            if (route.request().resourceType() === 'image') {
+                return route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+            }
+            return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        });
+        await mockExternalNetwork(page);
+        await page.route('**/sw-register.js', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+        await page.route('**/api/map-tile/**', route => route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG }));
+
+        await page.goto('/#home');
+        await seedTrips(page, [createShanghaiTrip()]);
+        await page.evaluate(() => {
+            localStorage.setItem('tp_lang_v1', 'vi');
+            localStorage.setItem('tp_ui_prefs_v1', JSON.stringify({ colorScheme: 'light', layout: 'topbar' }));
+        });
+        await page.reload();
+        await page.locator('[data-open-id]').first().click();
+        await page.locator('#tp-res-headline').waitFor({ state: 'visible' });
+
+        for (const tab of ['flights', 'hotels', 'food', 'play', 'map'] as const) {
+            await page.locator(`page-planner #tp-tab-${tab}`).click();
+            const audit = await page.evaluate(() => {
+                const activePage = document.querySelector<HTMLElement>('app-router > :not([hidden])');
+                const txt = activePage?.innerText || '';
+                const addrs = Array.from(activePage?.querySelectorAll<HTMLElement>('.tp-hotel-loc, .tp-place-addr, .tp-vtl-addr-inline') || [])
+                    .map(el => el.innerText || '');
+                const toolbarBtns = Array.from(activePage?.querySelectorAll<HTMLElement>('.tp-ws-top-bar button, .tp-ws-top-bar select, .tp-step-search-action button') || [])
+                    .map(el => Math.round(el.getBoundingClientRect().height))
+                    .filter(h => h > 0);
+                return {
+                    overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    hasNaN: /\bNaN\b/.test(txt),
+                    hasUndefined: /\bundefined\b/.test(txt),
+                    splitAddrDigits: addrs.filter(a => /\b\d\s+\d\s+\d\b/.test(a)),
+                    maxToolbarBtnH: toolbarBtns.length > 0 ? Math.max(...toolbarBtns) : 0
+                };
+            });
+            expect(audit.overflowX, `${tab} 0px overflow`).toBeLessThanOrEqual(1);
+            expect(audit.hasNaN, `${tab} zero NaN`).toBe(false);
+            expect(audit.hasUndefined, `${tab} zero undefined`).toBe(false);
+            expect(audit.splitAddrDigits, `${tab} zero split address digits`).toEqual([]);
+            expect(audit.maxToolbarBtnH, `${tab} toolbar button height <= 50px`).toBeLessThanOrEqual(50);
+        }
+
+        // Apply to #timeline and verify day-total math parity & zero NaN/undefined
+        await page.locator('page-planner #btn-map-apply').click();
+        await page.locator('page-itinerary:not([hidden]) .tp-day-card').first().waitFor({ state: 'visible' });
+        const tlAudit = await page.evaluate(() => {
+            const pageEl = document.querySelector<HTMLElement>('page-itinerary:not([hidden])')!;
+            const txt = pageEl.innerText || '';
+            const dayChecks = Array.from(pageEl.querySelectorAll<HTMLElement>('.tp-day-card')).map(card => {
+                const dayNum = card.dataset.dayNum || '';
+                const headerTotal = Number(card.dataset.dayTotalVnd || 0);
+                const pill = pageEl.querySelector<HTMLElement>(`[data-day-filter="${dayNum}"]`);
+                const pillTotal = Number(pill?.dataset.dayTotalVnd || 0);
+                const blockSum = Array.from(card.querySelectorAll<HTMLElement>('[data-block-cost-vnd]'))
+                    .reduce((s, el) => s + Number(el.dataset.blockCostVnd || 0), 0);
+                return { dayNum, headerTotal, pillTotal, blockSum };
+            });
+            return {
+                overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                hasNaN: /\bNaN\b/.test(txt),
+                hasUndefined: /\bundefined\b/.test(txt),
+                dayChecks
+            };
+        });
+        expect(tlAudit.overflowX).toBeLessThanOrEqual(1);
+        expect(tlAudit.hasNaN).toBe(false);
+        expect(tlAudit.hasUndefined).toBe(false);
+        expect(tlAudit.dayChecks.length).toBeGreaterThan(0);
+        for (const d of tlAudit.dayChecks) {
+            expect(d.headerTotal, `Day ${d.dayNum} header === pill`).toBe(d.pillTotal);
+            expect(d.headerTotal, `Day ${d.dayNum} header === sum(blocks)`).toBe(d.blockSum);
+        }
+        expect(errors).toEqual([]);
+        expect(warnings).toEqual([]);
+        expect(failedUrls).toEqual([]);
+    });
 });

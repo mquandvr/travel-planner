@@ -72,18 +72,22 @@ export function renderMapPlannerTab(
     const hotelStay = buildHotelStayContext(plan.request);
     const destTz = getDestinationTimeZone(destCity);
     const totalDays = Math.max(1, plan.request.days || routes.length || 1);
+    const areaPills = extractQuickAreaPills(places, activeArea, lang);
+    const scopedPlaces = places
+        .filter(p => matchesSelectedAreaKey(p.area, activeArea))
+        .filter(p => (!isSplitMap || activeArea || !activeBounds || boundsContains(activeBounds, p.lat, p.lng)));
     const statusById = new Map(places.map(p => [p.id, checkOpeningStatus(p.openHours, destTz, undefined, lang)]));
     const countByCat = (cat: PlaceFilter) => {
-        if (cat === 'all') return places.length;
-        if (cat === 'selected') return places.filter(p => p.selected).length;
-        if (cat === 'unassigned') return places.filter(p => !p.selected && getPlaceDays(p, totalDays).length === 0).length;
-        return places.filter(p => p.category === cat).length;
+        if (cat === 'all') return scopedPlaces.length;
+        if (cat === 'selected') return scopedPlaces.filter(p => p.selected).length;
+        if (cat === 'unassigned') return scopedPlaces.filter(p => !p.selected && getPlaceDays(p, totalDays).length === 0).length;
+        return scopedPlaces.filter(p => p.category === cat).length;
     };
-    const openNowCount = places.filter(p => {
+    const openNowCount = scopedPlaces.filter(p => {
         const st = statusById.get(p.id);
         return st && (st.code === 'open' || st.code === 'closing_soon' || st.code === 'open_24h');
     }).length;
-    const lateNightCount = places.filter(p => statusById.get(p.id)?.isLateNight).length;
+    const lateNightCount = scopedPlaces.filter(p => statusById.get(p.id)?.isLateNight).length;
 
     const categories = ([
         { key: 'all' as const, label: t('map.filterAll'), count: countByCat('all') },
@@ -97,10 +101,7 @@ export function renderMapPlannerTab(
     ]).filter(cat => cat.key === 'all' || cat.key === 'unassigned' || cat.key === 'selected' || cat.count > 0);
 
     const q = searchQuery.trim();
-    const areaPills = extractQuickAreaPills(places, activeArea, lang);
-    const filteredPlaces = filterMapTabPlaces(places, { activeCategory, hoursFilter, query: q, statusById })
-        .filter(p => matchesSelectedAreaKey(p.area, activeArea))
-        .filter(p => (!isSplitMap || activeArea || !activeBounds || boundsContains(activeBounds, p.lat, p.lng)));
+    const filteredPlaces = filterMapTabPlaces(scopedPlaces, { activeCategory, hoursFilter, query: q, statusById });
     const activeRoute = activeDay > 0 ? routes.find(r => r.day === activeDay) : null;
     const visibleRoutes = activeRoute ? [activeRoute] : routes;
     const dayPref = activeDay > 0 ? (plan.dayRoutePrefs?.[activeDay] || {}) : {};

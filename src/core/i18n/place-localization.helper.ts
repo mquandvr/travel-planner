@@ -10,27 +10,45 @@ import { formatPlaceTitle } from './place-title.helper';
 
 const NON_LATIN_SCRIPT_RE = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0E00-\u0E7F]/;
 const PAREN_NATIVE_RE = /^(.+?)\s*\(([^()]*[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u0E00-\u0E7F][^()]*)\)\s*$/;
+const CJK_TRAILING_HOUSE_RE = /^(.+?[路街道巷弄胡同])(\d+[A-Za-z/-]*)(?:号|號)?$/;
+const CJK_LEADING_HOUSE_RE = /^(\d+[A-Za-z/-]*)(?:号|號)?\s*(.+)$/;
 
 export function hasNonLatinScript(text: string | undefined | null): boolean {
     return NON_LATIN_SCRIPT_RE.test(String(text || ''));
 }
 
 function transliterateHanziStem(stem: string, lang: LangCode): string {
-    const exact = EXACT_PLACE_TRANSLATIONS[stem];
+    const cleanStem = stem.replace(/[号號]$/g, '').trim();
+    const exact = EXACT_PLACE_TRANSLATIONS[cleanStem];
     if (exact) return lang === 'en' ? exact.en : exact.vi;
 
     const parts: string[] = [];
     let mappedCount = 0;
-    for (const ch of stem) {
+    let totalCjk = 0;
+    let asciiBuf = '';
+    const flushAscii = () => {
+        const trimmed = asciiBuf.trim();
+        if (trimmed) parts.push(trimmed);
+        asciiBuf = '';
+    };
+    for (const ch of cleanStem) {
         const entry = HANZI_READING_MAP[ch];
         if (entry) {
+            flushAscii();
             parts.push(lang === 'en' ? entry[0] : entry[1]);
             mappedCount++;
-        } else if (/[A-Za-z0-9\s&'-]/.test(ch)) {
-            parts.push(ch);
+            totalCjk++;
+        } else if (NON_LATIN_SCRIPT_RE.test(ch)) {
+            flushAscii();
+            totalCjk++;
+        } else if (/[A-Za-z0-9&'-]/.test(ch)) {
+            asciiBuf += ch;
+        } else {
+            flushAscii();
         }
     }
-    if (mappedCount === 0) return '';
+    flushAscii();
+    if (mappedCount === 0 || mappedCount < totalCjk) return '';
     return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -40,6 +58,18 @@ export function transliterateCjkSegment(raw: string, lang: LangCode): string | n
 
     const exact = EXACT_PLACE_TRANSLATIONS[clean];
     if (exact) return lang === 'en' ? exact.en : exact.vi;
+
+    const trailingHouse = CJK_TRAILING_HOUSE_RE.exec(clean);
+    if (trailingHouse) {
+        const streetTr = transliterateCjkSegment(trailingHouse[1].trim(), lang);
+        if (streetTr) return `${trailingHouse[2]} ${streetTr}`.replace(/\s+/g, ' ').trim();
+    }
+
+    const leadingHouse = CJK_LEADING_HOUSE_RE.exec(clean);
+    if (leadingHouse && hasNonLatinScript(leadingHouse[2])) {
+        const restTr = transliterateCjkSegment(leadingHouse[2].trim(), lang);
+        if (restTr) return `${leadingHouse[1]} ${restTr}`.replace(/\s+/g, ' ').trim();
+    }
 
     for (const rule of CJK_SUFFIX_RULES) {
         if (!clean.endsWith(rule.suffix)) continue;
@@ -117,9 +147,11 @@ export function formatLocalizedPlaceName(
     }
 
     if (hasNonLatinScript(raw)) {
+        const exactVi = EXACT_PLACE_TRANSLATIONS[raw]?.vi;
+        if (exactVi) return `${formatPlaceTitle(exactVi)} (${raw})`;
+        if (biEn && !hasNonLatinScript(biEn)) return `${formatPlaceTitle(biEn)} (${raw})`;
         const trVi = transliterateCjkSegment(raw, 'vi');
         if (trVi) return `${formatPlaceTitle(trVi)} (${raw})`;
-        if (biEn && !hasNonLatinScript(biEn)) return `${formatPlaceTitle(biEn)} (${raw})`;
     }
 
     return formatPlaceTitle(raw);

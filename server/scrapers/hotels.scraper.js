@@ -59,7 +59,7 @@ async function scrapeHotelMetaLive(hotelName, dest, center, refresh = false) {
 
     const meta = { stars: '', lat: null, lng: null, address: '', nightlyVnd: 0 };
 
-    const cleanName = String(hotelName || '').replace(/\([^)]*\)/g, '').trim();
+    const cleanName = String(hotelName || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
     const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&extratags=1&addressdetails=1&limit=3&q=${encodeURIComponent(`${cleanName}, ${dest}`)}`;
     const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(`${cleanName} ${dest}`)}&lat=${center.lat}&lon=${center.lng}&limit=3`;
 
@@ -226,12 +226,14 @@ async function scrapeHotelsAndImages(input, baseHotels, parsedHotels, nights, ro
                 return mapped;
             }) : []);
 
-        let liveImgHits = 0;
         let liveStarHits = 0;
         await runWithConcurrency(hotels.slice(0, 8), 4, async hotel => {
+            const hasValidExistingCoords = Number.isFinite(Number(hotel.lat)) && Number.isFinite(Number(hotel.lng))
+                && (Number(hotel.lat) !== 0 || Number(hotel.lng) !== 0)
+                && haversineKm(center.lat, center.lng, Number(hotel.lat), Number(hotel.lng)) <= 60;
             const tasks = [
                 scrapeHotelMetaLive(hotel.name, dest, center, refresh).then(meta => {
-                    if (meta.lat !== null && meta.lng !== null) {
+                    if (!hasValidExistingCoords && meta.lat !== null && meta.lng !== null) {
                         hotel.lat = meta.lat;
                         hotel.lng = meta.lng;
                     }
@@ -246,13 +248,6 @@ async function scrapeHotelsAndImages(input, baseHotels, parsedHotels, nights, ro
                     }
                     if (meta.address && (!hotel.address || /nguồn không ghi/i.test(hotel.address))) {
                         hotel.address = meta.address;
-                    }
-                }),
-                fetchHotelWikiPhoto(hotel.name).then(photo => {
-                    if (photo) {
-                        hotel.imageUrl = photo;
-                        hotel.images = [photo, ...(Array.isArray(hotel.images) ? hotel.images.filter(u => u !== photo).slice(0, 3) : [])];
-                        liveImgHits++;
                     }
                 })
             ];
@@ -274,7 +269,7 @@ async function scrapeHotelsAndImages(input, baseHotels, parsedHotels, nights, ro
             hotels,
             count: hotels.length,
             imageCount: totalImages,
-            liveImgHits,
+            liveImgHits: 0,
             liveStarHits,
             ms: Date.now() - started,
             error: hotels.length > 0 ? '' : 'NO_HOTELS_FOUND'
@@ -335,8 +330,8 @@ async function fetchOsmCityHotels(dest, center, input, nights, rooms) {
             distanceNote: addr,
             rating: '9.0 / 10',
             ratingLabel: isEn ? 'Very Good' : 'Tuyệt vời',
-            imageUrl: FALLBACK_IMAGES[out.length % FALLBACK_IMAGES.length],
-            images: [FALLBACK_IMAGES[out.length % FALLBACK_IMAGES.length], FALLBACK_IMAGES[(out.length + 1) % FALLBACK_IMAGES.length]],
+            imageUrl: '',
+            images: [],
             roomType: isEn ? 'Standard Room · Check live rates' : 'Phòng tiêu chuẩn · Xem giá trực tiếp',
             estimatedNightlyVnd: 0,
             nightlyPriceVnd: 0,

@@ -9,7 +9,7 @@ import {
 } from '../../../common';
 import { currentLang, escapeHtml, getActiveUiPlatform, t, type HotelOption, type TripPlan, type UiPlatform } from '../../../core';
 import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
-import { HOTELS_PER_PAGE, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
+import { HOTELS_PER_PAGE, dedupeHotelsByName, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
 import { renderHotelDesktopToolbar } from './hotel-desktop-toolbar.renderer';
@@ -105,10 +105,10 @@ export function renderHotelsSection(
     const priceMode = opts.priceMode ?? 'group';
     const regionHotels = opts.regionHotels;
     const outOfBoundsSelected = opts.outOfBoundsSelected ?? [];
-    const allHotels = regionHotels ?? plan.hotels ?? [];
+    const allHotels = dedupeHotelsByName(regionHotels ?? plan.hotels ?? []);
     const areaPills = extractQuickAreaPills(allHotels, activeArea, lang);
-    const visibleHotels = filterAndSortHotels(allHotels, state)
-        .filter(h => matchesSelectedAreaKey(h.area, activeArea));
+    const areaScopedHotels = activeArea ? allHotels.filter(h => matchesSelectedAreaKey(h.area, activeArea)) : allHotels;
+    const visibleHotels = filterAndSortHotels(areaScopedHotels, state);
     const groupedHotels = groupHotelsByAddress(visibleHotels, plan.request?.destination || '');
     const guests = Math.max(1, Number(plan.request?.adults || 1) + Number(plan.request?.children || 0));
     const scaleHotelPrice = (vnd: number) => (priceMode === 'perPerson' ? Math.round(vnd / guests) : vnd);
@@ -170,7 +170,7 @@ export function renderHotelsSection(
     ].filter(Boolean).join(' ');
 
     const sectionCls = ['tp-group tp-hotel-section', shouldShowHotelMap ? 'is-split-map' : 'is-list-mode'].join(' ');
-    const toolbarOpts = { plan, state, allHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap };
+    const toolbarOpts = { plan, state, allHotels: areaScopedHotels, visibleCount: visibleHotels.length, rooms, isHotelsLoading, shouldShowHotelMap };
     const splitHeaderHtml = isDesktopPlatform
         ? renderHotelDesktopToolbar(toolbarOpts)
         : renderHotelSplitCompactHeader(toolbarOpts);
@@ -218,7 +218,7 @@ export function renderHotelsSection(
                 <div class="${isDesktopPlatform ? 'tp-list-desktop-grid' : 'tp-list-adaptive-single'}">
                     ${isDesktopPlatform ? renderHotelListSidebar({
                         destination: plan.request.destination,
-                        allHotels,
+                        allHotels: areaScopedHotels,
                         visibleCount: visibleHotels.length,
                         state,
                         areaPills

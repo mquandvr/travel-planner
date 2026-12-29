@@ -149,7 +149,7 @@ function normHotelKey(str: string): string {
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-export function groupHotelsByAddress(hotels: HotelOption[], destination = ''): HotelGroup[] {
+export function dedupeHotelsByName(hotels: HotelOption[]): HotelOption[] {
     const seenNames = new Set<string>();
     const deduped: HotelOption[] = [];
     for (const h of hotels) {
@@ -158,6 +158,11 @@ export function groupHotelsByAddress(hotels: HotelOption[], destination = ''): H
         if (nk) seenNames.add(nk);
         deduped.push(h);
     }
+    return deduped;
+}
+
+export function groupHotelsByAddress(hotels: HotelOption[], destination = ''): HotelGroup[] {
+    const deduped = dedupeHotelsByName(hotels);
     const destKey = normHotelKey(destination);
     const groups = new Map<string, HotelGroup>();
     for (const h of deduped) {

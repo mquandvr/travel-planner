@@ -122,23 +122,18 @@ export function optimizeTripRoutes(
         );
 
         const dayStopsRaw: TripPlace[] = [];
-        for (const h of checkInHotelsToday) {
-            if (!startAnchor || h.id !== startAnchor.id) {
-                dayStopsRaw.push(h);
-            }
-        }
+        const seenDayIds = new Set<string>();
+        if (startAnchor) seenDayIds.add(startAnchor.id);
+        const pushUniqueStop = (stop: TripPlace) => {
+            if (seenDayIds.has(stop.id)) return;
+            seenDayIds.add(stop.id);
+            dayStopsRaw.push(stop);
+        };
+        for (const h of checkInHotelsToday) pushUniqueStop(h);
         if (!isLastDayReturn) {
-            for (const a of dayAirports) {
-                if (!startAnchor || a.id !== startAnchor.id) {
-                    dayStopsRaw.push(a);
-                }
-            }
+            for (const a of dayAirports) pushUniqueStop(a);
         }
-        for (const act of dayActivities) {
-            if (!startAnchor || act.id !== startAnchor.id) {
-                dayStopsRaw.push(act);
-            }
-        }
+        for (const act of dayActivities) pushUniqueStop(act);
 
         const stops = optimizeDayStops(startAnchor, dayStopsRaw);
 

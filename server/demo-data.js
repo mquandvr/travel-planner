@@ -137,31 +137,35 @@ function buildDemoPlan(input, research) {
     const selectedHotel = places.find(p => p.category === 'hotel' && p.selected) || places.find(p => p.category === 'hotel');
     const selectedStops = places.filter(p => p.selected && (p.category === 'food' || p.category === 'play'));
 
-    const dayThemesVi = [
-        'Hạ cánh, nhận phòng, ẩm thực bản địa & dạo phố tối',
+    const middleThemesVi = [
         'Khám phá danh thắng biểu tượng, cà phê & đặc sản trưa',
         'Thiên nhiên thư giãn, chợ đặc sản & trải nghiệm bản địa',
-        'Cà phê sáng, mua quà đặc sản & di chuyển ra sân bay'
+        'Phố cổ, văn hóa địa phương & ẩm thực đặc trưng'
     ];
-    const dayThemesEn = [
-        'Arrival, hotel check-in, local dining & night walk',
+    const middleThemesEn = [
         'Iconic landmarks, specialty coffee & regional lunch',
         'Nature highlights, local market & evening street food',
-        'Morning coffee, souvenirs & airport departure'
+        'Heritage quarters, local culture & regional dining'
     ];
+    const arrivalTheme = isEn
+        ? 'Arrival, hotel check-in, local dining & night walk'
+        : 'Hạ cánh, nhận phòng, ẩm thực bản địa & dạo phố tối';
+    const departureTheme = isEn
+        ? 'Morning coffee, souvenirs & airport departure'
+        : 'Cà phê sáng, mua quà đặc sản & di chuyển ra sân bay';
     const slotTimes = ['08:30', '10:30', '12:15', '15:00', '18:00', '20:00'];
+    const usedStopIds = new Set();
 
     const itinerary = Array.from({ length: days }, (_, idx) => {
         const dayNum = idx + 1;
-        const themeList = isEn ? dayThemesEn : dayThemesVi;
-        const theme = idx === days - 1 && days > 1
-            ? themeList[3]
-            : themeList[idx % 3];
+        const midList = isEn ? middleThemesEn : middleThemesVi;
+        const theme = idx === 0
+            ? arrivalTheme
+            : (idx === days - 1 && days > 1 ? departureTheme : midList[(idx - 1) % midList.length]);
 
-        let dayPlaces = selectedStops.filter(p => p.day === dayNum);
-        if (dayPlaces.length === 0 && selectedStops.length > 0) {
-            dayPlaces = [selectedStops[idx % selectedStops.length]];
-        }
+        const dayPlaces = selectedStops.filter(p => p.day === dayNum && !usedStopIds.has(p.id));
+        for (const p of dayPlaces) usedStopIds.add(p.id);
+
         const ordered = [];
         if (idx === 0 && airport) ordered.push(airport);
         if (selectedHotel) ordered.push(selectedHotel);
@@ -175,7 +179,8 @@ function buildDemoPlan(input, research) {
             const prev = sIdx > 0 ? ordered[sIdx - 1] : null;
             const km = prev ? haversineRoadKm(prev.lat, prev.lng, pl.lat, pl.lng) : 0;
             totalDistanceKm += km;
-            const unitCost = pl.category === 'hotel' ? 0 : (pl.priceVnd || 0);
+            const isIncludedMain = pl.category === 'hotel' || pl.category === 'airport' || pl.category === 'station';
+            const unitCost = isIncludedMain ? 0 : (pl.priceVnd || 0);
             estimatedDayCostVnd += unitCost;
             const period = sIdx <= 1
                 ? (isEn ? 'Morning' : 'Sáng')
@@ -184,11 +189,25 @@ function buildDemoPlan(input, research) {
                     : sIdx === 3
                         ? (isEn ? 'Afternoon' : 'Chiều')
                         : (isEn ? 'Evening' : 'Tối');
+            const isHotelBlock = pl.category === 'hotel';
+            const hotelPrefix = idx === 0
+                ? (isEn ? 'Check-in · ' : 'Nhận phòng · ')
+                : (idx === days - 1 && days > 1
+                    ? (isEn ? 'Check-out · ' : 'Trả phòng · ')
+                    : (isEn ? 'Depart from ' : 'Khởi hành từ '));
+            const placeLabel = isHotelBlock ? `${hotelPrefix}${pl.name}` : pl.name;
+            const durationMin = isHotelBlock ? (idx === 0 ? 20 : (idx === days - 1 && days > 1 ? 15 : 0)) : (pl.durationMin || 60);
+            const costNote = pl.category === 'hotel'
+                ? (isEn ? 'Included in hotel' : 'Đã tính trong tiền phòng')
+                : (pl.category === 'airport' || pl.category === 'station'
+                    ? (isEn ? 'Included in ticket' : 'Đã tính trong vé chặng')
+                    : pl.priceNote);
 
             return {
                 period,
                 time: slotTimes[Math.min(sIdx, slotTimes.length - 1)],
-                place: pl.name,
+                durationMin,
+                place: placeLabel,
                 category: pl.category,
                 placeId: pl.id,
                 address: pl.address,
@@ -199,7 +218,7 @@ function buildDemoPlan(input, research) {
                 imageUrl: pl.imageUrl,
                 dishOrActivity: pl.highlight,
                 estimatedCostVnd: unitCost,
-                costNote: pl.priceNote,
+                costNote,
                 transport: prev ? buildTransportText(km, isEn) : pl.transportHint,
                 distanceKm: km,
                 lat: pl.lat,

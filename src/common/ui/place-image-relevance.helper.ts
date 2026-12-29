@@ -1,6 +1,6 @@
 import {
     BAD_MEDIA_CONTENT_RE, BAD_MEDIA_EXT_RE, BAD_PHOTO_NAME_RE, CATEGORY_CONTEXT_TOKENS,
-    DISH_MATCH_PROFILES, ENTITY_STOP_WORDS, INATURALIST_SPECIMEN_RE,
+    CJK_OFF_CATEGORY_RE, DISH_MATCH_PROFILES, ENTITY_STOP_WORDS, INATURALIST_SPECIMEN_RE,
     LANDMARK_ALIASES, OFF_CATEGORY_GEOSEARCH_RE, type DishMatchProfile
 } from './place-image-relevance.data';
 import {
@@ -64,6 +64,7 @@ export function isAcceptableRealPhotoUrl(url: string, title = '', meta?: Pick<Wi
     const normExtra = meta ? normalizeImageText([...(meta.categories || []), meta.caption || ''].join(' ')) : '';
     if (BAD_PHOTO_NAME_RE.test(normFile) || BAD_PHOTO_NAME_RE.test(normTitle)) return false;
     if (BAD_MEDIA_CONTENT_RE.test(normFile) || BAD_MEDIA_CONTENT_RE.test(normTitle) || (normExtra && BAD_MEDIA_CONTENT_RE.test(normExtra))) return false;
+    if (CJK_OFF_CATEGORY_RE.test(decoded) || CJK_OFF_CATEGORY_RE.test(title) || (meta && CJK_OFF_CATEGORY_RE.test([...(meta.categories || []), meta.caption || ''].join(' ')))) return false;
     if (INATURALIST_SPECIMEN_RE.test(filePart) || INATURALIST_SPECIMEN_RE.test(title)) return false;
     return true;
 }
