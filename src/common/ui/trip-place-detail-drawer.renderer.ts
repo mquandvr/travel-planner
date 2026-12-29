@@ -1,4 +1,5 @@
 import { escapeHtml, type LangCode } from '../../core';
+import { formatHotelStars } from '../formatters/datetime.helper';
 import type { HotelStayContext } from '../formatters/deep-links.helper';
 import { getDisplayAddress, getDisplayPlaceName, type PlaceAddressInput } from '../place-address-service';
 import { renderVerifiedBadge } from './action-cluster';
@@ -7,6 +8,7 @@ import { extractCanonicalMediaFilenameKey } from './place-image-relevance.helper
 import { renderAdaptiveDialogCloseButton } from './trip-fullscreen-view';
 import { renderTripMediaGallery, sanitizeGalleryImages } from './trip-media-gallery.renderer';
 import { renderTripPlaceActions } from './trip-place-actions';
+import { renderTripSkeletonPlayer } from './trip-skeleton-player';
 
 export interface DrawerNearbyItem {
     id: string;
@@ -139,7 +141,8 @@ function renderBentoGalleryHtml(model: PlaceDetailDrawerModel, displayName: stri
                 const isWideTop = count === 4 && idx === 0;
                 const isLastMore = extraCount > 0 && idx === sideImages.length - 1;
                 return `
-                <button type="button" class="tp-drawer-bento-tile${isWideTop ? ' is-span-wide' : ''}" data-drawer-bento-idx="${idx + 1}" aria-label="${escapeHtml(displayName)} #${idx + 2}">
+                <button type="button" class="tp-drawer-bento-tile tp-img-skeleton${isWideTop ? ' is-span-wide' : ''}" data-drawer-bento-idx="${idx + 1}" aria-label="${escapeHtml(displayName)} #${idx + 2}">
+                    ${renderTripSkeletonPlayer({ aspect: '16/10', variant: 'media-thumb', isHidden: false })}
                     <img src="${escapeHtml(url)}" alt="${escapeHtml(displayName)}" width="320" height="200" loading="lazy" decoding="async">
                     ${isLastMore ? `<span class="tp-drawer-bento-more tp-mono">+${extraCount} ${escapeHtml(moreLabel)}</span>` : ''}
                 </button>`;
@@ -166,7 +169,7 @@ export function renderPlaceDetailDrawerMarkup(model: PlaceDetailDrawerModel | nu
             <header class="tp-drawer-topbar">
                 <div class="tp-drawer-topbar-main">
                     <span class="tp-cat-pill is-${escapeHtml(model.category)}">${escapeHtml(model.categoryLabel)}</span>
-                    ${model.stars ? `<span class="tp-hotel-stars">${escapeHtml(model.stars)}</span>` : ''}
+                    ${formatHotelStars(model.stars) ? `<span class="tp-hotel-stars">${escapeHtml(formatHotelStars(model.stars))}</span>` : ''}
                     ${renderVerifiedBadge(model.verifiedSource, 'Verified')}
                     <h3 class="tp-drawer-top-title" id="tp-drawer-title">${escapeHtml(displayName)}</h3>
                 </div>

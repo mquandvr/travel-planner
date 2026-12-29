@@ -1,11 +1,13 @@
 import {
     extractQuickAreaPills,
+    formatHotelStars,
     formatVnd,
     getDisplayPlaceName,
     matchesSelectedAreaKey,
     renderCloseButton,
     renderSplitMapOverlayChrome,
-    renderTripMediaGallery
+    renderTripMediaGallery,
+    resolveStayNights
 } from '../../../common';
 import { currentLang, escapeHtml, getActiveUiPlatform, t, type HotelOption, type TripPlan, type UiPlatform } from '../../../core';
 import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
@@ -117,7 +119,7 @@ export function renderHotelsSection(
     const hasMoreHotels = visibleGroupCount < groupedHotels.length;
 
     const rooms = Math.max(1, Number(state.rooms ?? plan.request?.hotelRooms ?? 1));
-    const nights = Math.max(1, (plan.request?.days || 2) - 1);
+    const nights = resolveStayNights(plan.request);
     const pinnedOobHtml = outOfBoundsSelected.length > 0 ? `
         <aside class="tp-hotel-pinned-oob" role="status">
             <div class="tp-hotel-pinned-oob-head">
@@ -126,10 +128,11 @@ export function renderHotelsSection(
             <ul class="tp-hotel-pinned-oob-list">
                 ${outOfBoundsSelected.map(ph => {
                     const stayTotal = ph.estimatedNightlyVnd > 0 ? ph.estimatedNightlyVnd * nights * rooms : ph.totalEstimatedVnd;
+                    const phStars = formatHotelStars(ph.stars);
                     return `
                     <li class="tp-hotel-pinned-oob-item">
                         <div class="tp-hotel-pinned-oob-info">
-                            <strong>${escapeHtml(getDisplayPlaceName({ name: ph.name, bilingual: ph.bilingual }, lang))}${ph.stars ? ` <span class="tp-hotel-stars">${escapeHtml(ph.stars)}</span>` : ''}</strong>
+                            <strong>${escapeHtml(getDisplayPlaceName({ name: ph.name, bilingual: ph.bilingual }, lang))}${phStars ? ` <span class="tp-hotel-stars">${escapeHtml(phStars)}</span>` : ''}</strong>
                             ${stayTotal > 0 ? `<span class="tp-mono tp-price">${escapeHtml(formatVnd(scaleHotelPrice(stayTotal)))}</span>` : ''}
                         </div>
                         <div class="tp-hotel-pinned-oob-actions">

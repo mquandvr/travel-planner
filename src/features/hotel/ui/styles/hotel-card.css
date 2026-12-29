@@ -48,8 +48,13 @@
 }
 
 .tp-hotel-stars {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    flex-shrink: 0;
     color: var(--accent-warm);
     font-size: 0.86rem;
+    font-weight: 700;
     margin-left: 4px;
 }
 

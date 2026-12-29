@@ -2,12 +2,15 @@
   "v": "5.9.6",
   "fr": 60,
   "ip": 0,
-  "op": 84,
+  "op": 96,
   "w": 320,
-  "h": 180,
-  "nm": "du-hi-skeleton-shimmer",
+  "h": 200,
+  "nm": "image-media-skeleton-shimmer",
   "meta": {
-    "source": "https://lottiefiles.com/free-animations/skeleton-loading",
+    "sources": [
+      "https://lottiefiles.com/free-animation/loader-animation-HWxeBrxRjE",
+      "https://lottiefiles.com/free-animation/image-loading-improved-c53FF5ZbOK"
+    ],
     "license": "Lottie Simple License",
     "offline": true
   },
@@ -17,26 +20,34 @@
       "nm": "card-base",
       "ks": { "o": { "a": 0, "k": 100 } },
       "shapes": [
-        { "ty": "rc", "p": { "k": [160, 90] }, "s": { "k": [320, 180] }, "r": { "k": 10 } }
+        { "ty": "rc", "p": { "k": [160, 100] }, "s": { "k": [320, 200] }, "r": { "k": 12 } }
+      ]
+    },
+    {
+      "ty": 4,
+      "nm": "media-emblem",
+      "ks": {
+        "o": { "a": 1, "k": [{ "t": 0, "s": [42] }, { "t": 48, "s": [78] }, { "t": 96, "s": [42] }] },
+        "p": { "a": 0, "k": [160, 100] }
+      },
+      "shapes": [
+        { "ty": "rc", "nm": "frame", "p": { "k": [0, 0] }, "s": { "k": [48, 40] }, "r": { "k": 8 } },
+        { "ty": "el", "nm": "sun", "p": { "k": [-10, -7] }, "s": { "k": [8, 8] } },
+        { "ty": "sh", "nm": "mountain-primary", "ks": { "a": 0, "k": { "c": false, "v": [[-17, 14], [-3, -1], [10, 14]], "i": [[0, 0], [0, 0], [0, 0]], "o": [[0, 0], [0, 0], [0, 0]] } } },
+        { "ty": "sh", "nm": "mountain-secondary", "ks": { "a": 0, "k": { "c": false, "v": [[4, 9], [11, 2], [19, 14]], "i": [[0, 0], [0, 0], [0, 0]], "o": [[0, 0], [0, 0], [0, 0]] } } }
       ]
     },
     {
       "ty": 4,
       "nm": "shimmer-sweep",
       "ks": {
-        "o": { "a": 1, "k": [{ "t": 0, "s": [35] }, { "t": 42, "s": [80] }, { "t": 84, "s": [35] }] },
-        "p": { "a": 1, "k": [{ "t": 0, "s": [-160, 90] }, { "t": 84, "s": [480, 90] }] }
+        "r": { "a": 0, "k": 24 },
+        "o": { "a": 1, "k": [{ "t": 0, "s": [45] }, { "t": 48, "s": [92] }, { "t": 96, "s": [45] }] },
+        "p": { "a": 1, "k": [{ "t": 0, "s": [-220, 100] }, { "t": 96, "s": [540, 100] }] }
       },
       "shapes": [
-        { "ty": "rc", "p": { "k": [0, 0] }, "s": { "k": [180, 180] }, "r": { "k": 0 } }
-      ]
-    },
-    {
-      "ty": 4,
-      "nm": "media-badge",
-      "ks": { "o": { "a": 0, "k": 42 } },
-      "shapes": [
-        { "ty": "rc", "p": { "k": [64, 152] }, "s": { "k": [96, 14] }, "r": { "k": 7 } }
+        { "ty": "rc", "p": { "k": [0, 0] }, "s": { "k": [190, 320] }, "r": { "k": 0 } },
+        { "ty": "gf", "t": 1, "g": { "p": 3, "k": { "a": 0, "k": [0, 1, 1, 1, 0.5, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0.5, 0.75, 1, 0] } } }
       ]
     }
   ]

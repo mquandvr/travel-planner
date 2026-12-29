@@ -21,8 +21,12 @@ let mapTab;
 let i18n;
 let demoData;
 let shanghaiData;
+let dtHelper;
+let budgetMod;
 
 test.before(async () => {
+    dtHelper = await loadTs('src/common/formatters/datetime.helper.ts');
+    budgetMod = await loadTs('src/features/itinerary/domain/budget-detail.helper.ts');
     loc = await loadTs('src/core/i18n/place-localization.helper.ts');
     addrSvc = await loadTs('src/common/place-address-service.ts');
     rel = await loadTs('src/common/ui/place-image-relevance.helper.ts');
@@ -237,4 +241,29 @@ test('Filter count parity across Hotels, Food/Play, Step 5 Map, and stay-aware H
         hotelStay: { checkInDate: '2027-01-03', checkOutDate: '2027-01-07' }
     });
     assert.ok(popNoGuest.includes('adults=2'));
+});
+
+test('Hotel stay nights derive from returnDate - departDate and stars normalize bare digits to 4★ with 0 VND delta', () => {
+    assert.equal(dtHelper.resolveStayNights({ departDate: '2027-01-03', returnDate: '2027-01-06', days: 5 }), 3);
+    assert.equal(dtHelper.resolveStayNights({ days: 5 }), 4);
+    assert.equal(dtHelper.resolveStayNights(null), 1);
+    assert.equal(dtHelper.formatHotelStars('4'), '4★');
+    assert.equal(dtHelper.formatHotelStars(5), '5★');
+    assert.equal(dtHelper.formatHotelStars('4 stars'), '4★');
+    assert.equal(dtHelper.formatHotelStars('★★★'), '3★');
+    assert.equal(dtHelper.formatHotelStars(''), '');
+    assert.equal(dtHelper.formatHotelStars('none'), '');
+
+    const plan = {
+        request: { origin: 'TP. Hồ Chí Minh', destination: 'Thượng Hải', departDate: '2027-01-03', returnDate: '2027-01-06', days: 5, adults: 2, children: 0, hotelRooms: 1 },
+        flights: [], places: [], itinerary: [], sources: [],
+        budget: { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] },
+        hotels: [{ id: 'ji-1', name: 'JI Hotel (People Square)', area: 'Huangpu', address: '212 N Chongqing Rd', stars: '4', rating: '9.5', estimatedNightlyVnd: 2184000, totalEstimatedVnd: 8736000, lat: 31.23, lng: 121.47, selected: true }]
+    };
+    const html = hotelList.renderHotelsSection(plan, { star: 'all', quick: 'all', sort: 'recommended' }, { shouldShowHotelMap: false, platform: 'desktop' });
+    assert.ok(html.includes('>4★<'), 'Bare "4" must render as "4★"');
+    assert.ok(html.includes('6.552.000'), '3 nights × 2.184.000 must equal 6.552.000');
+    const report = budgetMod.buildDetailedBudgetBreakdown(plan, [], 'group', 'vi');
+    assert.equal(report.nights, 3);
+    assert.equal(report.totalVnd, 6552000);
 });

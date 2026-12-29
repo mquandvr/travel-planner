@@ -83,8 +83,8 @@ const TOPIC_URIS: Record<MediaTopic, string> = {
 
 const ALL_FALLBACK_SET = new Set<string>(Object.values(FALLBACK_URIS));
 
-export const MEDIA_CONTAINER_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-mg-thumb, .tp-hotel-media, .tp-popup-thumb, .tp-place-thumb-frame, .tp-vtl-thumb-frame, .tp-gallery-stage, .tp-gallery-thumb, .tp-trip-cover, .tp-history-cover, .tp-image-frame';
-export const DETAIL_SLOT_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, trip-media-gallery, .tp-gallery-stage, .tp-hotel-gallery, #tp-hotel-gallery-dialog';
+export const MEDIA_CONTAINER_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-mg-thumb, .tp-hotel-media, .tp-hotel-compact-media, .tp-drawer-bento-tile, .tp-popup-thumb, .tp-place-thumb-frame, .tp-vtl-thumb-frame, .tp-gallery-stage, .tp-gallery-thumb, .tp-trip-cover, .tp-history-cover, .tp-image-frame';
+export const DETAIL_SLOT_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, trip-media-gallery, .tp-gallery-stage, .tp-hotel-gallery, .tp-drawer-bento-tile, #tp-hotel-gallery-dialog';
 const MAP_TILE_SKIP_SELECTOR = '.leaflet-tile-pane, .leaflet-map-pane, .maplibregl-canvas-container';
 const NON_LCP_LIST_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-popup-thumb, .tp-gallery-stage, .tp-place-list, #tp-place-list, .tp-vtl-list';
 

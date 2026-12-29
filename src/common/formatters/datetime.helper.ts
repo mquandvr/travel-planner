@@ -1,6 +1,22 @@
 import { formatDateDdMmYyyy } from '../../core';
+import { computeUtcStayNights } from './deep-links.helper';
 
 export { formatDateDdMmYyyy };
+
+export function resolveStayNights(req?: { departDate?: string; returnDate?: string; days?: number } | null): number {
+    const fromDates = req ? computeUtcStayNights(req.departDate, req.returnDate) : null;
+    if (fromDates !== null) return fromDates;
+    return Math.max(1, Math.round(Number(req?.days || 2)) - 1);
+}
+
+export function formatHotelStars(raw?: string | number | null): string {
+    const str = String(raw ?? '').trim();
+    if (!str) return '';
+    const digitMatch = /([1-5])\s*(?:★|⭐|stars?|sao|-star)?/i.exec(str);
+    if (digitMatch) return `${digitMatch[1]}★`;
+    const starRun = (str.match(/[★⭐]/g) || []).length;
+    return starRun >= 1 && starRun <= 5 ? `${starRun}★` : '';
+}
 
 export function formatDateRangeDdMmYyyy(startIso: string, endIso: string): string {
     const start = formatDateDdMmYyyy(startIso);

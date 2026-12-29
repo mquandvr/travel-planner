@@ -34,38 +34,21 @@ test('offline Lottie skeleton asset exists, stays tiny, and parses all timing br
     const json = JSON.parse(raw);
 
     const spec = skelMod.parseLottieSkeletonTiming(json);
-    assert.equal(spec.durationMs, 1400);
-    assert.equal(spec.aspectW, 320);
-    assert.equal(spec.aspectH, 180);
-    assert.equal(spec.minOpacity, 0.35);
-    assert.equal(spec.maxOpacity, 0.8);
+    assert.deepEqual(spec, { durationMs: 1600, aspectW: 320, aspectH: 200, minOpacity: 0.45, maxOpacity: 0.92, sweepAngleDeg: 24, emblemMinOpacity: 0.42, emblemMaxOpacity: 0.78 });
+    assert.equal(skelMod.parseLottieSkeletonTiming(null).durationMs, 1600);
 
-    // Fallback & edge branches
-    const defSpec = skelMod.parseLottieSkeletonTiming(null);
-    assert.equal(defSpec.durationMs, 1400);
-
-    const invalidSpec = skelMod.parseLottieSkeletonTiming({
-        fr: -5, ip: Number.NaN, op: -10, w: 0, h: -2,
-        layers: [{ nm: 'other' }]
-    });
-    assert.equal(invalidSpec.durationMs, 1400);
-    assert.equal(invalidSpec.aspectW, 320);
-    assert.equal(invalidSpec.aspectH, 180);
-    assert.equal(invalidSpec.minOpacity, 0.35);
-    assert.equal(invalidSpec.maxOpacity, 0.8);
+    const invalidSpec = skelMod.parseLottieSkeletonTiming({ fr: -5, ip: Number.NaN, op: -10, w: 0, h: -2, layers: [{ nm: 'other' }] });
+    assert.deepEqual(invalidSpec, spec);
 
     const clampedFast = skelMod.parseLottieSkeletonTiming({
         fr: 60, ip: 0, op: 5, w: 400, h: 250,
-        layers: [{ nm: 'shimmer-sweep', ks: { o: { a: 1, k: [{ t: 0, s: [20] }, { t: 5, s: [90] }, { t: 6, s: [150] }] } } }]
+        layers: [
+            { nm: 'media-emblem', ks: { o: { a: 1, k: [{ t: 0, s: [30] }, { t: 5, s: [70] }] } } },
+            { nm: 'shimmer-sweep', ks: { r: { a: 0, k: -90 }, o: { a: 1, k: [{ t: 0, s: [20] }, { t: 5, s: [90] }, { t: 6, s: [150] }] } } }
+        ]
     });
-    assert.equal(clampedFast.durationMs, 600);
-    assert.equal(clampedFast.aspectW, 400);
-    assert.equal(clampedFast.aspectH, 250);
-    assert.equal(clampedFast.minOpacity, 0.2);
-    assert.equal(clampedFast.maxOpacity, 0.9);
-
-    const noLayers = skelMod.parseLottieSkeletonTiming({ fr: 10, ip: 0, op: 100, layers: null });
-    assert.equal(noLayers.durationMs, 3200);
+    assert.deepEqual(clampedFast, { durationMs: 600, aspectW: 400, aspectH: 250, minOpacity: 0.2, maxOpacity: 0.9, sweepAngleDeg: -45, emblemMinOpacity: 0.3, emblemMaxOpacity: 0.7 });
+    assert.equal(skelMod.parseLottieSkeletonTiming({ fr: 10, ip: 0, op: 100, layers: null }).durationMs, 3200);
 });
 
 test('loadOfflineSkeletonTiming handles fetch success, HTTP error, network throw, cache hit, and no-fetch env', async () => {
@@ -84,18 +67,18 @@ test('loadOfflineSkeletonTiming handles fetch success, HTTP error, network throw
     // Non-OK response falls back cleanly
     skelMod.resetSkeletonTimingCache();
     const notFound = await skelMod.loadOfflineSkeletonTiming(async () => ({ ok: false }));
-    assert.equal(notFound.durationMs, 1400);
+    assert.equal(notFound.durationMs, 1600);
 
     // Network rejection falls back cleanly
     skelMod.resetSkeletonTimingCache();
     const errored = await skelMod.loadOfflineSkeletonTiming(async () => { throw new Error('offline'); });
-    assert.equal(errored.durationMs, 1400);
+    assert.equal(errored.durationMs, 1600);
 
     // Missing global fetch falls back cleanly
     skelMod.resetSkeletonTimingCache();
     global.fetch = undefined;
     const noFetch = await skelMod.loadOfflineSkeletonTiming();
-    assert.equal(noFetch.durationMs, 1400);
+    assert.equal(noFetch.durationMs, 1600);
 
     // Default global fetch deduplicates concurrent in-flight promise
     skelMod.resetSkeletonTimingCache();
@@ -111,10 +94,10 @@ test('loadOfflineSkeletonTiming handles fetch success, HTTP error, network throw
 });
 
 test('renderTripSkeletonPlayer, setHostSkeletonVisible, and <trip-skeleton-player> mount/attributes work cleanly', async () => {
-    const stageHtml = skelMod.renderTripSkeletonPlayer({ aspect: '16/10', label: 'Đang tải…' });
+    const stageHtml = skelMod.renderTripSkeletonPlayer({ aspect: '16/10', variant: 'image', label: 'Đang tải…' });
     assert.ok(stageHtml.includes('<trip-skeleton-player') && stageHtml.includes('is-stage') && stageHtml.includes('aria-hidden="true"') && !stageHtml.includes('aria-label=') && !stageHtml.includes(' hidden'));
 
-    const hiddenThumb = skelMod.renderTripSkeletonPlayer({ variant: 'thumb', isHidden: true });
+    const hiddenThumb = skelMod.renderTripSkeletonPlayer({ variant: 'media-thumb', isHidden: true });
     assert.ok(hiddenThumb.includes('is-thumb') && hiddenThumb.includes(' hidden'));
 
     // setHostSkeletonVisible covers null host, create, show, hide
@@ -149,13 +132,24 @@ test('renderTripSkeletonPlayer, setHostSkeletonVisible, and <trip-skeleton-playe
     global.document = undefined;
     skelMod.setHostSkeletonVisible({ querySelector: () => null }, true);
 
-    // TripSkeletonPlayerElement lifecycle
-    global.fetch = async () => ({ ok: true, json: async () => ({ fr: 60, ip: 0, op: 84, w: 320, h: 180 }) });
+    // TripSkeletonPlayerElement lifecycle + prefers-reduced-motion cleanup
+    let motionListener = null;
+    let removedMotion = false;
+    global.window = {
+        matchMedia: () => ({
+            matches: true,
+            addEventListener: (_ev, fn) => { motionListener = fn; },
+            removeEventListener: (_ev, fn) => { if (fn === motionListener) removedMotion = true; }
+        })
+    };
+    global.fetch = async () => ({ ok: true, json: async () => ({ fr: 60, ip: 0, op: 96, w: 320, h: 200 }) });
     const player = new skelMod.TripSkeletonPlayerElement();
-    const attrs = new Map([['aspect', '16/10'], ['variant', 'stage']]);
+    const attrs = new Map([['aspect', '16/10'], ['variant', 'image']]);
     const props = new Map();
+    const cls = new Set();
     Object.assign(player, {
         innerHTML: '',
+        classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) },
         style: { setProperty: (k, v) => props.set(k, v) },
         getAttribute: k => (attrs.has(k) ? attrs.get(k) : null)
     });
@@ -165,19 +159,26 @@ test('renderTripSkeletonPlayer, setHostSkeletonVisible, and <trip-skeleton-playe
 
     player.connectedCallback();
     await new Promise(r => setTimeout(r, 15));
-    assert.ok(player.innerHTML.includes('tp-skel-sweep') && player.innerHTML.includes('tp-skel-pill'));
-    assert.equal(props.get('--tp-skel-dur'), '1400ms');
+    assert.ok(player.innerHTML.includes('tp-skel-sweep') && player.innerHTML.includes('tp-skel-mountain') && player.innerHTML.includes('tp-skel-sun'));
+    assert.equal(props.get('--tp-skel-dur'), '1600ms');
+    assert.equal(props.get('--tp-skel-angle'), '24deg');
     assert.equal(props.get('--tp-skel-aspect'), '16/10');
+    assert.equal(cls.has('is-reduced-motion'), true);
+    motionListener({ matches: false });
+    assert.equal(cls.has('is-reduced-motion'), false);
 
     // Switch to thumb variant with no explicit aspect and cleared cache
-    attrs.set('variant', 'thumb');
+    attrs.set('variant', 'media-thumb');
     attrs.delete('aspect');
     skelMod.resetSkeletonTimingCache();
     player.attributeChangedCallback();
-    assert.ok(player.innerHTML.includes('viewBox="0 0 84 60"'));
-    assert.equal(props.get('--tp-skel-aspect'), '320/180');
+    assert.ok(player.innerHTML.includes('viewBox="0 0 64 64"') && cls.has('is-thumb'));
+    assert.equal(props.get('--tp-skel-aspect'), '320/200');
+    player.disconnectedCallback();
+    assert.equal(removedMotion, true);
 
-    // Unmount before async timing finishes does not throw
+    // Unmount before async timing finishes (no matchMedia) does not throw
+    global.window = undefined;
     const player2 = new skelMod.TripSkeletonPlayerElement();
     Object.assign(player2, { innerHTML: '', style: { setProperty: () => {} }, getAttribute: () => null });
     skelMod.resetSkeletonTimingCache();

@@ -1,4 +1,4 @@
-import { importWithChunkRecovery } from '../common';
+import { importWithChunkRecovery, resolveStayNights } from '../common';
 import type { LangCode, TripPlan, TripRequest } from '../core';
 import { isTestEnvironment } from '../services/firebase-env';
 
@@ -81,7 +81,7 @@ export async function enrichPlanWithOsmLazy(plan: TripPlan, lang: LangCode): Pro
         ]);
         const dest = plan.request.destination;
         const days = Math.max(1, plan.request.days || 4);
-        const nights = Math.max(1, days - 1);
+        const nights = resolveStayNights(plan.request);
         const rooms = Math.max(1, plan.request.hotelRooms || 1);
         const firstHotel = plan.hotels[0];
         const fallbackCenter = firstHotel && Number.isFinite(firstHotel.lat) && Number.isFinite(firstHotel.lng)

@@ -22,7 +22,7 @@
 | `src/common/formatters/address.helper.ts` | Address formatting delegation | Delegates to `place-address-service.ts` |
 | `src/common/formatters/map-links.helper.ts` | `buildMapLinks`, `buildMultiMapLinks`, `buildGoogleMapsHotelUrl`, `buildGoogleMapsUrl` delegation | Delegates to `place-address-service.ts` (supports optional `HotelStayContext`) |
 | `src/common/formatters/currency.helper.ts` | Currency formatting helpers | Consistent `tabular-nums` currency display |
-| `src/common/formatters/datetime.helper.ts` | Date/time formatting helpers | Locale-aware date & duration strings |
+| `src/common/formatters/datetime.helper.ts` | `formatDateDdMmYyyy`, `formatDateRangeDdMmYyyy`, `formatGmtOffset`, `parseTimeToMinutes`, `formatMinutesToHHmm`, `resolveStayNights`, `formatHotelStars` | Locale-aware date/duration strings, UTC `returnDate - departDate` stay nights (`days - 1` fallback), and `1★..5★` hotel star normalization |
 
 ## 3. Shared UI Helpers (`src/common/ui/`)
 
@@ -56,7 +56,7 @@
 | `<trip-item-card>` | `src/common/ui/trip-item-card.ts` | Generic selectable list card primitive |
 | `<trip-filter-bar>` | `src/common/ui/trip-filter-bar.ts` | Compact filter toolbar + collapsible secondary drawer |
 | `<trip-fullscreen-view>` | `src/common/ui/trip-fullscreen-view.ts` | Mobile (`< 768px`) `100dvh` sheet with `← Back` (`>= 44×44px`) |
-| `<trip-skeleton-player>` | `src/common/ui/trip-skeleton-player.ts` | Skeleton loading indicator |
+| `<trip-skeleton-player>` | `src/common/ui/trip-skeleton-player.ts` | Local offline LottieFiles shimmer skeleton (`src/assets/skeleton/skeleton-loading.lottie.json`, `<= 3 KB`, GPU diagonal sheen + centered mountain-sun photo frame, Light/Dark tokens, `prefers-reduced-motion` cleanup, variants `stage`/`image`/`thumb`/`media-thumb`) |
 | `<app-shell>` | `src/core/ui/app-shell.ts` | Top-level app shell |
 | `<app-router>` | `src/app/pages/app-router.element.ts` | 4-page Keep-Alive router |
 | `<app-bottom-nav>`, `<app-bottom-sheet>`, `<app-intent-panel>`, `<app-loading-stage>`, `<app-offline-banner>`, `<app-scraper-stage>` | `src/components/` | App-wide shell primitives |

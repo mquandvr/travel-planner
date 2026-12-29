@@ -1,6 +1,12 @@
-/* Offline Lottie-driven <trip-skeleton-player> (60fps GPU transform, reduced-motion safe) */
+/* Offline Lottie-driven <trip-skeleton-player> (60fps GPU transform/opacity, Light/Dark, reduced-motion safe) */
 
 trip-skeleton-player {
+    --tp-skel-bg-start: #f3f0e9;
+    --tp-skel-bg-end: #e9e4da;
+    --tp-skel-icon: #a9a193;
+    --tp-skel-sheen-edge: rgb(255 253 248 / 12%);
+    --tp-skel-sheen-core: rgb(255 253 248 / 68%);
+
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -8,82 +14,132 @@ trip-skeleton-player {
     width: 100%;
     height: 100%;
     aspect-ratio: var(--tp-skel-aspect, auto);
+    border-radius: inherit;
     overflow: hidden;
     pointer-events: none;
-    transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 trip-skeleton-player[hidden] {
     display: none !important;
 }
 
+.tp-skel-surface {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(145deg, var(--tp-skel-bg-start) 0%, var(--tp-skel-bg-end) 100%);
+    overflow: hidden;
+}
+
+.tp-img-skeleton.has-lqip > trip-skeleton-player .tp-skel-surface {
+    background: transparent;
+}
+
 .tp-skel-svg {
-    width: 100%;
-    height: 100%;
+    position: relative;
+    z-index: 1;
+    width: clamp(24px, 32%, 50px);
+    height: auto;
+    max-height: 62%;
+    color: var(--tp-skel-icon);
     display: block;
+    flex-shrink: 0;
 }
 
-.tp-skel-base {
-    fill: var(--surface-200, #e2e8f0);
+.tp-skel-player.is-thumb .tp-skel-svg {
+    width: clamp(20px, 42%, 34px);
+    max-height: 68%;
 }
 
-.tp-img-skeleton.has-lqip > trip-skeleton-player .tp-skel-base {
-    fill: transparent;
+.tp-skel-emblem {
+    opacity: var(--tp-skel-emblem-min, 0.42);
+    animation: tp-skel-breathe var(--tp-skel-dur, 1600ms) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: opacity;
 }
 
 .tp-skel-sweep {
-    fill: rgb(255 255 255 / 55%);
-    opacity: var(--tp-skel-op-max, 0.8);
-    animation: tp-skel-sweep-x var(--tp-skel-dur, 1400ms) linear infinite;
+    position: absolute;
+    inset: -36% -55%;
+    z-index: 2;
+    background: linear-gradient(
+        calc(90deg + var(--tp-skel-angle, 24deg)),
+        transparent 24%,
+        var(--tp-skel-sheen-edge) 38%,
+        var(--tp-skel-sheen-core) 50%,
+        var(--tp-skel-sheen-edge) 62%,
+        transparent 76%
+    );
+    transform: translate3d(-65%, 0, 0);
+    opacity: var(--tp-skel-op-max, 0.92);
+    animation: tp-skel-diagonal-sweep var(--tp-skel-dur, 1600ms) cubic-bezier(0.4, 0, 0.2, 1) infinite;
     will-change: transform, opacity;
 }
 
-.tp-skel-pill {
-    fill: rgb(15 23 42 / 8%);
+html body[data-color-scheme="dark"] trip-skeleton-player {
+    --tp-skel-bg-start: #171f26;
+    --tp-skel-bg-end: #202b35;
+    --tp-skel-icon: #64748b;
+    --tp-skel-sheen-edge: rgb(148 163 184 / 4%);
+    --tp-skel-sheen-core: rgb(203 213 225 / 16%);
 }
 
-html body[data-color-scheme="dark"] .tp-skel-base {
-    fill: #1e293b;
-}
-
-html body[data-color-scheme="dark"] .tp-skel-sweep {
-    fill: rgb(148 163 184 / 22%);
-}
-
-html body[data-color-scheme="dark"] .tp-skel-pill {
-    fill: rgb(248 250 252 / 10%);
-}
-
-@keyframes tp-skel-sweep-x {
+@keyframes tp-skel-diagonal-sweep {
     0% {
-        transform: translate3d(0, 0, 0);
-        opacity: var(--tp-skel-op-min, 0.35);
+        transform: translate3d(-68%, 0, 0);
+        opacity: var(--tp-skel-op-min, 0.45);
     }
 
-    50% {
-        opacity: var(--tp-skel-op-max, 0.8);
+    48% {
+        opacity: var(--tp-skel-op-max, 0.92);
     }
 
     100% {
-        transform: translate3d(480px, 0, 0);
-        opacity: var(--tp-skel-op-min, 0.35);
+        transform: translate3d(68%, 0, 0);
+        opacity: var(--tp-skel-op-min, 0.45);
     }
 }
 
-.tp-skel-player.is-thumb .tp-skel-sweep {
-    animation-name: tp-skel-sweep-thumb;
+@keyframes tp-skel-breathe {
+    0%, 100% {
+        opacity: var(--tp-skel-emblem-min, 0.42);
+    }
+
+    50% {
+        opacity: var(--tp-skel-emblem-max, 0.78);
+    }
 }
 
-@keyframes tp-skel-sweep-thumb {
-    0% { transform: translate3d(0, 0, 0); }
-    100% { transform: translate3d(126px, 0, 0); }
+trip-skeleton-player[hidden] .tp-skel-sweep,
+trip-skeleton-player[hidden] .tp-skel-emblem,
+trip-skeleton-player.is-reduced-motion .tp-skel-sweep,
+trip-skeleton-player.is-reduced-motion .tp-skel-emblem {
+    animation: none !important;
+}
+
+trip-skeleton-player.is-reduced-motion .tp-skel-sweep {
+    opacity: 0;
+}
+
+trip-skeleton-player.is-reduced-motion .tp-skel-emblem {
+    opacity: 0.56;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .tp-skel-sweep {
+    .tp-skel-sweep,
+    .tp-skel-emblem {
         animation: none !important;
         transform: none !important;
-        opacity: 0.25;
+    }
+
+    .tp-skel-sweep {
+        opacity: 0;
+    }
+
+    .tp-skel-emblem {
+        opacity: 0.56;
     }
 
     trip-skeleton-player {

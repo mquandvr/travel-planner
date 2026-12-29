@@ -2,6 +2,7 @@ import {
     buildHotelStayContext,
     formatVnd,
     normalizeMediaTopic,
+    resolveStayNights,
     type PlaceDetailDrawerLabels,
     type PlaceDetailDrawerModel
 } from '../../../common';
@@ -50,7 +51,7 @@ export function buildPlaceDetailViewModel(
     if (!target || !plan) return null;
     const destCity = plan.request.destination || '';
     const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
-    const nights = Math.max(1, (plan.request.days || 2) - 1);
+    const nights = resolveStayNights(plan.request);
     const rooms = Math.max(1, Number(plan.request.hotelRooms || 1));
     const hotelStay = buildHotelStayContext(plan.request);
 

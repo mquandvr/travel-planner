@@ -90,7 +90,10 @@ function buildDemoPlan(input, research) {
 
     const flightPerGuest = cabin.toLowerCase().includes('business') || cabin.toLowerCase().includes('thương') ? 7800000 : 2950000;
     const hotelPerNight = stars.includes('5') ? 3200000 : stars.includes('3') ? 1150000 : 1950000;
-    const nights = Math.max(1, days - 1);
+    const dateDiffNights = input.departDate && input.returnDate
+        ? Math.round((Date.parse(`${input.returnDate}T00:00:00Z`) - Date.parse(`${input.departDate}T00:00:00Z`)) / 86400000)
+        : NaN;
+    const nights = Number.isFinite(dateDiffNights) && dateDiffNights >= 1 ? dateDiffNights : Math.max(1, days - 1);
     const rooms = Math.max(1, Math.ceil(totalGuests / 2));
 
     const flights = isShanghaiDestination(dest)

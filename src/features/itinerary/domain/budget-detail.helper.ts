@@ -1,4 +1,4 @@
-import { formatCompactVnd } from '../../../common';
+import { formatCompactVnd, resolveStayNights } from '../../../common';
 import type { LangCode, OptimizedDayRoute, TripPlan } from '../../../core/types/models';
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../transport';
 import {
@@ -23,7 +23,7 @@ export function buildDetailedBudgetBreakdown(
     const isEn = lang === 'en';
     const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
     const totalDays = Math.max(1, Number(plan.request.days || plan.itinerary?.length || 1));
-    const nights = Math.max(1, totalDays - 1);
+    const nights = resolveStayNights({ departDate: plan.request.departDate, returnDate: plan.request.returnDate, days: totalDays });
     const rooms = Math.max(1, Number(plan.request.hotelRooms || 1));
 
     const scale = (vnd: number): number => scaleBudgetVnd(vnd, guests, priceMode);
@@ -82,9 +82,10 @@ export function buildDetailedBudgetBreakdown(
         });
     } else {
         for (const h of chosenHotels) {
-            const amt = Number(h.totalEstimatedVnd || (h.estimatedNightlyVnd * nights * rooms) || 0);
+            const nightlyRaw = Number(h.estimatedNightlyVnd || 0);
+            const amt = nightlyRaw > 0 ? nightlyRaw * nights * rooms : Number(h.totalEstimatedVnd || 0);
             rawHotelTotal += amt;
-            const nightly = Number(h.estimatedNightlyVnd || Math.round(amt / Math.max(1, nights * rooms)));
+            const nightly = nightlyRaw > 0 ? nightlyRaw : Math.round(amt / Math.max(1, nights * rooms));
             hotelLines.push({
                 label: h.name,
                 detail: `${nightly.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${nights} ${isEn ? (nights === 1 ? 'night' : 'nights') : 'đêm'} × ${rooms} ${isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng'}`,

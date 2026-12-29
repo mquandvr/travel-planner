@@ -15,15 +15,20 @@
 .tp-img-skeleton {
     position: relative;
     overflow: hidden;
-    background-color: var(--surface-200);
+    background-color: #f3f0e9;
     background-image: linear-gradient(
-        90deg,
-        var(--surface-200) 0%,
-        var(--surface-100) 45%,
-        var(--surface-200) 90%
+        112deg,
+        #f3f0e9 0%,
+        #f9f7f2 45%,
+        #ebe6dc 90%
     );
     background-size: 200% 100%;
-    animation: tp-img-shimmer 1.35s ease-in-out infinite;
+    animation: tp-img-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tp-img-skeleton:has(> trip-skeleton-player:not([hidden])) {
+    background-image: none;
+    animation: none;
 }
 
 .tp-img-skeleton.has-lqip {
@@ -45,17 +50,21 @@
 
 .tp-img-skeleton > .tp-prog-img {
     position: relative;
-    z-index: 1;
+    z-index: 2;
 }
 
 html body[data-color-scheme="dark"] .tp-img-skeleton {
-    background-color: #1e293b;
+    background-color: #171f26;
     background-image: linear-gradient(
-        90deg,
-        #1e293b 0%,
-        #334155 45%,
-        #1e293b 90%
+        112deg,
+        #171f26 0%,
+        #23303c 45%,
+        #171f26 90%
     );
+}
+
+html body[data-color-scheme="dark"] .tp-img-skeleton:has(> trip-skeleton-player:not([hidden])) {
+    background-image: none;
 }
 
 .tp-prog-img {

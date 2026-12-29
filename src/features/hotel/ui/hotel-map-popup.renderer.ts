@@ -1,5 +1,5 @@
 import {
-    formatVnd, getDisplayAddress, getDisplayPlaceName,
+    formatHotelStars, formatVnd, getDisplayAddress, getDisplayPlaceName,
     renderCloseButton, renderTripMediaGallery, renderTripPlaceActions, renderVerifiedBadge,
     type HotelStayContext
 } from '../../../common';
@@ -93,7 +93,7 @@ export function renderHotelMapPopup(
             <div class="tp-map-popup-head">
                 <span class="tp-cat-pill is-hotel">${escapeHtml(t('map.cat.hotel'))}</span>
                 ${renderVerifiedBadge(focusedHotel.verifiedSource, t('nb.verifiedBadge'))}
-                <span class="tp-hotel-stars">${escapeHtml(focusedHotel.stars || '★')}</span>
+                <span class="tp-hotel-stars">${escapeHtml(formatHotelStars(focusedHotel.stars) || '★')}</span>
                 ${focusedHotel.rating && focusedHotel.rating !== '—' ? `<span class="tp-hotel-score-pill tp-mono">${escapeHtml(focusedHotel.rating)}</span>` : ''}
                 ${renderCloseButton({ id: 'btn-hmap-close-popup', ariaLabel: t('btn.close'), className: 'tp-map-popup-close', isCompact: true })}
             </div>

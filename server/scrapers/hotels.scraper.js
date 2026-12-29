@@ -360,7 +360,10 @@ async function fetchOsmCityHotels(dest, center, input, nights, rooms) {
 async function scrapeLiveHotelsForCity(input, refresh = false) {
     const dest = String(input?.destination || 'Đà Nẵng').trim();
     const days = Math.max(1, Math.min(14, Number(input?.days || 4)));
-    const nights = Math.max(1, days - 1);
+    const dateDiffNights = input?.departDate && input?.returnDate
+        ? Math.round((Date.parse(`${input.returnDate}T00:00:00Z`) - Date.parse(`${input.departDate}T00:00:00Z`)) / 86400000)
+        : NaN;
+    const nights = Number.isFinite(dateDiffNights) && dateDiffNights >= 1 ? dateDiffNights : Math.max(1, days - 1);
     const guests = Math.max(1, Number(input?.adults || 2) + Number(input?.children || 0));
     const rooms = Math.max(1, Math.ceil(guests / 2));
     const cacheKey = `${dest}:${input?.departDate}:${input?.returnDate}:${nights}:${rooms}:${input?.lang || 'vi'}`.toLowerCase();
