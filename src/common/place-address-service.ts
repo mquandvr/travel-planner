@@ -10,6 +10,7 @@ import { CHINA_DEST_RE, VI_GEO_REPLACEMENTS, VI_SEGMENT_RULES } from './place-ad
 export interface PlaceAddressInput {
     name?: string;
     nameEn?: string;
+    localName?: string;
     address?: string;
     addressEn?: string;
     addressVi?: string;
@@ -222,34 +223,56 @@ export function buildGoogleMapsHotelUrl(place: PlaceAddressInput, stay?: HotelSt
     return formatGoogleMapsHotelUrl(getCopyableEnglishAddress(place), place.lat, place.lng, fallbackUrl, stay ?? place.hotelStay);
 }
 
+export function getLocalPlaceName(place: PlaceAddressInput): string {
+    const explicit = String(place.localName || '').trim();
+    if (explicit) return explicit;
+    const rawName = String(place.name || '').trim();
+    const match = PAREN_ALIAS_RE.exec(rawName);
+    if (match && hasNonLatinScript(match[2].trim())) return match[2].trim();
+    return hasNonLatinScript(rawName) ? rawName : '';
+}
+
+export function getCopyableLocalAddress(place: PlaceAddressInput): string {
+    const localName = getLocalPlaceName(place);
+    const localAddr = String(place.addressLocal || '').trim();
+    if (!localName || !localAddr) return localName || localAddr;
+    return localAddr.includes(localName) ? localAddr : `${localName} ${localAddr}`;
+}
+
 export function buildPlaceMapLinks(place: PlaceAddressInput, stay?: HotelStayContext | null): PlaceMapLinks {
     const nameEn = getEnglishPlaceName(place);
     const addrEn = getEnglishFullAddress(place);
+    const localName = getLocalPlaceName(place);
+    const localAddr = String(place.addressLocal || '').trim();
+    const isCn = isChinaDestination(place.destination, addrEn || place.address || localAddr);
     const effectiveStay = stay ?? place.hotelStay;
     return {
-        primary: isChinaDestination(place.destination, addrEn || place.address) ? 'amap' : 'google',
+        primary: isCn ? 'amap' : 'google',
         googleMapsUrl: effectiveStay ? buildGoogleMapsHotelUrl(place, effectiveStay) : buildGoogleMapsUrl(place),
-        amapUrl: buildAmapUrl(nameEn || place.name || '', addrEn || place.address, place.lat, place.lng),
+        amapUrl: buildAmapUrl(isCn ? (localName || nameEn || place.name || '') : (nameEn || place.name || ''), isCn ? (localAddr || addrEn || place.address) : (addrEn || place.address), place.lat, place.lng),
         appleMapsUrl: buildAppleMapsUrl(nameEn, addrEn, place.lat, place.lng),
         geoUri: buildGeoUri(nameEn || addrEn || place.destination || 'Destination', place.lat, place.lng)
     };
 }
 
 export function buildCopyAddressToastMessage(copiedText: string, lang: LangCode = currentLang()): string {
-    const prefix = lang === 'en' ? 'Copied English address' : 'Đã sao chép địa chỉ tiếng Anh';
-    return `${prefix}: ${copiedText}`;
+    return `${lang === 'en' ? 'Copied English address' : 'Đã sao chép địa chỉ tiếng Anh'}: ${copiedText}`;
 }
 
-export async function copyPlaceEnglishAddress(
-    place: PlaceAddressInput,
-    onNotify?: CommonNotifier
-): Promise<{ isCopied: boolean; text: string }> {
+export function buildCopyLocalAddressToastMessage(copiedText: string, lang: LangCode = currentLang()): string {
+    return `${lang === 'en' ? 'Copied native address (Amap / DiDi)' : 'Đã sao chép tên & địa chỉ bản địa (Amap / DiDi)'}: ${copiedText}`;
+}
+
+export async function copyPlaceEnglishAddress(place: PlaceAddressInput, onNotify?: CommonNotifier): Promise<{ isCopied: boolean; text: string }> {
     const text = getCopyableEnglishAddress(place);
     if (!text) return { isCopied: false, text: '' };
-    const isCopied = await copyToClipboard(text, {
-        successMsg: buildCopyAddressToastMessage(text),
-        shouldFallbackToTextToast: true,
-        onNotify
-    });
+    const isCopied = await copyToClipboard(text, { successMsg: buildCopyAddressToastMessage(text), shouldFallbackToTextToast: true, onNotify });
+    return { isCopied, text };
+}
+
+export async function copyPlaceLocalAddress(place: PlaceAddressInput, onNotify?: CommonNotifier): Promise<{ isCopied: boolean; text: string }> {
+    const text = getCopyableLocalAddress(place);
+    if (!text) return { isCopied: false, text: '' };
+    const isCopied = await copyToClipboard(text, { successMsg: buildCopyLocalAddressToastMessage(text), shouldFallbackToTextToast: true, onNotify });
     return { isCopied, text };
 }

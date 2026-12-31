@@ -27,6 +27,12 @@ export function handlePlatformShellSwap(view: ItineraryViewElement): void {
         view._isMobileMapMode = false;
     }
     markTabsDirty(view, 'all');
+    view._mountedTabs?.clear();
+    if (typeof view.querySelectorAll === 'function') {
+        view.querySelectorAll<HTMLElement>('.tp-keep-alive-pane').forEach(pane => {
+            pane.innerHTML = '';
+        });
+    }
     view._lastRailHash = '';
     view._lastDialogsHash = '';
     view.renderView(undefined, false, 'all');

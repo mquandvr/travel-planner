@@ -79,7 +79,7 @@ Cài đặt tại `src/common/ui/place-image-relevance.helper.ts`, `src/common/u
   - Giới hạn tối đa **3 request song song**, giãn cách tối thiểu **220ms**, trần **140 req/phút**, dùng mốc thumbnail chuẩn Wikimedia (`120, 250, 330, 500, 960, 1280` px).
   - Gộp các request `GET` trùng URL đang chạy (`inFlightUrls`) và tự retry theo `Retry-After` / exponential backoff.
 - **Cache 3 tầng** (`src/services/place-image-cache.helper.ts`):
-  - **RAM (`memUrlCache`)** → **`localStorage`** (`tp_place_image_cache_v12`, `CACHE_VERSION = 12`, TTL 7 ngày, tối đa 200 mục) → **`IndexedDB`** (`travel-planner-image-cache-v12`, lưu cả URL và Blob offline). Tăng version tự động vô hiệu hoá cache cũ bị bẩn/trùng.
+  - **RAM (`memUrlCache`)** → **`localStorage`** (`tp_place_image_cache_v13`, `CACHE_VERSION = 13`, TTL 7 ngày, tối đa 200 mục) → **`IndexedDB`** (`travel-planner-image-cache-v13`, lưu cả URL và Blob offline). Tăng version tự động vô hiệu hoá cache cũ bị bẩn/trùng. `enrichPlacesWithRealImages()` truyền `place.city || destination` theo từng điểm để hành trình đa thành phố (VD Thượng Hải + Tô Châu + Hàng Châu) geo-gate chuẩn theo thành phố riêng kết hợp `LANDMARK_ALIASES` & `jiangnan_regional_dishes`.
 - **Tải nền theo viewport & cuộn trang:**
   - `src/features/itinerary/ui/controllers/place-image-sync.controller.ts`: xử lý ưu tiên các mục trong viewport đầu (`ENRICH_CONCURRENCY = 3`) và preload CDN theo lô (`6` ảnh song song).
   - `src/features/itinerary/ui/controllers/place-image-scroll-queue.helper.ts`: dùng `IntersectionObserver` (`rootMargin: 400px`) để tải dần ảnh các thẻ phía dưới khi người dùng cuộn tới.

@@ -237,7 +237,7 @@ test('place-image-wiki-providers & wikimedia-batch-images cover formatversion=2 
     assert.deepEqual(batchOut.get('Matched No Coords'), ['https://upload.wikimedia.org/Peace_Hotel_Shanghai_Exterior.jpg']);
 });
 
-test('API contract: NFC normalization, Mapillary is_pano & bbox, and CACHE_VERSION === 12 invalidation', async () => {
+test('API contract: NFC normalization, Mapillary is_pano & bbox, and CACHE_VERSION === 13 invalidation', async () => {
     const nfd = 'Đà Nẵng'.normalize('NFD');
     const nfc = 'Đà Nẵng'.normalize('NFC');
     assert.equal(queryMod.normalizeQueryString(nfd), nfc);
@@ -261,7 +261,7 @@ test('API contract: NFC normalization, Mapillary is_pano & bbox, and CACHE_VERSI
     assert.ok(minLng < 121.47 && maxLng > 121.47 && minLat < 31.23 && maxLat > 31.23);
     assert.deepEqual(mapHits, ['https://scontent.xx.fbcdn.net/street_ok_1.jpg', 'https://scontent.xx.fbcdn.net/street_ok_3.jpg']);
 
-    assert.equal(cacheMod.CACHE_VERSION, 12);
+    assert.equal(cacheMod.CACHE_VERSION, 13);
     const lsStore = new Map();
     global.localStorage = { getItem: k => (lsStore.has(k) ? lsStore.get(k) : null), setItem: (k, v) => lsStore.set(k, String(v)), removeItem: k => lsStore.delete(k) };
     const key = cacheMod.buildPlaceImageCacheKey({ name: 'Courtyard', destination: 'Shanghai', category: 'hotel' });

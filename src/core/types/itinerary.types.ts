@@ -17,6 +17,8 @@ export interface PlaceBilingualFields {
 export interface TripPlace {
     id: string;
     name: string;
+    localName?: string;
+    city?: string;
     category: PlaceCategory;
     address: string;
     addressEn?: string;
@@ -27,9 +29,14 @@ export interface TripPlace {
     lat: number;
     lng: number;
     priceVnd: number;
+    priceCny?: number;
+    priceRangeVnd?: { min: number; max: number };
     priceNote: string;
     highlight: string;
     openHours?: string;
+    lastEntry?: string;
+    bookingRule?: string;
+    crowdTips?: string;
     signatureItems?: string[];
     imageUrl?: string;
     images?: string[];
@@ -55,7 +62,7 @@ export interface RouteLeg {
     toId: string;
     distanceKm: number;
     durationMin: number;
-    mode: 'walk' | 'bike' | 'taxi';
+    mode: 'walk' | 'bike' | 'metro' | 'taxi' | 'hsr';
     estimatedCostVnd: number;
 }
 
@@ -118,6 +125,8 @@ export interface ItineraryBlock {
     durationMin?: number;
     bufferMin?: number;
     place: string;
+    localName?: string;
+    city?: string;
     category?: PlaceCategory;
     placeId?: string;
     area?: string;
@@ -127,6 +136,9 @@ export interface ItineraryBlock {
     addressLocal?: string;
     googlePlaceId?: string;
     openHours?: string;
+    lastEntry?: string;
+    bookingRule?: string;
+    crowdTips?: string;
     signatureItems?: string[];
     imageUrl?: string;
     images?: string[];
@@ -150,6 +162,9 @@ export interface ItineraryDay {
     day: number;
     date: string;
     title: string;
+    city?: string;
+    lunarLabel?: string;
+    holidayAdvisory?: string;
     totalDistanceKm?: number;
     estimatedDayCostVnd?: number;
     blocks: ItineraryBlock[];

@@ -145,13 +145,18 @@ export function buildVisaItineraryDoc(
         const fallbackActivity = langMode === 'en'
             ? (isFirst ? 'Arrival, hotel check-in & city orientation' : isLast ? 'Hotel check-out & return departure' : 'City sightseeing & leisure')
             : (day.title || 'City sightseeing & leisure');
+        const dayCityText = day.city ? formatConsularCity(day.city, langMode) : destination;
+        const matchedHotel = pickedHotels.find(h => h.city && day.city && day.city.toLowerCase().includes(h.city.toLowerCase()));
+        const dayHotelText = matchedHotel
+            ? `${matchedHotel.name} — ${formatHotelAddress(matchedHotel, langMode, matchedHotel.city || plan.request.destination)}`
+            : primaryHotelText;
         return {
             dayNumber: day.day || (dayIndex + 1),
             dateLabel: `Day ${day.day || (dayIndex + 1)} · ${formatConsularDate(day.date)}`,
-            city: destination,
+            city: dayCityText,
             activities: activities.length > 0 ? activities : [fallbackActivity],
             transportation: inferDayTransportation(day, isFirst, isLast, hasFlights),
-            accommodation: isLast ? (isBi ? `Return Flight / Bay về (${returnDate})` : `Return Flight / Departure (${returnDate})`) : primaryHotelText
+            accommodation: isLast ? (isBi ? `Return Flight / Bay về (${returnDate})` : `Return Flight / Departure (${returnDate})`) : dayHotelText
         };
     });
 

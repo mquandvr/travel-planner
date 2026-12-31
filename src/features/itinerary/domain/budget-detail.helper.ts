@@ -82,13 +82,14 @@ export function buildDetailedBudgetBreakdown(
         });
     } else {
         for (const h of chosenHotels) {
+            const hotelNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
             const nightlyRaw = Number(h.estimatedNightlyVnd || 0);
-            const amt = nightlyRaw > 0 ? nightlyRaw * nights * rooms : Number(h.totalEstimatedVnd || 0);
+            const amt = nightlyRaw > 0 ? nightlyRaw * hotelNights * rooms : Number(h.totalEstimatedVnd || 0);
             rawHotelTotal += amt;
-            const nightly = nightlyRaw > 0 ? nightlyRaw : Math.round(amt / Math.max(1, nights * rooms));
+            const nightly = nightlyRaw > 0 ? nightlyRaw : Math.round(amt / Math.max(1, hotelNights * rooms));
             hotelLines.push({
-                label: h.name,
-                detail: `${nightly.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${nights} ${isEn ? (nights === 1 ? 'night' : 'nights') : 'đêm'} × ${rooms} ${isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng'}`,
+                label: h.city ? `${h.name} (${h.city})` : h.name,
+                detail: `${nightly.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${hotelNights} ${isEn ? (hotelNights === 1 ? 'night' : 'nights') : 'đêm'} × ${rooms} ${isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng'}`,
                 amountVnd: scale(amt)
             });
         }

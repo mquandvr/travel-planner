@@ -97,6 +97,9 @@ function sanitizeRequestForCloud(req: TripRequest): TripRequest {
     if (Array.isArray(req.hotelPerks) && req.hotelPerks.length > 0) {
         out.hotelPerks = req.hotelPerks.slice(0, 8).map(x => cleanText(x, 32)).filter(Boolean);
     }
+    if (Array.isArray(req.sideCities) && req.sideCities.length > 0) {
+        out.sideCities = req.sideCities.slice(0, 8).map(x => cleanText(x, 32)).filter(Boolean);
+    }
     return out;
 }
 
@@ -163,6 +166,11 @@ export function sanitizeTripForCloud(plan: TripPlan): TripPlan {
     if (keptReturnFlights.length > 0) sanitized.returnFlights = keptReturnFlights;
     if (keptTrains.length > 0) sanitized.trains = keptTrains;
     if (keptReturnTrains.length > 0) sanitized.returnTrains = keptReturnTrains;
+    if (Array.isArray(plan.interCityLegs) && plan.interCityLegs.length > 0) sanitized.interCityLegs = stripHeavyValuesDeep(plan.interCityLegs.slice(0, 12));
+    if (plan.exchangeRates && typeof plan.exchangeRates === 'object') sanitized.exchangeRates = stripHeavyValuesDeep(plan.exchangeRates);
+    if (Array.isArray(plan.bookedCosts) && plan.bookedCosts.length > 0) sanitized.bookedCosts = stripHeavyValuesDeep(plan.bookedCosts.slice(0, 20));
+    if (typeof plan.excludeUnbookedHotelsInBudget === 'boolean') sanitized.excludeUnbookedHotelsInBudget = plan.excludeUnbookedHotelsInBudget;
+    if (Array.isArray(plan.packingList) && plan.packingList.length > 0) sanitized.packingList = stripHeavyValuesDeep(plan.packingList.slice(0, 30));
     if (plan.guide && typeof plan.guide === 'object') sanitized.guide = stripHeavyValuesDeep(plan.guide);
     if (plan.dayRoutePrefs && typeof plan.dayRoutePrefs === 'object') sanitized.dayRoutePrefs = stripHeavyValuesDeep(plan.dayRoutePrefs);
     return sanitized;

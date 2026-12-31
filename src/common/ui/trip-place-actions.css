@@ -9,6 +9,13 @@ trip-place-actions {
     position: relative;
 }
 
+@media (width <= 1199px) {
+    trip-place-actions {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+}
+
 trip-place-actions.is-compact {
     gap: 4px;
 }
@@ -64,12 +71,22 @@ html body[data-color-scheme="dark"] trip-place-actions .btn.tp-pa-select-btn.is-
 
 /* Compact visual size (32-36px) with >= 44x44px invisible touch hit area */
 trip-place-actions .tp-btn-copy-addr,
+trip-place-actions .tp-btn-copy-local,
 trip-place-actions .tp-btn-locate-map,
 trip-place-actions .tp-btn-map-open {
     position: relative;
 }
 
+trip-place-actions .tp-btn-copy-local {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
 trip-place-actions .tp-btn-copy-addr::after,
+trip-place-actions .tp-btn-copy-local::after,
 trip-place-actions .tp-btn-locate-map::after,
 trip-place-actions .tp-btn-map-open::after {
     content: "";

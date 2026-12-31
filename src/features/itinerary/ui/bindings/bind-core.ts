@@ -6,6 +6,7 @@ import { showToast } from '../../../notifications';
 import { hapticTap } from '../../../../services/ux.service';
 import { resetScopedAbort } from '../controllers/keep-alive.helper';
 import { collapseTabFiltersAndFocus } from './filter-collapse.helper';
+import { bindPackingCheckboxes } from './bind-budget-fx.helper';
 import { bindInlineTripControlsForView, bindShellDelegationForView } from './bind-shell-delegation.helper';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
 
@@ -94,6 +95,7 @@ export class BindCoreMethods {
                 this.bindTimeline();
             } else if (tab === 'sources') {
                 bindSafeImages(paneEl);
+                bindPackingCheckboxes(this, paneEl, signal);
             }
         } finally {
             this._activeBindRoot = null;

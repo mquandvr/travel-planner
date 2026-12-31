@@ -1,5 +1,7 @@
 import { getActiveUiPlatform, t } from '../../../../core';
-import type { TripPlan } from '../../../../core';
+import { currentLang, type TripPlan } from '../../../../core';
+import { buildSmartCountdownChecklist } from '../../domain/pre-trip-checklist.helper';
+import { bindBudgetFxAndChecklistControls } from './bind-budget-fx.helper';
 import { getPlaceDays } from '../../domain/route-optimizer';
 import { type PlaceFilter, type PlaceHoursFilter } from '../renderers/itinerary-map-tab.renderer';
 import { TripMapElement } from '../../../map';
@@ -135,21 +137,24 @@ export class BindPlacesMethods {
 
     bindBudgetCheckboxes(this: ItineraryViewElement): void {
         const root = this.getBindRoot();
+        const signal = this.getBindSignal();
         root.querySelectorAll<HTMLInputElement>('[data-check-id]').forEach(input => {
             input.addEventListener('change', () => {
                 if (!this._plan) return;
                 const id = input.dataset.checkId;
+                const baseList = buildSmartCountdownChecklist(this._plan, currentLang());
                 const updated: TripPlan = {
                     ...this._plan,
                     updatedAt: new Date().toISOString(),
-                    checklist: this._plan.checklist.map(item =>
-                        item.id === id ? { ...item, done: input.checked } : item
+                    checklist: baseList.map(item =>
+                        item.id === id ? { ...item, done: input.checked, status: input.checked ? 'done' : 'todo' } : item
                     )
                 };
                 this.persistPlan(updated, ['budget']);
                 this.renderView(`[data-check-id="${id}"]`, false, ['budget']);
-            }, { signal: this.getBindSignal() });
+            }, { signal });
         });
+        bindBudgetFxAndChecklistControls(this, root, signal);
     }
 
     saveCurrentPlan(this: ItineraryViewElement): void {

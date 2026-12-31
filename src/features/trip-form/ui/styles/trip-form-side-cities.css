@@ -1,0 +1,66 @@
+.tp-side-cities-host:empty {
+    display: none;
+}
+
+.tp-side-cities-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--surface-300);
+    background: var(--surface-100);
+}
+
+.tp-side-cities-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.tp-side-cities-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-900);
+}
+
+.tp-side-cities-hint {
+    font-size: 0.74rem;
+    color: var(--ink-500);
+}
+
+.tp-side-cities-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 2px 0;
+    scrollbar-width: none;
+}
+
+.tp-side-cities-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.tp-side-city-chip {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 4px 11px;
+    font-size: 0.8rem;
+}
+
+.tp-side-city-chip small {
+    opacity: 0.82;
+    font-size: 0.72rem;
+}
+
+.tp-side-city-chip.is-active {
+    background: var(--brand-600);
+    color: #fff;
+    border-color: var(--brand-600);
+}

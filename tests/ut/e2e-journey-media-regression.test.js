@@ -112,7 +112,7 @@ test('Incident D & E: Play geosearch rejects metro stations, roast duck eateries
 });
 
 test('Incident F & Cache v12: Non-Da-Nang demo hotels & foreign demo places contain zero Da Nang beach copy or Vietnamese dish leaks', () => {
-    assert.equal(cacheMod.CACHE_VERSION, 12);
+    assert.equal(cacheMod.CACHE_VERSION, 13);
     for (const dest of ['Bắc Kinh', 'Bangkok', 'Đà Lạt']) {
         const hotels = buildDemoHotels({ destination: dest, lang: 'vi', departDate: '2027-01-04', returnDate: '2027-01-09' }, 5, 1);
         const blob = JSON.stringify(hotels);

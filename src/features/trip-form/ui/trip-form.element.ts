@@ -18,6 +18,7 @@ import {
 } from '../domain/trip-form.validator';
 import { bindCalendarPopover, renderCalendarPopover, type CalendarViewState } from './date-range-picker';
 import { bindCityComboboxes } from './city-combobox';
+import { syncSideCitiesHost } from './side-cities-picker.helper';
 import { findCityEntry, formatCityCodeBadge } from '../domain/city-catalog';
 import { showToast } from '../../notifications';
 import { enhanceCustomSelects } from '../../../components/app-select';
@@ -146,10 +147,17 @@ export class TripFormElement extends CoreElement {
             badgeElement.hidden = !hit;
             badgeElement.classList.toggle('is-road', Boolean(hit && !hit.hasAirport));
         };
-        const handleFormFieldChange = () => syncSubmitState();
+        const refreshSideCities = () => {
+            const destVal = destEl?.value.trim() || '';
+            syncSideCitiesHost(this, destVal, this._state.sideCities || [], next => {
+                this._state.sideCities = next;
+            });
+        };
+        const handleFormFieldChange = () => { syncSubmitState(); refreshSideCities(); };
         syncSubmitState();
-        origEl?.addEventListener('input', handleFormFieldChange);
-        origEl?.addEventListener('change', handleFormFieldChange);
+        refreshSideCities();
+        origEl?.addEventListener('input', syncSubmitState);
+        origEl?.addEventListener('change', syncSubmitState);
         destEl?.addEventListener('input', handleFormFieldChange);
         destEl?.addEventListener('change', handleFormFieldChange);
 
@@ -160,11 +168,13 @@ export class TripFormElement extends CoreElement {
             destEl.value = tmp;
             this._state.origin = origEl.value;
             this._state.destination = destEl.value;
+            this._state.sideCities = [];
             syncIataBadge(origEl);
             syncIataBadge(destEl);
             clearFieldError(origEl);
             clearFieldError(destEl);
             syncSubmitState();
+            refreshSideCities();
         });
 
         this.querySelector('#btn-form-back-home')?.addEventListener('click', () => {

@@ -217,7 +217,10 @@ export function resolveValidCity(rawValue: string, fallback: string, lang: LangC
     return trimmed.length >= 2 ? trimmed : fallback;
 }
 
-const RAIL_FRIENDLY_NO_AIRPORT_NAMES = new Set(['sa pa', 'ninh binh', 'hoi an', 'mui ne (phan thiet)']);
+const RAIL_FRIENDLY_NO_AIRPORT_NAMES = new Set([
+    'sa pa', 'ninh binh', 'hoi an', 'mui ne (phan thiet)',
+    'suzhou', 'kyoto', 'hakone', 'gyeongju', 'gangneung', 'ayutthaya'
+]);
 
 export function suggestTransportForRoute(origin: string, destination: string): TransportModeSuggestion {
     const origEntry = findCityEntry(origin);

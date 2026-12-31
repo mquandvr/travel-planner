@@ -44,12 +44,12 @@ test('buildGoogleSheetXlsx creates valid 6-sheet OOXML .xlsx with SUM/SUMIF form
     assert.equal(bytes[2], 0x03);
     assert.equal(bytes[3], 0x04);
 
-    // Since stored ZIP keeps XML uncompressed, verify all 6 sheets, formulas, and boolean cells
+    // Since stored ZIP keeps XML uncompressed, verify all 8 sheets, formulas, and boolean cells
     const text = new TextDecoder().decode(bytes);
-    for (const part of ['xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet6.xml']) {
+    for (const part of ['xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet8.xml']) {
         assert.ok(text.includes(part), `Missing ${part} in .xlsx`);
     }
-    for (const tabName of ['Tổng quan', 'Từng ngày', 'Chi phí dự kiến', 'Ăn uống', 'Vui chơi', 'Khách sạn']) {
+    for (const tabName of ['Tổng quan', 'Lịch trình chi tiết', 'Quán ăn đặc sản', 'Chi phí dự kiến', 'Lưu ý &amp; Checklist', 'Trang phục &amp; Hành lý', 'Vui chơi', 'Khách sạn']) {
         assert.ok(text.includes(tabName), `Missing sheet name: ${tabName}`);
     }
     assert.ok(text.includes('SUMIF('), 'Expected SUMIF formula for selectable rows');
@@ -58,7 +58,7 @@ test('buildGoogleSheetXlsx creates valid 6-sheet OOXML .xlsx with SUM/SUMIF form
 
     const enBytes = gsheet.buildGoogleSheetXlsx(plan, 'en');
     const enText = new TextDecoder().decode(enBytes);
-    for (const tabName of ['Summary', 'Day-by-Day', 'Budget', 'Dining', 'Activities', 'Hotels']) {
+    for (const tabName of ['Summary', 'Day-by-Day', 'Dining', 'Budget', 'Checklist &amp; Rules', 'Packing &amp; Luggage', 'Activities', 'Hotels']) {
         assert.ok(enText.includes(tabName), `Missing EN sheet name: ${tabName}`);
     }
 });

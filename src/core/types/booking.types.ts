@@ -83,6 +83,10 @@ export interface HotelRatingsBreakdown {
 export interface HotelOption {
     id: string;
     name: string;
+    localName?: string;
+    city?: string;
+    stayNights?: number;
+    checkInDay?: number;
     stars: string;
     area: string;
     address?: string;

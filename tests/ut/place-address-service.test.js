@@ -200,7 +200,7 @@ test('copyPlaceEnglishAddress copies canonical English with toast message and ha
 
 test('curated Shanghai and Da Nang datasets have valid street addresses, addressEn, and accurate coordinates', () => {
     const shHotels = buildShanghaiHotels({ destination: 'Thượng Hải', lang: 'vi' }, 3, 1);
-    assert.equal(shHotels.length, 12);
+    assert.equal(shHotels.length, 13);
     for (const h of shHotels) {
         assert.ok(h.addressEn && h.addressEn.includes('Shanghai, China'), `Missing Shanghai addressEn for ${h.name}: ${h.addressEn}`);
         assert.ok(!/deposit|projector|walkable|soundproof/i.test(h.addressEn), `Descriptive note leaked into addressEn for ${h.name}: ${h.addressEn}`);

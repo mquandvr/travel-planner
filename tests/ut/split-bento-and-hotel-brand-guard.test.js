@@ -214,14 +214,14 @@ test('TripPlaceDetailDrawerElement Bento sync, TripMediaGalleryElement touch swi
 
 test('Case 6 (Shanghai Jinjiang Metropolo East Nanjing Rd): unique data, brand extraction, retail/street rejections & strict no-GPS gate', () => {
     const hotels = shanghaiData.buildShanghaiHotels({ departDate: '2027-01-03', returnDate: '2027-01-07', lang: 'vi' }, 4, 1);
-    assert.equal(hotels.length, 12);
+    assert.equal(hotels.length, 13);
     const ht5 = hotels.find(h => h.id === 'ht-sh-5');
     assert.equal(ht5.name, 'Shanghai Jinjiang Metropolo East Nanjing Rd');
     assert.equal(ht5.addressEn, 'No. 98 East Nanjing Road, Huangpu District, Shanghai, China');
     assert.ok(ht5.addressLocal.includes('上海外滩南京路步行街锦江都城酒店'));
     assert.equal(ht5.lat, 31.2389);
     assert.equal(ht5.lng, 121.4883);
-    assert.equal(new Set(hotels.map(h => `${h.lat},${h.lng}`)).size, 12);
+    assert.equal(new Set(hotels.map(h => `${h.lat},${h.lng}`)).size, 13);
 
     const profile = {
         name: 'Shanghai Jinjiang Metropolo East Nanjing Rd', nativeName: '上海外滩南京路步行街锦江都城酒店',

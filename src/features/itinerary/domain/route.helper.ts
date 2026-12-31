@@ -1,6 +1,14 @@
 import type { ItineraryBlock, ItineraryDay, LangCode, OptimizedDayRoute, RouteLeg, TripPlace, TripPlan } from '../../../core';
-import { getSelectedLegTransport } from '../../transport';
+import { allocateMultiCityDayMap } from '../../trip-form';
+import { detectHolidayPeakAdvisory, formatLunarDayBadge } from './lunar-calendar.helper';
 import { parseOpeningShifts } from './timezone-hours.helper';
+import {
+    buildLuggageTransferNote,
+    DEFAULT_HOTEL_CHECKIN_MIN,
+    estimateSmartRouteLeg,
+    parseHhMmToMin,
+    resolveTransitDayWindow
+} from './transit-buffer.helper';
 
 const ROAD_FACTOR = 1.25;
 const HOTEL_PREFIX_RE = /^(?:Nhận phòng · |Trả phòng · |Khởi hành từ |Quay về |Check-in · |Check-out · |Depart from |Return to )/i;
@@ -64,24 +72,22 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
     return Math.round(2 * 6371 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * ROAD_FACTOR * 10) / 10;
 }
 
-export function estimateLeg(from: TripPlace, to: TripPlace): RouteLeg {
+export function estimateLeg(from: TripPlace, to: TripPlace, destination?: string): RouteLeg {
     const distanceKm = haversineKm(from.lat, from.lng, to.lat, to.lng);
-    if (distanceKm <= 1.0) {
-        return { fromId: from.id, toId: to.id, distanceKm, durationMin: Math.max(4, Math.round(distanceKm * 13)), mode: 'walk', estimatedCostVnd: 0 };
-    }
-    if (distanceKm <= 4.5) {
-        return { fromId: from.id, toId: to.id, distanceKm, durationMin: Math.max(6, Math.round(distanceKm * 3.4)), mode: 'bike', estimatedCostVnd: Math.max(15000, Math.round(distanceKm * 8000 / 1000) * 1000) };
-    }
-    return { fromId: from.id, toId: to.id, distanceKm, durationMin: Math.max(12, Math.round(distanceKm * 2.6)), mode: 'taxi', estimatedCostVnd: Math.max(45000, Math.round((15000 + distanceKm * 14500) / 5000) * 5000) };
+    return estimateSmartRouteLeg(from, to, distanceKm, destination);
 }
 
 export function formatTransportLeg(leg: RouteLeg, lang: LangCode, isIntl = false): string {
     const isEn = lang === 'en';
     const modeLabel = leg.mode === 'walk'
         ? (isEn ? 'Walk' : 'Đi bộ')
-        : leg.mode === 'bike'
-            ? (isIntl ? 'Metro / Taxi / DiDi' : (isEn ? 'GrabBike / Scooter' : 'GrabBike / Xe máy'))
-            : (isIntl ? 'Taxi / DiDi' : 'Taxi / GrabCar');
+        : leg.mode === 'metro'
+            ? (isEn ? 'Metro / Transit' : 'Tàu điện ngầm (Metro)')
+            : leg.mode === 'hsr'
+                ? (isEn ? 'High-Speed Rail (HSR)' : 'Tàu cao tốc (HSR)')
+                : leg.mode === 'bike'
+                    ? (isIntl ? 'Metro / Taxi / DiDi' : (isEn ? 'GrabBike / Scooter' : 'GrabBike / Xe máy'))
+                    : (isIntl ? 'Taxi / DiDi' : 'Taxi / GrabCar');
     const costLabel = leg.estimatedCostVnd === 0 ? (isEn ? 'Free' : 'Miễn phí') : `~${leg.estimatedCostVnd.toLocaleString('vi-VN')} ₫`;
     return `${modeLabel} · ${leg.distanceKm} km (~${leg.durationMin} ${isEn ? 'min' : 'phút'} · ${costLabel})`;
 }
@@ -103,50 +109,6 @@ function timeForSlot(idx: number, total: number, startMin = 8 * 60 + 30, endMin 
     return formatMins(startMin + idx * step);
 }
 
-function parseHhMm(hhmm?: string): number {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
-    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
-}
-
-function resolveDayTimeWindow(
-    plan: TripPlan,
-    dayIdx: number,
-    totalDays: number,
-    firstStopCategory: TripPlace['category'] | undefined,
-    isIntl: boolean
-): { startMin: number; endMin: number; isFlightDriven: boolean } {
-    let startMin = 8 * 60 + 30;
-    let endMin = 21 * 60;
-    let isFlightDriven = false;
-    if (dayIdx === 0) {
-        const outFl = getSelectedLegTransport(plan, 'outbound');
-        const arrMin = parseHhMm(outFl?.arrivalTime);
-        if (arrMin >= 0) {
-            const isTransitFirst = firstStopCategory === 'airport' || firstStopCategory === 'station';
-            const buffer = isTransitFirst ? 0 : (outFl?.mode === 'train' ? 30 : (isIntl ? 90 : 60));
-            const earliest = Math.min(22 * 60, Math.round((arrMin + buffer) / 5) * 5);
-            if (earliest > startMin || outFl?.mode === 'train') {
-                startMin = earliest;
-                endMin = Math.max(startMin + 60, 22 * 60 + 30);
-                isFlightDriven = true;
-            }
-        }
-    } else if (dayIdx === totalDays - 1 && totalDays > 1) {
-        const retFl = getSelectedLegTransport(plan, 'return');
-        const depMin = parseHhMm(retFl?.departureTime);
-        if (depMin >= 0) {
-            const lead = retFl?.mode === 'train' ? 45 : (isIntl ? 150 : 120);
-            const latest = Math.round((depMin - lead) / 5) * 5;
-            if (latest < endMin) {
-                endMin = Math.max(6 * 60, Math.min(21 * 60, latest));
-                if (startMin > endMin) startMin = Math.max(6 * 60, endMin - 60);
-                isFlightDriven = true;
-            }
-        }
-    }
-    return { startMin, endMin, isFlightDriven };
-}
-
 function periodForMins(mins: number, lang: LangCode): string {
     const isEn = lang === 'en';
     if (mins < 11 * 60 + 30) return isEn ? 'Morning' : 'Sáng';
@@ -158,6 +120,8 @@ function periodForMins(mins: number, lang: LangCode): string {
 export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRoute[], lang: LangCode): ItineraryDay[] {
     const isEn = lang === 'en';
     const isIntl = Boolean(plan.guide?.isInternational);
+    const dayCityMap = allocateMultiCityDayMap(plan.request.destination, plan.request.sideCities, routes.length, lang);
+    const holidayAdv = detectHolidayPeakAdvisory(plan.request.departDate, plan.request.returnDate, plan.request.destination, lang);
     return routes.map((route, idx) => {
         const existingDay = plan.itinerary[idx];
         const prevBlockByPlace = new Map<string, ItineraryBlock>();
@@ -165,7 +129,7 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
             if (b.placeId && !prevBlockByPlace.has(b.placeId)) prevBlockByPlace.set(b.placeId, b);
         }
         const total = route.stops.length;
-        const { startMin: dayStartMin, endMin: dayEndMin, isFlightDriven } = resolveDayTimeWindow(
+        const { startMin: dayStartMin, endMin: dayEndMin, isFlightDriven } = resolveTransitDayWindow(
             plan, idx, routes.length, route.stops[0]?.category, isIntl
         );
         let lastAssignedMin = -1;
@@ -181,10 +145,10 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
             const defaultTime = timeForSlot(stopIdx, total, dayStartMin, dayEndMin);
             const prevBlock = !isReturnHotel ? prevBlockByPlace.get(stop.id) : undefined;
             const prevTime = prevBlock?.startTime || prevBlock?.time;
-            const prevMin = prevTime ? parseHhMm(prevTime) : -1;
-            const defaultMin = parseHhMm(defaultTime);
+            const prevMin = prevTime ? parseHhMmToMin(prevTime) : -1;
+            const defaultMin = parseHhMmToMin(defaultTime);
             const travelMin = prevLeg ? Math.max(5, Number(prevLeg.durationMin || 0)) : 0;
-            const minAfterPrev = lastEndMin >= 0 ? lastEndMin + travelMin : (lastAssignedMin >= 0 ? lastAssignedMin + 30 : 0);
+            const minAfterPrev = lastEndMin >= 0 ? lastEndMin + travelMin : 0;
             const canKeepPrev = !isFlightDriven
                 && prevTime !== undefined && prevMin >= 0
                 && prevMin >= minAfterPrev && prevMin > lastAssignedMin
@@ -207,6 +171,13 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
                 : (stop.category === 'airport' || stop.category === 'station'
                     ? (isEn ? 'Included in ticket' : 'Đã tính trong vé chặng')
                     : stop.priceNote);
+            const autoTip = stop.category === 'hotel' && idx === 0 && assignedMin < DEFAULT_HOTEL_CHECKIN_MIN
+                ? buildLuggageTransferNote('early_arrival', plan.request.destination, lang)
+                : stop.category === 'hotel' && idx === routes.length - 1 && routes.length > 1 && stopIdx === 0
+                    ? buildLuggageTransferNote('post_checkout', plan.request.destination, lang)
+                    : stop.category === 'station'
+                        ? buildLuggageTransferNote('hsr_boarding', plan.request.destination, lang)
+                        : (stop.crowdTips || stop.transportHint);
             return {
                 period: periodForMins(assignedMin, lang),
                 time,
@@ -215,6 +186,8 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
                 ...(resolvedDurationMin > 0 ? { durationMin: resolvedDurationMin } : {}),
                 ...(canKeepPrev && prevBlock?.bufferMin ? { bufferMin: prevBlock.bufferMin } : {}),
                 place: placeLabel,
+                ...(stop.localName || prevBlock?.localName ? { localName: stop.localName || prevBlock?.localName } : {}),
+                ...(stop.city || prevBlock?.city ? { city: stop.city || prevBlock?.city } : {}),
                 category: stop.category,
                 placeId: stop.id,
                 area: stop.area || prevBlock?.area,
@@ -223,6 +196,9 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
                 addressVi: stop.addressVi || prevBlock?.addressVi,
                 addressLocal: stop.addressLocal || prevBlock?.addressLocal,
                 openHours: stop.openHours,
+                ...(stop.lastEntry || prevBlock?.lastEntry ? { lastEntry: stop.lastEntry || prevBlock?.lastEntry } : {}),
+                ...(stop.bookingRule || prevBlock?.bookingRule ? { bookingRule: stop.bookingRule || prevBlock?.bookingRule } : {}),
+                ...(stop.crowdTips || prevBlock?.crowdTips ? { crowdTips: stop.crowdTips || prevBlock?.crowdTips } : {}),
                 signatureItems: stop.signatureItems,
                 imageUrl: stop.imageUrl,
                 images: stop.images,
@@ -238,18 +214,24 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
                 lat: stop.lat,
                 lng: stop.lng,
                 detail: detailLabel,
-                tip: stop.transportHint
+                tip: autoTip
             };
         });
 
         const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
         const estimatedDayCostVnd = blocks.reduce((sum, b) => sum + Math.max(0, Number(b.estimatedCostVnd || 0)) * guests, 0)
             + route.legs.reduce((sum, l) => sum + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
+        const dayDate = existingDay?.date || addIsoDays(plan.request.departDate, idx);
+        const lunarLabel = existingDay?.lunarLabel || formatLunarDayBadge(dayDate, lang);
+        const dayCity = existingDay?.city || dayCityMap[route.day];
 
         return {
             day: route.day,
-            date: existingDay?.date || addIsoDays(plan.request.departDate, idx),
+            date: dayDate,
             title: existingDay?.title || (isEn ? `Optimized Route · Day ${route.day}` : `Lộ trình tối ưu · Ngày ${route.day}`),
+            ...(dayCity ? { city: dayCity } : {}),
+            ...(lunarLabel ? { lunarLabel } : {}),
+            ...(holidayAdv.isPeak && idx === 0 ? { holidayAdvisory: isEn ? holidayAdv.badgeEn : holidayAdv.badgeVi } : {}),
             totalDistanceKm: route.totalDistanceKm,
             estimatedDayCostVnd,
             blocks

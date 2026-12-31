@@ -154,7 +154,15 @@ html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-row-conten
 
 html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-aside {
     display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px;
-    padding-left: 10px; border-left: 1px solid var(--surface-200); text-align: right;
+    padding-left: 10px; border-left: 1px solid var(--surface-200); text-align: right; min-width: 0;
+}
+
+html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-aside trip-place-actions {
+    width: 100%; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 4px;
+}
+
+html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-aside .tp-btn-copy-local {
+    max-width: 100%; padding: 0 6px; font-size: 0.7rem;
 }
 
 html[data-platform="tablet"] trip-place-card[layout="rich"] .tp-place-tablet-price {

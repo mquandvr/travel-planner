@@ -1,4 +1,6 @@
 @import url("./itinerary-view.css");
+@import url("./itinerary-fx-packing.css");
+@import url("./itinerary-packing-meta.css");
 @import url("../../transport/ui/train-transport.css");
 @import url("../../hotel/ui/hotel.css");
 @import url("../../map/ui/trip-map.css");

@@ -30,7 +30,7 @@ export interface CachedPlaceImageEntry {
     isPartial?: boolean;
 }
 
-export const CACHE_VERSION = 12;
+export const CACHE_VERSION = 13;
 const IMAGE_CACHE_KEY = `tp_place_image_cache_v${CACHE_VERSION}`;
 const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_ENTRIES = 200;

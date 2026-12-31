@@ -40,18 +40,29 @@ function buildCitySimulatedWeather(
     const isSubarctic = absLat >= 45;
     const isWinter = seasonMonth <= 2 || seasonMonth >= 11;
     const isSpringAutumn = (seasonMonth >= 3 && seasonMonth <= 5) || (seasonMonth >= 9 && seasonMonth <= 10);
+    const cityNorm = String(city || '').toLowerCase();
+    const isEastChinaColdWinter = isWinter && /(shanghai|thượng hải|thuong hai|suzhou|tô châu|to chau|hangzhou|hàng châu|hang chau|nanjing|nam kinh|wuxi|vô tích)/.test(cityNorm);
+    const isNorthEastAsiaFreeze = isWinter && /(beijing|bắc kinh|tianjin|thiên tân|xi'an|tây an|seoul|gangneung|sapporo|hokkaido)/.test(cityNorm);
 
     const baseMin = isTropical
         ? (isWinter ? 21 : 25)
-        : isSubarctic && isWinter
-            ? -5
-            : (isWinter ? 5 : isSpringAutumn ? 15 : 23);
+        : isNorthEastAsiaFreeze
+            ? -6
+            : isEastChinaColdWinter
+                ? 1
+                : isSubarctic && isWinter
+                    ? -5
+                    : (isWinter ? 5 : isSpringAutumn ? 15 : 23);
 
     const baseMax = isTropical
         ? (isWinter ? 28 : 33)
-        : isSubarctic && isWinter
-            ? 2
-            : (isWinter ? 13 : isSpringAutumn ? 23 : 31);
+        : isNorthEastAsiaFreeze
+            ? 3
+            : isEastChinaColdWinter
+                ? 10
+                : isSubarctic && isWinter
+                    ? 2
+                    : (isWinter ? 13 : isSpringAutumn ? 23 : 31);
 
     const baseRain = isTropical && seasonMonth >= 9 && seasonMonth <= 11 ? 42 : isWinter && !isTropical ? 26 : 22;
 

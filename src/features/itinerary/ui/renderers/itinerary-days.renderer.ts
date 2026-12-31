@@ -9,6 +9,7 @@ import type { OptimizedDayRoute, TripPlan, UiPlatform } from '../../../../core';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { type PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown, formatCompactVnd } from '../../domain/budget-detail.helper';
+import { formatLunarDayBadge } from '../../domain/lunar-calendar.helper';
 import { normalizeEntityNameKey, resolveItemDisplayImage } from '../../domain/place-media.helper';
 import { buildPeriodSummarySlots, getOutdoorActivityWeatherAlert } from '../../domain/weather-advisory.helper';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
@@ -123,12 +124,16 @@ export function renderDaysTab(
                     const timeSpan = firstTime && lastTime ? `${firstTime} – ${lastTime}` : firstTime;
                     const periodSlots = dayWx ? buildPeriodSummarySlots(dayWx, lang) : [];
                     const dayWxMeta = [dayWx && typeof dayWx.humidityPct === 'number' ? `${t('wx.humidity')} ${dayWx.humidityPct}%` : '', dayWx && typeof dayWx.windSpeedKmh === 'number' ? `${t('wx.wind')} ${dayWx.windSpeedKmh} km/h` : ''].filter(Boolean);
+                    const lunarBadge = formatLunarDayBadge(day.date, lang) || day.lunarLabel || '';
+                    const cityBadge = day.city && day.city !== destCity ? day.city : '';
                     return `
                     <article class="tp-day-card has-day-color" data-day-num="${day.day}" data-day-total-vnd="${dCost}" style="--day-color:${dc};">
                         <header class="tp-day-head">
                             <div class="tp-day-head-main">
                                 <h3>${escapeHtml(day.title)}</h3>
                                 <div class="tp-day-submeta tp-mono">
+                                    ${lunarBadge ? `<span class="tp-day-lunar-pill">${escapeHtml(lunarBadge)}</span>` : ''}
+                                    ${cityBadge ? `<span class="tp-day-city-pill">${escapeHtml(cityBadge)}</span>` : ''}
                                     <span>${day.blocks.length} ${escapeHtml(t('tl.activitiesUnit'))}${timeSpan ? ` · ${escapeHtml(timeSpan)}` : ''}</span>
                                     ${dayWx ? `
                                         <details class="tp-day-wx-details">
@@ -200,10 +205,11 @@ export function renderDaysTab(
                                     : '';
                                 const metaParts = [durationLabel ? `<span class="tp-vtl-dur-row">${escapeHtml(durationLabel)}</span>` : '', bufferLabel ? `<span class="tp-vtl-dur-row tp-vtl-buffer">${escapeHtml(bufferLabel)}</span>` : '', stopCostHtml, transitCostHtml].filter(Boolean);
                                 const blockPlaceInput = {
-                                    name: b.place, address: b.address || linkedPlace?.address,
+                                    name: b.place, localName: b.localName || linkedPlace?.localName,
+                                    address: b.address || linkedPlace?.address,
                                     addressEn: b.addressEn || linkedPlace?.addressEn, addressVi: b.addressVi || linkedPlace?.addressVi,
                                     addressLocal: b.addressLocal || linkedPlace?.addressLocal, area: b.area || linkedPlace?.area,
-                                    destination: destCity, lat: b.lat ?? linkedPlace?.lat, lng: b.lng ?? linkedPlace?.lng,
+                                    destination: b.city || linkedPlace?.city || destCity, lat: b.lat ?? linkedPlace?.lat, lng: b.lng ?? linkedPlace?.lng,
                                     googlePlaceId: b.googlePlaceId || linkedPlace?.googlePlaceId, bilingual: linkedPlace?.bilingual
                                 };
                                 const displayPlaceName = getDisplayPlaceName(blockPlaceInput, lang);

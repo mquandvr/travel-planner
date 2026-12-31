@@ -95,6 +95,38 @@ html[data-platform="mobile"] .tp-place-filters-bar .tp-hours-chip {
     white-space: nowrap;
 }
 
+html[data-platform="mobile"] .tp-place-toolbar-row .tp-step-search-action {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    height: auto;
+}
+
+html[data-platform="mobile"] .tp-place-toolbar-row .tp-step-search-action .tp-btn-toggle-map {
+    margin-left: 0;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+html[data-platform="mobile"] .tp-place-row-controls {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+}
+
+html[data-platform="mobile"] trip-place-actions {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
+}
+
 /* Mobile Map & Detail Drawer: Always fullscreen 100vh + 100dvh, never desktop split columns (even phone landscape 812x375) */
 html[data-platform="mobile"] .tp-split-surface.is-split-map .tp-split-grid {
     display: block;

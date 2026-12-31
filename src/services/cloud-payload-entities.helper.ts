@@ -132,6 +132,12 @@ export function sanitizePlaceForCloud(place: TripPlace): TripPlace {
     if (addressEn) minimal.addressEn = addressEn;
     if (addressVi) minimal.addressVi = addressVi;
     if (addressLocal) minimal.addressLocal = addressLocal;
+    if (place.localName) minimal.localName = cleanShortText(place.localName, 80);
+    if (place.city) minimal.city = cleanShortText(place.city, 48);
+    if (place.lastEntry) minimal.lastEntry = cleanShortText(place.lastEntry, 24);
+    if (place.bookingRule) minimal.bookingRule = cleanShortText(place.bookingRule, 140);
+    if (place.crowdTips) minimal.crowdTips = cleanShortText(place.crowdTips, 140);
+    if (typeof place.priceCny === 'number' && Number.isFinite(place.priceCny)) minimal.priceCny = place.priceCny;
     if (googlePlaceId) minimal.googlePlaceId = googlePlaceId;
     if (bilingual) minimal.bilingual = bilingual;
     if (Array.isArray(place.days) && place.days.length > 0) minimal.days = place.days.slice(0, 21);
@@ -166,6 +172,8 @@ export function sanitizeBlockForCloud(block: ItineraryBlock, linkedPlaceIds: Set
     if (addressEn) out.addressEn = addressEn;
     if (addressVi) out.addressVi = addressVi;
     if (addressLocal) out.addressLocal = addressLocal;
+    if (block.localName) out.localName = cleanShortText(block.localName, 80);
+    if (block.city) out.city = cleanShortText(block.city, 48);
     if (googlePlaceId) out.googlePlaceId = googlePlaceId;
     if (bilingual) out.bilingual = bilingual;
     if (!hasLinkedPlace && block.openHours) out.openHours = String(block.openHours).slice(0, 80);
@@ -215,6 +223,9 @@ export function sanitizeHotelForCloud(hotel: HotelOption): HotelOption {
     if (addressEn) out.addressEn = addressEn;
     if (addressVi) out.addressVi = addressVi;
     if (addressLocal) out.addressLocal = addressLocal;
+    if (hotel.localName) out.localName = cleanShortText(hotel.localName, 80);
+    if (hotel.city) out.city = cleanShortText(hotel.city, 48);
+    if (typeof hotel.stayNights === 'number' && Number.isFinite(hotel.stayNights)) out.stayNights = hotel.stayNights;
     if (googlePlaceId) out.googlePlaceId = googlePlaceId;
     if (bilingual) out.bilingual = bilingual;
     if (hotel.propertyType) out.propertyType = String(hotel.propertyType);

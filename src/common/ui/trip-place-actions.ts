@@ -1,9 +1,11 @@
-import { BaseElement, currentLang, defineElement, escapeHtml, t } from '../../core';
+import { BaseElement, currentLang, defineElement, escapeHtml, hasNonLatinScript, t } from '../../core';
 import { copyButtonWithFeedback } from '../data/clipboard.helper';
 import {
     buildCopyAddressToastMessage,
+    buildCopyLocalAddressToastMessage,
     buildPlaceMapLinks,
     getCopyableEnglishAddress,
+    getCopyableLocalAddress,
     type PlaceAddressInput
 } from '../place-address-service';
 import type { HotelStayContext } from '../formatters/deep-links.helper';
@@ -70,6 +72,12 @@ export function renderTripPlaceActions(opts: TripPlaceActionsOptions): string {
         ? renderCopyAddressButton({ copyText, label: copyBtnLabel, tip: copyTip })
         : '';
 
+    const localCopyText = shouldShowCopy ? getCopyableLocalAddress(opts.place) : '';
+    const hasNativeCopy = Boolean(localCopyText && (isCn || hasNonLatinScript(localCopyText)));
+    const localCopyHtml = hasNativeCopy
+        ? `<button type="button" class="btn btn-sm tp-btn-copy-local" data-copy-local-addr="${escapeHtml(localCopyText)}" aria-label="${escapeHtml(t('res.copyLocalTip'))}" title="${escapeHtml(t('res.copyLocalTip'))}">${escapeHtml(t('res.copyLocalShort'))}</button>`
+        : '';
+
     const locateHtml = opts.locateAction
         ? (() => {
             const locLabel = opts.locateAction.ariaLabel || t('place.locateOnMap');
@@ -92,7 +100,7 @@ export function renderTripPlaceActions(opts: TripPlaceActionsOptions): string {
 
     const extrasHtml = (opts.extraButtonsHtml || []).filter(Boolean).join('');
     const rootCls = ['tp-place-actions tp-dir-group tp-action-cluster', `is-${variant}`, opts.className || ''].filter(Boolean).join(' ');
-    return `<trip-place-actions class="${escapeHtml(rootCls)}" variant="${escapeHtml(variant)}" data-en-address="${escapeHtml(copyText)}">${selectHtml}${locateHtml}${mapMenuHtml}${copyHtml}${extrasHtml}</trip-place-actions>`;
+    return `<trip-place-actions class="${escapeHtml(rootCls)}" variant="${escapeHtml(variant)}" data-en-address="${escapeHtml(copyText)}">${selectHtml}${locateHtml}${mapMenuHtml}${copyHtml}${localCopyHtml}${extrasHtml}</trip-place-actions>`;
 }
 
 export class TripPlaceActionsElement extends BaseElement {
@@ -100,6 +108,21 @@ export class TripPlaceActionsElement extends BaseElement {
         this.listen(this, 'click', ev => {
             const target = ev.target as HTMLElement | null;
             if (!target) return;
+
+            const localCopyBtn = target.closest<HTMLButtonElement>('[data-copy-local-addr]');
+            if (localCopyBtn && this.contains(localCopyBtn)) {
+                ev.stopPropagation();
+                const text = (localCopyBtn.dataset.copyLocalAddr || '').trim();
+                if (!text) return;
+                copyButtonWithFeedback(localCopyBtn, {
+                    text,
+                    copiedLabel: t('res.copiedShort'),
+                    defaultLabel: t('res.copyLocalShort'),
+                    successMsg: buildCopyLocalAddressToastMessage(text, currentLang()),
+                    resetMs: 1500
+                });
+                return;
+            }
 
             const copyBtn = target.closest<HTMLButtonElement>('[data-copy-addr]');
             if (copyBtn && this.contains(copyBtn)) {

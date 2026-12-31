@@ -164,6 +164,13 @@ export const DISH_MATCH_PROFILES: readonly DishMatchProfile[] = [
         forbiddenTokens: ['xiaolongbao', 'steamed bun', 'pizza', 'sushi', 'burger', 'pita', 'pie']
     },
     {
+        id: 'jiangnan_regional_dishes',
+        pattern: /s[aâ]n\s*xi[aā]|three[\s-]*shrimp|三虾面|t[oô]\s*ch[aâ]u\s*m[iì]|tongdexing|yu\s*xing\s*ji|s[oó]c|squirrel.*fish|松鼠桂鱼|松鼠鳜鱼|phi[eế]n\s*nhi\s*xuy[eê]n|pian\s*er\s*chuan|片儿川|[đd][oô]ng\s*pha|dongpo|东坡肉|long\s*t[iỉ]nh|longjing\s*shrimp|龙井虾仁|c[aá]\s*t[aâ]y\s*h[oồ]|西湖醋鱼/i,
+        searchQuery: 'Chinese Jiangnan cuisine noodles braised pork',
+        requiredTokens: ['noodle', 'noodles', 'pork', 'dongpo', 'shrimp', 'fish', 'suzhou', 'hangzhou', 'chinese food', 'dish', 'cuisine', 'soup', 'dim sum'],
+        forbiddenTokens: ['pizza', 'burger', 'sushi', 'pho', 'banh mi', 'skyline', 'building', 'bridge']
+    },
+    {
         id: 'sushi_ramen_western',
         pattern: /sushi|sashimi|omakase|ramen|udon|pizza|pasta|steak|bbq|b[eê]\s*thui|cocktail|bar|burger/i,
         searchQuery: '',
@@ -177,7 +184,16 @@ export const LANDMARK_ALIASES: ReadonlyArray<readonly [RegExp, readonly string[]
     [/d[uự]\s*vi[eê]n|yuyuan|yu\s*garden/i, ['yuyuan', 'yu garden', 'garden']],
     [/b[eế]n\s*th[uượ]ng\s*h[aả]i|waitan|\bbund\b/i, ['bund', 'waitan']],
     [/ch[uù]a\s*t[iĩ]nh\s*an|jing'?an/i, ['jingan', 'temple']],
+    [/ch[uù]a\s*ph[aậ]t\s*ng[oọ]c|jade\s*buddha|玉佛禅寺/i, ['jade', 'buddha', 'temple']],
     [/ch[uù]a\s*long\s*hoa|longhua/i, ['longhua', 'temple']],
+    [/chuy[eế]t\s*ch[ií]nh\s*vi[eê]n|humble\s*administrator|拙政园/i, ['humble', 'administrator', 'garden', 'zhuozheng']],
+    [/s[uư]\s*t[uử]\s*l[aâ]m|lion\s*grove|狮子林/i, ['lion', 'grove', 'garden', 'shizilin']],
+    [/b[iì]nh\s*giang|pingjiang|平江路/i, ['pingjiang', 'suzhou', 'canal']],
+    [/th[aá]p\s*l[oô]i\s*phong|leifeng\s*pagoda|雷峰塔/i, ['leifeng', 'pagoda', 'west lake']],
+    [/linh\s*[aẩ]n|lingyin|feilai\s*feng|灵隐寺|飞来峰/i, ['lingyin', 'temple', 'feilai']],
+    [/tam\s*[đd][aà]n\s*[aấ]n\s*nguy[eệ]t|three\s*pools|三潭印月/i, ['three pools', 'west lake', 'santan']],
+    [/t[oô]\s*[đd][eê]|su\s*causeway|gushan|苏堤|孤山|t[aâ]y\s*h[oồ]|west\s*lake/i, ['west lake', 'xihu', 'causeway', 'hangzhou']],
+    [/h[aà]\s*ph[uườ]ng|hefang|河坊街/i, ['hefang', 'hangzhou', 'street']],
     [/t[aâ]n\s*thi[eê]n\s*[đd][iị]a|xintiandi/i, ['xintiandi']],
     [/chu\s*gia\s*gi[aá]c|zhujiajiao/i, ['zhujiajiao']],
     [/[đd]i[eề]n\s*t[uử]\s*ph[uườ]ng|tianzifang/i, ['tianzifang']],

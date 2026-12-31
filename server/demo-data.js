@@ -4,6 +4,7 @@ const { buildDemoPlaces } = require('./demo-places');
 const { buildDemoHotels } = require('./demo-hotels');
 const { buildDestinationGuide } = require('./demo-guide');
 const { isShanghaiDestination, buildShanghaiFlights } = require('./shanghai-data');
+const { buildYangtzeInterCityLegs } = require('./yangtze-delta-data');
 
 function haversineRoadKm(lat1, lng1, lat2, lng2) {
     const toRad = deg => (deg * Math.PI) / 180;
@@ -296,6 +297,8 @@ function buildDemoPlan(input, research) {
         );
     }
 
+    const interCityLegs = buildYangtzeInterCityLegs(input, totalGuests, isEn);
+
     return {
         id: `trip-${Date.now()}`,
         mode: 'demo',
@@ -308,6 +311,7 @@ function buildDemoPlan(input, research) {
             ? `Curated for ${totalGuests} traveler(s) (${formatDateDdMmYyyy(input.departDate)} → ${formatDateDdMmYyyy(input.returnDate)}), balancing direct flights, ${stars} comfort, and unhurried daily pacing.`
             : `Tối ưu cho ${totalGuests} khách (${formatDateDdMmYyyy(input.departDate)} → ${formatDateDdMmYyyy(input.returnDate)}), cân bằng chuyến bay thuận tiện, lưu trú ${stars} và nhịp độ tham quan thoáng, không chạy sô.`,
         flights,
+        ...(interCityLegs.length > 0 ? { interCityLegs } : {}),
         hotels,
         places,
         itinerary,

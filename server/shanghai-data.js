@@ -1,5 +1,12 @@
 'use strict';
 
+const {
+    SHANGHAI_EXTRA_FOOD,
+    SHANGHAI_EXTRA_PLAY,
+    SHANGHAI_ENRICH_MAP,
+    mapCuratedPlace
+} = require('./yangtze-delta-data');
+
 function normalizeKey(str) {
     return String(str || '')
         .toLowerCase()
@@ -105,7 +112,8 @@ const SHANGHAI_HOTEL_ROWS = [
     ['ht-sh-9', 'Metropolo YMCA Hotel, People\'s Square', '4★', 'Huaihai Rd / People\'s Square', '123 South Tibet Road, Huangpu District, Shanghai, China', 'Right behind Metro Line 2 · 500 CNY deposit', '9.5 / 10', 2078000, 'hotel', 31.2294, 121.4785, 'Ngay sau ga Metro Line 2 (3.307 đánh giá); lưu ý đặt cọc hoàn lại 500 CNY khi nhận phòng.', 'Right behind Metro Line 2 (3,307 reviews); requires a 500 CNY refundable check-in deposit.', false],
     ['ht-sh-10', 'Metropolo Dahua Hotel Jing\'an Temple', '4★', 'Jing\'an', '918 West Yan\'an Road, Changning District, Shanghai, China', 'Quiet soundproof windows · Afternoon tea', '9.5 / 10', 1376000, 'hotel', 31.2194, 121.4326, 'Cửa sổ cách âm tốt, có trà chiều sảnh, cho thuê xe đạp dạo khu Tô Giới Pháp gần đó.', 'Well-sealed quiet windows, lobby afternoon tea, bike rentals near French Concession.', false],
     ['ht-sh-11', 'Waldorf Astoria Shanghai on the Bund', '5★', 'The Bund', '2 Zhongshan East 1st Road, Huangpu District, Shanghai, China', 'Direct Huangpu River skyline views', '9.6 / 10', 8500000, 'hotel', 31.2344, 121.4906, 'Khách sạn 5★ biểu tượng nhìn trực diện sông Hoàng Phố và đường chân trời Lục Gia Chủy.', 'Iconic 5★ landmark with direct Huangpu River & Lujiazui skyline views.', false],
-    ['ht-sh-12', 'People\'s Square Serviced Apartment', '4★', 'People\'s Square', '188 North Tibet Road, Huangpu District, Shanghai, China', 'Central Duplex · HD Projector · Family stay', '9.0 / 10', 1700000, 'home', 31.2356, 121.4750, 'Căn hộ / Duplex trung tâm Quảng trường Nhân Dân có máy chiếu HD, phù hợp nhóm bạn hoặc gia đình.', 'Central People\'s Square serviced apartment/duplex with HD projector for groups & families.', false]
+    ['ht-sh-12', 'People\'s Square Serviced Apartment', '4★', 'People\'s Square', '188 North Tibet Road, Huangpu District, Shanghai, China', 'Central Duplex · HD Projector · Family stay', '9.0 / 10', 1700000, 'home', 31.2356, 121.4750, 'Căn hộ / Duplex trung tâm Quảng trường Nhân Dân có máy chiếu HD, phù hợp nhóm bạn hoặc gia đình.', 'Central People\'s Square serviced apartment/duplex with HD projector for groups & families.', false],
+    ['ht-sh-13', 'Wanhe Zhizhen Hotel (Dapuqiao)', '4★', 'Dapuqiao / Tianzifang', 'No. 679-1 Xujiahui Road, Huangpu District, Shanghai, China', '350m to Tianzifang · Metro Line 9 Dapuqiao', '9.4 / 10', 1950000, 'hotel', 31.2063, 121.4697, 'Chỉ cách Điền Tử Phường 350m, ngay ga Dapuqiao Line 9 đi thẳng Disney (đổi Line 11 tại Xujiahui).', '350m walk to Tianzifang, right by Dapuqiao Metro Line 9 (easy transfer to Disneyland Line 11).', false, '上海万和至臻酒店(打浦桥店) · 上海市黄浦区徐家汇路679-1号']
 ];
 
 function buildShanghaiHotels(input, nights, rooms) {
@@ -316,19 +324,27 @@ function buildShanghaiPlaces(input, isEn, days) {
         const addrEn = r[4];
         const addrVi = addrEn.replace(/, Shanghai, China$/i, ', Thượng Hải, Trung Quốc');
         const cleanEnName = String(r[3]).replace(/\s*\([^)]*[\u3040-\u9FFFàáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ][^)]*\)\s*$/i, '').trim();
+        const extra = SHANGHAI_ENRICH_MAP[r[0]] || {};
         return {
             id: r[0],
             name: r[3],
+            city: 'Shanghai',
+            ...(extra.localName ? { localName: extra.localName } : {}),
             category,
             address: isEn ? addrEn : addrVi,
             addressEn: addrEn,
             addressVi: addrVi,
+            ...(extra.addressLocal ? { addressLocal: extra.addressLocal } : {}),
             area: r[5],
             lat: r[1],
             lng: r[2],
             priceVnd: r[6],
+            ...(extra.priceCny ? { priceCny: extra.priceCny } : {}),
             priceNote: r[7],
             openHours: r[8],
+            ...(extra.lastEntry ? { lastEntry: extra.lastEntry } : {}),
+            ...(extra.bookingRuleVi ? { bookingRule: isEn ? extra.bookingRuleEn : extra.bookingRuleVi } : {}),
+            ...(extra.crowdTipsVi ? { crowdTips: isEn ? extra.crowdTipsEn : extra.crowdTipsVi } : {}),
             signatureItems: r[9],
             imageUrl: imgList[i % imgList.length],
             highlight: r[10],
@@ -346,8 +362,14 @@ function buildShanghaiPlaces(input, isEn, days) {
         };
     });
 
-    const food = mapItems(SHANGHAI_FOOD, 'food', ['', '', '']);
-    const play = mapItems(SHANGHAI_PLAY, 'play', ['', '', '']);
+    const food = [
+        ...mapItems(SHANGHAI_FOOD, 'food', ['', '', '']),
+        ...SHANGHAI_EXTRA_FOOD.map(it => mapCuratedPlace(it, 'food', isEn, days))
+    ];
+    const play = [
+        ...mapItems(SHANGHAI_PLAY, 'play', ['', '', '']),
+        ...SHANGHAI_EXTRA_PLAY.map(it => mapCuratedPlace(it, 'play', isEn, days))
+    ];
     return [...core, ...food, ...play];
 }
 

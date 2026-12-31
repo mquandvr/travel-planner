@@ -1,6 +1,7 @@
 'use strict';
 
 const { isShanghaiDestination, buildShanghaiPlaces } = require('./shanghai-data');
+const { isSuzhouKey, isHangzhouKey, buildYangtzeSideCityPlaces } = require('./yangtze-delta-data');
 
 function normalizeKey(str) {
     return String(str || '')
@@ -460,8 +461,13 @@ function buildDemoPlaces(input, hotelPerNight) {
     const isEn = input.lang === 'en';
     const dest = input.destination || 'Đà Nẵng';
     const days = Math.max(1, Math.min(14, Number(input.days || 3)));
+    const sideCityItems = buildYangtzeSideCityPlaces(input, isEn, days);
     if (isShanghaiDestination(dest)) {
-        return applyDefaultSelection(buildShanghaiPlaces(input, isEn, days), days);
+        const shItems = buildShanghaiPlaces(input, isEn, days);
+        return applyDefaultSelection([...shItems, ...sideCityItems], days);
+    }
+    if ((isSuzhouKey(dest) || isHangzhouKey(dest)) && sideCityItems.length > 0) {
+        return applyDefaultSelection(sideCityItems, days);
     }
     const isDaNang = normalizeKey(dest).includes('da nang');
 

@@ -220,7 +220,7 @@ test('Compound POI splitter, round-robin interleave, parent-fallback skip, and D
 });
 
 test('Tab 3 Food Guards (Food Streets + Crab Roe Noodles Skyline Noise), Shanghai Seed Data, and Hotel Cross-Card Dedup', async () => {
-    assert.equal(cacheMod.CACHE_VERSION, 12);
+    assert.equal(cacheMod.CACHE_VERSION, 13);
     const huanghe = { id: 'sh-fd-13', name: 'Huanghe Road Food Street', category: 'food', destination: 'Shanghai', lat: 31.2368, lng: 121.4715, signatureItems: ['Street Snacks', 'Pan-fried Dumplings', 'Braised Duck Neck'], images: [] };
     const yunnan = { id: 'sh-fd-14', name: 'Yunnan South Road Food Street', category: 'food', destination: 'Shanghai', lat: 31.2286, lng: 121.4809, signatureItems: ['Roast Meats', 'Classic Dim Sum', 'Pork Ribs & Rice Cake'], images: [] };
     assert.equal(entityMod.isFoodStreetEntity(huanghe) && entityMod.isFoodStreetEntity(yunnan), true);

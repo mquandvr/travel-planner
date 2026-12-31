@@ -16,9 +16,68 @@ export interface ThemeManifest {
     js?: string;
 }
 
+export interface CityStayLeg {
+    city: string;
+    cityCode?: string;
+    nights: number;
+    transitMode?: 'flight' | 'hsr' | 'train' | 'car';
+}
+
+export interface InterCityTransitLeg {
+    id: string;
+    day: number;
+    fromCity: string;
+    toCity: string;
+    mode: 'hsr' | 'flight' | 'train';
+    code?: string;
+    departTime?: string;
+    arriveTime?: string;
+    durationMin?: number;
+    departureHub: string;
+    arrivalHub: string;
+    securityBufferMin: number;
+    estimatedPriceVnd: number;
+    status?: 'booked' | 'paid' | 'pending' | 'estimated';
+    luggageLimitKg?: number;
+    luggageSumCm?: number;
+}
+
+export interface TripExchangeRates {
+    base: 'VND';
+    updatedAt?: string;
+    rates: Record<string, number>;
+}
+
+export type BookedCostStatus = 'booked' | 'paid' | 'pending';
+export type BookedCostCurrency = 'VND' | 'CNY' | 'USD';
+
+export interface BookedCostItem {
+    id: string;
+    label: string;
+    status: BookedCostStatus;
+    amount: number;
+    currency: BookedCostCurrency;
+    coversCategories?: Array<'flight' | 'hotel' | 'train' | 'insurance' | 'ticket'>;
+    sourceNote?: string;
+    ticketNote?: string;
+}
+
+export interface PackingItem {
+    id: string;
+    group: 'clothing' | 'toiletries' | 'electronics' | 'documents' | 'essentials';
+    label: string;
+    qty: string;
+    essential: 'required' | 'recommended' | 'tip';
+    luggageZone: 'carry_on' | 'checked' | 'either';
+    note?: string;
+    packed: boolean;
+}
+
 export interface TripRequest {
     origin: string;
     destination: string;
+    sideCities?: string[];
+    cityLegs?: CityStayLeg[];
     departDate: string;
     returnDate: string;
     days: number;
@@ -75,6 +134,12 @@ export interface ChecklistItem {
     id: string;
     text: string;
     done: boolean;
+    dueOffsetDays?: number;
+    dueDate?: string;
+    priority?: 'critical' | 'high' | 'tip';
+    category?: 'booking' | 'payment' | 'apps' | 'onsite' | 'documents';
+    channel?: string;
+    status?: 'todo' | 'pending' | 'done';
 }
 
 export interface EmergencyContact {
@@ -114,12 +179,17 @@ export interface TripPlan {
     returnFlights?: FlightOption[];
     trains?: FlightOption[];
     returnTrains?: FlightOption[];
+    interCityLegs?: InterCityTransitLeg[];
     hotels: HotelOption[];
     places?: TripPlace[];
     dayRoutePrefs?: Record<number, DayRoutePref>;
     itinerary: ItineraryDay[];
     budget: TripBudget;
+    exchangeRates?: TripExchangeRates;
+    bookedCosts?: BookedCostItem[];
+    excludeUnbookedHotelsInBudget?: boolean;
     checklist: ChecklistItem[];
+    packingList?: PackingItem[];
     sources: TripCitation[];
     notebookSummary: string;
     guide?: DestinationGuide;

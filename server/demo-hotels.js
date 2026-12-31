@@ -1,6 +1,7 @@
 'use strict';
 
 const { isShanghaiDestination, buildShanghaiHotels } = require('./shanghai-data');
+const { isSuzhouKey, isHangzhouKey, buildYangtzeSideCityHotels } = require('./yangtze-delta-data');
 const { resolveGenericCenter } = require('./demo-places');
 
 function normalizeKey(str) {
@@ -20,10 +21,15 @@ function buildHotelBookingUrl(hotelName, dest, input) {
 }
 
 function buildDemoHotels(input, nights, rooms) {
-    if (isShanghaiDestination(input.destination)) {
-        return buildShanghaiHotels(input, nights, rooms);
-    }
     const isEn = input.lang === 'en';
+    const sideHotels = buildYangtzeSideCityHotels(input, nights, rooms, isEn);
+    if (isShanghaiDestination(input.destination)) {
+        const shHotels = buildShanghaiHotels(input, nights, rooms);
+        return sideHotels.length > 0 ? [...shHotels, ...sideHotels] : shHotels;
+    }
+    if ((isSuzhouKey(input.destination) || isHangzhouKey(input.destination)) && sideHotels.length > 0) {
+        return sideHotels;
+    }
     const dest = input.destination || 'Đà Nẵng';
     const isDaNang = normalizeKey(dest).includes('da nang');
     const reviewSummaryTag = isEn ? 'Guest review highlights · Trip.com / Google' : 'Đánh giá khách lưu trú · Trip.com / Google';

@@ -1,0 +1,151 @@
+/* Packing Advisor, Luggage Constraints, Lunar Pills, Drawer Meta & Responsive Guards */
+
+.tp-day-lunar-pill,
+.tp-day-city-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: var(--surface-200);
+    color: var(--ink-900);
+}
+
+.tp-day-lunar-pill {
+    background: #fff3cd;
+    color: #664d03;
+}
+
+.tp-luggage-card.is-conflict,
+.tp-holiday-peak-card {
+    border-left: 3px solid #d97706;
+}
+
+.tp-packing-summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.tp-packing-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.tp-pack-group-title {
+    margin: 0 0 6px;
+    font-size: 0.82rem;
+    color: var(--ink-600, var(--ink-500));
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.tp-pack-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.tp-pack-line-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.84rem;
+}
+
+.tp-pack-qty {
+    font-size: 0.74rem;
+    color: var(--ink-500);
+}
+
+.tp-pack-zone {
+    display: inline-flex;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+.tp-pack-zone.is-carry {
+    background: #cff4fc;
+    color: #055160;
+}
+
+.tp-pack-zone.is-checked {
+    background: var(--surface-200);
+    color: var(--ink-700, var(--ink-900));
+}
+
+.tp-drawer-op-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-50, var(--surface-100));
+}
+
+.tp-drawer-op-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.83rem;
+}
+
+.tp-drawer-op-row p {
+    margin: 0;
+}
+
+.tp-drawer-op-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--brand-700, var(--brand-600));
+}
+
+.tp-drawer-native-name {
+    font-size: 0.92rem;
+}
+
+body[data-color-scheme="dark"] .tp-day-lunar-pill {
+    background: #713f12;
+    color: #fef3c7;
+}
+
+body[data-color-scheme="dark"] .tp-pack-zone.is-carry {
+    background: #164e63;
+    color: #cffafe;
+}
+
+@media (width <= 1199px) {
+    .tp-place-meta-foot,
+    .tp-place-foot-row {
+        flex-wrap: wrap;
+        gap: 6px 8px;
+    }
+
+    .tp-place-meta-foot > trip-place-actions,
+    .tp-place-foot-row > trip-place-actions {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+}
+
+@media (width <= 768px) {
+    .tp-step-search-action {
+        flex-wrap: wrap;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .tp-step-search-action .tp-btn-toggle-map {
+        max-width: 100%;
+        white-space: nowrap;
+    }
+}

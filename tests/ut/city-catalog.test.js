@@ -46,10 +46,10 @@ test('catalog includes all 22 Vietnam airports, 7 non-airport gems, and 42 inter
     const eastAsia = catalog.CITY_CATALOG.filter(c => c.region === 'east-asia');
     const seAsia = catalog.CITY_CATALOG.filter(c => c.region === 'southeast-asia');
     const global = catalog.CITY_CATALOG.filter(c => c.region === 'global');
-    assert.equal(eastAsia.length, 18);
-    assert.equal(seAsia.length, 13);
-    assert.equal(global.length, 11);
-    assert.equal(catalog.CITY_CATALOG.length, 71);
+    assert.equal(eastAsia.length, 29);
+    assert.equal(seAsia.length, 14);
+    assert.equal(global.length, 14);
+    assert.equal(catalog.CITY_CATALOG.length, 86);
 
     // Multi-airport secondary IATA checks
     assert.deepEqual(catalog.findCityEntry('PVG').altIatas, ['SHA']);
@@ -109,8 +109,8 @@ test('searchCities ranks IATA, alt IATA, accented/unaccented names, airports, co
     assert.equal(catalog.searchCities('atlantis-999').length, 0);
 
     // Limit handling & balanced default distribution across all 4 regions
-    assert.equal(catalog.searchCities('').length, 71);
-    assert.equal(catalog.searchCities('', 100).length, 71);
+    assert.equal(catalog.searchCities('').length, 86);
+    assert.equal(catalog.searchCities('', 100).length, 86);
     const limitedEmpty = catalog.searchCities('', 36);
     assert.equal(limitedEmpty.length, 36);
     assert.equal(new Set(limitedEmpty.map(c => c.region)).size, 4);
@@ -120,7 +120,7 @@ test('searchCities ranks IATA, alt IATA, accented/unaccented names, airports, co
 test('filterCitiesForDropdown enforces 30-40 cap with hasMore hint and findCityEntry/resolveValidCity cover all branches', () => {
     const defRes = catalog.filterCitiesForDropdown('');
     assert.equal(defRes.items.length, catalog.DEFAULT_DROPDOWN_LIMIT);
-    assert.equal(defRes.totalMatches, 71);
+    assert.equal(defRes.totalMatches, 86);
     assert.equal(defRes.hasMore, true);
     assert.equal(new Set(defRes.items.map(c => c.region)).size, 4);
 
@@ -229,7 +229,7 @@ test('city-combobox.renderer renders grouped VI/EN dropdowns, road pills, filter
     assert.ok(viMarkup.includes('Đông Nam Á'));
     assert.ok(viMarkup.includes('Châu Âu – Úc – Mỹ'));
     assert.ok(viMarkup.includes('tp-city-hint'));
-    assert.ok(viMarkup.includes('36/71'));
+    assert.ok(viMarkup.includes('36/86'));
     assert.ok(viMarkup.includes('is-selected'));
     assert.ok(viMarkup.includes('is-active'));
 

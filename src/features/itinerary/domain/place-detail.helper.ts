@@ -64,9 +64,9 @@ export function buildPlaceDetailViewModel(
         const fallbackImg = resolveItemDisplayImage(hotel, plan, cacheLookup);
         const images = rawImgs.length > 0 ? rawImgs : (fallbackImg ? [fallbackImg] : []);
         const placeInput = {
-            name: hotel.name, address: hotel.address, addressEn: hotel.addressEn,
+            name: hotel.name, localName: hotel.localName, address: hotel.address, addressEn: hotel.addressEn,
             addressVi: hotel.addressVi, addressLocal: hotel.addressLocal, area: hotel.area,
-            destination: destCity, lat: hotel.lat, lng: hotel.lng, googlePlaceId: hotel.googlePlaceId,
+            destination: hotel.city || destCity, lat: hotel.lat, lng: hotel.lng, googlePlaceId: hotel.googlePlaceId,
             hotelStay, bilingual: hotel.bilingual
         };
         const extLinks: Array<{ label: string; href: string }> = [];
@@ -130,9 +130,9 @@ export function buildPlaceDetailViewModel(
         const statusCls = openSt.code === 'open' || openSt.code === 'open_24h' ? 'is-open'
             : openSt.code === 'closing_soon' ? 'is-closing' : openSt.code === 'closed' ? 'is-closed' : 'is-unknown';
         const placeInput = {
-            name: place.name, address: place.address, addressEn: place.addressEn,
+            name: place.name, localName: place.localName, address: place.address, addressEn: place.addressEn,
             addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area,
-            destination: destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId,
+            destination: place.city || destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId,
             hotelStay: place.category === 'hotel' ? hotelStay : undefined, bilingual: place.bilingual
         };
         const rawCost = Math.max(0, Number(place.priceVnd || 0));
@@ -155,6 +155,9 @@ export function buildPlaceDetailViewModel(
             openStatusLabel: openSt.code !== 'unknown' ? openSt.label : undefined,
             openStatusClass: statusCls,
             openHours: place.openHours,
+            lastEntry: place.lastEntry,
+            bookingRule: place.bookingRule,
+            crowdTips: place.crowdTips,
             images: meta.images,
             description: place.highlight,
             amenities: meta.amenityTags,
@@ -192,12 +195,13 @@ export function buildPlaceDetailViewModel(
     const locateId = linkedPlace?.id || block.placeId
         || (typeof resolvedLat === 'number' && typeof resolvedLng === 'number' ? `tl-blk-${day.day}-${target.blockIdx}` : '');
     const placeInput = {
-        name: block.place, address: block.address || linkedPlace?.address || linkedHotel?.address,
+        name: block.place, localName: block.localName || linkedPlace?.localName || linkedHotel?.localName,
+        address: block.address || linkedPlace?.address || linkedHotel?.address,
         addressEn: block.addressEn || linkedPlace?.addressEn || linkedHotel?.addressEn,
         addressVi: block.addressVi || linkedPlace?.addressVi || linkedHotel?.addressVi,
         addressLocal: block.addressLocal || linkedPlace?.addressLocal || linkedHotel?.addressLocal,
         area: block.area || linkedPlace?.area || linkedHotel?.area,
-        destination: destCity, lat: resolvedLat, lng: resolvedLng,
+        destination: block.city || linkedPlace?.city || linkedHotel?.city || destCity, lat: resolvedLat, lng: resolvedLng,
         googlePlaceId: block.googlePlaceId || linkedPlace?.googlePlaceId || linkedHotel?.googlePlaceId,
         bilingual: linkedPlace?.bilingual || linkedHotel?.bilingual
     };
@@ -233,6 +237,9 @@ export function buildPlaceDetailViewModel(
         ratingScale: linkedHotel ? '10' : '5',
         reviewCountText: meta?.reviewCountText ? `(${meta.reviewCountText})` : undefined,
         openHours: block.openHours || linkedPlace?.openHours,
+        lastEntry: block.lastEntry || linkedPlace?.lastEntry,
+        bookingRule: block.bookingRule || linkedPlace?.bookingRule,
+        crowdTips: block.crowdTips || linkedPlace?.crowdTips,
         images: [...imgSet].slice(0, 5),
         description: block.detail || block.dishOrActivity || linkedPlace?.highlight || linkedHotel?.reason,
         amenities: meta?.amenityTags || (linkedHotel?.amenities?.slice(0, 6) ?? []),

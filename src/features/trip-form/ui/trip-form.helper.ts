@@ -3,6 +3,8 @@ import type { FieldErrorSpec, TripRequest } from '../../../core';
 import { calcDaysBetween, formatDisplayDate, parseDisplayDate } from '../domain/trip-form.validator';
 import { renderCalendarPopover, type CalendarViewState } from './date-range-picker';
 import { renderCityCombobox } from './city-combobox';
+import { readSelectedSideCitiesFromDom, renderSideCitiesPicker } from './side-cities-picker.helper';
+import { buildCityStayLegs } from '../domain/nearby-cities.helper';
 
 export function parseIsoYearMonth(iso: string): { year: number; month: number } {
     const dt = new Date(`${iso}T00:00:00`);
@@ -51,6 +53,7 @@ export function buildTripFormMarkup(s: TripRequest, cal: CalendarViewState): str
                         placeholder: t('form.destinationPh')
                     })}
                 </div>
+                <div id="tp-side-cities-host" class="tp-side-cities-host">${renderSideCitiesPicker(s.destination, s.sideCities || [])}</div>
                 <div class="tp-grid tp-grid-5">
                     <label class="tp-field">
                         <span>${escapeHtml(t('form.departDate'))} *</span>
@@ -128,12 +131,20 @@ export function readTripFormValues(root: HTMLElement, state: TripRequest): TripR
         const parsed = Number(val(id));
         return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
     };
+    const destination = val('tp-destination');
+    const days = Math.max(1, num('tp-days', 1));
+    const lang = currentLang();
+    const domSideCities = readSelectedSideCitiesFromDom(root);
+    const sideCities = domSideCities.length > 0 ? domSideCities : undefined;
+    const cityLegs = sideCities ? buildCityStayLegs(destination, sideCities, days, lang) : undefined;
     return {
         origin: val('tp-origin'),
-        destination: val('tp-destination'),
+        destination,
+        ...(sideCities ? { sideCities } : {}),
+        ...(cityLegs ? { cityLegs } : {}),
         departDate: val('tp-depart'),
         returnDate: val('tp-return'),
-        days: Math.max(1, num('tp-days', 1)),
+        days,
         adults: Math.max(1, num('tp-adults', 2)),
         children: Math.max(0, num('tp-children', 0)),
         flightCabin: state.flightCabin || '',
@@ -152,7 +163,7 @@ export function readTripFormValues(root: HTMLElement, state: TripRequest): TripR
         hotelBudget: state.hotelBudget || '',
         tripStyle: val('tp-trip-style') || 'balanced',
         extraNotes: val('tp-extra-notes'),
-        lang: currentLang()
+        lang
     };
 }
 

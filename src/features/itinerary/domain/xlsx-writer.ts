@@ -1,15 +1,18 @@
 import { buildStoredZip, escapeXml } from './zip-writer';
 
+export type CellStyleHint = 'plain' | 'header' | 'section' | 'fxInput' | 'total' | 'highlight';
+
 export type CellValue =
-    | { type: 'string'; value: string; isBold?: boolean }
-    | { type: 'number'; value: number; isBold?: boolean }
+    | { type: 'string'; value: string; isBold?: boolean; style?: CellStyleHint }
+    | { type: 'number'; value: number; isBold?: boolean; style?: CellStyleHint }
     | { type: 'boolean'; value: boolean }
-    | { type: 'formula'; formula: string; value?: number; isBold?: boolean };
+    | { type: 'formula'; formula: string; value?: number; isBold?: boolean; style?: CellStyleHint };
 
 export interface XlsxSheet {
     name: string;
     colWidths?: number[];
     checkboxRanges?: string[];
+    freezeRow?: number;
     rows: CellValue[][];
 }
 
@@ -29,7 +32,19 @@ function sanitizeSheetName(name: string, fallback: string): string {
     return (cleaned || fallback).slice(0, 31);
 }
 
+function resolveStyleIndex(isNumeric: boolean, isBold?: boolean, hint?: CellStyleHint): number {
+    if (hint === 'header') return 4;
+    if (hint === 'section') return 5;
+    if (hint === 'fxInput') return isNumeric ? 6 : 7;
+    if (hint === 'highlight') return isNumeric ? 2 : 7;
+    if (isNumeric) return isBold || hint === 'total' ? 2 : 3;
+    return isBold || hint === 'total' ? 1 : 0;
+}
+
 function buildWorksheetXml(sheet: XlsxSheet): string {
+    const freezeXml = typeof sheet.freezeRow === 'number' && sheet.freezeRow > 0
+        ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sheet.freezeRow}" topLeftCell="A${sheet.freezeRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+        : '';
     const colsXml = sheet.colWidths && sheet.colWidths.length > 0
         ? `<cols>${sheet.colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
         : '';
@@ -42,17 +57,18 @@ function buildWorksheetXml(sheet: XlsxSheet): string {
                 return `<c r="${ref}" t="b"><v>${cell.value ? 1 : 0}</v></c>`;
             }
             if (cell.type === 'number') {
-                const style = cell.isBold ? ' s="2"' : ' s="3"';
+                const styleIdx = resolveStyleIndex(true, cell.isBold, cell.style);
                 const num = Number.isFinite(cell.value) ? cell.value : 0;
-                return `<c r="${ref}"${style}><v>${num}</v></c>`;
+                return `<c r="${ref}" s="${styleIdx}"><v>${num}</v></c>`;
             }
             if (cell.type === 'formula') {
-                const style = cell.isBold ? ' s="2"' : ' s="3"';
+                const styleIdx = resolveStyleIndex(true, cell.isBold, cell.style);
                 const cached = typeof cell.value === 'number' && Number.isFinite(cell.value) ? `<v>${cell.value}</v>` : '';
-                return `<c r="${ref}"${style}><f>${escapeXml(cell.formula)}</f>${cached}</c>`;
+                return `<c r="${ref}" s="${styleIdx}"><f>${escapeXml(cell.formula)}</f>${cached}</c>`;
             }
-            const style = cell.isBold ? ' s="1"' : '';
-            return `<c r="${ref}" t="inlineStr"${style}><is><t>${escapeXml(cell.value)}</t></is></c>`;
+            const styleIdx = resolveStyleIndex(false, cell.isBold, cell.style);
+            const styleAttr = styleIdx > 0 ? ` s="${styleIdx}"` : '';
+            return `<c r="${ref}" t="inlineStr"${styleAttr}><is><t>${escapeXml(cell.value)}</t></is></c>`;
         }).join('');
         return `<row r="${rNum}">${cells}</row>`;
     }).join('');
@@ -65,6 +81,7 @@ function buildWorksheetXml(sheet: XlsxSheet): string {
 
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
         + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+        + freezeXml
         + colsXml
         + `<sheetData>${rowsXml}</sheetData>`
         + validationsXml
@@ -74,22 +91,30 @@ function buildWorksheetXml(sheet: XlsxSheet): string {
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>
-  <fonts count="2">
+  <fonts count="3">
     <font><sz val="11"/><name val="Calibri"/></font>
     <font><b/><sz val="11"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="6">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFE6F3F1"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1B365D"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF2C5E8A"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF3CD"/></patternFill></fill>
   </fills>
   <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="4">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+  <cellXfs count="8">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>
     <xf numFmtId="164" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
     <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="5" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
+    <xf numFmtId="0" fontId="1" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 

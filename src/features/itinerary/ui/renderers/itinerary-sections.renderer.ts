@@ -1,16 +1,34 @@
 import { formatVnd, renderAdaptiveDialogCloseButton } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
-import type { OptimizedDayRoute, TripPlan } from '../../../../core';
+import type { ChecklistItem, OptimizedDayRoute, TripPlan } from '../../../../core';
 import type { PriceDisplayMode } from '../../../transport';
 import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+import { buildSmartCountdownChecklist, formatShortDueDate } from '../../domain/pre-trip-checklist.helper';
 import { buildWeatherPackingAdvice } from '../../domain/weather-advisory.helper';
+import { renderBudgetFxAndSplitSection } from './budget-fx-card.renderer';
+import { renderPackingAndLuggageSection } from './packing-guide.renderer';
 
 export type BudgetPanelSide = 'left' | 'right';
 
 const PANEL_CLOSE_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
 
+function renderCountdownBadge(item: ChecklistItem, isEn: boolean): string {
+    const parts: string[] = [];
+    if (typeof item.dueOffsetDays === 'number') {
+        if (item.dueOffsetDays === 0) parts.push(isEn ? 'On-site' : 'Tại chỗ');
+        else if (item.dueOffsetDays >= 25) parts.push(isEn ? 'Now' : 'Ngay bây giờ');
+        else parts.push(`T-${item.dueOffsetDays}${item.dueDate ? ` · ${formatShortDueDate(item.dueDate)}` : ''}`);
+    }
+    if (item.channel) parts.push(item.channel);
+    if (parts.length === 0) return '';
+    const priCls = item.priority === 'critical' ? ' is-critical' : item.priority === 'high' ? ' is-high' : '';
+    return `<span class="tp-check-meta tp-mono${priCls}">${escapeHtml(parts.join(' · '))}</span>`;
+}
+
 export function renderChecklistCard(plan: TripPlan, opts: { isCompact?: boolean; titleId?: string } = {}): string {
-    const items = Array.isArray(plan.checklist) ? plan.checklist : [];
+    const lang = currentLang();
+    const isEn = lang === 'en';
+    const items = buildSmartCountdownChecklist(plan, lang);
     const doneCount = items.filter(i => i.done).length;
     const titleId = opts.titleId || (opts.isCompact ? 'tp-checklist-rail-title' : 'tp-checklist-title');
     return `
@@ -21,14 +39,21 @@ export function renderChecklistCard(plan: TripPlan, opts: { isCompact?: boolean;
         </div>
         <ul class="tp-checklist">
             ${items.map(item => `
-                <li>
+                <li class="tp-check-row${item.priority === 'critical' ? ' is-critical' : ''}">
                     <label class="tp-check">
                         <input type="checkbox" data-check-id="${escapeHtml(item.id)}"${item.done ? ' checked' : ''}>
-                        <span class="${item.done ? 'is-done-text' : ''}">${escapeHtml(item.text)}</span>
+                        <span class="tp-check-body">
+                            ${renderCountdownBadge(item, isEn)}
+                            <span class="${item.done ? 'is-done-text' : ''}">${escapeHtml(item.text)}</span>
+                        </span>
                     </label>
                 </li>
             `).join('')}
         </ul>
+        <form id="tp-checklist-add-form" class="tp-checklist-add-form">
+            <input type="text" id="tp-checklist-new-text" placeholder="${escapeHtml(t('checklist.addPh'))}" aria-label="${escapeHtml(t('checklist.addPh'))}">
+            <button type="submit" class="btn btn-sm">${escapeHtml(t('checklist.addBtn'))}</button>
+        </form>
     </section>`;
 }
 
@@ -59,9 +84,17 @@ export function renderBudgetFullscreenDialog(
                     ${renderAdaptiveDialogCloseButton({ id: 'btn-budget-fs-close', closeAriaLabel: t('btn.close'), backLabel: t('btn.back') })}
                 </div>
             </header>
+            <div class="tp-budget-drawer-tabs" role="tablist" aria-label="${escapeHtml(t('tl.budgetPanelTitle'))}">
+                <button type="button" role="tab" class="tp-pill is-active" data-budget-drawer-tab="budget" aria-selected="true">${escapeHtml(t('res.budgetTitle'))}</button>
+                <button type="button" role="tab" class="tp-pill" data-budget-drawer-tab="checklist" aria-selected="false">${escapeHtml(t('res.checklistTitle'))}</button>
+            </div>
             <div class="tp-budget-fs-body">
-                ${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: false, hasSideToggle: false, hasCollapseToggle: false })}
-                ${renderChecklistCard(plan, { isCompact: false, titleId: 'tp-checklist-fs-title' })}
+                <div data-budget-drawer-panel="budget">
+                    ${renderBudgetBreakdownCard(plan, routes, priceMode, { isCompact: false, hasSideToggle: false, hasCollapseToggle: false })}
+                </div>
+                <div data-budget-drawer-panel="checklist" hidden>
+                    ${renderChecklistCard(plan, { isCompact: false, titleId: 'tp-checklist-fs-title' })}
+                </div>
             </div>
         </trip-fullscreen-view>
     </dialog>`;
@@ -115,6 +148,7 @@ export function renderBudgetBreakdownCard(
                 <span class="tp-mono">${escapeHtml(formatVnd(report.displayedSecondaryVnd))}</span>
             </div>
         </div>
+        ${renderBudgetFxAndSplitSection(plan, report)}
     </section>`;
 }
 
@@ -192,6 +226,7 @@ export function renderSourcesTab(plan: TripPlan): string {
 
     return `
     <div class="tp-tab-stack">
+        ${renderPackingAndLuggageSection(plan)}
         ${guideHtml || fallbackWxGuideHtml}
         <section class="tp-option-card" aria-labelledby="tp-sources-title">
             <h3 id="tp-sources-title">${escapeHtml(t('res.sourcesTitle'))}</h3>

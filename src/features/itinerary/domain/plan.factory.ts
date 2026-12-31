@@ -1,5 +1,5 @@
 import type { HotelOption, ItineraryDay, LangCode, TripPlace, TripPlan, TripRequest } from '../../../core';
-import { findCityEntry } from '../../trip-form/domain/city-catalog';
+import { buildInterCityTransitLegs, findCityEntry } from '../../trip-form';
 import { ensureDefaultTransportsRegistered } from '../../transport/domain/flight-transport.strategy';
 import { TransportRegistry } from '../../transport/domain/transport-registry';
 import { buildItineraryFromRoutes, optimizeTripRoutes } from './route-optimizer';
@@ -197,6 +197,8 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
     const places: TripPlace[] = rawPlaces.map(p => ({ ...p, imageUrl: undefined, images: [] }));
 
     const cleanReq: TripRequest = { ...req, origin: orig, destination: dest, days, hotelRooms: rooms, flightCabin: cabin, lang };
+    const totalGuests = Math.max(1, Number(req.adults || 1) + Number(req.children || 0));
+    const interCityLegs = buildInterCityTransitLegs(dest, req.sideCities, days, totalGuests, lang);
 
     const draftPlan: TripPlan = {
         id: `trip-web-${Date.now()}`,
@@ -209,6 +211,7 @@ export function createServerlessTripPlan(req: TripRequest, lang: LangCode): Trip
         returnFlights,
         trains,
         returnTrains,
+        ...(interCityLegs.length > 0 ? { interCityLegs } : {}),
         hotels,
         places,
         itinerary: [],

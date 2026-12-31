@@ -128,7 +128,8 @@ export async function enrichPlacesWithRealImages(
         return pool;
     };
     const out = places.map(p => {
-        const profile: PlaceImageQuery = { ...p, destination, englishName: p.bilingual?.name?.en };
+        const placeDest = p.city || destination;
+        const profile: PlaceImageQuery = { ...p, destination: placeDest, englishName: p.bilingual?.name?.en };
         const pool = getCategoryPool(p.category);
         const cleanExisting = filterCrossCardDuplicateUrls(
             dedupeUniqueMediaUrls((p.images || []).filter(u => /^https?:\/\//i.test(String(u || ''))), profile),
@@ -146,7 +147,7 @@ export async function enrichPlacesWithRealImages(
     if (targets.length === 0) return out;
     await batchPreResolveWikipediaImages(
         targets.map(p => ({
-            name: p.name, englishName: p.bilingual?.name?.en, destination, category: p.category,
+            name: p.name, englishName: p.bilingual?.name?.en, destination: p.city || destination, category: p.category,
             lat: p.lat, lng: p.lng, address: p.addressEn || p.address, highlight: p.highlight,
             signatureItems: p.signatureItems, osmTags: osmTagsByPlaceId[p.id] || (p as TripPlace & { osmTags?: Record<string, string> }).osmTags
         })),
@@ -156,8 +157,9 @@ export async function enrichPlacesWithRealImages(
     const resolveOne = async (place: TripPlace) => {
         if (opts.signal?.aborted) return null;
         const pool = getCategoryPool(place.category);
+        const placeDest = place.city || destination;
         const resolved = await resolvePlaceRealImage({
-            name: place.name, englishName: place.bilingual?.name?.en, destination, category: place.category,
+            name: place.name, englishName: place.bilingual?.name?.en, destination: placeDest, category: place.category,
             lat: place.lat, lng: place.lng, address: place.addressEn || place.address, highlight: place.highlight,
             signatureItems: place.signatureItems,
             osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
@@ -167,7 +169,7 @@ export async function enrichPlacesWithRealImages(
             const uniqueNew = filterCrossCardDuplicateUrls(resolved.urls, pool);
             if (uniqueNew.length > 0) {
                 claimCanonicalMediaKeys(uniqueNew, pool);
-                const merged = dedupeUniqueMediaUrls([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...uniqueNew], { ...place, destination });
+                const merged = dedupeUniqueMediaUrls([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...uniqueNew], { ...place, destination: placeDest });
                 place.imageUrl = merged[0] || '';
                 place.images = merged;
                 opts.onItemResolved?.(place, { ...resolved, url: uniqueNew[0], urls: uniqueNew });

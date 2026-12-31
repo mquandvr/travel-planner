@@ -157,7 +157,7 @@ export function renderPlaceCategoryPickerTab(
                 const rawPriceNote = String(place.priceNote || '').trim();
                 const localizedNote = /^mi[eễ]n\s*ph[ií]$|^free$/i.test(rawPriceNote) ? t('tl.freeLabel') : rawPriceNote;
                 const priceDisplay = rawCost > 0 ? formatVnd(priceMode === 'perPerson' ? rawCost : rawCost * guests) : localizedNote;
-                const placeInput = { name: place.name, address: place.address, addressEn: place.addressEn, addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area, destination: destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId, bilingual: place.bilingual };
+                const placeInput = { name: place.name, localName: place.localName, address: place.address, addressEn: place.addressEn, addressVi: place.addressVi, addressLocal: place.addressLocal, area: place.area, destination: place.city || destCity, lat: place.lat, lng: place.lng, googlePlaceId: place.googlePlaceId, bilingual: place.bilingual };
                 return `
                 <li class="${rowCls}" data-place-row-id="${escapeHtml(place.id)}">
                     ${renderTripPlaceCard({
