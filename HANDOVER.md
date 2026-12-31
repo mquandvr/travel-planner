@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-31 21:30 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 33: Vá triệt để lỗi Map Drag Snap-back & lộ ô xám khi Pan/Zoom, tối ưu bố cục Compact Edge-to-Edge Split-View #timeline (10px gap, 44%/56%, 0 đè nút trên Mobile), 100% V8 Coverage (11/11 module) & Browser Drag QA thực tế`
+- **Cập nhật lần cuối:** `2026-12-31 22:35 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 34: Khóa cố định toàn trang (Full-Viewport Lock 100dvh) cho màn hình Nhập Excel/CSV, Tải Mẫu & Prompt AI trên Mobile (<= 768px), tách 3 Tab Panel độc lập, Footer ghim đáy, 100% V8 Coverage & Playwright WebKit/Chromium E2E PASS`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,11 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 34: Full-Viewport Lock (`100dvh`) & Tách 3 Tab Panel cho Dialog Nhập Excel/CSV & Prompt AI (`2026-12-31`, DONE)
+- **Tách hẳn 3 Tab Panel độc lập & Footer hành động ghim đáy:** Cập nhật `src/features/trip-history/ui/history-import-dialog.renderer.ts` (`158L`) và `history-import-dialog.lazy.ts` (`218L`, gọt 6 dead-branch `||` dự phòng) để render duy nhất tab đang active dưới dạng `<section class="tp-imp-panel" role="tabpanel">` kèm `aria-controls`/`aria-labelledby`, reset `scrollTop = 0` khi chuyển tab, gắn `tp-imp-viewport-lock` + `data-viewport-lock="mobile-sheet"`, và tách nút `#btn-imp-confirm-save` ra `<footer class="tp-imp-dlg-foot">` ghim đáy khi có bản xem trước.
+- **Khóa khung toàn trang Mobile (`<= 768px` & `html[data-platform="mobile"]`) + Chống tràn ngang:** Viết lại `src/features/trip-history/ui/history-import-dialog.css` (`209L`), cập nhật `src/common/ui/modal-scroll-lock.css` & `src/app/platform/ui-mobile/mobile-shell.css`: khóa `<dialog[open]>` `position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: 100vw; overflow: hidden; overflow-x: clip; overscroll-behavior: none;` kèm `env(safe-area-inset-top/bottom)`, khóa cuộn nền `:has(dialog.tp-hist-import-dialog[open])` (`overflow: clip`, `touch-action: none`), ghim cố định Header + 3 Tab (`flex-shrink: 0`, tap target `>= 44×44px`, bổ sung đủ base style `.tp-pill` cho `#home` Light/Dark), vùng cuộn nội bộ duy nhất `.tp-imp-dlg-body` (`flex: 1 1 auto; min-height: 0; overflow: clip auto; overscroll-behavior-y: contain; touch-action: pan-y`), và đặt `width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: anywhere` trên toàn bộ thẻ Preview, `textarea`, `input`, nút & badge.
+- **Kiểm thử V8 100% & Playwright WebKit/Chromium E2E:** Mở rộng `tests/cft/history-import-dialog.test.js` (`201L`), tạo `tests/cft/history-import-dialog-interactive.test.js` (`277L`) và `tests/e2e/history-import-mobile-lock.spec.ts` (`224L`), đồng bộ `docs/architecture.md`.
 
 ### Phiên 33: Chống giật ngược Bản đồ (Anti-Snap-Back), Đệm Tile mượt & Compact Split-View `#timeline` (`2026-12-31`, DONE)
 - **Khóa bảo vệ tương tác người dùng & bảo toàn Viewport `#timeline`:** Bổ sung `buildMapViewportContextKey()`, `_isUserControlled`, `_hasPendingRenderAfterDrag`, `isUserControlled()`, `resetViewportControl()` trong `src/features/map/ui/trip-map.base.ts` + `trip-map.element.ts` và `_timelineMapView` trong `itinerary-view.element.ts` / `render-maps.helper.ts` / `bind-timeline.ts` / `bind-split-drawer.helper.ts` / `plan-state.controller.ts`. Mọi đợt re-render phụ, cập nhật cache offline, hay `ResizeObserver` (`invalidateSize({ pan: false })`) tuyệt đối không ghi đè tâm bản đồ người dùng đã kéo; đồng bộ hoãn render khi `_isDragging === true` và cập nhật tiến độ precache tại chỗ (`updateOfflineToolbarInPlace`) trên cả `TripMapElement` & `HotelMapElement`. Thêm icon SVG + highlight `.is-reset-ready` (`map.resetDayBounds`) cho `#btn-map-fit`, mở rộng `minZoom = 6` và bọc kinh độ/vĩ độ toàn cầu `[-85..85] / [-180..180]`.
@@ -46,13 +51,13 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-31 21:30 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-31 22:35 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run check:docs`, `npm run check:all` & `npm run build:web` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`213.9 KB raw / 44.4 KB gz <= 550 KB`** (`prod-898e2ea0cb`) |
-| `npm test`, V8 Coverage & `scan-tests.js` | **PASS (`545/545`)** | **11/11 module Phiên 33 đạt `100.00% L / 100.00% B / 100.00% F`** (`4` file test mới + `1` cập nhật đều `<= 283` dòng); `scan-tests.js` **`0` Errors \| `0` Warnings** trên `174` UT/CFT & `12` E2E |
-| Browser Visual QA 3 Platform (`1440×900`, `834×1194`, `375×812`, `Light/Dark`) | **PASS (`100%`)** | Kéo thả bản đồ Ngày 4 (Hàng Châu → Gia Hưng → Thượng Hải) 3 lần + chờ 4s: **`|Δlat| = 0`, `|Δlng| = 0` (`0%` snap-back)**, `56/56` tile hiện sắc nét, Reset Bounds & đổi Ngày 5 chuẩn; Desktop Split-View sát mép (`margin 12px`, `gap 10.0px`, cột `44%/56%`, cao `716px`); Mobile `375×812` `0%` snap-back, nút `× Đóng bản đồ` cách `+` `8.0px` (`0` đè nút); `0` lỗi Console, `0` HTTP `>= 400`, `0px` tràn ngang |
+| `npm run check`, `npm run check:docs`, `npm run check:all` & `npm run build:web` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`214 KB raw / 44.4 KB gz <= 550 KB`** (`prod-ebd106f48b`) |
+| `npm test`, V8 Coverage & `scan-tests.js` | **PASS (`550/550`)** | `history-import-dialog.lazy.ts` & `history-import-dialog.renderer.ts` đạt **`100.00% L / 100.00% B / 100.00% F`** (`201L` & `277L`); `scan-tests.js` **`0` Errors \| `0` Warnings** trên `175` UT/CFT & `13` E2E |
+| Playwright E2E (`WebKit Mobile 375×812 & 390×844`, `Chromium Desktop 1440×900`, `VI Light / EN Dark`) | **PASS (`6/6`)** | `history-import-mobile-lock.spec.ts` **4/4 PASS** (`0px` tràn ngang trên cả 3 tab & chuỗi CSV dài, `dialog` khóa kín `375×812`/`390×844`, nút `← Quay lại` & 3 tab `>= 44px`, Header/Tabs/Footer `Δ = 0px` & `window.scrollY Δ = 0px` khi cuộn `.tp-imp-dlg-body`, Desktop modal căn giữa `<= 745px`, `0` lỗi Console/Network); `split-map-drawer-scroll-lock.spec.ts` **2/2 PASS** *(Lưu ý: `chrome-devtools-mcp` không gắn được do máy chưa bật Chrome remote debugging)* |
 | `scope_creep.py` | **PASS** | `0` API renames, `0` config edits, `0` new deps, `0` formatting-only files |
 
 ---

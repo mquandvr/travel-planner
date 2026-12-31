@@ -152,6 +152,8 @@ html[data-platform="mobile"] dialog.tp-detail-drawer,
 html[data-platform="mobile"] dialog.tp-detail-drawer[open],
 html[data-platform="mobile"] dialog.tp-budget-fs-dialog,
 html[data-platform="mobile"] dialog.tp-budget-fs-dialog[open],
+html[data-platform="mobile"] dialog.tp-hist-import-dialog,
+html[data-platform="mobile"] dialog.tp-hist-import-dialog[open],
 html[data-platform="mobile"] dialog.tp-mobile-map-sheet,
 html[data-platform="mobile"] dialog.tp-mobile-map-sheet[open] {
     position: fixed;
@@ -166,6 +168,9 @@ html[data-platform="mobile"] dialog.tp-mobile-map-sheet[open] {
     padding: 0;
     border: none;
     border-radius: 0;
+    overflow: hidden;
+    overflow-x: clip;
+    overscroll-behavior: none;
 }
 
 html[data-platform="mobile"] .tp-fs-back-btn,

@@ -60,13 +60,34 @@ export function openHistoryImportDialog(hostEl: HTMLElement): void {
         dlg.remove();
     };
 
-    const rerenderBody = () => {
+    const rerenderBody = (shouldResetScroll = false) => {
+        dlg.dataset.activeTab = state.activeTab;
         const tmp = document.createElement('div');
         tmp.innerHTML = renderHistoryImportDialogMarkup(state).trim();
         const nextShell = tmp.querySelector('.tp-imp-dlg-shell');
         const curShell = dlg.querySelector('.tp-imp-dlg-shell');
-        if (nextShell && curShell) curShell.innerHTML = nextShell.innerHTML;
+        if (nextShell && curShell) {
+            curShell.className = nextShell.className;
+            curShell.innerHTML = nextShell.innerHTML;
+        }
+        if (shouldResetScroll) {
+            const scrollBody = dlg.querySelector<HTMLElement>('.tp-imp-dlg-body');
+            if (scrollBody) {
+                scrollBody.scrollTop = 0;
+                scrollBody.scrollLeft = 0;
+            }
+        }
         bindEvents();
+    };
+
+    const applyPreviewResult = (res: ReturnType<typeof parseCsvTextToTripPreview>) => {
+        if (!res.isOk || !res.preview) {
+            state.preview = null;
+            state.errorText = t(String(res.errorKey));
+        } else {
+            state.preview = res.preview;
+        }
+        rerenderBody();
     };
 
     const handleFileSelect = async (file: File) => {
@@ -81,7 +102,7 @@ export function openHistoryImportDialog(hostEl: HTMLElement): void {
         if (lower.endsWith('.json')) {
             const parsed = parseImportedTrips(await file.text());
             if (!parsed.isOk || parsed.trips.length === 0) {
-                state.errorText = t(parsed.errorKey || 'io.errInvalidJson');
+                state.errorText = t(String(parsed.errorKey));
                 rerenderBody();
                 return;
             }
@@ -90,29 +111,17 @@ export function openHistoryImportDialog(hostEl: HTMLElement): void {
             return;
         }
         if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt')) {
-            const res = parseCsvTextToTripPreview(await file.text(), currentLang(), file.name);
-            if (!res.isOk || !res.preview) {
-                state.errorText = t(res.errorKey || 'io.errParseSpreadsheet');
-            } else {
-                state.preview = res.preview;
-            }
-            rerenderBody();
+            applyPreviewResult(parseCsvTextToTripPreview(await file.text(), currentLang(), file.name));
             return;
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
         const readRes = await parseXlsxBuffer(bytes);
         if (!readRes.isOk) {
-            state.errorText = t(readRes.errorKey || 'io.errParseSpreadsheet');
+            state.errorText = t(String(readRes.errorKey));
             rerenderBody();
             return;
         }
-        const mapped = parseSpreadsheetToTripPreview(readRes.sheets, currentLang(), file.name);
-        if (!mapped.isOk || !mapped.preview) {
-            state.errorText = t(mapped.errorKey || 'io.errParseSpreadsheet');
-        } else {
-            state.preview = mapped.preview;
-        }
-        rerenderBody();
+        applyPreviewResult(parseSpreadsheetToTripPreview(readRes.sheets, currentLang(), file.name));
     };
 
     const syncAiPromptPreview = () => {
@@ -128,7 +137,7 @@ export function openHistoryImportDialog(hostEl: HTMLElement): void {
                 if (next !== state.activeTab) {
                     state.activeTab = next;
                     state.errorText = '';
-                    rerenderBody();
+                    rerenderBody(true);
                 }
             });
         });
@@ -145,14 +154,7 @@ export function openHistoryImportDialog(hostEl: HTMLElement): void {
         pasteEl?.addEventListener('input', () => { state.pasteText = pasteEl.value; });
         dlg.querySelector('#btn-imp-parse-paste')?.addEventListener('click', () => {
             state.errorText = '';
-            const res = parseCsvTextToTripPreview(state.pasteText, currentLang());
-            if (!res.isOk || !res.preview) {
-                state.preview = null;
-                state.errorText = t(res.errorKey || 'io.errParseSpreadsheet');
-            } else {
-                state.preview = res.preview;
-            }
-            rerenderBody();
+            applyPreviewResult(parseCsvTextToTripPreview(state.pasteText, currentLang()));
         });
 
         dlg.querySelector('#btn-imp-confirm-save')?.addEventListener('click', () => {
@@ -204,14 +206,7 @@ export function openHistoryImportDialog(hostEl: HTMLElement): void {
         aiPasteEl?.addEventListener('input', () => { state.aiPasteText = aiPasteEl.value; });
         dlg.querySelector('#btn-imp-parse-ai')?.addEventListener('click', () => {
             state.errorText = '';
-            const res = parseCsvTextToTripPreview(state.aiPasteText, currentLang());
-            if (!res.isOk || !res.preview) {
-                state.preview = null;
-                state.errorText = t(res.errorKey || 'io.errParseSpreadsheet');
-            } else {
-                state.preview = res.preview;
-            }
-            rerenderBody();
+            applyPreviewResult(parseCsvTextToTripPreview(state.aiPasteText, currentLang()));
         });
     };
 

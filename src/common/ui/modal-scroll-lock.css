@@ -7,6 +7,7 @@ dialog:modal {
 dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
+    touch-action: none;
 }
 
 .tp-drawer-scroll-body,
@@ -15,6 +16,7 @@ dialog::backdrop {
 .tp-budget-fs-body,
 .tp-wx-fs-body,
 .tp-dup-dialog,
+.tp-imp-dlg-body,
 .tp-mobile-map-sheet-body {
     overscroll-behavior: contain;
 }
