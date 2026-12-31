@@ -151,15 +151,11 @@ test('bind-split-drawer.helper manages desktop split toggle, collapse, area pan,
     const view = {
         _plan: { request: { destination: 'Shanghai' }, hotels: [], places: [{ area: 'Bund', category: 'food', lat: 31.24, lng: 121.49 }] },
         _hotelCache: { getHotelsInActiveBounds: () => [{ area: 'Huangpu', lat: 31.23, lng: 121.47 }], setActiveBounds: () => {} },
-        _shouldShowHotelMap: false,
+        _shouldShowHotelMap: false, _detailDrawerTarget: null, _mobileMapSheetSurface: null, _mobileMapReturnParent: null, _isMobileMapMode: false,
         _activeBoundsBySurface: { hotels: { north: 32 }, food: null, play: null, map: null, days: null },
         _splitMapOpen: { hotels: false, food: false, play: false, map: true, days: true },
         _splitListCollapsed: { hotels: false, food: false, play: false, map: false, days: false },
         _activeAreaBySurface: { hotels: '', food: '', play: '', map: '', days: '' },
-        _detailDrawerTarget: null,
-        _mobileMapSheetSurface: null,
-        _mobileMapReturnParent: null,
-        _isMobileMapMode: false,
         getPlaces: () => [{ area: 'Bund', category: 'food', lat: 31.24, lng: 121.49 }],
         renderView: () => { calls.render++; },
         syncHotelMapElement: () => { calls.syncHotel++; },
@@ -184,6 +180,11 @@ test('bind-split-drawer.helper manages desktop split toggle, collapse, area pan,
     helper.exitSplitMapSurface(view, 'days');
     assert.equal(view._splitMapOpen.days, false);
     globalThis.window.innerWidth = 834;
+    helper.enterSplitMapSurface(view, 'days', 'pl-1');
+    assert.equal(view._splitMapOpen.days, true);
+    helper.exitSplitMapSurface(view, 'days');
+    assert.equal(view._splitMapOpen.days, false);
+    globalThis.window.innerWidth = 375;
     helper.enterSplitMapSurface(view, 'days', 'pl-1');
     assert.equal(view._tlMobilePane, 'map');
     helper.exitSplitMapSurface(view, 'days');

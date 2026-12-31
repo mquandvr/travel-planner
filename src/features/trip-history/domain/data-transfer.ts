@@ -85,101 +85,72 @@ function stripJsonFence(raw: string): string {
     return fence?.[1] ? fence[1].trim() : trimmed;
 }
 
+function normalizeImportedTrip(trip: TripPlan): TripPlan {
+    const safeDays = Math.max(1, Number(trip.request?.days) || (Array.isArray(trip.itinerary) ? trip.itinerary.length : 0) || 1);
+    const safeAdults = Math.max(1, Number(trip.request?.adults) || 1);
+    const safeChildren = Math.max(0, Number(trip.request?.children) || 0);
+    const mapTransport = <T extends { bookingUrl?: string }>(list: T[] | undefined): T[] | undefined =>
+        Array.isArray(list) ? list.slice(0, MAX_IMPORT_FLIGHTS).map(item => ({ ...item, bookingUrl: sanitizeSafeHref(item.bookingUrl) })) : undefined;
+    return {
+        ...trip,
+        request: { ...trip.request, days: safeDays, adults: safeAdults, children: safeChildren },
+        flights: mapTransport(trip.flights) || [],
+        returnFlights: mapTransport(trip.returnFlights),
+        trains: mapTransport(trip.trains),
+        returnTrains: mapTransport(trip.returnTrains),
+        hotels: Array.isArray(trip.hotels) ? trip.hotels.slice(0, MAX_IMPORT_HOTELS).map(hotel => {
+            const imgs = normalizeImageList(hotel.imageUrl, hotel.images, (hotel as { imageUrls?: unknown }).imageUrls);
+            return {
+                ...hotel, bookingUrl: sanitizeSafeHref(hotel.bookingUrl),
+                tripComUrl: sanitizeSafeHref(hotel.tripComUrl) || undefined,
+                ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
+            };
+        }) : [],
+        places: Array.isArray(trip.places) ? trip.places.slice(0, MAX_IMPORT_PLACES).map(place => {
+            const imgs = normalizeImageList(place.imageUrl, place.images, (place as { imageUrls?: unknown }).imageUrls);
+            return {
+                ...place, sourceLink: sanitizeSafeHref(place.sourceLink) || undefined,
+                ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
+            };
+        }) : [],
+        itinerary: trip.itinerary.map(day => ({
+            ...day,
+            blocks: Array.isArray(day.blocks) ? day.blocks.map(blk => {
+                const imgs = normalizeImageList(blk.imageUrl, blk.images, undefined);
+                return {
+                    ...blk, sourceLink: sanitizeSafeHref(blk.sourceLink) || undefined,
+                    ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
+                };
+            }) : []
+        })),
+        checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
+        sources: Array.isArray(trip.sources) ? trip.sources.map(src => ({ ...src, url: sanitizeSafeHref(src.url) || '#' })) : []
+    };
+}
+
 export function parseImportedTrips(rawJson: string): ImportParseResult {
     const source = String(rawJson || '');
-    if (source.length > MAX_HISTORY_IMPORT_CHARS) {
-        return { isOk: false, trips: [], errorKey: 'io.errFileTooLarge' };
-    }
-    if (hasBinaryBytes(source)) {
-        return { isOk: false, trips: [], errorKey: 'io.errInvalidFileType' };
-    }
+    if (source.length > MAX_HISTORY_IMPORT_CHARS) return { isOk: false, trips: [], errorKey: 'io.errFileTooLarge' };
+    if (hasBinaryBytes(source)) return { isOk: false, trips: [], errorKey: 'io.errInvalidFileType' };
     let parsed: unknown;
-    try {
-        parsed = JSON.parse(stripJsonFence(source));
-    } catch {
-        return { isOk: false, trips: [], errorKey: 'io.errInvalidJson' };
-    }
+    try { parsed = JSON.parse(stripJsonFence(source)); } catch { return { isOk: false, trips: [], errorKey: 'io.errInvalidJson' }; }
 
     let candidates: unknown[] = [];
-    if (Array.isArray(parsed)) {
-        candidates = parsed;
-    } else if (parsed && typeof parsed === 'object') {
+    if (Array.isArray(parsed)) candidates = parsed;
+    else if (parsed && typeof parsed === 'object') {
         const obj = parsed as Record<string, unknown>;
-        if (Array.isArray(obj.trips)) {
-            candidates = obj.trips;
-        } else if (obj.trip && typeof obj.trip === 'object') {
-            candidates = [obj.trip];
-        } else if (isValidTripPlan(obj)) {
-            candidates = [obj];
-        }
+        if (Array.isArray(obj.trips)) candidates = obj.trips;
+        else if (obj.trip && typeof obj.trip === 'object') candidates = [obj.trip];
+        else if (isValidTripPlan(obj)) candidates = [obj];
     }
 
     const filtered = candidates.filter(isValidTripPlan);
     const capped = filtered.slice(0, MAX_IMPORT_TRIPS);
     const skippedCount = candidates.length - capped.length;
-    const validTrips = capped.map(trip => ({
-        ...trip,
-        flights: Array.isArray(trip.flights)
-            ? trip.flights.slice(0, MAX_IMPORT_FLIGHTS).map(fl => ({ ...fl, bookingUrl: sanitizeSafeHref(fl.bookingUrl) }))
-            : [],
-        returnFlights: Array.isArray(trip.returnFlights)
-            ? trip.returnFlights.slice(0, MAX_IMPORT_FLIGHTS).map(fl => ({ ...fl, bookingUrl: sanitizeSafeHref(fl.bookingUrl) }))
-            : undefined,
-        trains: Array.isArray(trip.trains)
-            ? trip.trains.slice(0, MAX_IMPORT_FLIGHTS).map(tr => ({ ...tr, bookingUrl: sanitizeSafeHref(tr.bookingUrl) }))
-            : undefined,
-        returnTrains: Array.isArray(trip.returnTrains)
-            ? trip.returnTrains.slice(0, MAX_IMPORT_FLIGHTS).map(tr => ({ ...tr, bookingUrl: sanitizeSafeHref(tr.bookingUrl) }))
-            : undefined,
-        hotels: Array.isArray(trip.hotels)
-            ? trip.hotels.slice(0, MAX_IMPORT_HOTELS).map(hotel => {
-                const imgs = normalizeImageList(hotel.imageUrl, hotel.images, (hotel as { imageUrls?: unknown }).imageUrls);
-                const safeBooking = sanitizeSafeHref(hotel.bookingUrl);
-                const safeTripCom = sanitizeSafeHref(hotel.tripComUrl) || undefined;
-                return {
-                    ...hotel,
-                    bookingUrl: safeBooking,
-                    ...(safeTripCom ? { tripComUrl: safeTripCom } : { tripComUrl: undefined }),
-                    ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
-                };
-            })
-            : [],
-        places: Array.isArray(trip.places)
-            ? trip.places.slice(0, MAX_IMPORT_PLACES).map(place => {
-                const imgs = normalizeImageList(place.imageUrl, place.images, (place as { imageUrls?: unknown }).imageUrls);
-                const safeSource = sanitizeSafeHref(place.sourceLink) || undefined;
-                return {
-                    ...place,
-                    sourceLink: safeSource,
-                    ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
-                };
-            })
-            : [],
-        itinerary: trip.itinerary.map(day => ({
-            ...day,
-            blocks: Array.isArray(day.blocks)
-                ? day.blocks.map(blk => {
-                    const imgs = normalizeImageList(blk.imageUrl, blk.images, undefined);
-                    const safeSource = sanitizeSafeHref(blk.sourceLink) || undefined;
-                    return {
-                        ...blk,
-                        sourceLink: safeSource,
-                        ...(imgs.length > 0 ? { imageUrl: imgs[0], images: imgs } : { imageUrl: undefined, images: undefined })
-                    };
-                })
-                : []
-        })),
-        checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
-        sources: Array.isArray(trip.sources)
-            ? trip.sources.map(src => ({ ...src, url: sanitizeSafeHref(src.url) || '#' }))
-            : []
-    }));
-
-    if (validTrips.length === 0) {
-        return { isOk: false, trips: [], errorKey: 'io.errNoTrips' };
-    }
-
-    return { isOk: true, trips: validTrips, skippedCount };
+    const validTrips = capped.map(normalizeImportedTrip);
+    return validTrips.length === 0
+        ? { isOk: false, trips: [], errorKey: 'io.errNoTrips' }
+        : { isOk: true, trips: validTrips, skippedCount };
 }
 
 function normRouteKey(val?: string): string {
@@ -230,6 +201,29 @@ export function deduplicateTripsById(trips: TripPlan[]): TripPlan[] {
     return Array.from(map.values()).sort((a, b) => stampOf(b) - stampOf(a));
 }
 
+function estimateImportedBudgetFallback(raw: TripPlan): TripPlan['budget'] {
+    if (raw.budget && Number(raw.budget.totalVnd) > 0) return raw.budget;
+    const guests = Math.max(1, Number(raw.request?.adults || 1) + Number(raw.request?.children || 0));
+    const bookedSum = (raw.bookedCosts || []).reduce((sum, item) => {
+        const amt = Math.max(0, Number(item.amount) || 0);
+        if (item.currency === 'VND') return sum + Math.round(amt);
+        const rate = Number(raw.exchangeRates?.rates?.[item.currency]) || (item.currency === 'USD' ? 25971 : 3871.56);
+        return sum + Math.round(amt * rate);
+    }, 0);
+    const hotelSum = (raw.hotels || []).filter(h => h.selected).reduce((sum, h) => sum + Math.max(0, Number(h.totalEstimatedVnd) || 0), 0);
+    const blockSum = (raw.itinerary || []).reduce(
+        (dayAcc, day) => dayAcc + (day.blocks || []).reduce((blkAcc, b) => blkAcc + Math.max(0, Number(b.estimatedCostVnd) || 0) * guests, 0),
+        0
+    );
+    const totalVnd = bookedSum + hotelSum + blockSum;
+    return {
+        currency: raw.budget?.currency || 'VND',
+        totalVnd,
+        perPersonVnd: Math.round(totalVnd / guests),
+        items: Array.isArray(raw.budget?.items) ? raw.budget.items : []
+    };
+}
+
 export function upsertImportedTrips(
     existing: TripPlan[],
     incoming: TripPlan[],
@@ -242,7 +236,7 @@ export function upsertImportedTrips(
         if (!raw?.id) return;
         const normalized: TripPlan = {
             ...raw,
-            budget: raw.budget || { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] },
+            budget: estimateImportedBudgetFallback(raw),
             updatedAt: new Date(baseMs + (incoming.length - idx)).toISOString()
         };
         map.set(normalized.id, normalized);

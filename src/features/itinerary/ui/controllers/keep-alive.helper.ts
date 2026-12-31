@@ -132,6 +132,23 @@ export function activateKeepAlivePane(panelEl: HTMLElement, activeTab: TabKey): 
     return activePane;
 }
 
+export function formatHeaderRouteLabel(plan: Pick<NonNullable<ItineraryViewElement['_plan']>, 'request'>): string {
+    const origin = String(plan.request.origin || '').trim();
+    const dest = String(plan.request.destination || '').trim();
+    const cityLegs = Array.isArray(plan.request.cityLegs) ? plan.request.cityLegs : [];
+    const uniqueCities: string[] = [];
+    const pushCity = (raw?: string) => {
+        const clean = String(raw || '').trim();
+        if (clean && !uniqueCities.includes(clean)) uniqueCities.push(clean);
+    };
+    if (cityLegs.length > 1) {
+        pushCity(dest);
+        for (const leg of cityLegs) pushCity(leg.city);
+    }
+    const destDisplay = uniqueCities.length > 1 ? uniqueCities.join(' – ') : dest;
+    return origin ? `${origin} → ${destDisplay}` : destDisplay;
+}
+
 function setAttrIfChanged(el: Element | null, name: string, val: string): void {
     if (el && el.getAttribute(name) !== val) el.setAttribute(name, val);
 }
@@ -163,6 +180,7 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
     if (headerBar) {
         setAttrIfChanged(headerBar, 'origin', plan.request.origin);
         setAttrIfChanged(headerBar, 'destination', plan.request.destination);
+        setAttrIfChanged(headerBar, 'route-label', formatHeaderRouteLabel(plan));
         setAttrIfChanged(headerBar, 'dates', summaryDates);
         setAttrIfChanged(headerBar, 'days', String(plan.request.days));
         setAttrIfChanged(headerBar, 'days-label', t('res.metaDays'));

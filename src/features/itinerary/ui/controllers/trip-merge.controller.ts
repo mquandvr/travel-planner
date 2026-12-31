@@ -1,81 +1,46 @@
-import { currentLang, formatDateDdMmYyyy, t } from '../../../../core';
-import type { TripPlace, TripPlan } from '../../../../core';
-import { buildItineraryFromRoutes, getPlaceDays, optimizeTripRoutes } from '../../domain/route-optimizer';
-import { resolveDayLocalTransit } from '../../domain/transit-buffer.helper';
-import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
+import { currentLang, formatDateDdMmYyyy } from '../../../../core';
+import type { TripPlan } from '../../../../core';
+import { buildItineraryFromRoutes, optimizeTripRoutes } from '../../domain/route-optimizer';
+import { buildUnifiedBudgetLedger } from '../../domain/budget-ledger.helper';
 import { resolveValidCity } from '../../../trip-form';
 import { calcDaysBetween, parseDisplayDate } from '../../../trip-form';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export class TripMergeMethods {
     recalcFlightHotelBudget(this: ItineraryViewElement, plan: TripPlan): TripPlan {
-        const isEn = currentLang() === 'en';
-        const guests = Math.max(1, (plan.request.adults || 1) + (plan.request.children || 0));
-        const totalDays = Math.max(1, plan.request.days || 1);
-        const nights = Math.max(1, (plan.request.days || 2) - 1);
-        const rooms = Math.max(1, plan.request.hotelRooms || 1);
-        const outFl = getSelectedLegTransport(plan, 'outbound');
-        const retFl = getSelectedLegTransport(plan, 'return');
-        const chosenHotels = plan.hotels.filter(h => h.selected);
-        const nightUnit = isEn ? (nights === 1 ? 'night' : 'nights') : 'đêm';
-        const roomUnit = isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng';
-
-        const calcHotelAmount = (h: TripPlan['hotels'][number]): number => {
-            const nightly = Number(h.estimatedNightlyVnd || 0);
-            if (nightly === 0 && Number(h.totalEstimatedVnd || 0) === 0) return 0;
-            const stayNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
-            return nightly > 0 ? nightly * stayNights * rooms : Number(h.totalEstimatedVnd || 0);
-        };
-        const flightSum = (outFl ? Number(outFl.estimatedPriceVnd || 0) : 0) + (retFl ? Number(retFl.estimatedPriceVnd || 0) : 0);
-        const hotelSum = chosenHotels.reduce((s, h) => s + calcHotelAmount(h), 0);
-        const selectedPlaces = (plan.places || []).filter(p => p.selected);
-        const placeDaysCount = (p: TripPlace) => Math.max(1, getPlaceDays(p, totalDays).length);
-        const foodSum = selectedPlaces
-            .filter(p => p.category === 'food')
-            .reduce((s, p) => s + Math.max(0, Number(p.priceVnd || 0)) * guests * placeDaysCount(p), 0);
-        const playSum = selectedPlaces
-            .filter(p => p.category === 'play')
-            .reduce((s, p) => s + Math.max(0, Number(p.priceVnd || 0)) * guests * placeDaysCount(p), 0);
-        const routeByDay = new Map(this._routes.map(r => [r.day, r]));
-        const dayByNum = new Map((plan.itinerary || []).map(d => [d.day, d]));
-        const allDays = [...new Set([...dayByNum.keys(), ...routeByDay.keys()])];
-        const transportSum = allDays.reduce(
-            (sum, d) => sum + resolveDayLocalTransit(dayByNum.get(d), routeByDay.get(d), guests, 'group').rawTotalVnd,
-            0
-        );
-
-        const nextItems = [
-            {
-                label: t('budget.itemFlights'),
-                amountVnd: flightSum,
-                subItems: [
-                    ...(outFl ? [{ label: `${t('flight.departingLeg')}: ${formatTransportShortLabel(outFl)}`, amountVnd: Number(outFl.estimatedPriceVnd || 0) }] : []),
-                    ...(retFl ? [{ label: `${t('flight.returnLeg')}: ${formatTransportShortLabel(retFl)}`, amountVnd: Number(retFl.estimatedPriceVnd || 0) }] : [])
-                ]
-            },
-            {
-                label: t('budget.itemHotel'),
-                amountVnd: hotelSum,
-                subItems: chosenHotels.map(h => {
-                    const stayNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
-                    return {
-                        label: `${h.name} (${stayNights} ${nightUnit} × ${rooms} ${roomUnit})`,
-                        amountVnd: calcHotelAmount(h)
-                    };
-                })
-            },
-            { label: t('budget.itemFood'), amountVnd: foodSum },
-            { label: t('budget.itemPlay'), amountVnd: playSum },
-            { label: t('budget.itemTransport'), amountVnd: transportSum }
-        ];
-        const totalVnd = nextItems.reduce((sum, it) => sum + Number(it.amountVnd || 0), 0);
+        const lang = currentLang();
+        const isEn = lang === 'en';
+        const ledger = buildUnifiedBudgetLedger(plan, this._routes, 'group', lang);
+        const rooms = Math.max(1, Number(plan.request.hotelRooms || 1));
+        const roomSuffix = `${rooms} ${isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng'}`;
+        const nextItems = ledger.groups.map(group => {
+            const visibleLines = group.id === 'hotels'
+                ? group.lines.filter(l => !l.isEmpty || l.statusBadge === 'included_combo' || l.statusBadge === 'booked')
+                : group.lines.filter(l => !l.isEmpty);
+            return {
+                label: group.title,
+                amountVnd: group.subtotalVnd,
+                ...(visibleLines.length > 0
+                    ? {
+                        subItems: visibleLines.map(l => {
+                            const detailPart = l.detail
+                                ? (group.id === 'hotels' && !/room|phòng/i.test(l.detail) ? `${l.detail} · ${roomSuffix}` : l.detail)
+                                : '';
+                            return { label: detailPart ? `${l.label} (${detailPart})` : l.label, amountVnd: l.amountVnd };
+                        })
+                    }
+                    : {})
+            };
+        });
+        const totalVnd = ledger.summary.grandAvgVnd;
         return {
             ...plan,
             budget: {
                 ...plan.budget,
+                currency: plan.budget?.currency || 'VND',
                 items: nextItems,
                 totalVnd,
-                perPersonVnd: Math.round(totalVnd / guests)
+                perPersonVnd: ledger.summary.grandPerPersonAvgVnd
             }
         };
     }

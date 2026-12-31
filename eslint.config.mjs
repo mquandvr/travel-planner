@@ -28,6 +28,8 @@ export default [
             'tests/e2e/adaptive-three-platform-shell.spec.ts',
             'tests/e2e/desktop-workspace-shell.spec.ts',
             'tests/e2e/history-import-mobile-lock.spec.ts',
+            'tests/e2e/two-mode-list-map-qa.spec.ts',
+            'tests/e2e/clean-import-mobile-parity.spec.ts',
             'tests/e2e/fixtures/trip-fixtures.ts',
             'tests/e2e/fixtures/random-journey.helper.ts',
             'tests/e2e/fixtures/place-actions-audit.helper.ts',

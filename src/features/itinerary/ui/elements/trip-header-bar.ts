@@ -4,7 +4,7 @@ import type { LiveClockElement } from './live-clock';
 
 export class TripHeaderBarElement extends BaseElement {
     static readonly observedAttributes = [
-        'origin', 'destination', 'dates', 'days', 'days-label',
+        'origin', 'destination', 'route-label', 'dates', 'days', 'days-label',
         'guests', 'guests-label', 'price-mode', 'editing',
         'back-label', 'group-label', 'per-person-label', 'price-mode-aria'
     ];
@@ -84,6 +84,7 @@ export class TripHeaderBarElement extends BaseElement {
         this.ensureStructure();
         const origin = this.getAttribute('origin') || '';
         const destination = this.getAttribute('destination') || '';
+        const routeLabel = this.getAttribute('route-label') || '';
         const dates = this.getAttribute('dates') || '';
         const days = this.getAttribute('days') || '';
         const daysLabel = this.getAttribute('days-label') || '';
@@ -106,8 +107,8 @@ export class TripHeaderBarElement extends BaseElement {
         }
 
         const headlineEl = this.querySelector<HTMLElement>('.tp-trip-summary-text h2');
-        if (headlineEl && (origin || destination)) {
-            this.patchText(headlineEl, `${origin} → ${destination}`);
+        if (headlineEl && (routeLabel || origin || destination)) {
+            this.patchText(headlineEl, routeLabel || `${origin} → ${destination}`);
         }
         const datesEl = this.querySelector<HTMLElement>('[data-bind="trip-dates"]');
         if (datesEl) this.patchText(datesEl, dates);

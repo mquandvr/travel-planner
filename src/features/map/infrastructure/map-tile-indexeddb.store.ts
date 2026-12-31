@@ -27,6 +27,20 @@ const STORE_TILES = 'tiles';
 const STORE_REGIONS = 'regions';
 export const TILE_CACHE_API = 'tp-map-tiles-v2';
 const LEGACY_TILE_CACHE_API = 'tp-map-tiles-v1';
+let hasTileCacheStorage: boolean | null = null;
+let tileCacheHasPromise: Promise<boolean> | null = null;
+
+async function checkTileCacheExists(): Promise<boolean> {
+    if (hasTileCacheStorage !== null) return hasTileCacheStorage;
+    if (typeof caches === 'undefined' || typeof caches.has !== 'function') return true;
+    if (!tileCacheHasPromise) {
+        tileCacheHasPromise = caches.has(TILE_CACHE_API)
+            .then(hasCache => { hasTileCacheStorage = hasCache; return hasCache; })
+            .catch(() => false)
+            .finally(() => { tileCacheHasPromise = null; });
+    }
+    return tileCacheHasPromise;
+}
 
 function openTileDb(): Promise<IDBDatabase | null> {
     return openIndexedDb(OFFLINE_MAPS_DB_NAME, OFFLINE_MAPS_DB_VERSION, (db, oldVersion) => {
@@ -72,6 +86,7 @@ export async function readTileBlobFromStores(key: string): Promise<Blob | null> 
 
     if (typeof caches !== 'undefined') {
         try {
+            if (!(await checkTileCacheExists())) return null;
             const cache = await caches.open(TILE_CACHE_API);
             const res = await cache.match(`https://tp-tile-cache.local/${key}.png`);
             if (res && res.ok) {
@@ -93,6 +108,7 @@ export async function writeTileBlobToStores(rec: TileRecord): Promise<void> {
 
     if (typeof caches !== 'undefined') {
         try {
+            hasTileCacheStorage = true;
             const cache = await caches.open(TILE_CACHE_API);
             await cache.put(
                 `https://tp-tile-cache.local/${rec.key}.png`,
@@ -148,6 +164,7 @@ export async function clearTileStores(): Promise<void> {
         });
     }
     if (typeof caches !== 'undefined') {
+        hasTileCacheStorage = false;
         try { await caches.delete(TILE_CACHE_API); } catch { /* ignore */ }
     }
 }

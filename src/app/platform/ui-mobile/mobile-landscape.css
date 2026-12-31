@@ -1,0 +1,361 @@
+/* Isolated Mobile Narrow Portrait (<= 385px, e.g. iPhone 14 370x804) & Mobile Landscape (804x371 / 812x375)
+ * Strictly scoped to html[data-platform="mobile"] so Desktop and Tablet are 100% untouched. */
+
+/* Fullscreen Map & Topbar parity on ALL Mobile widths (including landscape 804x371 where @media <= 767px skips) */
+html[data-platform="mobile"] .tp-keep-alive-pane {
+    contain: style;
+}
+
+html[data-platform="mobile"] .tp-content-col {
+    container-type: normal;
+    padding-top: 4px;
+}
+
+html[data-platform="mobile"] .tp-fs-mobile-back {
+    display: inline-flex;
+}
+
+html[data-platform="mobile"] .tp-fs-desktop-close {
+    display: none;
+}
+
+html[data-platform="mobile"] details.tp-filter-pop[open] > trip-fullscreen-view,
+html[data-platform="mobile"] .tp-cselect-wrap.is-open > .tp-cselect-menu {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    z-index: 1200;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+html[data-platform="mobile"] .tp-drawer-columns {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-platform="mobile"] .tp-keep-alive-pane.is-filter-collapsed .tp-filter-summary-bar {
+    display: flex;
+}
+
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-tl-scroll-col {
+    display: none;
+}
+
+/* Override itinerary-mobile-responsive.css body:has(...) specificity cleanly on BOTH portrait & landscape Mobile */
+html[data-platform="mobile"] body:has(.tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush,
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-tl-map-flush {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: var(--tp-mobile-header-h, var(--header-height, 48px)) 0 0;
+    width: 100%;
+    max-width: 100vw;
+    height: calc(100vh - var(--tp-mobile-header-h, var(--header-height, 48px)));
+    height: calc(100dvh - var(--tp-mobile-header-h, var(--header-height, 48px)));
+    min-height: 0;
+    z-index: 250;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: clip;
+    overscroll-behavior: none;
+    background: var(--bg-canvas);
+}
+
+html[data-platform="mobile"] body:has(.tp-keep-alive-pane:not([hidden]) .tp-tl-main-pair.is-mob-map) .tp-tl-main-pair.is-mob-map .tp-tl-map-flush .tp-map-stage,
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-tl-map-flush > map-panel,
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-tl-map-flush tp-trip-map,
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-tl-map-flush .tp-map-card,
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-tl-map-flush .tp-map-stage {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: clip;
+}
+
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-mob-map-topbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: absolute;
+    inset: 8px 8px auto;
+    z-index: 30;
+    pointer-events: none;
+}
+
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-mob-map-day-strip,
+html[data-platform="mobile"] .tp-tl-main-pair.is-mob-map .tp-mob-map-close-btn {
+    pointer-events: auto;
+}
+
+html[data-platform="mobile"]:has(.tp-tl-main-pair.is-mob-map) .tp-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 260;
+}
+
+html[data-platform="mobile"]:has(.tp-tl-main-pair.is-mob-map) page-itinerary,
+html[data-platform="mobile"]:has(.tp-tl-main-pair.is-mob-map) page-planner {
+    contain: none !important;
+}
+
+html[data-platform="mobile"]:has(.tp-tl-main-pair.is-mob-map) app-bottom-nav,
+html[data-platform="mobile"]:has(.tp-tl-main-pair.is-mob-map) .tp-bnav {
+    display: none !important;
+}
+
+/* Mobile Compact Chrome Budget (<= 42% above-the-fold on 370x804 & 375x812) */
+html[data-platform="mobile"] .tp-header {
+    min-height: 44px;
+    padding: 3px 10px;
+    padding-top: max(3px, env(safe-area-inset-top, 0));
+}
+
+html[data-platform="mobile"] .tp-result-shell {
+    gap: 4px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-itinerary-sticky-header {
+    padding: 2px 6px 4px;
+    gap: 2px;
+    margin-bottom: 2px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-sticky-bar {
+    padding: 3px 6px;
+    margin-bottom: 0;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-row {
+    gap: 3px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-lead {
+    min-width: 0;
+    gap: 6px;
+    align-items: center;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-back-icon-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-text {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-text h2 {
+    font-size: 0.86rem;
+    line-height: 1.18;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-meta {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.69rem;
+    line-height: 1.2;
+    margin: 1px 0 0;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-meta::-webkit-scrollbar {
+    display: none;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-price-mode-toggle {
+    padding: 1px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-price-mode-btn {
+    min-height: 24px;
+    height: 24px;
+    padding: 0 9px;
+    font-size: 0.72rem;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-tabs.has-inline-wx {
+    gap: 3px;
+    padding: 0;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-tabs-left-track {
+    padding: 2px;
+    min-height: 32px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-tab-btn {
+    min-height: 28px;
+    height: 28px;
+    padding: 2px 10px;
+    font-size: 0.76rem;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-budget-pill-toggle {
+    min-height: 30px;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-tl-readonly-wrap {
+    gap: 4px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-pills.tp-tl-day-strip {
+    padding: 0;
+    gap: 4px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-card-pill {
+    min-width: 60px;
+    min-height: 34px;
+    padding: 2px 8px;
+    gap: 0;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-pill-title {
+    font-size: 0.73rem;
+    line-height: 1.15;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-pill-sub {
+    font-size: 0.67rem;
+    line-height: 1.1;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-card {
+    padding-top: 8px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-day-head-main {
+    min-width: 0;
+    flex: 1 1 200px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-tl-mobile-switcher {
+    margin: 0;
+    padding: 2px;
+}
+
+html[data-platform="mobile"] .tp-result-shell .tp-tl-mob-tab {
+    min-height: 28px;
+    height: 28px;
+    padding: 2px 8px;
+    font-size: 0.76rem;
+}
+
+/* Narrow iPhone Portrait (<= 385px, including iPhone 14 370x804) */
+@media (width <= 385px) {
+    html[data-platform="mobile"] .tp-header {
+        padding-inline: 8px;
+        gap: 6px;
+    }
+
+    html[data-platform="mobile"] .tp-guide-trigger .tp-guide-label {
+        display: none;
+    }
+
+    html[data-platform="mobile"] .tp-guide-trigger {
+        min-width: 34px;
+        padding: 0 7px;
+    }
+
+    html[data-platform="mobile"] .tp-hist-actions {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    html[data-platform="mobile"] .tp-hist-actions .btn {
+        min-height: 40px;
+        height: 40px;
+        padding: 0 8px;
+        font-size: 0.76rem;
+    }
+}
+
+/* Mobile Landscape (short viewport height, e.g. iPhone 14 804x371 / 812x375) */
+@media (orientation: landscape) and (height <= 500px) {
+    html[data-platform="mobile"] .tp-header {
+        min-height: 40px;
+        padding: 2px 10px;
+    }
+
+    html[data-platform="mobile"] .tp-result-shell .tp-itinerary-sticky-header {
+        position: static;
+        padding: 3px 8px;
+        gap: 3px;
+    }
+
+    html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    html[data-platform="mobile"] .tp-result-shell .tp-trip-summary-right {
+        width: auto;
+        flex-shrink: 0;
+    }
+
+    html[data-platform="mobile"] .tp-result-shell .tp-tabs.has-inline-wx {
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    html[data-platform="mobile"] .tp-result-shell .tp-tabs.has-inline-wx .tp-tabs-right-cluster,
+    html[data-platform="mobile"] .tp-result-shell .tp-tabs:not(.has-inline-wx) .tp-tabs-right-cluster {
+        width: auto;
+        margin-left: auto;
+    }
+
+    html[data-platform="mobile"] .tp-result-shell .tp-budget-pill-toggle {
+        width: auto;
+        min-height: 30px;
+        padding: 2px 10px;
+        gap: 8px;
+    }
+
+    html[data-platform="mobile"] app-bottom-nav .tp-bnav {
+        height: 42px;
+        min-height: 42px;
+    }
+
+    html[data-platform="mobile"] app-bottom-nav .tp-bnav-btn {
+        flex-direction: row;
+        gap: 5px;
+        min-height: 38px;
+        font-size: 0.72rem;
+    }
+
+    html[data-platform="mobile"] .tp-guide-hint {
+        display: none;
+    }
+}

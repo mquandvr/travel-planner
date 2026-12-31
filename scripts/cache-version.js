@@ -57,10 +57,14 @@ function renderServiceWorker(swSource, version, isProd, chunkManifest = null) {
         const chunkEntries = Object.values(manifestMap)
             .filter(entry => typeof entry === 'string' && entry.startsWith('./chunks/'))
             .sort();
+        const extraCssAssets = [
+            './itinerary.min.css',
+            './trip-form.min.css'
+        ].map(entry => `    '${entry}',`).join('\n');
         const extraChunkLines = chunkEntries.map(entry => `    '${entry}',`).join('\n');
         const replacement = extraChunkLines
-            ? `'./index.min.css',\n    './bundle.min.js',\n${extraChunkLines}`
-            : "'./index.min.css',\n    './bundle.min.js',";
+            ? `'./index.min.css',\n${extraCssAssets}\n    './bundle.min.js',\n${extraChunkLines}`
+            : `'./index.min.css',\n${extraCssAssets}\n    './bundle.min.js',`;
         out = out.replace("'./main.css',", replacement);
     }
     return out;

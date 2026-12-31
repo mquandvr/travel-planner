@@ -8,7 +8,9 @@ export interface EnrichTask {
     kind: 'place' | 'hotel' | 'block';
     id: string;
     name: string;
+    localName?: string;
     englishName?: string;
+    city?: string;
     address?: string;
     osmTags?: Record<string, string>;
     category?: PlaceCategory;
@@ -161,8 +163,8 @@ export function buildEnrichImageTasks(
         if (countRealPhotos(h) >= MIN_GALLERY_PHOTOS) continue;
         const isTimelineHotel = h.selected || timelineKeys.has(h.id) || timelineKeys.has(normalizeEntityNameKey(h.name));
         tasks.push({
-            kind: 'hotel', id: h.id, name: h.name, englishName: h.bilingual?.name?.en,
-            address: h.addressEn || h.address, category: 'hotel',
+            kind: 'hotel', id: h.id, name: h.name, localName: h.localName, englishName: h.bilingual?.name?.en,
+            city: h.city, address: h.addressEn || h.address, category: 'hotel',
             lat: h.lat, lng: h.lng, priority: isTimelineHotel ? 0 : 2
         });
     }
@@ -171,8 +173,8 @@ export function buildEnrichImageTasks(
         const isTimelinePlace = p.selected || timelineKeys.has(p.id) || timelineKeys.has(normalizeEntityNameKey(p.name));
         const isPrefCat = Boolean(preferredCategory && preferredCategory !== 'all' && p.category === preferredCategory);
         tasks.push({
-            kind: 'place', id: p.id, name: p.name, englishName: p.bilingual?.name?.en,
-            address: p.addressEn || p.address,
+            kind: 'place', id: p.id, name: p.name, localName: p.localName, englishName: p.bilingual?.name?.en,
+            city: p.city, address: p.addressEn || p.address,
             osmTags: (p as TripPlace & { osmTags?: Record<string, string> }).osmTags,
             category: p.category, lat: p.lat, lng: p.lng,
             highlight: p.highlight, signatureItems: p.signatureItems,
@@ -193,7 +195,8 @@ export function buildEnrichImageTasks(
             if ((b.placeId && (placeIds.has(b.placeId) || hotelIds.has(b.placeId))) || placeNames.has(nameKey) || hotelNames.has(nameKey)) continue;
             seenBlockNames.add(nameKey);
             tasks.push({
-                kind: 'block', id: b.placeId || nameKey, name: b.place, category: b.category || 'play',
+                kind: 'block', id: b.placeId || nameKey, name: b.place, localName: b.localName, city: b.city,
+                category: b.category || 'play',
                 lat: b.lat, lng: b.lng, highlight: b.dishOrActivity || b.detail, signatureItems: b.signatureItems,
                 priority: 0
             });

@@ -36,6 +36,8 @@ export interface TripMapData {
     pinMode?: 'order' | 'price';
     priceMultiplier?: number;
     areaSearchCategory?: 'food' | 'play';
+    scheduleMetaById?: Record<string, { timeLabel?: string; costLabel?: string }>;
+    hotelCoords?: { lat: number; lng: number } | null;
 }
 
 export function formatMapPricePill(priceVnd: number, lang: 'vi' | 'en'): string {

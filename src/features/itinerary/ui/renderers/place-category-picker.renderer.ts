@@ -243,7 +243,7 @@ export function renderPlaceCategoryPickerTab(
         ${isSplitMap ? `
             <div class="tp-atlas-frame tp-split-grid">
                 ${filterBarHtml}
-                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${cardsListHtml}</aside>
+                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading"><div class="tp-list-items-wrap">${cardsListHtml}</div><div class="tp-inline-detail-host" hidden></div></aside>
                 ${mapCanvasHtml}
             </div>
         ` : `

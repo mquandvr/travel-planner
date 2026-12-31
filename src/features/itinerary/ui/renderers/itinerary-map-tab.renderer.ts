@@ -237,7 +237,7 @@ export function renderMapPlannerTab(
         ${isSplitMap ? `
             <div class="tp-atlas-frame tp-split-grid">
                 ${filterBarHtml}
-                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading">${listHtml}</aside>
+                <aside class="tp-atlas-sidebar tp-split-list-col" aria-labelledby="tp-picker-heading"><div class="tp-list-items-wrap">${listHtml}</div><div class="tp-inline-detail-host" hidden></div></aside>
                 ${mapCanvasHtml}
             </div>
         ` : `

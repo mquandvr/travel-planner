@@ -10,6 +10,7 @@ import {
 } from './keep-alive.helper';
 import { syncCollapsedFilterClass } from '../bindings/filter-collapse.helper';
 import { closeMobileMapSheet } from '../bindings/bind-split-drawer.helper';
+import { closeInPlaceListDetail, syncInPlaceListDetailOnPaneMount } from '../bindings/bind-inline-detail.helper';
 import { toggleBudgetRail } from '../bindings/bind-shell-delegation.helper';
 import { logPerfPatch, logTabSwitch } from '../../../../services/test-telemetry.service';
 import { attachPlaceImageScrollObserver } from './place-image-scroll-queue.helper';
@@ -30,6 +31,7 @@ export class RenderMethods {
         }
         const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
         closeMobileMapSheet(this);
+        closeInPlaceListDetail(this);
         this._activeTab = nextTab;
         this._focusedPlaceId = null;
         this._tripMapView = null;
@@ -86,6 +88,7 @@ export class RenderMethods {
             const curPane = tabPanelEl.querySelector<HTMLElement>(`:scope > .tp-keep-alive-pane[data-keep-alive-tab="${effectiveTab}"]`);
             const prevListScroll = curPane?.querySelector<HTMLElement>('[data-canonical-id="tp-place-list"], #tp-place-list')?.scrollTop ?? 0;
             const prevHotelListScroll = curPane?.querySelector<HTMLElement>('.tp-hotels-list-col')?.scrollTop ?? 0;
+            const prevSplitListScroll = curPane?.querySelector<HTMLElement>('.tp-tl-scroll-col, .tp-split-list-col')?.scrollTop ?? 0;
             const openPopIds = Array.from(curPane?.querySelectorAll<HTMLDetailsElement>('details.tp-filter-pop[open]') ?? [])
                 .map(el => el.id)
                 .filter(Boolean);
@@ -109,6 +112,9 @@ export class RenderMethods {
                 if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
                 const nextHotelList = activePane.querySelector<HTMLElement>('.tp-hotels-list-col');
                 if (nextHotelList && prevHotelListScroll > 0) nextHotelList.scrollTop = prevHotelListScroll;
+                const nextSplitList = activePane.querySelector<HTMLElement>('.tp-tl-scroll-col, .tp-split-list-col');
+                if (nextSplitList && prevSplitListScroll > 0) nextSplitList.scrollTop = prevSplitListScroll;
+                syncInPlaceListDetailOnPaneMount(this, effectiveTab, activePane);
                 attachPlaceImageScrollObserver(this, activePane, effectiveTab);
             }
             this.syncMapElement();

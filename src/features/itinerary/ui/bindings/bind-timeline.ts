@@ -1,10 +1,11 @@
 import { bindSafeImages } from '../../../../common';
-import { getActiveUiPlatform, t } from '../../../../core';
+import { t } from '../../../../core';
 import { bindDirectionsClusters, TripMapElement } from '../../../map';
 import { type TimelineMobilePane } from '../renderers/itinerary-days.renderer';
 import { showToast } from '../../../notifications';
 import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import { collapseTabFiltersAndFocus } from './filter-collapse.helper';
+import { closeInPlaceListDetail, isDesktopOrTabletSplitViewport, syncMobileHeaderHeightVar } from './bind-inline-detail.helper';
 import { enterSplitMapSurface } from './bind-split-drawer.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
@@ -13,6 +14,7 @@ export class BindTimelineMethods {
         const root = this.getBindRoot();
         root.querySelectorAll<HTMLButtonElement>('[data-day-filter]').forEach(btn => {
             btn.addEventListener('click', () => {
+                closeInPlaceListDetail(this, 'days');
                 this._activeDay = Number(btn.dataset.dayFilter || 0);
                 this._tlFocusedPlaceId = null;
                 this._timelineMapView = null;
@@ -25,9 +27,11 @@ export class BindTimelineMethods {
                 const pane = btn.dataset.tlPane as TimelineMobilePane;
                 if (pane && pane !== this._tlMobilePane) {
                     this._tlMobilePane = pane;
+                    if (pane === 'map') syncMobileHeaderHeightVar();
                     this.renderView(`[data-tl-pane="${pane}"]`, false, 'active');
                     if (pane === 'map') {
                         requestAnimationFrame(() => {
+                            syncMobileHeaderHeightVar();
                             this.syncMapElement();
                             const shouldFit = !this._timelineMapView?.isUserControlled && !this._tlFocusedPlaceId;
                             this.querySelector<TripMapElement>('#el-timeline-map')?.invalidateSize({ pan: false, animate: false, fitBounds: shouldFit });
@@ -72,8 +76,8 @@ export class BindTimelineMethods {
                 e.stopPropagation();
                 const placeId = btn.dataset.tlFocusId || null;
                 if (!placeId) return;
-                const isDesktopSplitOpen = getActiveUiPlatform() === 'desktop' && this._splitMapOpen.days;
-                if (!isDesktopSplitOpen && this._tlMobilePane !== 'map') {
+                const isSplitOpen = isDesktopOrTabletSplitViewport() && this._splitMapOpen.days;
+                if (!isSplitOpen && this._tlMobilePane !== 'map') {
                     enterSplitMapSurface(this, 'days', placeId);
                     void this.enrichPlaceAddress(placeId);
                     void enrichSinglePlaceImage(this, placeId);

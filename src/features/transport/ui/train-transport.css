@@ -242,3 +242,52 @@ html body[data-color-scheme="dark"] .tp-cat-pill.is-station {
     .tp-gf-sort-tab small { display: none; }
     .tp-transport-modes { margin-bottom: 2px; }
 }
+
+/* Multi-city Inter-City HSR Legs Card (Step 1 Transport) */
+.tp-ic-legs-card {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+}
+
+.tp-ic-legs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+}
+
+.tp-ic-legs-title-row { display: inline-flex; align-items: center; gap: 6px; }
+.tp-ic-legs-title-row h3 { margin: 0; font-size: 0.94rem; color: var(--surface-900); }
+.tp-ic-legs-hint { font-size: 0.76rem; color: var(--surface-600); }
+.tp-ic-legs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+.tp-ic-leg-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-100);
+}
+
+.tp-ic-leg-main { min-width: 0; display: grid; gap: 3px; }
+.tp-ic-leg-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tp-ic-day-badge { padding: 2px 7px; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700; background: var(--brand-soft); color: var(--brand-700); }
+.tp-ic-route { font-size: 0.88rem; color: var(--surface-900); }
+.tp-ic-status { padding: 1px 7px; border-radius: var(--radius-full); font-size: 0.7rem; font-weight: 600; background: var(--surface-200); color: var(--surface-700); }
+.tp-ic-status.is-pending { background: #fef3c7; color: #92400e; }
+.tp-ic-status.is-booked, .tp-ic-status.is-paid { background: #dcfce7; color: #166534; }
+html body[data-color-scheme="dark"] .tp-ic-status.is-pending { background: rgb(245 158 11 / 20%); color: #fde68a; }
+html body[data-color-scheme="dark"] .tp-ic-status.is-booked, html body[data-color-scheme="dark"] .tp-ic-status.is-paid { background: rgb(34 197 94 / 20%); color: #86efac; }
+.tp-ic-leg-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 0.8rem; color: var(--surface-700); }
+.tp-ic-leg-hubs, .tp-ic-leg-luggage { font-size: 0.76rem; line-height: 1.35; }
+.tp-ic-leg-price { flex-shrink: 0; text-align: right; display: grid; gap: 2px; }
+.tp-ic-leg-price strong { font-size: 0.88rem; color: var(--brand-700); white-space: nowrap; }
+.tp-ic-leg-price small { font-size: 0.7rem; }

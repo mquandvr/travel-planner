@@ -1,4 +1,5 @@
 /* Isolated Mobile UI Shell (html[data-platform="mobile"], < 744px & Phone Hardware including landscape) */
+@import url("./mobile-landscape.css");
 
 html[data-platform="mobile"],
 html[data-platform="mobile"] body,
@@ -69,11 +70,17 @@ html[data-platform="mobile"] .tp-tabs.has-inline-wx .tp-budget-pill-toggle {
     justify-content: space-between;
     width: 100%;
     max-width: 100%;
-    min-height: 40px;
+    min-height: 34px;
     height: auto;
-    padding: 0 12px;
-    font-size: 0.8rem;
+    padding: 3px 10px;
+    font-size: 0.78rem;
     box-sizing: border-box;
+}
+
+html[data-platform="mobile"] .tp-budget-pill-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
 }
 
 html[data-platform="mobile"] .tp-budget-pill-toggle .tp-budget-pill-left {
@@ -150,6 +157,14 @@ html[data-platform="mobile"] .tp-cat-btn.tp-mobile-map-chip {
 
 html[data-platform="mobile"] dialog.tp-detail-drawer,
 html[data-platform="mobile"] dialog.tp-detail-drawer[open],
+html[data-platform="mobile"] dialog.tp-detail-drawer-dialog,
+html[data-platform="mobile"] dialog.tp-detail-drawer-dialog[open],
+html[data-platform="mobile"] dialog.tp-nb-dialog,
+html[data-platform="mobile"] dialog.tp-nb-dialog[open],
+html[data-platform="mobile"] dialog.tp-add-dialog,
+html[data-platform="mobile"] dialog.tp-add-dialog[open],
+html[data-platform="mobile"] dialog.tp-wx-fs-dialog,
+html[data-platform="mobile"] dialog.tp-wx-fs-dialog[open],
 html[data-platform="mobile"] dialog.tp-budget-fs-dialog,
 html[data-platform="mobile"] dialog.tp-budget-fs-dialog[open],
 html[data-platform="mobile"] dialog.tp-hist-import-dialog,
@@ -191,9 +206,9 @@ html[data-platform="mobile"] .tp-tl-mob-tab {
 }
 
 html[data-platform="mobile"] .tp-tl-main-pair.is-tl-map .tp-tl-map-flush {
-    height: calc(100vh - var(--tp-timeline-map-offset, 230px));
-    height: calc(100dvh - var(--tp-timeline-map-offset, 230px));
-    min-height: 420px;
+    height: calc(100vh - var(--tp-mobile-header-h, var(--header-height, 52px)));
+    height: calc(100dvh - var(--tp-mobile-header-h, var(--header-height, 52px)));
+    min-height: 0;
 }
 
 html[data-platform="mobile"] .tp-tl-map-flush .tp-split-close-map-btn {

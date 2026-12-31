@@ -26,7 +26,7 @@ import { syncServerHealth, syncTestEnvBadge, updateNetworkStatus, updatePrefButt
 import { installShellListeners } from './boot-shell';
 import { installTripEvents } from './boot-trip-events';
 import { maybeShowFirstVisitGuideHint } from './guide-hint';
-import { attachBilingualAssertIfTest } from './lazy-itinerary';
+import { attachBilingualAssertIfTest, ensureItineraryStyles } from './lazy-itinerary';
 import { startPlatformRuntime } from './platform/platform-shell.loader';
 
 export function boot(): void {
@@ -94,6 +94,7 @@ export function boot(): void {
             formLinkElement.rel = 'stylesheet';
             formLinkElement.href = './trip-form.min.css';
             document.head.appendChild(formLinkElement);
+            ensureItineraryStyles();
         }
         attachBilingualAssertIfTest();
         maybeShowFirstVisitGuideHint();

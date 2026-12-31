@@ -160,3 +160,82 @@ dialog.tp-detail-drawer-dialog::backdrop { background: rgb(15 23 42 / 52%); over
 @media (prefers-reduced-motion: reduce) {
     dialog.tp-detail-drawer-dialog { animation: none !important; }
 }
+
+/* In-Place List Column Detail View (Desktop & Tablet Split-View >= 768px) */
+.tp-inline-detail-host[hidden],
+.tp-list-items-wrap[hidden] {
+    display: none !important;
+}
+
+.tp-inline-detail-host {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.tp-inline-detail-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--surface-200);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+.tp-inline-detail-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    padding: 10px 12px;
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--surface-200);
+}
+
+.tp-inline-detail-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--surface-200);
+    background: var(--surface-100);
+    color: var(--surface-800);
+}
+
+.tp-inline-detail-close-btn:hover {
+    border-color: var(--brand-500);
+    color: var(--brand-700);
+}
+
+.tp-inline-detail-body {
+    padding: 12px 14px 18px;
+    gap: 12px;
+    overflow: visible;
+}
+
+.tp-inline-detail-panel .tp-drawer-heading {
+    font-size: 1.12rem;
+}
+
+.tp-inline-detail-panel .tp-drawer-bento:not(.is-count-1) {
+    height: 204px;
+}
+
+.tp-inline-detail-panel .tp-drawer-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.tp-inline-detail-panel .tp-drawer-sticky-aside {
+    position: static;
+}
+
+.tp-inline-detail-panel .tp-drawer-head-info {
+    flex-basis: 100%;
+}
+
+.tp-inline-detail-panel .tp-drawer-head-actions {
+    width: 100%;
+}

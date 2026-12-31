@@ -3,6 +3,7 @@ import { type MapBounds } from '../../infrastructure/osm-places.api';
 import { filterAndSortHotels, HOTELS_PER_PAGE } from '../../../hotel';
 import { HotelMapElement } from '../../../hotel';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
+import { isDesktopOrTabletSplitViewport, openInPlaceListDetail } from './bind-inline-detail.helper';
 import { enterSplitMapSurface, exitSplitMapSurface, openPlaceDetailDrawer } from './bind-split-drawer.helper';
 import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import type { ItineraryViewElement } from '../itinerary-view.element';
@@ -67,9 +68,9 @@ export class BindHotelsMethods {
             card.addEventListener('click', e => {
                 const targetElement = e.target as HTMLElement | null;
                 if (!targetElement?.closest('[data-open-detail-hotel]') && targetElement?.closest('a, button, summary, details, input, trip-place-actions')) return;
-                const isSplitMapActive = this._shouldShowHotelMap && getActiveUiPlatform() !== 'mobile';
+                const isSplitMapActive = this._shouldShowHotelMap && isDesktopOrTabletSplitViewport();
                 if (isSplitMapActive) {
-                    focusHotelCard(id);
+                    openInPlaceListDetail(this, { kind: 'hotel', id, surface: 'hotels' }, card);
                     return;
                 }
                 openPlaceDetailDrawer(this, { kind: 'hotel', id, surface: 'hotels' });

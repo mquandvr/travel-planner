@@ -21,6 +21,7 @@ import { renderPlaceCategoryPickerTab } from '../renderers/place-category-picker
 import { renderNotebookBridgeDialog } from '../../../notebook-bridge';
 import {
     buildKeepAliveContainersHtml,
+    formatHeaderRouteLabel,
     resolveEffectiveTab,
     shouldShowMobileMapControl
 } from './keep-alive.helper';
@@ -165,6 +166,7 @@ export class MarkupMethods {
                 <trip-header-bar
                     origin="${escapeHtml(plan.request.origin)}"
                     destination="${escapeHtml(plan.request.destination)}"
+                    route-label="${escapeHtml(formatHeaderRouteLabel(plan))}"
                     dates="${escapeHtml(summaryDates)}"
                     days="${plan.request.days}"
                     days-label="${escapeHtml(t('res.metaDays'))}"

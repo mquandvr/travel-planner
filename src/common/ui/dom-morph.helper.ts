@@ -244,6 +244,7 @@ function morphChildrenInternal(
             const keyed = keyedExisting.get(nextKey);
             if (keyed && keyed.parentNode === targetParent) {
                 match = keyed;
+                keyedExisting.delete(nextKey);
             }
         } else if (cursor && canReuseUnkeyedNode(cursor, nextChild)) {
             match = cursor;

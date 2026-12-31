@@ -224,3 +224,64 @@ html[data-platform="tablet"] .tp-vtl-transit-cost {
     display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-full);
     background: var(--surface-100); border: 1px solid var(--surface-200); font-size: 0.74rem;
 }
+
+/* Tablet (>= 768px) #timeline Fixed 2-Column Split-View (List Left + Map Right, gap: 10px) */
+html[data-platform="tablet"] .tp-tl-tablet-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; min-width: 0; margin-bottom: 8px;
+}
+
+html[data-platform="tablet"] .tp-tl-tablet-topbar trip-filter-bar { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+
+html[data-platform="tablet"] .tp-tl-tablet-topbar .tp-ws-map-toggle,
+html[data-platform="tablet"] .tp-tl-tablet-topbar .tp-btn-toggle-map { white-space: nowrap; flex-shrink: 0; }
+
+html[data-platform="tablet"] .tp-tl-mobile-switcher { display: none !important; }
+
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-vtl-actions-row,
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split trip-place-actions {
+    flex-wrap: wrap; max-width: 100%; min-width: 0; gap: 4px;
+}
+
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split {
+    display: grid;
+    grid-template-columns: clamp(290px, 42%, 380px) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-tl-scroll-col {
+    display: block;
+    height: calc(100vh - var(--tp-tl-split-offset, 200px));
+    height: calc(100dvh - var(--tp-tl-split-offset, 200px));
+    min-height: 500px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+}
+
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush {
+    display: block;
+    position: sticky;
+    top: var(--tp-tl-sticky-top, 8px);
+    order: 0;
+    grid-column: auto;
+    width: 100%;
+    height: calc(100vh - var(--tp-tl-split-offset, 200px));
+    height: calc(100dvh - var(--tp-tl-split-offset, 200px));
+    min-height: 500px;
+    border: 1px solid var(--surface-200);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush map-panel,
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush tp-trip-map,
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush .tp-map-card,
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-split .tp-tl-map-flush .tp-map-stage {
+    width: 100%; height: 100%; min-height: 500px; border-radius: 0;
+}
+
+html[data-platform="tablet"] .tp-tl-main-pair.is-desktop-list .tp-tl-map-flush { display: none; }

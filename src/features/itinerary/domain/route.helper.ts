@@ -125,6 +125,9 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
     const holidayAdv = detectHolidayPeakAdvisory(plan.request.departDate, plan.request.returnDate, plan.request.destination, lang);
     return routes.map((route, idx) => {
         const existingDay = plan.itinerary[idx];
+        if (route.stops.length === 0 && (existingDay?.blocks?.length || 0) > 0) {
+            return existingDay;
+        }
         const prevBlockByPlace = new Map<string, ItineraryBlock>();
         for (const b of existingDay?.blocks || []) {
             if (b.placeId && !prevBlockByPlace.has(b.placeId)) prevBlockByPlace.set(b.placeId, b);

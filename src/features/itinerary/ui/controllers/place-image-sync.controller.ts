@@ -1,6 +1,7 @@
 import { claimCanonicalMediaKeys, filterCrossCardDuplicateUrls, preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { PlaceCategory, TripPlan } from '../../../../core';
-import { isOfflineOrDataSaverMode } from '../../../../core';
+import { isOfflineOrDataSaverMode, t } from '../../../../core';
+import { ensureImportProgressElement } from '../../../notebook-bridge';
 import { normalizeEntityNameKey } from '../../domain/place-media.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 import {
@@ -39,6 +40,12 @@ function commitResolvedBatch(
     view.renderView();
 }
 
+function buildTaskQueryName(name: string, localName?: string): string {
+    const cleanLocal = String(localName || '').trim();
+    if (!cleanLocal || name.includes(cleanLocal)) return name;
+    return `${name} (${cleanLocal})`;
+}
+
 export async function enrichMissingPlanImages(
     view: ItineraryViewElement,
     preferredCategory?: PlaceCategory | 'all'
@@ -57,20 +64,60 @@ export async function enrichMissingPlanImages(
     const tasks = [...priorityTasks, ...secondaryTasks];
     if (tasks.length === 0) return;
 
+    let isCancelledByUser = false;
+    const hydrateStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const groups = {
+        flights: { done: 0, total: 0 },
+        hotels: { done: 0, total: tasks.filter(x => x.kind === 'hotel').length },
+        foods: { done: 0, total: tasks.filter(x => x.kind !== 'hotel' && x.category === 'food').length },
+        activities: { done: 0, total: tasks.filter(x => x.kind !== 'hotel' && x.category !== 'food').length }
+    };
+    let doneCount = 0;
+    let resolvedCount = 0;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    let isProgressOwner = false;
+    let progEl: ReturnType<typeof ensureImportProgressElement> | null = null;
     try {
         const [{ batchPreResolveWikipediaImages, resolvePlaceRealImage }, { resolveHotelImageFromWikimedia }] = await Promise.all([
             import('../../../../services/place-image.helper'),
             import('../../../hotel/infrastructure/hotel-wikimedia-image.helper')
         ]);
-        await batchPreResolveWikipediaImages(
-            tasks.map(task => ({
-                name: task.name, englishName: task.englishName, address: task.address,
-                osmTags: task.osmTags, destination: dest, category: task.category,
+        const isVisibleView = typeof view.closest === 'function' && !view.closest('[hidden]');
+        progEl = isVisibleView && tasks.length >= 2 && typeof document !== 'undefined'
+            ? ensureImportProgressElement()
+            : null;
+        isProgressOwner = Boolean(progEl && !progEl.isSessionActive());
+        if (isProgressOwner && progEl) {
+            progEl.startSession({
+                totalCount: tasks.length,
+                destinationLabel: plan.request.destination || '',
+                defaultMode: 'auto_minimize',
+                onCancel: () => { isCancelledByUser = true; }
+            });
+            progEl.updateProgress({
+                stage: 'hydrating',
+                percent: 8,
+                processedCount: 0,
+                totalCount: tasks.length,
+                message: t('io.progHydrating'),
+                groups
+            });
+        }
+        const tasksByCity = new Map<string, typeof tasks>();
+        for (const task of tasks) {
+            const cityDest = String(task.city || dest).trim() || dest;
+            const bucket = tasksByCity.get(cityDest) || [];
+            bucket.push(task);
+            tasksByCity.set(cityDest, bucket);
+        }
+        await Promise.all([...tasksByCity.entries()].map(([cityDest, bucket]) => batchPreResolveWikipediaImages(
+            bucket.map(task => ({
+                name: buildTaskQueryName(task.name, task.localName), englishName: task.englishName, address: task.address,
+                osmTags: task.osmTags, destination: cityDest, category: task.category,
                 lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
             })),
-            dest
-        ).catch(() => undefined);
+            cityDest
+        ).catch(() => undefined)));
 
         const placePhotosById = new Map<string, string[]>();
         const hotelPhotosById = new Map<string, string[]>();
@@ -111,28 +158,46 @@ export async function enrichMissingPlanImages(
 
         const runWorker = async () => {
             while (queue.length > 0) {
-                if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
+                if (isCancelledByUser || !view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
                 const task = queue.shift()!;
                 const stateKey = task.kind === 'hotel' ? `hotel:${task.id}` : `place:${task.id}`;
                 const pool = getPool(task.kind === 'hotel' ? 'hotel' : task.category);
+                const taskDest = String(task.city || dest).trim() || dest;
+                const taskName = buildTaskQueryName(task.name, task.localName);
                 setItemImageState(stateKey, 'loading');
                 const res = await (task.kind === 'hotel'
                     ? resolveHotelImageFromWikimedia(
-                        { name: task.name, englishName: task.englishName, address: task.address, destination: dest, lat: task.lat, lng: task.lng },
+                        { name: taskName, englishName: task.englishName, address: task.address, destination: taskDest, lat: task.lat, lng: task.lng },
                         { targetCount: 5, usedCanonicalKeys: pool }
                     )
                     : resolvePlaceRealImage({
-                        name: task.name, englishName: task.englishName, address: task.address,
-                        osmTags: task.osmTags, destination: dest, category: task.category,
+                        name: taskName, englishName: task.englishName, address: task.address,
+                        osmTags: task.osmTags, destination: taskDest, category: task.category,
                         lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
                     }, { targetCount: 5, usedCanonicalKeys: pool })).catch(() => null);
                 const uniqueUrls = res?.urls.length ? filterCrossCardDuplicateUrls(res.urls, pool) : [];
+                doneCount += 1;
+                if (task.kind === 'hotel') groups.hotels.done += 1;
+                else if (task.category === 'food') groups.foods.done += 1;
+                else groups.activities.done += 1;
+                if (isProgressOwner && progEl && !isCancelledByUser) {
+                    const pct = Math.min(98, Math.round(10 + (doneCount / Math.max(1, tasks.length)) * 88));
+                    progEl.updateProgress({
+                        stage: 'hydrating',
+                        percent: pct,
+                        processedCount: doneCount,
+                        totalCount: tasks.length,
+                        message: `${t('io.progHydrating')} (${doneCount}/${tasks.length})`,
+                        groups
+                    });
+                }
                 if (!uniqueUrls.length) {
                     setItemImageState(stateKey, 'exhausted');
                     hasPendingFlush = hasPendingFlush || task.priority === 0;
                     if (task.priority === 0) schedulePriorityFlush();
                     continue;
                 }
+                resolvedCount += 1;
                 claimCanonicalMediaKeys(uniqueUrls, pool);
                 setItemImageState(stateKey, 'loaded');
                 if (task.kind === 'hotel') hotelPhotosById.set(task.id, uniqueUrls);
@@ -146,8 +211,13 @@ export async function enrichMissingPlanImages(
 
         await Promise.all(Array.from({ length: Math.min(ENRICH_CONCURRENCY, queue.length) }, () => runWorker()));
         flushIfCurrent();
+        if (isProgressOwner && progEl && !isCancelledByUser) {
+            const elapsedSec = (((typeof performance !== 'undefined' ? performance.now() : Date.now()) - hydrateStartMs) / 1000).toFixed(1);
+            progEl.completeSession(`${t('io.progDoneHydrate')} (${resolvedCount}/${tasks.length} · ${elapsedSec}s)`);
+        }
     } catch {
         if (flushTimer !== null) clearTimeout(flushTimer);
+        if (isProgressOwner && progEl) progEl.dismiss();
         // Non-blocking background enrichment.
     }
 }
@@ -173,9 +243,9 @@ export async function enrichSinglePlaceImage(
             setItemImageState(`hotel:${placeId}`, 'loading');
             const { resolveHotelImageFromWikimedia } = await import('../../../hotel/infrastructure/hotel-wikimedia-image.helper');
             const res = await resolveHotelImageFromWikimedia({
-                name: targetHotel.name, englishName: targetHotel.bilingual?.name?.en,
+                name: buildTaskQueryName(targetHotel.name, targetHotel.localName), englishName: targetHotel.bilingual?.name?.en,
                 address: targetHotel.addressEn || targetHotel.address,
-                destination: dest, lat: targetHotel.lat, lng: targetHotel.lng
+                destination: targetHotel.city || dest, lat: targetHotel.lat, lng: targetHotel.lng
             }, { targetCount: 5, usedCanonicalKeys: usedPools.get('hotel') });
             if (!view._plan || view._plan.id !== startPlanId) return;
             const uniqueUrls = res?.urls.length ? filterCrossCardDuplicateUrls(res.urls, usedPools.get('hotel')) : [];
@@ -191,10 +261,10 @@ export async function enrichSinglePlaceImage(
             const { resolvePlaceRealImage } = await import('../../../../services/place-image.helper');
             const placePool = usedPools.get(String(targetPlace.category || 'play'));
             const res = await resolvePlaceRealImage({
-                name: targetPlace.name, englishName: targetPlace.bilingual?.name?.en,
+                name: buildTaskQueryName(targetPlace.name, targetPlace.localName), englishName: targetPlace.bilingual?.name?.en,
                 address: targetPlace.addressEn || targetPlace.address,
                 osmTags: (targetPlace as typeof targetPlace & { osmTags?: Record<string, string> }).osmTags,
-                destination: dest, category: targetPlace.category,
+                destination: targetPlace.city || dest, category: targetPlace.category,
                 lat: targetPlace.lat, lng: targetPlace.lng, highlight: targetPlace.highlight, signatureItems: targetPlace.signatureItems
             }, { targetCount: 5, usedCanonicalKeys: placePool });
             if (!view._plan || view._plan.id !== startPlanId) return;

@@ -150,7 +150,7 @@ export function renderHotelsSection(
             ${shouldShowHotelMap ? `
                 <div class="tp-split-grid">
                     ${splitHeaderHtml}
-                    <div class="tp-hotels-list-col tp-split-list-col">${listInnerHtml}</div>
+                    <div class="tp-hotels-list-col tp-split-list-col"><div class="tp-list-items-wrap">${listInnerHtml}</div><div class="tp-inline-detail-host" hidden></div></div>
                     <aside class="tp-hotels-map-col tp-split-map-col" aria-label="${escapeHtml(t('hotel.mapAria'))}">
                         ${renderSplitMapOverlayChrome({
                             surface: 'hotels',

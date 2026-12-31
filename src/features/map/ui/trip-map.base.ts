@@ -8,6 +8,7 @@ import type { LatLngPoint } from '../domain/map-tile-bounds.helper';
 import { MAX_OFFLINE_OVERZOOM } from '../domain/map-smart-tiles.helper';
 import { attachMapOfflineListeners, createInitialOfflineUiState, inspectAreaCacheState } from './map-offline-ui.helper';
 import type { OfflineMapUiState } from './map-offline-ui.helper';
+import { computeUpperHalfCenter, isMobileMapSheetViewport } from './mobile-map-sheet.helper';
 import { closeOpenDirectionMenus, latLngToWorld, isLowBandwidthOrOffline, TILE_SIZE } from './trip-map.renderer';
 import type { TripMapData } from './trip-map.renderer';
 
@@ -65,14 +66,7 @@ export abstract class TripMapBase extends CoreElement {
     }
 
     public getViewportState(): TripMapViewportState {
-        return {
-            lat: this._centerLat,
-            lng: this._centerLng,
-            zoom: this._zoom,
-            destinationKey: this._destinationKey,
-            contextKey: this._viewportContextKey,
-            isUserControlled: this._isUserControlled
-        };
+        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, destinationKey: this._destinationKey, contextKey: this._viewportContextKey, isUserControlled: this._isUserControlled };
     }
 
     public isUserControlled(): boolean { return this._isUserControlled; }
@@ -224,9 +218,10 @@ export abstract class TripMapBase extends CoreElement {
         this._isUserControlled = true;
         this._data.focusedPlaceId = placeId;
         this._popupPhotoIdx = 0;
-        this._centerLat = target.lat;
-        this._centerLng = target.lng;
         this._zoom = Math.max(14, this._zoom);
+        const targetPos = isMobileMapSheetViewport() ? computeUpperHalfCenter(target.lat, target.lng, this._zoom, this._height) : target;
+        this._centerLat = targetPos.lat;
+        this._centerLng = targetPos.lng;
         this.renderView();
     }
 

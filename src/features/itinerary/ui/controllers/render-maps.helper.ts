@@ -1,9 +1,11 @@
-import { buildHotelStayContext, matchesSelectedAreaKey } from '../../../../common';
+import { buildHotelStayContext, formatVnd, matchesSelectedAreaKey } from '../../../../common';
+import { currentLang, t } from '../../../../core';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { boundsContains, filterAndSortHotels, HotelMapElement } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
 import { buildMapViewportContextKey, TripMapElement } from '../../../map';
-import { buildChronologicalTimelineMapModel } from '../../domain/timeline-map-route.helper';
+import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+import { buildChronologicalTimelineMapModel, getTimelineBlockFocusId } from '../../domain/timeline-map-route.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export function captureActiveMapViewportsForView(view: ItineraryViewElement): void {
@@ -119,6 +121,30 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
         const cacheLookup = (name: string, dest?: string) => findCachedPlaceImageUrlSync(name, dest);
         const model = buildChronologicalTimelineMapModel(view._plan, view._activeDay, cacheLookup);
         const activeCtx = model.activeCityCoords;
+        const lang = currentLang();
+        const budgetReport = buildDetailedBudgetBreakdown(view._plan, view._routes || [], view._priceMode, lang);
+        const scheduleMetaById: Record<string, { timeLabel?: string; costLabel?: string }> = {};
+        const targetDays = view._activeDay > 0
+            ? (view._plan.itinerary || []).filter(d => d.day === view._activeDay)
+            : (view._plan.itinerary || []);
+        for (const day of targetDays) {
+            const sched = budgetReport.daySchedules[day.day];
+            (day.blocks || []).forEach((blk, idx) => {
+                const fid = getTimelineBlockFocusId(view._plan!, day, blk, idx);
+                if (!fid || scheduleMetaById[fid]) return;
+                const start = String(blk.startTime || blk.time || '').trim();
+                const end = String(blk.endTime || '').trim();
+                const timeLabel = start && end ? `${start} – ${end}` : start;
+                const entry = sched?.blocks?.[idx];
+                const costLabel = entry?.kind === 'activity' && entry.stopCostVnd > 0
+                    ? formatVnd(entry.stopCostVnd)
+                    : (blk.costNote && /miễn phí|free/i.test(blk.costNote) ? t('tl.freeLabel') : '');
+                scheduleMetaById[fid] = { timeLabel: timeLabel || undefined, costLabel: costLabel || undefined };
+            });
+        }
+        const selectedHotel = (view._plan.hotels || []).find(h => h.selected && Number.isFinite(h.lat) && Number.isFinite(h.lng))
+            || (view._plan.hotels || []).find(h => Number.isFinite(h.lat) && Number.isFinite(h.lng));
+        const hotelCoords = selectedHotel ? { lat: selectedHotel.lat as number, lng: selectedHotel.lng as number } : null;
         const tlData = {
             tripId: view._plan.id,
             places: model.places,
@@ -128,7 +154,9 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
             destinationKey: activeCtx?.key || destCtx.key,
             destinationCity: activeCtx?.city || view._plan.request.destination || '',
             destLat: activeCtx?.lat ?? destCtx.lat,
-            destLng: activeCtx?.lng ?? destCtx.lng
+            destLng: activeCtx?.lng ?? destCtx.lng,
+            scheduleMetaById,
+            hotelCoords
         };
         const expectedCtxKey = buildMapViewportContextKey(tlData);
         const preservedTlView = view._timelineMapView && view._timelineMapView.contextKey === expectedCtxKey

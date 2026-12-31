@@ -88,12 +88,15 @@ self.addEventListener('install', event => {
         caches.open(CACHE_NAME)
             .then(cache => Promise.allSettled(
                 CORE_ASSETS.map(async assetUrl => {
-                    const res = await fetch(assetUrl, { cache: 'no-store' });
-                    if (res && res.ok && res.type !== 'error') {
-                        await cache.put(assetUrl, res.clone());
-                    }
+                    try {
+                        const res = await fetch(assetUrl, { cache: 'no-store' });
+                        if (res && res.ok && res.type !== 'error') {
+                            await cache.put(assetUrl, res.clone());
+                        }
+                    } catch { /* Ignore transient WebKit context teardown during precache. */ }
                 })
             ))
+            .catch(() => undefined)
             .then(() => self.skipWaiting())
     );
 });
@@ -153,7 +156,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             safeCachesMatch(req).then(cached => cached || fetch(req).then(res => {
                 if (res && (res.ok || res.type === 'opaque')) {
-                    safeCachePut(req, res.clone());
+                    event.waitUntil(safeCachePut(req, res.clone()));
                 }
                 return res;
             }).catch(() => new Response('', { status: 503 })))
@@ -168,7 +171,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             safeCachesMatch(req).then(cached => cached || fetch(req).then(res => {
                 if (res && res.ok) {
-                    safeCachePut(req, res.clone());
+                    event.waitUntil(safeCachePut(req, res.clone()));
                 }
                 return res;
             }).catch(() => new Response('', { status: 503 })))
@@ -189,7 +192,7 @@ self.addEventListener('fetch', event => {
             const res = await fetch(req, opts);
             if (timer) clearTimeout(timer);
             if (isCacheableSourceResponse(url, res)) {
-                safeCachePut(req, res.clone());
+                event.waitUntil(safeCachePut(req, res.clone()));
                 return res;
             }
             if (isDynamicChunk) {
@@ -197,7 +200,7 @@ self.addEventListener('fetch', event => {
                 if (remappedUrl && remappedUrl !== req.url) {
                     const freshRes = await fetch(remappedUrl, { cache: 'no-store' }).catch(() => null);
                     if (freshRes && isCacheableSourceResponse(new URL(remappedUrl), freshRes)) {
-                        safeCachePut(remappedUrl, freshRes.clone());
+                        event.waitUntil(safeCachePut(remappedUrl, freshRes.clone()));
                         return freshRes;
                     }
                 }

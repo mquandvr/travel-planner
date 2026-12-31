@@ -109,6 +109,9 @@ class ItineraryViewBase extends CoreElement {
     _isPlayFreeOnly = false;
     _placeSort: 'recommended' | 'ratingDesc' | 'priceAsc' = 'recommended';
     _detailDrawerTarget: DetailDrawerTarget | null = null;
+    _inlineDetailTarget: DetailDrawerTarget | null = null;
+    _savedListScrollTop: Record<SplitSurfaceId, number> = { hotels: 0, food: 0, play: 0, map: 0, days: 0 };
+    _inlineDetailAbort: AbortController | null = null;
     _mobileMapSheetSurface: SplitSurfaceId | null = null;
     _mobileMapReturnParent: HTMLElement | null = null;
     _priceMode: PriceDisplayMode = 'group';
@@ -238,6 +241,7 @@ class ItineraryViewBase extends CoreElement {
         closeMobileMapSheet(this);
         this.abortPendingSearches();
         this._eventsAbort?.abort(); this._eventsAbort = null;
+        this._inlineDetailAbort?.abort(); this._inlineDetailAbort = null;
         this._platformAbort?.abort(); this._platformAbort = null;
         this._shellAbort?.abort(); this._shellAbort = null;
         this._railAbort?.abort(); this._railAbort = null;

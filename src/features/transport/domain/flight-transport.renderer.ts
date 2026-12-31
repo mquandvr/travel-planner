@@ -90,7 +90,7 @@ export function renderFlightCard(f: FlightOption, leg: TransportLeg, ctx: Transp
             <span class="tp-gf-badge-icon tp-mono" aria-hidden="true">${escapeHtml(airlineMonogram(f.airline))}</span>
             <div class="tp-gf-col-time">
                 <strong class="tp-mono">${escapeHtml(f.departureTime)} – ${escapeHtml(f.arrivalTime)}</strong>
-                <span class="tp-muted">${escapeHtml(f.airline)}</span>
+                <span class="tp-muted">${escapeHtml(f.airline)}${f.flightNumber ? ` · <span class="tp-mono">${escapeHtml(f.flightNumber)}</span>` : ''}</span>
             </div>
             <div class="tp-gf-col-dur">
                 <span class="tp-mono">${escapeHtml(f.duration)}</span>

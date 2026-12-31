@@ -13,6 +13,7 @@ import {
     type FlightFilterState
 } from './flights.helper';
 import { renderTrainsPanel, renderTransportModeBar } from './train-section.renderer';
+import { renderInterCityLegsSection } from './intercity-legs.renderer';
 import {
     DEFAULT_TRAIN_FILTER,
     getSelectedLegTransport,
@@ -192,5 +193,6 @@ export function renderFlightsSection(
         </div>
         `}
         </div>
+        ${renderInterCityLegsSection(plan, priceMode)}
     </section>`;
 }

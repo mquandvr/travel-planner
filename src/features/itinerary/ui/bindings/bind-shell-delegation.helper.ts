@@ -1,13 +1,12 @@
 import { lsSet, type SplitSurfaceId } from '../../../../common';
-import { bindAutoClearErrors, clearFieldError, getActiveUiPlatform } from '../../../../core';
+import { bindAutoClearErrors, clearFieldError } from '../../../../core';
 import { type HotelRatingFilter } from '../../../hotel';
 import { type PriceDisplayMode } from '../../../transport';
 import { bindCityComboboxes, findCityEntry } from '../../../trip-form';
 import { hapticTap } from '../../../../services/ux.service';
-import type { TripMapElement } from '../../../map';
 import type { NotebookScope } from '../../../notebook-bridge';
-import { enrichSinglePlaceImage } from '../controllers/place-image-sync.controller';
 import { collapseTabFiltersAndFocus, expandTabFilters } from './filter-collapse.helper';
+import { closeInPlaceListDetail, isDesktopOrTabletSplitViewport, openInPlaceListDetail } from './bind-inline-detail.helper';
 import {
     closePlaceDetailDrawer, enterSplitMapSurface, exitSplitMapSurface,
     handleAreaPillSelection, handleCardPhotoCycleClick, openPlaceDetailDrawer, toggleSplitListCollapse
@@ -39,6 +38,22 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         }
     }, { signal });
 
+    view.addEventListener('tp:mob-sheet-open-detail', e => {
+        const placeId = String((e as CustomEvent<string>).detail || '');
+        if (!placeId || !view._plan) return;
+        const surface = (view._activeTab === 'food' || view._activeTab === 'play' || view._activeTab === 'map' ? view._activeTab : 'days') as 'food' | 'play' | 'map' | 'days';
+        if (surface === 'days') {
+            for (const day of view._plan.itinerary || []) {
+                const idx = (day.blocks || []).findIndex((b, i) => b.placeId === placeId || `tl-blk-${day.day}-${i}` === placeId);
+                if (idx >= 0) {
+                    openPlaceDetailDrawer(view, { kind: 'timeline-block', dayNum: day.day, blockIdx: idx, surface: 'days' });
+                    return;
+                }
+            }
+        }
+        openPlaceDetailDrawer(view, { kind: 'place', id: placeId, surface: surface === 'days' ? 'map' : surface });
+    }, { signal });
+
     view.addEventListener('click', e => {
         const target = e.target as HTMLElement | null;
         if (!target) return;
@@ -54,7 +69,11 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
         if (enterMapBtn?.dataset.enterSplitMap) { enterSplitMapSurface(view, enterMapBtn.dataset.enterSplitMap as SplitSurfaceId); return; }
 
         const exitMapBtn = target.closest<HTMLButtonElement>('[data-exit-split-map]');
-        if (exitMapBtn?.dataset.exitSplitMap) { exitSplitMapSurface(view, exitMapBtn.dataset.exitSplitMap as SplitSurfaceId); return; }
+        if (exitMapBtn?.dataset.exitSplitMap) {
+            closeInPlaceListDetail(view, exitMapBtn.dataset.exitSplitMap as SplitSurfaceId);
+            exitSplitMapSurface(view, exitMapBtn.dataset.exitSplitMap as SplitSurfaceId);
+            return;
+        }
 
         const collapseMapBtn = target.closest<HTMLButtonElement>('[data-toggle-split-collapse]');
         if (collapseMapBtn?.dataset.toggleSplitCollapse) { toggleSplitListCollapse(view, collapseMapBtn.dataset.toggleSplitCollapse as SplitSurfaceId); return; }
@@ -73,19 +92,9 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
             const id = placeDetailBtn.dataset.openDetailPlace || '';
             const surface = (placeDetailBtn.dataset.detailSurface || (view._activeTab === 'food' || view._activeTab === 'play' ? view._activeTab : 'map')) as 'food' | 'play' | 'map';
             if (id) {
-                const isSplitMapActive = Boolean(view._splitMapOpen[surface]) && getActiveUiPlatform() !== 'mobile';
+                const isSplitMapActive = Boolean(view._splitMapOpen[surface]) && isDesktopOrTabletSplitViewport();
                 if (isSplitMapActive) {
-                    view._focusedPlaceId = id;
-                    const pane = placeDetailBtn.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;
-                    pane.querySelectorAll<HTMLElement>('.tp-place-row').forEach(row => {
-                        row.classList.toggle('is-focused', row.dataset.placeRowId === id || row.querySelector<HTMLElement>('[data-place-focus]')?.dataset.placeFocus === id);
-                    });
-                    pane.querySelectorAll<HTMLElement>('trip-place-card').forEach(card => {
-                        card.setAttribute('focused', card.dataset.itemId === id ? 'true' : 'false');
-                    });
-                    pane.querySelector<TripMapElement>('tp-trip-map')?.focusPlace(id);
-                    void view.enrichPlaceAddress(id);
-                    void enrichSinglePlaceImage(view, id);
+                    openInPlaceListDetail(view, { kind: 'place', id, surface }, placeDetailBtn);
                 } else {
                     openPlaceDetailDrawer(view, { kind: 'place', id, surface });
                 }
@@ -93,44 +102,17 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
             return;
         }
 
-        const tlMapOnlyTrigger = target.closest<HTMLElement>('[data-tl-map-only-id]');
-        if (tlMapOnlyTrigger && !target.closest('a, button, summary, details, trip-place-actions')) {
-            const tlFocusId = tlMapOnlyTrigger.dataset.tlMapOnlyId || '';
-            if (tlFocusId) {
-                view._tlFocusedPlaceId = tlFocusId;
-                const pane = tlMapOnlyTrigger.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;
-                pane.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
-                    const isMatch = li.dataset.tlPlaceId === tlFocusId;
-                    li.classList.toggle('is-selected', isMatch);
-                    li.classList.toggle('is-map-focused', isMatch);
-                });
-                if (getActiveUiPlatform() === 'desktop' && view._splitMapOpen.days) {
-                    pane.querySelector<TripMapElement>('#el-timeline-map')?.focusPlace(tlFocusId);
-                } else {
-                    enterSplitMapSurface(view, 'days', tlFocusId);
-                }
-            }
-            return;
-        }
-
         const tlDetailTrigger = target.closest<HTMLElement>('[data-open-detail-tl-day]');
         if (tlDetailTrigger && !target.closest('a, button, summary, details, trip-place-actions')) {
-            const tlPlaceId = tlDetailTrigger.closest<HTMLElement>('[data-tl-place-id]')?.dataset.tlPlaceId || '';
-            if (getActiveUiPlatform() === 'desktop' && view._splitMapOpen.days && tlPlaceId) {
-                view._tlFocusedPlaceId = tlPlaceId;
-                const pane = tlDetailTrigger.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;
-                pane.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
-                    const isMatch = li.dataset.tlPlaceId === tlPlaceId;
-                    li.classList.toggle('is-selected', isMatch);
-                    li.classList.toggle('is-map-focused', isMatch);
-                });
-                pane.querySelector<TripMapElement>('#el-timeline-map')?.focusPlace(tlPlaceId);
-                void view.enrichPlaceAddress(tlPlaceId);
-                void enrichSinglePlaceImage(view, tlPlaceId);
+            const dayNum = Number(tlDetailTrigger.dataset.openDetailTlDay || 0);
+            const blockIdx = Number(tlDetailTrigger.dataset.openDetailTlIdx || 0);
+            if (dayNum <= 0) return;
+            const detailTarget = { kind: 'timeline-block' as const, dayNum, blockIdx, surface: 'days' as const };
+            if (isDesktopOrTabletSplitViewport() && view._splitMapOpen.days) {
+                openInPlaceListDetail(view, detailTarget, tlDetailTrigger);
                 return;
             }
-            const dayNum = Number(tlDetailTrigger.dataset.openDetailTlDay || 0);
-            if (dayNum > 0) openPlaceDetailDrawer(view, { kind: 'timeline-block', dayNum, blockIdx: Number(tlDetailTrigger.dataset.openDetailTlIdx || 0), surface: 'days' });
+            openPlaceDetailDrawer(view, detailTarget);
             return;
         }
 

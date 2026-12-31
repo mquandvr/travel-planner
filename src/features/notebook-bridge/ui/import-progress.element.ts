@@ -47,6 +47,10 @@ export class ImportProgressElement extends CoreElement {
         }
     }
 
+    public isSessionActive(): boolean {
+        return this._isVisible && !this._isDone && !this._isCancelled;
+    }
+
     public startSession(opts: ImportProgressSessionOptions): void {
         this.clearTimers();
         this._isVisible = true;
@@ -176,6 +180,9 @@ export class ImportProgressElement extends CoreElement {
         const headline = this._isDone
             ? t('nb.progDone')
             : (this._isCancelled ? t('nb.progCancelled') : `${t('nb.progLoaded')} ${countStr}`);
+        const phaseMsg = !this._isDone && !this._isCancelled && this._progress.message
+            ? this._progress.message
+            : '';
         const scaleVal = (pct / 100).toFixed(3);
         const groupChips = [
             { label: t('nb.unitFlights'), val: `${g.flights.done}/${g.flights.total}` },
@@ -197,6 +204,7 @@ export class ImportProgressElement extends CoreElement {
             <div class="tp-imp-track" aria-hidden="true">
                 <div class="tp-imp-bar" style="transform: scaleX(${scaleVal})"></div>
             </div>
+            ${phaseMsg ? `<p class="tp-imp-summary">${escapeHtml(phaseMsg)}</p>` : ''}
             ${groupChips.length > 0 ? `<div class="tp-imp-groups">${groupChips.map(c => `<span class="tp-imp-gchip"><span class="tp-mono">${escapeHtml(c.val)}</span> ${escapeHtml(c.label)}</span>`).join('')}</div>` : ''}
             ${(this._isDone || this._isCancelled) && this._statusText ? `<p class="tp-imp-summary">${escapeHtml(this._statusText)}</p>` : ''}
             <footer class="tp-imp-actions">

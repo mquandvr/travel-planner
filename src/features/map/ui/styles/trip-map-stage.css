@@ -7,7 +7,7 @@ tp-trip-map {
 
 .tp-map-card {
     height: 100%;
-    overflow: hidden;
+    overflow: clip;
 }
 
 .tp-map-stage {
@@ -15,7 +15,7 @@ tp-trip-map {
     width: 100%;
     height: 560px;
     min-height: 320px;
-    overflow: hidden;
+    overflow: clip;
     background-color: #e8eef4;
     background-image:
         linear-gradient(to right, rgb(26 115 232 / 6%) 1px, transparent 1px),

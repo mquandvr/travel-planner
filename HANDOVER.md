@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-31 22:35 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 34: Khóa cố định toàn trang (Full-Viewport Lock 100dvh) cho màn hình Nhập Excel/CSV, Tải Mẫu & Prompt AI trên Mobile (<= 768px), tách 3 Tab Panel độc lập, Footer ghim đáy, 100% V8 Coverage & Playwright WebKit/Chromium E2E PASS`
+- **Cập nhật lần cuối:** `2027-01-01 03:02 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 36: Clean-state import shanghai-suzhou-hangzhou-tet-2027.trip.json kèm <tp-import-progress>, đồng bộ 1-1 toàn bộ dữ liệu (40/40 block, 0 ₫ delta, 3 chặng HSR, ảnh đa thành phố), cô lập sửa Mobile 370×804 & 804×371 (0 tác động Desktop/Tablet), và triệt tiêu nhảy font / FOUT trên iPhone`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,26 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 36: Clean-State Import Progress, Đối Chiếu 1-1 Đa Thành Phố, Cô Lập Mobile `370×804`/`804×371` & Sửa FOUT Font iPhone (`2027-01-01`, DONE)
+- **Progress UX & Đối chiếu 1-1 JSON → UI (`shanghai-suzhou-hangzhou-tet-2027.trip.json`):**
+  - Kết nối `<tp-import-progress>` non-blocking cho luồng nhập `.trip.json` (`history-page-io.helper.ts`, `import-progress.element.ts`, `main.css`) & đồng bộ ảnh nền đa thành phố (`place-image-sync.helper.ts`, `place-image-sync.controller.ts` — truyền đúng `task.city || dest` + `localName` cho Thượng Hải/Tô Châu/Hàng Châu).
+  - Vá 5 lỗi lệch dữ liệu thực tế: (1) `dom-morph.helper.ts` xóa key đã khớp + `itinerary-days.renderer.ts` gắn `data-item-id="tl-d{day}-b{idx}"` chặn xoá nhầm 2 block Ngày 1 trùng `placeId` (khôi phục đủ **40/40** block: `11/6/4/5/4/6/4`); (2) bảo toàn tiêu đề gốc `b.place` thay vì bị `linkedPlace.bilingual` ghi đè; (3) `recalcFlightHotelBudget()` (`trip-merge.controller.ts`) tính qua `buildUnifiedBudgetLedger()` bảo toàn `bookedCosts` 35,06M (`57.646.405 ₫` đồng bộ `0 ₫` delta giữa `#history`, Budget Pill & Budget Drawer, không tụt về `22,58M`); (4) `route.helper.ts` giữ nguyên `existingDay.blocks` khi `route.stops` rỗng & `data-transfer.ts` chuẩn hoá `days`/`adults`/`children`/ngân sách dự phòng; (5) thêm `src/features/transport/ui/intercity-legs.renderer.ts` hiển thị đủ 3 chặng HSR + hiện mã chuyến bay (`HO1328`/`HO1327`) trên Bước 1 và tuyến đa thành phố (`Thượng Hải – Tô Châu – Hàng Châu`) trên `<trip-header-bar>`.
+- **Cô lập Mobile `370×804` & `804×371` (`html[data-platform="mobile"]` — `0px` tác động Desktop/Tablet):**
+  - Tạo `src/app/platform/ui-mobile/mobile-landscape.css` (import bởi `mobile-shell.css`): sửa typo `dialog.tp-detail-drawer-dialog`, mở rộng toàn bộ fullscreen dialog/filter/map dưới Header cho cả `804×371` (khi `@media (width <= 767px)` không khớp), chuyển `.tp-itinerary-sticky-header` sang `position: static` & 1 hàng gọn khi xoay ngang `height <= 500px`, và nén chrome dọc `370×804` xuống **`327px` (`41% <= 42%` budget)** với `0px` tràn ngang.
+- **Triệt tiêu trễ font & nhảy chữ trên iPhone (iOS WebKit):**
+  - Gỡ 3 khối `@font-face` `local('Arial')` + `font-display: swap` trong `theme-tokens.css`, dùng native system-first stack (`-apple-system`, `SF Pro Text`, `SF Mono`), đưa `.tp-mono` vào `theme-tokens.css` (inline ngay frame 0 — **0 nhảy font** khi chuyển `#home` → `#timeline`), thêm `text-size-adjust: 100%`, precache `./itinerary.min.css` & `./trip-form.min.css` trong `scripts/cache-version.js` + `ensureItineraryStyles()` lúc idle (`boot.ts`), và gom `caches.has()` thành 1 promise trong `map-tile-indexeddb.store.ts` + `event.waitUntil` trong `src/sw.js` (0 lỗi WebKit Cache API).
+- **Kiểm thử & Tài liệu:** Tạo `tests/ut/session36-import-progress-and-data.test.js` và `tests/e2e/clean-import-mobile-parity.spec.ts` (đăng ký trong `eslint.config.mjs`); cập nhật `docs/architecture.md` & `docs/domain-flows.md`.
+
+### Phiên 35: Hai Chế Độ Hiển Thị List–Map Độc Lập (`>= 768px` In-Place List Detail vs `< 768px` Map Full Dưới Header + Marker Bottom Sheet) (`2027-01-01`, DONE)
+- **Chế độ 1 — Desktop & Tablet (`>= 768px`) Split-View + In-Place List Detail + Strict Map Decoupling:**
+  - Tách phần thân chi tiết dùng chung sang `src/common/ui/trip-place-detail-body.renderer.ts` (`renderBentoGalleryHtml`, `renderPlaceDetailBodyHtml`, `renderInPlaceListDetailMarkup`, tái sử dụng bởi `trip-place-detail-drawer.renderer.ts`), thêm style in-place trong `trip-place-detail-drawer.css`, và triển khai bộ điều phối `src/features/itinerary/ui/bindings/bind-inline-detail.helper.ts` (`openInPlaceListDetail`, `closeInPlaceListDetail`, `syncInPlaceListDetailOnPaneMount`, `isDesktopOrTabletSplitViewport`).
+  - Click POI ở cột List (`#timeline`, `hotels`, `food`, `play`, `map`) khi Split-View mở sẽ render `.tp-inline-detail-panel` ngay bên trong cột List, giữ nguyên 100% thông tin/thiết kế cũ, nút `×` (`#btn-inline-detail-close`) + `Escape` khôi phục chính xác `scrollTop`, chặn block sinh hoạt/trung chuyển (`data-tl-routine-block="1"`) không bung Detail rỗng, và **0 lần gọi** thay đổi camera Map (`panTo`/`flyTo`/`setView`/`fitBounds`/`focusPlace`/`focusHotel`). Map chỉ focus khi chủ động bấm nút định vị chuyên biệt hoặc thao tác trực tiếp trên Map (giữ `isUserControlled`).
+  - Kích hoạt Split-View cố định 2 cột cho Tablet `#timeline` (`clamp(290px, 42%, 380px) minmax(0, 1fr)`, `gap: 10px`, `order: 0`, wrap nút hành động `中文 / Amap` không cắt mép) trong `itinerary-days.renderer.ts` & `src/app/platform/ui-tablet/tablet-shell.css`.
+- **Chế độ 2 — Mobile (`< 768px`) List/Map Riêng Full Dưới Header + Marker Bottom Sheet:**
+  - Giữ List và Map tách riêng; khi mở Map (`[data-tl-pane="map"]` / `openMobileMapSheet`), `syncMobileHeaderHeightVar()` đo chiều cao thực `.tp-header` (`--tp-mobile-header-h`), ghim Header nguyên vẹn phía trên và khóa khung Map `position: fixed; inset: var(--header-height) 0 0 0; height: calc(100dvh - var(--header-height)); overflow: clip;` kèm thanh nổi `.tp-mob-map-topbar` (`Ngày 1..N` + `×`) và `invalidateSize({ pan: false, fitBounds })`.
+  - Tạo `src/features/map/ui/mobile-map-sheet.helper.ts` + `src/features/map/ui/styles/trip-map-mobile-sheet.css` (cập nhật `trip-map.base.ts`, `trip-map.element.ts`, `trip-map.renderer.ts`, `render-maps.helper.ts`): chạm Marker trượt lên `.tp-map-mobile-sheet` bo góc trên (`max-height: 45%`, `safe-area-inset-bottom`) gồm tiêu đề `›` + `×`, badge giờ/đánh giá/chi phí, dải ảnh ngang tự ẩn nếu không có ảnh thực tế, `🕒` giờ mở cửa, `📍` địa chỉ + khoảng cách Haversine từ KS/điểm trước, nút `中文 / Amap` & `Hướng dẫn` (`>= 44×44px`), căn nhẹ camera nửa trên (`0.16 * stageHeight`) và khóa `overflow: clip` chống lệch ngang khi chạm marker sát mép.
+- **Kiểm thử V8 100%, Playwright 3-Platform & Live Browser QA:** Tạo `tests/helpers/dom-stub.cjs`, `tests/ut/inline-list-detail.test.js`, `mobile-map-sheet.test.js`, `bind-shell-delegation.test.js`, `bind-hotels.test.js`, `tests/e2e/two-mode-list-map-qa.spec.ts`; cập nhật `split-drawer-element-and-bindings.test.js`, `tests/e2e/split-map-drawer-scroll-lock.spec.ts`, `docs/shared-catalog.md`, `docs/domain-flows.md`.
 
 ### Phiên 34: Full-Viewport Lock (`100dvh`) & Tách 3 Tab Panel cho Dialog Nhập Excel/CSV & Prompt AI (`2026-12-31`, DONE)
 - **Tách hẳn 3 Tab Panel độc lập & Footer hành động ghim đáy:** Cập nhật `src/features/trip-history/ui/history-import-dialog.renderer.ts` (`158L`) và `history-import-dialog.lazy.ts` (`218L`, gọt 6 dead-branch `||` dự phòng) để render duy nhất tab đang active dưới dạng `<section class="tp-imp-panel" role="tabpanel">` kèm `aria-controls`/`aria-labelledby`, reset `scrollTop = 0` khi chuyển tab, gắn `tp-imp-viewport-lock` + `data-viewport-lock="mobile-sheet"`, và tách nút `#btn-imp-confirm-save` ra `<footer class="tp-imp-dlg-foot">` ghim đáy khi có bản xem trước.
@@ -51,14 +71,14 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-31 22:35 +07:00`)
+## 3. Latest Verification Snapshot (`2027-01-01 03:02 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run check:docs`, `npm run check:all` & `npm run build:web` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`214 KB raw / 44.4 KB gz <= 550 KB`** (`prod-ebd106f48b`) |
-| `npm test`, V8 Coverage & `scan-tests.js` | **PASS (`550/550`)** | `history-import-dialog.lazy.ts` & `history-import-dialog.renderer.ts` đạt **`100.00% L / 100.00% B / 100.00% F`** (`201L` & `277L`); `scan-tests.js` **`0` Errors \| `0` Warnings** trên `175` UT/CFT & `13` E2E |
-| Playwright E2E (`WebKit Mobile 375×812 & 390×844`, `Chromium Desktop 1440×900`, `VI Light / EN Dark`) | **PASS (`6/6`)** | `history-import-mobile-lock.spec.ts` **4/4 PASS** (`0px` tràn ngang trên cả 3 tab & chuỗi CSV dài, `dialog` khóa kín `375×812`/`390×844`, nút `← Quay lại` & 3 tab `>= 44px`, Header/Tabs/Footer `Δ = 0px` & `window.scrollY Δ = 0px` khi cuộn `.tp-imp-dlg-body`, Desktop modal căn giữa `<= 745px`, `0` lỗi Console/Network); `split-map-drawer-scroll-lock.spec.ts` **2/2 PASS** *(Lưu ý: `chrome-devtools-mcp` không gắn được do máy chưa bật Chrome remote debugging)* |
-| `scope_creep.py` | **PASS** | `0` API renames, `0` config edits, `0` new deps, `0` formatting-only files |
+| `npm run check`, `npm run check:docs`, `npm run check:all` & `npm run build:web` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`223.1 KB raw / 45.8 KB gz <= 550 KB`** (`prod-ccf8d10e53`) |
+| `npm test` & `scan-tests.js` | **PASS (`567/567`)** | `567/567` UT/CFT PASS (`51` suites, `0` fail, `0` skipped); `scan-tests.js` **`0` Errors \| `0` Warnings** (`180` UT/CFT, `15` E2E) |
+| Playwright E2E (`1440×900`, `834×1194`, `375×812`, `370×804`, `804×371`, `VI/EN × Light/Dark`) | **PASS (`13/13`)** | `clean-import-mobile-parity.spec.ts` **4/4 PASS**; `two-mode-list-map-qa.spec.ts` **3/3 PASS**; `split-map-drawer-scroll-lock.spec.ts` **6/6 PASS** (`0` console errors, `0px` overflow) |
+| Clean-State Import Benchmark (`shanghai-suzhou-hangzhou-tet-2027.trip.json`) | **PASS** | `T_import_card = 56ms` (parse `22ms`), `T_parse_render = 221ms`, `<tp-import-progress>` hiển thị đủ pha, `40/40` block khớp 1-1, `0 ₫` delta (`57.646.405 ₫`), `370×804` chrome `41%` (`327px`), `804×371` Map full `804×322` dưới Header `49px`, `0` nhảy font `.tp-mono` |
 
 ---
 
@@ -72,5 +92,5 @@
 
 ## 5. Next Steps — Phase Next (Backlog)
 
-1. **Tối ưu chiều cao chrome Mobile `#timeline` (`375×812`):** Hiện thẻ ngày đầu ở `y = 385px` (`47%` của `812px`); có thể thu gọn nhẹ padding thanh tiêu đề/pill ngày trên Mobile để đưa về `<= 340px` (`<= 42%`).
+1. **Tối ưu chiều cao chrome tab Food trên Mobile (`375×812`):** Kiểm tra `tests/e2e/viewport-budget.spec.ts` để đưa `firstResultCard.top` trên tab Food từ `545px` về `< 528px`.
 2. **Xử lý cảnh báo `srp-file-size` (`271–300` dòng)** trên các module cũ (`check:rules` warnings) & tinh chỉnh thanh filter Bước 5 trên desktop hẹp.
