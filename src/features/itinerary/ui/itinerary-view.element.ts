@@ -114,8 +114,6 @@ class ItineraryViewBase extends CoreElement {
     _priceMode: PriceDisplayMode = 'group';
     _inlineCal: CalendarViewState = { isOpen: false, picking: 'depart', viewYear: new Date().getFullYear(), viewMonth: new Date().getMonth() };
     _activePhotoByHotel: Record<string, number> = {};
-    _galleryHotelId: string | null = null;
-    _galleryIdx = 0;
     _isAddPlaceOpen = false;
     _editingPlaceId: string | null = null;
     _hotelLazyObserver: IntersectionObserver | null = null;

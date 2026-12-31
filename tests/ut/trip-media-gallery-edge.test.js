@@ -155,7 +155,8 @@ test('TripMediaGalleryElement covers all slide load, error, timeout, navigation,
     onClick({ target: { closest: s => (s === '[data-mg-next]' ? {} : null) }, stopPropagation() {} });
     onClick({ target: { closest: s => (s === '[data-mg-thumb-idx]' ? { dataset: { mgThumbIdx: '' } } : null) }, stopPropagation() {} });
     onClick({ target: { closest: s => (s === '[data-mg-thumb-idx]' ? { dataset: { mgThumbIdx: '1' } } : null) }, stopPropagation() {} });
-    assert.equal(dispatched.length, 1);
+    assert.equal(dispatched.filter(ev => ev.type === 'tp:gallery-slide-failed').length, 1);
+    assert.equal(dispatched.filter(ev => ev.type === 'tp:gallery-index').length, 2);
 
     // 2 fresh slides: test attributeChangedCallback for topic/timeout-ms/no-photo-label/other, mainImg error & load with naturalWidth=0 & fallback URI
     progLoader.resetProgressiveImageCache();

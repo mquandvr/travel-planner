@@ -1,6 +1,7 @@
 import {
-    extractCanonicalMediaFilenameKey, hasValidCoords, hasWrongCityContradiction,
-    haversineDistanceMeters, isAcceptableRealPhotoUrl, normalizeImageText,
+    COMMONS_CIRRUS_EXCLUSION_FILTER, extractCanonicalMediaFilenameKey, hasValidCoords,
+    hasWrongCityContradiction, hasWrongCountryOrForeignLanguageContradiction,
+    haversineDistanceMeters, isAcceptableRealPhotoUrl, normalizeImageText, normalizeQueryString,
     resolvePreferredWikiThumbWidth, scoreImageRelevance,
     type PlaceImageEntityProfile, type WikimediaFileMeta
 } from '../common';
@@ -40,6 +41,7 @@ export interface WikimediaPageInfo {
     imageinfo?: Array<{
         thumburl?: string;
         url?: string;
+        mime?: string;
         width?: number;
         height?: number;
         extmetadata?: WikimediaExtMetadata;
@@ -59,7 +61,7 @@ function parseFiniteNum(raw: unknown): number | undefined {
     return Number.isFinite(n) ? n : undefined;
 }
 
-function buildFileMeta(page: WikimediaPageInfo, fallbackTitle: string, isGeosearch = false): WikimediaFileMeta {
+function buildFileMeta(page: WikimediaPageInfo, fallbackTitle: string, isGeosearch = false, isFreeSearch = false): WikimediaFileMeta {
     const info = page.imageinfo?.[0];
     const url = info?.thumburl || info?.url || '';
     const title = page.title || fallbackTitle;
@@ -83,23 +85,23 @@ function buildFileMeta(page: WikimediaPageInfo, fallbackTitle: string, isGeosear
     const lat = parseFiniteNum(coord?.lat ?? info?.extmetadata?.GPSLatitude?.value);
     const lng = parseFiniteNum(coord?.lon ?? info?.extmetadata?.GPSLongitude?.value);
     return {
-        url, title, categories: [...catSet], caption, lat, lng,
+        url, title, categories: [...catSet], caption, mime: info?.mime, lat, lng,
         width: parseFiniteNum(info?.width), height: parseFiniteNum(info?.height),
-        distMeters: parseFiniteNum(coord?.dist), isGeosearch
+        distMeters: parseFiniteNum(coord?.dist), isGeosearch, isFreeSearch
     };
 }
 
 export function collectImageInfoUrls(
-    pagesObj: Record<string, WikimediaPageInfo> | undefined,
+    pagesObj: Record<string, WikimediaPageInfo> | WikimediaPageInfo[] | undefined,
     fallbackTitle = '',
     maxCount = 5,
     placeProfile?: PlaceImageEntityProfile,
-    opts: { isGeosearch?: boolean; relaxEntityMatch?: boolean } = {}
+    opts: { isGeosearch?: boolean; relaxEntityMatch?: boolean; isFreeSearch?: boolean } = {}
 ): string[] {
     const ranked: Array<{ url: string; score: number; dist: number }> = [];
     const seenCanon = new Set<string>();
     for (const page of Object.values(pagesObj || {})) {
-        const meta = buildFileMeta(page, fallbackTitle, Boolean(opts.isGeosearch));
+        const meta = buildFileMeta(page, fallbackTitle, Boolean(opts.isGeosearch), Boolean(opts.isFreeSearch));
         if (!meta.url) continue;
         const canonKey = extractCanonicalMediaFilenameKey(meta.url);
         if (!canonKey || seenCanon.has(canonKey)) continue;
@@ -116,8 +118,10 @@ export function collectImageInfoUrls(
         } else {
             if (!isAcceptableRealPhotoUrl(meta.url, meta.title || '', meta)) continue;
             if (placeProfile && Number.isFinite(dist) && dist > (opts.isGeosearch ? 300 : 1200)) continue;
-            const normWords = normalizeImageText([meta.title || '', meta.url, ...(meta.categories || [])].join(' ')).split(/[^a-z0-9]+/).filter(Boolean);
-            if (placeProfile && hasWrongCityContradiction(` ${normWords.join(' ')} `, placeProfile)) continue;
+            const rawBag = [meta.title || '', meta.url, ...(meta.categories || []), meta.caption || ''].join(' ');
+            const normWords = normalizeImageText(rawBag).split(/[^a-z0-9]+/).filter(Boolean);
+            const spaced = ` ${normWords.join(' ')} `;
+            if (placeProfile && (hasWrongCityContradiction(spaced, placeProfile) || hasWrongCountryOrForeignLanguageContradiction(rawBag, spaced, placeProfile))) continue;
             seenCanon.add(canonKey);
             ranked.push({ url: meta.url, score: 1, dist });
         }
@@ -127,28 +131,24 @@ export function collectImageInfoUrls(
 }
 
 export async function fetchWikimediaCommonsByTitlesBatch(
-    titles: string[],
-    doFetch: FetchLike,
-    signal?: AbortSignal,
-    maxCount = 5,
-    placeProfile?: PlaceImageEntityProfile,
-    shouldRelaxEntityMatch = false
+    titles: string[], doFetch: FetchLike, signal?: AbortSignal,
+    maxCount = 5, placeProfile?: PlaceImageEntityProfile, shouldRelaxEntityMatch = false
 ): Promise<string[]> {
     const thumbWidth = getPreferredThumbWidth();
     if (thumbWidth <= 0 || titles.length === 0) return [];
     const normalized = [...new Set(
-        titles.map(t => String(t || '').trim()).filter(Boolean).map(t => (t.startsWith('File:') ? t : `File:${t}`))
+        titles.map(t => normalizeQueryString(t)).filter(Boolean).map(t => (t.startsWith('File:') ? t : `File:${t}`))
     )].slice(0, 30);
     if (normalized.length === 0) return [];
     const params = new URLSearchParams({
-        action: 'query', format: 'json', origin: '*', titles: normalized.join('|'),
-        prop: 'imageinfo|coordinates|categories', iiprop: 'url|size|extmetadata',
+        action: 'query', format: 'json', formatversion: '2', origin: '*', titles: normalized.join('|'),
+        prop: 'imageinfo|coordinates|categories', iiprop: 'url|size|mime|extmetadata',
         iiextmetadatafilter: 'ImageDescription|ObjectName|Categories|GPSLatitude|GPSLongitude',
         cllimit: '10', iiurlwidth: String(thumbWidth)
     });
     const res = await fetchWikimediaThrottled(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
-    const data = (await res.json()) as { query?: { pages?: Record<string, WikimediaPageInfo> } };
+    const data = (await res.json()) as { query?: { pages?: Record<string, WikimediaPageInfo> | WikimediaPageInfo[] } };
     return collectImageInfoUrls(data.query?.pages, normalized[0], maxCount, placeProfile, { relaxEntityMatch: shouldRelaxEntityMatch });
 }
 
@@ -162,10 +162,10 @@ export async function fetchWikimediaCategoryFiles(
     categoryTitle: string, doFetch: FetchLike, signal?: AbortSignal,
     maxCount = 5, placeProfile?: PlaceImageEntityProfile
 ): Promise<string[]> {
-    const cleanCat = String(categoryTitle || '').replace(/^Category:/i, '').trim();
+    const cleanCat = normalizeQueryString(categoryTitle).replace(/^Category:/i, '').trim();
     if (!cleanCat) return [];
     const params = new URLSearchParams({
-        action: 'query', format: 'json', origin: '*', list: 'categorymembers',
+        action: 'query', format: 'json', formatversion: '2', origin: '*', list: 'categorymembers',
         cmtitle: `Category:${cleanCat}`, cmtype: 'file', cmlimit: '12'
     });
     const res = await fetchWikimediaThrottled(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
@@ -188,15 +188,15 @@ export async function geosearchWikimediaCommons(
     const clampedRadius = Math.max(50, Math.min(250, radiusMeters ?? defaultRadius));
     const params = new URLSearchParams({
         action: 'query', generator: 'geosearch', ggscoord: `${lat.toFixed(5)}|${lng.toFixed(5)}`,
-        ggsradius: String(clampedRadius), ggsnamespace: '6', ggslimit: '12',
+        ggsradius: String(clampedRadius), ggsprimary: 'all', ggsnamespace: '6', ggslimit: '12',
         prop: 'imageinfo|coordinates|categories', codistancefrompoint: `${lat.toFixed(5)}|${lng.toFixed(5)}`,
-        iiprop: 'url|size|extmetadata',
+        iiprop: 'url|size|mime|extmetadata',
         iiextmetadatafilter: 'ImageDescription|ObjectName|Categories|GPSLatitude|GPSLongitude',
-        cllimit: '10', iiurlwidth: String(thumbWidth), format: 'json', origin: '*'
+        cllimit: '10', iiurlwidth: String(thumbWidth), format: 'json', formatversion: '2', origin: '*'
     });
     const res = await fetchWikimediaThrottled(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
-    const data = (await res.json()) as { query?: { pages?: Record<string, WikimediaPageInfo> } };
+    const data = (await res.json()) as { query?: { pages?: Record<string, WikimediaPageInfo> | WikimediaPageInfo[] } };
     return collectImageInfoUrls(data.query?.pages, '', maxCount, placeProfile, { isGeosearch: true });
 }
 
@@ -205,17 +205,20 @@ export async function searchWikimediaCommons(
     maxCount = 5, placeProfile?: PlaceImageEntityProfile
 ): Promise<string[]> {
     const thumbWidth = getPreferredThumbWidth();
-    if (thumbWidth <= 0) return [];
+    const cleanTerm = normalizeQueryString(searchTerm);
+    if (thumbWidth <= 0 || !cleanTerm) return [];
     const params = new URLSearchParams({
-        action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '12',
-        gsrsearch: searchTerm, prop: 'imageinfo|coordinates|categories', iiprop: 'url|size|extmetadata',
+        action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search',
+        gsrnamespace: '6', gsrlimit: '12',
+        gsrsearch: `${cleanTerm} ${COMMONS_CIRRUS_EXCLUSION_FILTER}`,
+        prop: 'imageinfo|coordinates|categories', iiprop: 'url|size|mime|extmetadata',
         iiextmetadatafilter: 'ImageDescription|ObjectName|Categories|GPSLatitude|GPSLongitude',
         cllimit: '10', iiurlwidth: String(thumbWidth)
     });
     const res = await fetchWikimediaThrottled(`${WIKIMEDIA_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
-    const data = (await res.json()) as { query?: { pages?: Record<string, WikimediaPageInfo> } };
-    return collectImageInfoUrls(data.query?.pages, '', maxCount, placeProfile);
+    const data = (await res.json()) as { query?: { pages?: Record<string, WikimediaPageInfo> | WikimediaPageInfo[] } };
+    return collectImageInfoUrls(data.query?.pages, '', maxCount, placeProfile, { isFreeSearch: true });
 }
 
 function angularGap(a: number, b: number): number {
@@ -231,18 +234,19 @@ export async function fetchMapillaryStreetPhoto(
     const dLng = 80 / Math.max(10000, 111320 * Math.cos((lat * Math.PI) / 180));
     const bbox = `${(lng - dLng).toFixed(6)},${(lat - dLat).toFixed(6)},${(lng + dLng).toFixed(6)},${(lat + dLat).toFixed(6)}`;
     const params = new URLSearchParams({
-        fields: 'id,thumb_1024_url,thumb_256_url,compass_angle,computed_geometry',
+        fields: 'id,thumb_1024_url,compass_angle,geometry,is_pano',
         bbox, limit: '12', access_token: token
     });
     const res = await fetchWikimediaThrottled(`${MAPILLARY_API}?${params.toString()}`, { signal }, FAIL_FAST_TIMEOUT_MS, doFetch);
     if (!res.ok) return [];
     const data = (await res.json()) as {
-        data?: Array<{ thumb_1024_url?: string; thumb_256_url?: string; compass_angle?: number }>;
+        data?: Array<{ thumb_1024_url?: string; thumb_256_url?: string; compass_angle?: number; is_pano?: boolean }>;
     };
     const out: string[] = [];
     const seen = new Set<string>();
     const chosenAngles: number[] = [];
     for (const item of data.data || []) {
+        if (item.is_pano === true) continue;
         const url = item.thumb_1024_url || item.thumb_256_url || '';
         const canon = extractCanonicalMediaFilenameKey(url);
         if (!isAcceptableRealPhotoUrl(url) || !canon || seen.has(canon)) continue;

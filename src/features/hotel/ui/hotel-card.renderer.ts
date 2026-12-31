@@ -159,8 +159,8 @@ export function renderHotelGroupCard(group: HotelGroup, plan: TripPlan, ctx: Hot
         <div class="tp-hotel-media-col">
             ${activePhoto ? `
                 <div class="tp-card-media-wrap" data-card-photos="${escapeHtml(JSON.stringify(displayPhotos))}" data-card-photo-idx="${activeIdx}">
-                    <button type="button" class="tp-hotel-media tp-img-skeleton" data-open-gallery-id="${escapeHtml(h.id)}" data-gallery-idx="${activeIdx}"
-                        aria-label="${escapeHtml(t('hotel.viewGallery'))}: ${escapeHtml(displayName)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
+                    <button type="button" class="tp-hotel-media tp-img-skeleton" data-open-detail-hotel="${escapeHtml(h.id)}"
+                        aria-label="${escapeHtml(displayName)} (${displayPhotos.length} ${escapeHtml(t('hotel.photoCount'))})">
                         ${renderTripSkeletonPlayer({ aspect: '16/10', variant: 'image', isHidden: false })}
                         <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(displayName)} — ${escapeHtml(h.area)}" width="320" height="210" loading="lazy" decoding="async" data-card-photo-img="1">
                         ${h.badge ? `<span class="tp-hotel-badge" aria-hidden="true">${escapeHtml(h.badge)}</span>` : ''}

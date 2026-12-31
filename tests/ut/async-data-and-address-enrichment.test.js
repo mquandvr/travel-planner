@@ -132,8 +132,8 @@ test('map-area-progressive.helper nextFrame uses rAF and enrichAreaItemsSequenti
     global.fetch = async () => makeJsonRes({
         query: {
             pages: {
-                1: { title: 'Peace Hotel', thumbnail: { source: 'https://upload.wikimedia.org/Peace_Hotel_Shanghai.jpg' } },
-                2: { title: 'The Bund', thumbnail: { source: 'https://upload.wikimedia.org/The_Bund_Shanghai.jpg' } }
+                1: { title: 'Peace Hotel', coordinates: [{ lat: 31.24, lon: 121.49 }], thumbnail: { source: 'https://upload.wikimedia.org/Peace_Hotel_Shanghai.jpg' } },
+                2: { title: 'The Bund', coordinates: [{ lat: 31.24, lon: 121.49 }], thumbnail: { source: 'https://upload.wikimedia.org/The_Bund_Shanghai.jpg' } }
             }
         }
     });

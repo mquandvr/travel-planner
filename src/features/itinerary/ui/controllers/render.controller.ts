@@ -175,7 +175,7 @@ export class RenderMethods {
         const hostEl = this.querySelector<HTMLElement>('.tp-dialogs-host, #tp-dialogs-host');
         if (!hostEl) return;
         const hasOpenDialog = Boolean(
-            this._galleryHotelId || this._isAddPlaceOpen || this._isNotebookOpen
+            this._isAddPlaceOpen || this._isNotebookOpen
             || this._isBudgetDialogOpen || this._isWeatherDialogOpen || this._detailDrawerTarget
         );
         const nextHtml = hasOpenDialog ? this.buildDialogsHtml(effectiveTab) : '';
@@ -198,7 +198,6 @@ export class RenderMethods {
 
     syncGalleryDialog(this: ItineraryViewElement): void {
         const dialogConfigs: ReadonlyArray<readonly [string, string]> = [
-            ['#tp-hotel-gallery-dialog', '.tp-gallery-shell'],
             ['#tp-add-place-dialog', '.tp-add-body'],
             ['#tp-notebook-bridge-dialog', '.tp-nb-body'],
             ['#tp-budget-fs-dialog', '.tp-budget-fs-body'],

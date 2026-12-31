@@ -264,22 +264,21 @@ test('<trip-media-gallery> enters immediate topic fallback when images are empty
     const dialogHtml = galleryMod.renderTripMediaGallery({
         topic: 'hotel', images: ['', 'https://img.example.com/h1.jpg', 'https://img.example.com/h1.jpg', 'https://img.example.com/h2.jpg', 'https://img.example.com/h3.jpg'],
         alt: 'Grand Hotel', aspect: '16/10', variant: 'dialog', thumbLabels: ['Lobby', 'Room'], maxThumbs: 2,
-        openGalleryHotelId: 'ht-1', prevButtonId: 'btn-gallery-prev', nextButtonId: 'btn-gallery-next',
+        prevButtonId: 'btn-gallery-prev', nextButtonId: 'btn-gallery-next',
         noPhotoLabel: 'Chưa có ảnh thực tế', loadingLabel: 'Đang tải…', prevLabel: 'Trước', nextLabel: 'Sau'
     });
-    assert.ok(dialogHtml.includes('<trip-skeleton-player') && dialogHtml.includes('id="btn-gallery-prev"') && dialogHtml.includes('data-open-gallery-id="ht-1"') && dialogHtml.includes('tp-gallery-thumb-lbl'));
+    assert.ok(dialogHtml.includes('<trip-skeleton-player') && dialogHtml.includes('id="btn-gallery-prev"') && dialogHtml.includes('<span class="tp-popup-img-count tp-mg-count tp-mono" data-mg-count="1">1/2</span>'));
+    assert.equal(dialogHtml.includes('data-open-gallery-id'), false);
+    assert.equal(dialogHtml.includes('tp-gallery-thumb-lbl'), false);
 
     const popupLoadingHtml = galleryMod.renderTripMediaGallery({
         topic: 'attraction', images: ['/local/c.jpg', 'https://img.example.com/d.jpg'],
-        alt: 'Cầu Rồng', openGalleryHotelId: 'ht-2', photoCountLabel: 'ảnh', thumbsAriaLabel: 'Thư viện ảnh',
+        alt: 'Cầu Rồng', thumbsAriaLabel: 'Thư viện ảnh',
         noPhotoLabel: 'Chưa có ảnh thực tế', prevLabel: 'Trước', nextLabel: 'Sau'
     });
-    assert.ok(popupLoadingHtml.includes('state="loading"') && popupLoadingHtml.includes('2 ảnh'));
-    assert.ok(galleryMod.renderTripMediaGallery({
-        topic: 'attraction', images: ['/local/c.jpg', 'https://img.example.com/d.jpg'],
-        alt: 'Cầu Rồng', noPhotoLabel: 'Chưa có ảnh thực tế', prevLabel: 'Trước', nextLabel: 'Sau'
-    }).includes('1/2'));
-    assert.ok(galleryMod.renderTripMediaGallery({ topic: 'food', images: null, alt: 'Empty', openGalleryHotelId: 'ht-0', noPhotoLabel: 'No', prevLabel: 'P', nextLabel: 'N' }).includes('state="fallback"'));
+    assert.ok(popupLoadingHtml.includes('state="loading"') && popupLoadingHtml.includes('1/2') && popupLoadingHtml.includes('aria-label="Thư viện ảnh"'));
+    assert.equal(popupLoadingHtml.includes('data-open-gallery-id'), false);
+    assert.ok(galleryMod.renderTripMediaGallery({ topic: 'food', images: null, alt: 'Empty', noPhotoLabel: 'No', prevLabel: 'P', nextLabel: 'N' }).includes('state="fallback"'));
     const navHost = mountGalleryHost({ topic: 'hotel', images: ['https://img.example.com/n1.jpg', 'https://img.example.com/n2.jpg'], timeoutMs: 300 });
     navHost.mainImg.naturalWidth = 640; navHost.mainImg.emit('load');
     navHost.thumbImgs[1].naturalWidth = 640; navHost.thumbImgs[1].emit('load');

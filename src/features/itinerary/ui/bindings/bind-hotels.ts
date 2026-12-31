@@ -66,7 +66,7 @@ export class BindHotelsMethods {
             if (!id) return;
             card.addEventListener('click', e => {
                 const targetElement = e.target as HTMLElement | null;
-                if (targetElement?.closest('a, button, summary, details, input, trip-place-actions')) return;
+                if (!targetElement?.closest('[data-open-detail-hotel]') && targetElement?.closest('a, button, summary, details, input, trip-place-actions')) return;
                 const isSplitMapActive = this._shouldShowHotelMap && getActiveUiPlatform() !== 'mobile';
                 if (isSplitMapActive) {
                     focusHotelCard(id);
@@ -176,48 +176,6 @@ export class BindHotelsMethods {
             this._hotelReloadCtrl = null;
             this._isHotelsLoading = false;
             this.renderView('#btn-search-hotels', false, 'active');
-        }, { signal });
-        paneEl.querySelectorAll<HTMLButtonElement>('[data-thumb-hotel]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const hid = btn.dataset.thumbHotel;
-                const idx = Number(btn.dataset.thumbIdx || 0);
-                if (!hid) return;
-                this._activePhotoByHotel[hid] = idx;
-                this.renderView(`[data-thumb-hotel="${hid}"][data-thumb-idx="${idx}"]`, false, 'active');
-            }, { signal });
-        });
-        paneEl.addEventListener('click', e => {
-            const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-open-gallery-id]');
-            if (!btn) return;
-            const hid = btn.dataset.openGalleryId || null;
-            if (!hid) return;
-            this._galleryHotelId = hid;
-            this._galleryIdx = Number(btn.dataset.galleryIdx || 0);
-            this.renderView('#btn-gallery-close', false, 'none');
-            void this.enrichHotelAddress(hid);
-        }, { signal });
-    }
-
-    bindGalleryDialogEvents(this: ItineraryViewElement, hostEl: HTMLElement, signal: AbortSignal): void {
-        const dialogElement = hostEl.querySelector<HTMLDialogElement>('#tp-hotel-gallery-dialog');
-        if (!dialogElement) return;
-        const handleCloseGallery = () => {
-            const prevId = this._galleryHotelId;
-            this._galleryHotelId = null;
-            if (dialogElement.open) dialogElement.close();
-            this.renderView(prevId ? `[data-open-gallery-id="${prevId}"]` : undefined, false, 'none');
-        };
-        dialogElement.addEventListener('cancel', e => { e.preventDefault(); handleCloseGallery(); }, { signal });
-        dialogElement.addEventListener('click', e => { if (e.target === dialogElement) handleCloseGallery(); }, { signal });
-        hostEl.querySelector('#btn-gallery-close')?.addEventListener('click', handleCloseGallery, { signal });
-        hostEl.querySelector('#btn-gallery-prev')?.addEventListener('click', () => { this._galleryIdx--; this.renderView('#btn-gallery-prev', false, 'none'); }, { signal });
-        hostEl.querySelector('#btn-gallery-next')?.addEventListener('click', () => { this._galleryIdx++; this.renderView('#btn-gallery-next', false, 'none'); }, { signal });
-        hostEl.querySelectorAll<HTMLButtonElement>('[data-dialog-thumb-idx]').forEach(btn => {
-            btn.addEventListener('click', () => { this._galleryIdx = Number(btn.dataset.dialogThumbIdx || 0); this.renderView(`[data-dialog-thumb-idx="${this._galleryIdx}"]`, false, 'none'); }, { signal });
-        });
-        dialogElement.addEventListener('keydown', e => {
-            if (e.key === 'ArrowLeft') { e.preventDefault(); this._galleryIdx--; this.renderView('#btn-gallery-prev', false, 'none'); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); this._galleryIdx++; this.renderView('#btn-gallery-next', false, 'none'); }
         }, { signal });
     }
 }

@@ -1,4 +1,4 @@
-import { preloadImageUrlsBatch, setItemImageState } from '../../../../common';
+import { claimCanonicalMediaKeys, filterCrossCardDuplicateUrls, preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { PlaceCategory, TripPlan } from '../../../../core';
 import { isOfflineOrDataSaverMode } from '../../../../core';
 import { normalizeEntityNameKey } from '../../domain/place-media.helper';
@@ -7,6 +7,7 @@ import {
     MIN_GALLERY_PHOTOS,
     applyResolvedPlacePhotos,
     buildEnrichImageTasks,
+    buildUsedImagePoolsFromPlan,
     collectPlanPreloadImageUrls,
     countRealPhotos
 } from './place-image-sync.helper';
@@ -74,6 +75,13 @@ export async function enrichMissingPlanImages(
         const placePhotosById = new Map<string, string[]>();
         const hotelPhotosById = new Map<string, string[]>();
         const blockPhotosByName = new Map<string, string[]>();
+        const usedPools = buildUsedImagePoolsFromPlan(plan);
+        const getPool = (cat?: string): Set<string> => {
+            const key = String(cat || 'play');
+            let pool = usedPools.get(key);
+            if (!pool) { pool = new Set<string>(); usedPools.set(key, pool); }
+            return pool;
+        };
         const queue = [...tasks];
         let hasPendingFlush = false;
 
@@ -106,29 +114,32 @@ export async function enrichMissingPlanImages(
                 if (!view._plan || view._plan.id !== startPlanId || inFlightPlans.get(view) !== seq) return;
                 const task = queue.shift()!;
                 const stateKey = task.kind === 'hotel' ? `hotel:${task.id}` : `place:${task.id}`;
+                const pool = getPool(task.kind === 'hotel' ? 'hotel' : task.category);
                 setItemImageState(stateKey, 'loading');
                 const res = await (task.kind === 'hotel'
                     ? resolveHotelImageFromWikimedia(
                         { name: task.name, englishName: task.englishName, address: task.address, destination: dest, lat: task.lat, lng: task.lng },
-                        { targetCount: 5 }
+                        { targetCount: 5, usedCanonicalKeys: pool }
                     )
                     : resolvePlaceRealImage({
                         name: task.name, englishName: task.englishName, address: task.address,
                         osmTags: task.osmTags, destination: dest, category: task.category,
                         lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
-                    }, { targetCount: 5 })).catch(() => null);
-                if (!res?.urls.length) {
+                    }, { targetCount: 5, usedCanonicalKeys: pool })).catch(() => null);
+                const uniqueUrls = res?.urls.length ? filterCrossCardDuplicateUrls(res.urls, pool) : [];
+                if (!uniqueUrls.length) {
                     setItemImageState(stateKey, 'exhausted');
                     hasPendingFlush = hasPendingFlush || task.priority === 0;
                     if (task.priority === 0) schedulePriorityFlush();
                     continue;
                 }
+                claimCanonicalMediaKeys(uniqueUrls, pool);
                 setItemImageState(stateKey, 'loaded');
-                if (task.kind === 'hotel') hotelPhotosById.set(task.id, res.urls);
-                else if (task.kind === 'place') placePhotosById.set(task.id, res.urls);
-                else blockPhotosByName.set(normalizeEntityNameKey(task.name), res.urls);
+                if (task.kind === 'hotel') hotelPhotosById.set(task.id, uniqueUrls);
+                else if (task.kind === 'place') placePhotosById.set(task.id, uniqueUrls);
+                else blockPhotosByName.set(normalizeEntityNameKey(task.name), uniqueUrls);
                 hasPendingFlush = true;
-                void preloadImageUrlsBatch(res.urls.slice(0, 1), { concurrency: 6 });
+                void preloadImageUrlsBatch(uniqueUrls.slice(0, 1), { concurrency: 6 });
                 if (task.priority === 0) schedulePriorityFlush();
             }
         };
@@ -155,6 +166,7 @@ export async function enrichSinglePlaceImage(
 
     try {
         const dest = view._plan.request.destination || '';
+        const usedPools = buildUsedImagePoolsFromPlan(view._plan, placeId);
         const placeMap = new Map<string, string[]>();
         const hotelMap = new Map<string, string[]>();
         if (targetHotel) {
@@ -164,33 +176,36 @@ export async function enrichSinglePlaceImage(
                 name: targetHotel.name, englishName: targetHotel.bilingual?.name?.en,
                 address: targetHotel.addressEn || targetHotel.address,
                 destination: dest, lat: targetHotel.lat, lng: targetHotel.lng
-            }, { targetCount: 5 });
+            }, { targetCount: 5, usedCanonicalKeys: usedPools.get('hotel') });
             if (!view._plan || view._plan.id !== startPlanId) return;
-            if (!res?.urls.length) {
+            const uniqueUrls = res?.urls.length ? filterCrossCardDuplicateUrls(res.urls, usedPools.get('hotel')) : [];
+            if (!uniqueUrls.length) {
                 setItemImageState(`hotel:${placeId}`, 'exhausted');
                 if (!view._mobileMapSheetSurface) view.renderView(undefined, false, 'active');
                 return;
             }
             setItemImageState(`hotel:${placeId}`, 'loaded');
-            hotelMap.set(placeId, res.urls);
+            hotelMap.set(placeId, uniqueUrls);
         } else if (targetPlace) {
             setItemImageState(`place:${placeId}`, 'loading');
             const { resolvePlaceRealImage } = await import('../../../../services/place-image.helper');
+            const placePool = usedPools.get(String(targetPlace.category || 'play'));
             const res = await resolvePlaceRealImage({
                 name: targetPlace.name, englishName: targetPlace.bilingual?.name?.en,
                 address: targetPlace.addressEn || targetPlace.address,
                 osmTags: (targetPlace as typeof targetPlace & { osmTags?: Record<string, string> }).osmTags,
                 destination: dest, category: targetPlace.category,
                 lat: targetPlace.lat, lng: targetPlace.lng, highlight: targetPlace.highlight, signatureItems: targetPlace.signatureItems
-            }, { targetCount: 5 });
+            }, { targetCount: 5, usedCanonicalKeys: placePool });
             if (!view._plan || view._plan.id !== startPlanId) return;
-            if (!res?.urls.length) {
+            const uniqueUrls = res?.urls.length ? filterCrossCardDuplicateUrls(res.urls, placePool) : [];
+            if (!uniqueUrls.length) {
                 setItemImageState(`place:${placeId}`, 'exhausted');
                 if (!view._mobileMapSheetSurface) view.renderView(undefined, false, 'active');
                 return;
             }
             setItemImageState(`place:${placeId}`, 'loaded');
-            placeMap.set(placeId, res.urls);
+            placeMap.set(placeId, uniqueUrls);
         }
         commitResolvedBatch(view, view._plan, placeMap, hotelMap, new Map());
     } catch {

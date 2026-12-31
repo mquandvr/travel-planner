@@ -21,6 +21,8 @@
 | `docs/shared-catalog.md` | Single Source of Truth catalog (`src/common/**`, `src/services/**`, shared `<*>` elements) | 250 |
 | `docs/domain-flows.md` | Core business invariants: budget, route/itinerary, `#timeline`, NotebookLM, weather | 250 |
 | `docs/quality-gates.md` | File/bundle/naming budgets, Mobile Viewport Budget, V8 coverage, Playwright & telemetry gates | 250 |
+| `docs/place-image-pipeline.md` | Real photo resolution pipeline for Hotels, Food, and Play (OSM/Wikidata/Wikimedia/Mapillary, Geo-Fence, cache, UI lifecycle) | 250 |
+| `docs/agents-skills-mcp.md` | Inventory of current workspace skills (`.agents/skills/`), agents/subagents, and active MCP servers (`chrome-devtools-mcp`) | 250 |
 
 ## 3. Related Governance Files
 

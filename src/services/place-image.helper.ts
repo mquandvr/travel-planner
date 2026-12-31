@@ -1,7 +1,7 @@
 import {
-    extractCanonicalMediaFilenameKey, extractFoodSearchKeyword, isAcceptableRealPhotoUrl,
-    isContradictingImageUrlForPlace, scoreImageRelevance, type ImageRelevanceScore,
-    type PlaceImageEntityProfile, type WikimediaFileMeta
+    claimCanonicalMediaKeys, extractCanonicalMediaFilenameKey, extractFoodSearchKeyword,
+    filterCrossCardDuplicateUrls, isAcceptableRealPhotoUrl, isContradictingImageUrlForPlace,
+    scoreImageRelevance, type ImageRelevanceScore, type PlaceImageEntityProfile, type WikimediaFileMeta
 } from '../common';
 import type { PlaceCategory, TripPlace } from '../core';
 import {
@@ -44,6 +44,7 @@ export interface PlaceImageResolveOptions {
     mapillaryToken?: string;
     targetCount?: number;
     concurrency?: number;
+    usedCanonicalKeys?: Set<string>;
     onItemResolved?: (place: TripPlace, resolution: PlaceImageResolution) => void;
     onItemExhausted?: (place: TripPlace) => void;
 }
@@ -88,16 +89,17 @@ export async function resolvePlaceRealImage(input: PlaceImageQuery, opts: PlaceI
     });
     const cached = await readPlaceImageCache(cacheKey, now);
     if (cached) {
-        const cachedUrls = dedupeUniqueMediaUrls(
+        const rawCached = dedupeUniqueMediaUrls(
             Array.isArray(cached.urls) && cached.urls.length > 0 ? cached.urls : [cached.url],
             input
         );
+        const cachedUrls = filterCrossCardDuplicateUrls(rawCached, opts.usedCanonicalKeys);
         if (cachedUrls.length > 0 && (!cached.isPartial || targetCount === 1 || cachedUrls.length >= targetCount)) {
             return { url: cachedUrls[0], urls: cachedUrls, source: cached.source, isCached: true };
         }
     }
     if (targetCount === 1 && !opts.fetchFn && negativeImageCache.has(cacheKey)) return null;
-    const shouldUseInFlight = !opts.fetchFn && !opts.signal;
+    const shouldUseInFlight = !opts.fetchFn && !opts.signal && !opts.usedCanonicalKeys;
     if (shouldUseInFlight) {
         const pending = inFlightPlaceImages.get(cacheKey);
         if (pending) return pending;
@@ -115,11 +117,29 @@ export async function enrichPlacesWithRealImages(
     opts: PlaceImageResolveOptions = {},
     maxCount = 16
 ): Promise<TripPlace[]> {
+    const usedKeysByCategory = new Map<string, Set<string>>();
+    const getCategoryPool = (category?: string): Set<string> => {
+        const key = String(category || 'play');
+        let pool = usedKeysByCategory.get(key);
+        if (!pool) {
+            pool = new Set<string>(opts.usedCanonicalKeys ? [...opts.usedCanonicalKeys] : []);
+            usedKeysByCategory.set(key, pool);
+        }
+        return pool;
+    };
     const out = places.map(p => {
         const profile: PlaceImageQuery = { ...p, destination, englishName: p.bilingual?.name?.en };
-        const cleanExisting = dedupeUniqueMediaUrls((p.images || []).filter(u => /^https?:\/\//i.test(String(u || ''))), profile);
-        const cleanPrimary = p.imageUrl && /^https?:\/\//i.test(p.imageUrl) && !isContradictingImageUrlForPlace(p.imageUrl, profile) ? p.imageUrl : (cleanExisting[0] || '');
-        return { ...p, imageUrl: cleanPrimary, images: cleanExisting.length > 0 ? cleanExisting : (cleanPrimary ? [cleanPrimary] : []) };
+        const pool = getCategoryPool(p.category);
+        const cleanExisting = filterCrossCardDuplicateUrls(
+            dedupeUniqueMediaUrls((p.images || []).filter(u => /^https?:\/\//i.test(String(u || ''))), profile),
+            pool
+        );
+        const rawPrimary = p.imageUrl && /^https?:\/\//i.test(p.imageUrl) && !isContradictingImageUrlForPlace(p.imageUrl, profile) ? p.imageUrl : '';
+        const filteredPrimary = rawPrimary ? filterCrossCardDuplicateUrls([rawPrimary], pool)[0] || '' : '';
+        const cleanPrimary = filteredPrimary || cleanExisting[0] || '';
+        const mergedInit = cleanExisting.length > 0 ? cleanExisting : (cleanPrimary ? [cleanPrimary] : []);
+        claimCanonicalMediaKeys(mergedInit, pool);
+        return { ...p, imageUrl: cleanPrimary, images: mergedInit };
     });
     const desiredCount = Math.max(1, Math.min(8, opts.targetCount ?? TARGET_GALLERY_PHOTOS));
     const targets = out.filter(p => (p.images?.length || 0) < desiredCount).slice(0, Math.max(0, maxCount));
@@ -132,23 +152,27 @@ export async function enrichPlacesWithRealImages(
         })),
         destination, opts
     ).catch(() => undefined);
-    const perItemOpts: PlaceImageResolveOptions = { ...opts, targetCount: desiredCount };
     const concurrency = Math.max(1, Math.min(3, opts.concurrency ?? 3));
     const resolveOne = async (place: TripPlace) => {
         if (opts.signal?.aborted) return null;
+        const pool = getCategoryPool(place.category);
         const resolved = await resolvePlaceRealImage({
             name: place.name, englishName: place.bilingual?.name?.en, destination, category: place.category,
             lat: place.lat, lng: place.lng, address: place.addressEn || place.address, highlight: place.highlight,
             signatureItems: place.signatureItems,
             osmTags: osmTagsByPlaceId[place.id] || (place as TripPlace & { osmTags?: Record<string, string> }).osmTags
-        }, perItemOpts);
+        }, { ...opts, targetCount: desiredCount, usedCanonicalKeys: pool });
         if (opts.signal?.aborted) return null;
         if (resolved?.urls.length) {
-            const merged = dedupeUniqueMediaUrls([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...resolved.urls], { ...place, destination });
-            place.imageUrl = merged[0] || '';
-            place.images = merged;
-            opts.onItemResolved?.(place, resolved);
-            return resolved;
+            const uniqueNew = filterCrossCardDuplicateUrls(resolved.urls, pool);
+            if (uniqueNew.length > 0) {
+                claimCanonicalMediaKeys(uniqueNew, pool);
+                const merged = dedupeUniqueMediaUrls([...(place.images || []).filter(u => /^https?:\/\//i.test(u)), ...uniqueNew], { ...place, destination });
+                place.imageUrl = merged[0] || '';
+                place.images = merged;
+                opts.onItemResolved?.(place, { ...resolved, url: uniqueNew[0], urls: uniqueNew });
+                return resolved;
+            }
         }
         opts.onItemExhausted?.(place);
         return null;

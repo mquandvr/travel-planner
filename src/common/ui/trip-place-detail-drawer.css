@@ -69,6 +69,7 @@ dialog.tp-detail-drawer-dialog::backdrop { background: rgb(15 23 42 / 52%); over
 }
 
 .tp-drawer-bento-tile.is-span-wide { grid-column: 1 / -1; }
+.tp-drawer-bento-tile.is-active { border-color: var(--brand-600); box-shadow: inset 0 0 0 2px var(--brand-600); }
 .tp-drawer-bento-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .tp-drawer-bento-more {
@@ -149,6 +150,7 @@ dialog.tp-detail-drawer-dialog::backdrop { background: rgb(15 23 42 / 52%); over
     .tp-drawer-scroll-body { padding: 12px 12px calc(22px + env(safe-area-inset-bottom, 0px)); }
 
     .tp-drawer-bento,
+    .tp-drawer-bento.is-count-2,
     .tp-drawer-columns { grid-template-columns: minmax(0, 1fr); }
     .tp-drawer-bento:not(.is-count-1) { height: auto; }
     .tp-drawer-bento-grid { display: none; }

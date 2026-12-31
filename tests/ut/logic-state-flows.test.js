@@ -62,7 +62,7 @@ test('E2E logic: trip creation -> place selection -> route optimization -> VI/EN
     assert.equal(budget.displayedSecondaryVnd, Math.round(budget.displayedTotalVnd / 2));
 });
 
-test('PlanStateMethods.clearPlan resets transient search, filters, focus, and gallery state', async () => {
+test('PlanStateMethods.clearPlan resets transient search, filters, focus, and drawer state', async () => {
     const { PlanStateMethods } = await loadTs('src/features/itinerary/ui/controllers/plan-state.controller.ts');
     let renderCount = 0;
     const fakeHost = {
@@ -84,8 +84,7 @@ test('PlanStateMethods.clearPlan resets transient search, filters, focus, and ga
         _tlFocusedPlaceId: 'pl-2',
         _focusedHotelId: 'ht-1',
         _activePhotoByHotel: { 'ht-1': 2 },
-        _galleryHotelId: 'ht-1',
-        _galleryIdx: 2,
+        _detailDrawerTarget: { kind: 'hotel', id: 'ht-1', surface: 'hotels' },
         _isAddPlaceOpen: true,
         _editingPlaceId: 'pl-1',
         _isEditingTripBar: true,
@@ -118,7 +117,8 @@ test('PlanStateMethods.clearPlan resets transient search, filters, focus, and ga
     assert.equal(fakeHost._focusedPlaceId, null);
     assert.equal(fakeHost._tlFocusedPlaceId, null);
     assert.equal(fakeHost._focusedHotelId, null);
-    assert.equal(fakeHost._galleryHotelId, null);
+    assert.deepEqual(fakeHost._activePhotoByHotel, {});
+    assert.equal(fakeHost._detailDrawerTarget, null);
     assert.equal(fakeHost._isWeatherLoading, false);
     assert.equal(fakeHost._isAddPlaceOpen, false);
     assert.equal(fakeHost._activeTab, 'flights');

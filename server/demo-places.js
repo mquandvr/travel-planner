@@ -363,12 +363,19 @@ function buildGenericPlaces(dest, isEn, hotelStars, hotelArea, hotelPerNight, da
         }
     ];
 
-    const foodTemplatesVi = [
+    const isDomesticVn = /\b(viet\s*nam|vietnam|ha\s*noi|hanoi|da\s*nang|danang|ho\s*chi\s*minh|saigon|sai\s*gon|phu\s*quoc|nha\s*trang|da\s*lat|dalat|hue|hoi\s*an|sapa|sa\s*pa|ha\s*long|halong|can\s*tho|vung\s*tau|quy\s*nhon|ninh\s*binh|mui\s*ne|phan\s*thiet|hai\s*phong|con\s*dao|vinh|tuy\s*hoa|pleiku|buon\s*ma\s*thuot|dong\s*hoi|dien\s*bien|ca\s*mau|rach\s*gia|thanh\s*hoa|ha\s*giang|moc\s*chau)\b/i.test(normalizeKey(dest));
+    const foodTemplatesVi = isDomesticVn ? [
         'Quán Phở / Mì Đặc Sản Bản Địa', 'Hải Sản & Nướng Than Hoa Đêm', 'Cà Phê Rang Xay Phố Cổ', 'Khu Ẩm Thực Chợ Trung Tâm',
         'Bánh Xèo & Nem Lụi Truyền Thống', 'Quán Cơm Nhà Đặc Sản Vùng', 'Bún Cá / Bún Hải Sản Sáng', 'Tiệm Bánh Mì Gia Truyền',
         'Quán Ốc & Ăn Vặt Chiều', 'Chè & Tráng Miệng Địa Phương', 'Lẩu Đặc Sản Nổi Tiếng', 'Quán Cà Phê Ngắm Cảnh Cao',
         'Nhà Hàng Gia Đình Sân Vườn', 'Phố Ăn Đêm Đường Phố', 'Quán Bún Bò / Mì Cay Nóng', 'Tiệm Trà & Bánh Ngọt Thủ Công',
         'Quán Gỏi & Món Cuốn Tươi', 'Bữa Sáng Dimsum / Bánh Cuốn', 'Quán Bia Thủ Công & Tapas', 'Quán Đặc Sản Mua Mang Về'
+    ] : [
+        'Quán Mì & Súp Đặc Sản Bản Địa', 'Ẩm Thực Nướng Than Hoa Đêm', 'Cà Phê Rang Xay Phố Cổ', 'Khu Ẩm Thực Chợ Trung Tâm',
+        'Món Cuốn & Bánh Truyền Thống Bản Địa', 'Nhà Hàng Cơm Gia Đình Địa Phương', 'Quán Ăn Sáng Truyền Thống', 'Tiệm Bánh Nướng Gia Truyền',
+        'Quán Ăn Vặt & Món Xào Chiều', 'Tráng Miệng & Đồ Ngọt Địa Phương', 'Lẩu Đặc Sản Nổi Tiếng', 'Quán Cà Phê Ngắm Cảnh Cao',
+        'Nhà Hàng Gia Đình Sân Vườn', 'Phố Ăn Đêm Đường Phố', 'Quán Mì Cay Nóng Địa Phương', 'Tiệm Trà & Bánh Ngọt Thủ Công',
+        'Quán Salad & Món Tươi Bản Địa', 'Bữa Sáng Dimsum & Điểm Tâm', 'Quán Bia Thủ Công & Đồ Nhắm', 'Cửa Hàng Đặc Sản Mua Mang Về'
     ];
     const foodTemplatesEn = [
         'Heritage Regional Noodle House', 'Charcoal Night Grill & Seafood', 'Old Quarter Specialty Roastery', 'Central Market Street Eats',

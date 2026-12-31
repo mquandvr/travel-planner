@@ -233,12 +233,18 @@ test('cleanPrimaryName, isGenericDestinationQuery & fetchWikipediaPageImagesBatc
 
     assert.equal((await batchMod.batchPreResolveWikipediaImages([], 'Shanghai')).size, 0);
     const resolved = await batchMod.batchPreResolveWikipediaImages(
-        [{ name: 'The Bund', category: 'play' }, { name: 'Shanghai', category: 'play' }],
+        [{ name: 'Yu Garden Shanghai', category: 'play', lat: 31.227, lng: 121.492 }, { name: 'Shanghai', category: 'play' }],
         'Shanghai',
         {
             fetchFn: async () => makeRes({
                 query: {
-                    pages: { 1: { title: 'The Bund', thumbnail: { source: 'https://upload.wikimedia.org/The_Bund.jpg' } } }
+                    pages: {
+                        1: {
+                            title: 'Yu Garden Shanghai',
+                            coordinates: [{ lat: 31.227, lon: 121.492 }],
+                            thumbnail: { source: 'https://upload.wikimedia.org/Yu_Garden_Shanghai.jpg' }
+                        }
+                    }
                 }
             })
         }

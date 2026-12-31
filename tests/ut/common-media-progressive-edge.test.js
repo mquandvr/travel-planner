@@ -135,8 +135,12 @@ test('image-progressive-state and image-progressive-loader cover LQIP, error fal
 
     const galleryImg = mkImg({ closest: sel => (sel.includes('tp-gallery-stage') ? {} : null) });
     assert.equal(progState.resolveDisplaySlot(galleryImg), 'gallery');
-    const detailImg = mkImg({ closest: sel => (sel === '.tp-gallery-stage, #tp-hotel-gallery-dialog' ? null : {}) });
+    const bentoHeroImg = mkImg({ closest: sel => (sel.includes('tp-drawer-bento-hero') ? {} : null) });
+    assert.equal(progState.resolveDisplaySlot(bentoHeroImg), 'gallery');
+    const detailImg = mkImg({ closest: sel => (sel === '.tp-gallery-stage, .tp-drawer-bento-hero' ? null : {}) });
     assert.equal(progState.resolveDisplaySlot(detailImg), 'detail');
+    const listImg = mkImg({ closest: () => null });
+    assert.equal(progState.resolveDisplaySlot(listImg), 'list');
 
     const emptyParent = { matches: () => false, classList: mkClassList(), childElementCount: 1, textContent: '   ', style: { setProperty() {}, removeProperty() {} }, setAttribute() {}, querySelectorAll: () => [] };
     const textParent = { matches: () => false, classList: mkClassList(), childElementCount: 1, textContent: 'caption' };

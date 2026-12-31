@@ -64,7 +64,7 @@ export function getImageQualityMode(): ImageQualityPreset {
 }
 
 export function resolveDisplaySlot(imageElement: HTMLImageElement): ImageDisplaySlot {
-    if (imageElement.closest?.('.tp-gallery-stage, #tp-hotel-gallery-dialog')) return 'gallery';
+    if (imageElement.closest?.('.tp-gallery-stage, .tp-drawer-bento-hero')) return 'gallery';
     return imageElement.closest?.(DETAIL_SLOT_SELECTOR) ? 'detail' : 'list';
 }
 

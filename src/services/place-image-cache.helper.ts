@@ -30,12 +30,12 @@ export interface CachedPlaceImageEntry {
     isPartial?: boolean;
 }
 
-export const CACHE_VERSION = 8;
+export const CACHE_VERSION = 12;
 const IMAGE_CACHE_KEY = `tp_place_image_cache_v${CACHE_VERSION}`;
 const IMAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_ENTRIES = 200;
 
-const IDB_NAME = 'travel-planner-image-cache-v7';
+const IDB_NAME = `travel-planner-image-cache-v${CACHE_VERSION}`;
 const IDB_VERSION = 1;
 const STORE_URLS = 'urls';
 const STORE_BLOBS = 'blobs';
@@ -94,8 +94,8 @@ export function buildPlaceImageCacheKey(input: {
         : '';
     return [
         input.category || 'play',
-        String(input.name || '').trim().toLowerCase(),
-        String(input.destination || '').trim().toLowerCase(),
+        String(input.name || '').normalize('NFC').trim().toLowerCase(),
+        String(input.destination || '').normalize('NFC').trim().toLowerCase(),
         coordKey,
         tags.image || '',
         tags.wikimedia_commons || '',

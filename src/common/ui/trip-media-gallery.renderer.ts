@@ -22,8 +22,6 @@ export interface TripMediaGalleryOptions {
     thumbsAriaLabel?: string;
     maxThumbs?: number;
     thumbLabels?: string[];
-    openGalleryHotelId?: string;
-    photoCountLabel?: string;
     prevButtonId?: string;
     nextButtonId?: string;
     hideThumbs?: boolean;
@@ -77,9 +75,9 @@ export function renderTripMediaGallery(opts: TripMediaGalleryOptions): string {
     const thumbsHtml = (!shouldHideThumbs && urls.length > 1) ? urls.map((url, idx) => {
         const optUrl = initialState === 'fallback' ? '' : resolveGalleryImageUrl(url, variant);
         const thumbLbl = opts.thumbLabels?.[idx] || '';
-        const thumbCls = `tp-popup-thumb tp-mg-thumb${variant === 'dialog' ? ' tp-hotel-thumb tp-gallery-thumb' : ''}${initialState === 'loading' ? ' tp-img-skeleton' : ''}${idx === safeIdx ? ' is-active' : ''}`;
+        const thumbCls = `tp-popup-thumb tp-mg-thumb${variant === 'dialog' ? ' tp-hotel-thumb' : ''}${initialState === 'loading' ? ' tp-img-skeleton' : ''}${idx === safeIdx ? ' is-active' : ''}`;
         const thumbDataAttr = variant === 'dialog' ? ` data-dialog-thumb-idx="${idx}"` : ` data-popup-thumb-idx="${idx}"`;
-        return `<button type="button" class="${thumbCls}" data-mg-thumb-idx="${idx}"${thumbDataAttr} data-thumb-state="${initialState}" aria-label="${escapeHtml(thumbLbl || `${opts.alt} #${idx + 1}`)}" aria-pressed="${idx === safeIdx ? 'true' : 'false'}">${renderTripSkeletonPlayer({ aspect: '7/5', variant: 'thumb', isHidden: initialState !== 'loading' })}<img src="${escapeHtml(optUrl)}" alt="" width="84" height="60" decoding="async" data-no-progressive-img="1" data-mg-thumb-img="${idx}">${thumbLbl ? `<span class="tp-gallery-thumb-lbl">${escapeHtml(thumbLbl)}</span>` : ''}</button>`;
+        return `<button type="button" class="${thumbCls}" data-mg-thumb-idx="${idx}"${thumbDataAttr} data-thumb-state="${initialState}" aria-label="${escapeHtml(thumbLbl || `${opts.alt} #${idx + 1}`)}" aria-pressed="${idx === safeIdx ? 'true' : 'false'}">${renderTripSkeletonPlayer({ aspect: '7/5', variant: 'thumb', isHidden: initialState !== 'loading' })}<img src="${escapeHtml(optUrl)}" alt="" width="84" height="60" decoding="async" data-no-progressive-img="1" data-mg-thumb-img="${idx}"></button>`;
     }).join('') : '';
 
     return `
@@ -105,10 +103,10 @@ export function renderTripMediaGallery(opts: TripMediaGalleryOptions): string {
                 ${opts.topicLabel ? `<span class="tp-mg-topic-pill">${escapeHtml(opts.topicLabel)}</span>` : ''}
                 <span class="tp-mg-fallback-text">${escapeHtml(opts.noPhotoLabel)}</span>
             </div>
-            <button type="button" class="${variant === 'dialog' ? 'tp-gallery-nav' : 'tp-popup-nav'} tp-mg-nav is-prev"${prevIdAttr} data-mg-prev="1" aria-label="${escapeHtml(opts.prevLabel)}"${hasMulti ? '' : ' hidden'}>‹</button>
-            <button type="button" class="${variant === 'dialog' ? 'tp-gallery-nav' : 'tp-popup-nav'} tp-mg-nav is-next"${nextIdAttr} data-mg-next="1" aria-label="${escapeHtml(opts.nextLabel)}"${hasMulti ? '' : ' hidden'}>›</button>
-            ${opts.openGalleryHotelId ? `<button type="button" class="tp-popup-img-count tp-mg-count tp-mono" data-mg-count="1" data-open-gallery-id="${escapeHtml(opts.openGalleryHotelId)}" data-gallery-idx="${safeIdx}"${hasMulti ? '' : ' hidden'}>${urls.length} ${escapeHtml(opts.photoCountLabel || '')}</button>` : `<span class="tp-popup-img-count tp-mg-count tp-mono" data-mg-count="1"${hasMulti ? '' : ' hidden'}>${safeIdx + 1}/${urls.length}</span>`}
+            <button type="button" class="tp-popup-nav tp-mg-nav is-prev"${prevIdAttr} data-mg-prev="1" aria-label="${escapeHtml(opts.prevLabel)}"${hasMulti ? '' : ' hidden'}>‹</button>
+            <button type="button" class="tp-popup-nav tp-mg-nav is-next"${nextIdAttr} data-mg-next="1" aria-label="${escapeHtml(opts.nextLabel)}"${hasMulti ? '' : ' hidden'}>›</button>
+            <span class="tp-popup-img-count tp-mg-count tp-mono" data-mg-count="1"${hasMulti ? '' : ' hidden'}>${safeIdx + 1}/${urls.length}</span>
         </div>
-        ${shouldHideThumbs ? '' : `<div class="${variant === 'dialog' ? 'tp-gallery-strip' : 'tp-popup-thumbs'} tp-mg-thumbs" data-mg-thumbs="1" role="group" aria-label="${escapeHtml(opts.thumbsAriaLabel || opts.alt)}"${hasMulti ? '' : ' hidden'}>${thumbsHtml}</div>`}
+        ${shouldHideThumbs ? '' : `<div class="tp-popup-thumbs tp-mg-thumbs" data-mg-thumbs="1" role="group" aria-label="${escapeHtml(opts.thumbsAriaLabel || opts.alt)}"${hasMulti ? '' : ' hidden'}>${thumbsHtml}</div>`}
     </trip-media-gallery>`;
 }

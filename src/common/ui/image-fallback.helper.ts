@@ -84,7 +84,7 @@ const TOPIC_URIS: Record<MediaTopic, string> = {
 const ALL_FALLBACK_SET = new Set<string>(Object.values(FALLBACK_URIS));
 
 export const MEDIA_CONTAINER_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-mg-thumb, .tp-hotel-media, .tp-hotel-compact-media, .tp-drawer-bento-tile, .tp-popup-thumb, .tp-place-thumb-frame, .tp-vtl-thumb-frame, .tp-gallery-stage, .tp-gallery-thumb, .tp-trip-cover, .tp-history-cover, .tp-image-frame';
-export const DETAIL_SLOT_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, trip-media-gallery, .tp-gallery-stage, .tp-hotel-gallery, .tp-drawer-bento-tile, #tp-hotel-gallery-dialog';
+export const DETAIL_SLOT_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, trip-media-gallery, .tp-gallery-stage, .tp-hotel-gallery, .tp-drawer-bento-tile';
 const MAP_TILE_SKIP_SELECTOR = '.leaflet-tile-pane, .leaflet-map-pane, .maplibregl-canvas-container';
 const NON_LCP_LIST_SELECTOR = '.tp-map-popup-cover, .tp-mg-stage, .tp-popup-thumb, .tp-gallery-stage, .tp-place-list, #tp-place-list, .tp-vtl-list';
 
@@ -116,7 +116,7 @@ export function resolveFallbackKind(imageElement: HTMLImageElement): FallbackIma
     if (rawCat === 'play' || rawCat === 'attraction' || rawCat === 'activity') return 'play';
     if (rawCat === 'flight' || rawCat === 'transport' || rawCat === 'train' || rawCat === 'airport' || rawCat === 'station') return 'flight';
 
-    if (imageElement.closest?.('.tp-hotel-card, .tp-hmap-popup, .tp-hotel-media, #tp-hotel-gallery-dialog, trip-place-card[kind="hotel"], trip-media-gallery[topic="hotel"]')) return 'hotel';
+    if (imageElement.closest?.('.tp-hotel-card, .tp-hmap-popup, .tp-hotel-media, trip-place-card[kind="hotel"], trip-media-gallery[topic="hotel"]')) return 'hotel';
     if (imageElement.closest?.('.tp-flight-card, .tp-flight-row, .tp-flights-list')) return 'flight';
     if (imageElement.closest?.('[data-place-cat="food"], .tp-food-list, trip-place-card[kind="food"], trip-media-gallery[topic="food"], [data-keep-alive-tab="food"]')) return 'food';
     if (imageElement.closest?.('[data-place-cat="play"], .tp-play-list, trip-place-card[kind="play"], trip-media-gallery[topic="attraction"], [data-keep-alive-tab="play"]')) return 'play';

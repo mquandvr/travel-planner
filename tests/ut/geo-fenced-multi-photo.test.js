@@ -133,7 +133,7 @@ test('Foreign destination extracts native script, blocks vi.wikipedia.org, and g
             targetCount: 2,
             fetchFn: async url => (
                 url.includes('generator=search') && url.includes('commons.wikimedia.org')
-                    ? jsonRes({ query: { pages: { '1': { title: 'File:外滩华尔道夫.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/Waldorf_Bund_CN.jpg', width: 640, height: 480 }] } } } })
+                    ? jsonRes({ query: { pages: { '1': { title: 'File:上海外滩华尔道夫.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/Waldorf_Bund_Shanghai.jpg', width: 640, height: 480 }] } } } })
                     : jsonRes({ query: { pages: {} }, search: [] })
             )
         }

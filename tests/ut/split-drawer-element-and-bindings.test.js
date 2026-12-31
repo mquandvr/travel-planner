@@ -77,27 +77,19 @@ test('TripPlaceDetailDrawerElement handles mount, Esc cancel, backdrop click, be
     host.onMount();
     assert.equal(dlg.open, true);
     assert.equal(lockMod.getModalScrollLockCount(), 1);
-
-    // Bento side tile error fallback collapses to single hero when 0 tiles remain
-    const bentoImg = new StubEl('IMG');
-    const bentoTile = new StubEl('BUTTON');
-    const bentoGrid = new StubEl('DIV');
-    const bentoWrap = new StubEl('DIV');
-    bentoGrid.children = [bentoTile];
+    const bentoImg = new StubEl('IMG'); const bentoTile = new StubEl('BUTTON');
+    const bentoGrid = new StubEl('DIV'); const bentoWrap = new StubEl('DIV');
+    const bentoImg2 = new StubEl('IMG'); const bentoTile2 = new StubEl('BUTTON');
+    bentoGrid.children = [bentoTile, bentoTile2];
     bentoGrid.querySelectorAll = () => bentoGrid.children;
     bentoTile.remove = () => { bentoGrid.children = bentoGrid.children.filter(x => x !== bentoTile); };
-    bentoImg._closestMap = { '.tp-drawer-bento-tile': bentoTile, '.tp-drawer-bento': bentoWrap, '.tp-drawer-bento-grid': bentoGrid };
-    const bentoImg2 = new StubEl('IMG');
-    const bentoTile2 = new StubEl('BUTTON');
-    bentoGrid.children.push(bentoTile2);
     bentoTile2.remove = () => { bentoGrid.children = bentoGrid.children.filter(x => x !== bentoTile2); };
+    bentoImg._closestMap = { '.tp-drawer-bento-tile': bentoTile, '.tp-drawer-bento': bentoWrap, '.tp-drawer-bento-grid': bentoGrid };
     bentoImg2._closestMap = { '.tp-drawer-bento-tile': bentoTile2, '.tp-drawer-bento': bentoWrap, '.tp-drawer-bento-grid': bentoGrid };
     host.querySelectorAll = () => [bentoImg, bentoImg2];
     host.onMount();
-    bentoImg.emit('error', {});
-    assert.equal(bentoWrap.className, 'tp-drawer-bento is-count-2');
-    bentoImg2.emit('error', {});
-    assert.equal(bentoWrap.className, 'tp-drawer-bento is-single is-count-1');
+    bentoImg.emit('error', {}); assert.equal(bentoWrap.className, 'tp-drawer-bento is-count-2');
+    bentoImg2.emit('error', {}); assert.equal(bentoWrap.className, 'tp-drawer-bento is-single is-count-1');
     host.querySelectorAll = () => [];
 
     const bentoBtn = new StubEl('BUTTON', { dataset: { drawerBentoIdx: '2' } });
@@ -158,8 +150,9 @@ test('bind-split-drawer.helper manages desktop split toggle, collapse, area pan,
     const dlg = new StubEl('DIALOG', { open: true });
     const view = {
         _plan: { request: { destination: 'Shanghai' }, hotels: [], places: [{ area: 'Bund', category: 'food', lat: 31.24, lng: 121.49 }] },
-        _hotelCache: { getHotelsInActiveBounds: () => [{ area: 'Huangpu', lat: 31.23, lng: 121.47 }] },
+        _hotelCache: { getHotelsInActiveBounds: () => [{ area: 'Huangpu', lat: 31.23, lng: 121.47 }], setActiveBounds: () => {} },
         _shouldShowHotelMap: false,
+        _activeBoundsBySurface: { hotels: { north: 32 }, food: null, play: null, map: null, days: null },
         _splitMapOpen: { hotels: false, food: false, play: false, map: true, days: true },
         _splitListCollapsed: { hotels: false, food: false, play: false, map: false, days: false },
         _activeAreaBySurface: { hotels: '', food: '', play: '', map: '', days: '' },
@@ -237,6 +230,8 @@ test('bind-split-drawer.helper manages desktop split toggle, collapse, area pan,
 
     helper.openMobileMapSheet(view, 'hotels', 'ht-1');
     assert.equal(view._mobileMapSheetSurface, 'hotels');
+    view._activeBoundsBySurface = undefined; delete view._hotelCache.setActiveBounds;
+    helper.handleAreaPillSelection(view, 'hotels', 'bund');
     helper.exitSplitMapSurface(view, 'hotels');
     assert.equal(view._mobileMapSheetSurface, null);
 

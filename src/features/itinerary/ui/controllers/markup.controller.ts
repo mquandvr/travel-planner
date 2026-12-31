@@ -15,7 +15,6 @@ import {
 } from '../renderers/itinerary-days.renderer';
 import { renderCalendarPopover, renderCityCombobox, formatDisplayDate } from '../../../trip-form';
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
-import { renderHotelGalleryDialog } from '../../../hotel';
 import { renderMapPlannerTab } from '../renderers/itinerary-map-tab.renderer';
 import { renderWeatherFullscreenDialog } from '../renderers/itinerary-weather.renderer';
 import { renderPlaceCategoryPickerTab } from '../renderers/place-category-picker.renderer';
@@ -96,7 +95,6 @@ export class MarkupMethods {
     buildDialogsHtml(this: ItineraryViewElement, effectiveTab: TabKey): string {
         const plan = this._plan;
         if (!plan) return '';
-        const galleryHtml = renderHotelGalleryDialog(this._galleryHotelId ? (plan.hotels.find(h => h.id === this._galleryHotelId) ?? null) : null, this._galleryIdx);
         const defaultAddCat = effectiveTab === 'play' ? 'play' : effectiveTab === 'food' ? 'food' : (this._activeCategory === 'all' || this._activeCategory === 'selected' || this._activeCategory === 'unassigned' ? 'food' : this._activeCategory);
         const addPlaceHtml = renderAddPlaceDialog(this._isAddPlaceOpen, defaultAddCat, plan.request.days, this._mapDay > 0 ? this._mapDay : 1, this._editingPlaceId ? (this.getPlaces().find(p => p.id === this._editingPlaceId) ?? null) : null, plan.request.destination);
         const notebookHtml = renderNotebookBridgeDialog({
@@ -111,7 +109,7 @@ export class MarkupMethods {
         const detailModel = this._detailDrawerTarget
             ? buildPlaceDetailViewModel(this._detailDrawerTarget, plan, this._routes, this._priceMode, currentLang(), (name, dest) => findCachedPlaceImageUrlSync(name, dest))
             : null;
-        return `${galleryHtml}${addPlaceHtml}${notebookHtml}${budgetDialogHtml}${weatherDialogHtml}${renderPlaceDetailDrawerMarkup(detailModel)}`;
+        return `${addPlaceHtml}${notebookHtml}${budgetDialogHtml}${weatherDialogHtml}${renderPlaceDetailDrawerMarkup(detailModel)}`;
     }
 
     buildMarkup(this: ItineraryViewElement): string {

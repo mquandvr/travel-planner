@@ -4,13 +4,10 @@ import {
     formatVnd,
     getDisplayPlaceName,
     matchesSelectedAreaKey,
-    renderCloseButton,
     renderSplitMapOverlayChrome,
-    renderTripMediaGallery,
     resolveStayNights
 } from '../../../common';
 import { currentLang, escapeHtml, getActiveUiPlatform, t, type HotelOption, type TripPlan, type UiPlatform } from '../../../core';
-import { buildHotelGalleryPhotos } from '../domain/hotel-gallery.helper';
 import { HOTELS_PER_PAGE, dedupeHotelsByName, filterAndSortHotels, groupHotelsByAddress } from './hotel-filters.helper';
 import type { HotelFilterState } from './hotel-filters.helper';
 import { renderHotelGroupCard } from './hotel-card.renderer';
@@ -25,54 +22,6 @@ export type {
 } from './hotel-filters.helper';
 export { filterAndSortHotels, HOTELS_PER_PAGE } from './hotel-filters.helper';
 export { getHotelImages } from './hotel-card.renderer';
-
-export function renderHotelGalleryDialog(
-    hotel: HotelOption | null,
-    activeIdx: number
-): string {
-    if (!hotel) return '';
-    const slides = buildHotelGalleryPhotos(hotel);
-    if (slides.length === 0) return '';
-    const safeIdx = ((activeIdx % slides.length) + slides.length) % slides.length;
-    const active = slides[safeIdx];
-    const photoPrefix = currentLang() === 'en' ? 'Photo' : 'Ảnh';
-    return `
-    <dialog class="tp-gallery-dialog" id="tp-hotel-gallery-dialog" aria-labelledby="tp-gallery-title">
-        <div class="tp-gallery-shell">
-            <header class="tp-gallery-head">
-                <div>
-                    <h4 id="tp-gallery-title">${escapeHtml(getDisplayPlaceName({ name: hotel.name, bilingual: hotel.bilingual }, currentLang()))}</h4>
-                    <span class="tp-muted tp-mono">${safeIdx + 1} / ${slides.length} ${escapeHtml(t('hotel.photoCount'))} · ${escapeHtml(hotel.area)}</span>
-                </div>
-                ${renderCloseButton({ id: 'btn-gallery-close', ariaLabel: t('btn.close') })}
-            </header>
-            <figure class="tp-gallery-figure">
-                ${renderTripMediaGallery({
-                    topic: 'hotel',
-                    images: slides.map(s => s.url),
-                    alt: `${getDisplayPlaceName({ name: hotel.name, bilingual: hotel.bilingual }, currentLang())} — ${t(active.captionKey)}`,
-                    activeIndex: safeIdx,
-                    aspect: '16/10',
-                    variant: 'dialog',
-                    maxThumbs: 5,
-                    thumbLabels: slides.map(s => t(s.thumbKey)),
-                    noPhotoLabel: t('media.noRealPhoto'),
-                    loadingLabel: t('media.loadingPhoto'),
-                    topicLabel: t('media.topic.hotel'),
-                    prevLabel: t('hotel.prevPhoto'),
-                    nextLabel: t('hotel.nextPhoto'),
-                    thumbsAriaLabel: t('hotel.viewGallery'),
-                    prevButtonId: 'btn-gallery-prev',
-                    nextButtonId: 'btn-gallery-next'
-                })}
-                <figcaption class="tp-gallery-caption">
-                    <span class="tp-gallery-cap-badge tp-mono">${photoPrefix} ${safeIdx + 1}</span>
-                    <span>${escapeHtml(t(active.captionKey))}</span>
-                </figcaption>
-            </figure>
-        </div>
-    </dialog>`;
-}
 
 export interface HotelsSectionOptions {
     activePhotoByHotel?: Record<string, number>;

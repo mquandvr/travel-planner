@@ -50,7 +50,7 @@ export class PlanStateMethods {
         this._hotelPage = 1; this._isHotelsLoading = false; this._isWeatherLoading = false;
         this._focusedPlaceId = null; this._tlFocusedPlaceId = null; this._focusedHotelId = null;
         this._tripMapView = null;
-        this._activePhotoByHotel = {}; this._galleryHotelId = null; this._galleryIdx = 0;
+        this._activePhotoByHotel = {};
         this._isAddPlaceOpen = false; this._editingPlaceId = null; this._isEditingTripBar = false;
         this._detailDrawerTarget = null; this._placeMinRating = 0;
         this._activeAreaBySurface = { hotels: '', food: '', play: '', map: '', days: '' };

@@ -15,7 +15,6 @@ dialog::backdrop {
 .tp-budget-fs-body,
 .tp-wx-fs-body,
 .tp-dup-dialog,
-.tp-gallery-shell,
 .tp-mobile-map-sheet-body {
     overscroll-behavior: contain;
 }

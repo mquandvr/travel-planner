@@ -109,7 +109,7 @@ test('hotel-filters.helper covers prop types, quick flags, budgets, bed types, s
     assert.equal(g[0].siblings.length, 2);
 });
 
-test('hotel-card.renderer and hotel-list.renderer cover gallery dialog, map/list cards, siblings, OOB pinned, and pagination', async () => {
+test('hotel-card.renderer and hotel-list.renderer cover detail drawer trigger, map/list cards, siblings, OOB pinned, and pagination', async () => {
     const plan = {
         id: 'p1', headline: 'DN',
         request: { origin: 'HN', destination: 'Đà Nẵng', departDate: '2026-06-01', returnDate: '2026-06-04', days: 4, adults: 2, children: 0, hotelRooms: 1 },
@@ -119,18 +119,15 @@ test('hotel-card.renderer and hotel-list.renderer cover gallery dialog, map/list
     const hSib = mkHotel('h2', { name: 'Sibling Hotel', selected: false, estimatedNightlyVnd: 0 });
     const hNoImg = mkHotel('h3', { name: 'Plain Stay', address: '12 Le Loi St, Da Nang', imageUrl: '', images: [], bookingUrl: 'javascript:bad', tripComUrl: 'javascript:bad', estimatedNightlyVnd: 0, totalEstimatedVnd: 0, stars: '', rating: '—', amenities: [], highlights: [] });
 
-    // Gallery dialog: null, empty images, VI & EN
-    assert.equal(listMod.renderHotelGalleryDialog(null, 0), '');
-    assert.equal(listMod.renderHotelGalleryDialog(hNoImg, 0), '');
-    assert.ok(listMod.renderHotelGalleryDialog(hLead, 0).includes('tp-hotel-gallery-dialog'));
-    i18nMod.setLanguage('en');
-    assert.ok(listMod.renderHotelGalleryDialog(hLead, -1).includes('Photo'));
-    i18nMod.setLanguage('vi');
+    // Lightbox gallery dialog was removed; hotel cards open inline Detail Drawer via data-open-detail-hotel
+    assert.equal('renderHotelGalleryDialog' in listMod, false);
 
     // Full card (shouldShowHotelMap = false) with photo & without photo + siblings
     const cardCtx = { activePhotoByHotel: {}, focusedHotelId: 'h2', shouldShowHotelMap: false, priceMode: 'perPerson', nights: 3, rooms: 1, scaleHotelPrice: v => Math.round(v / 2) };
     const fullWithImg = cardMod.renderHotelGroupCard({ lead: hLead, areaLabel: '36 Lam Hoanh', siblings: [hSib] }, plan, cardCtx);
-    assert.ok(fullWithImg.includes('tp-hotel-sublist') && fullWithImg.includes('tp-hotel-media'));
+    assert.ok(fullWithImg.includes('tp-hotel-sublist') && fullWithImg.includes('tp-hotel-media') && fullWithImg.includes('data-open-detail-hotel="h1"'));
+    assert.equal(fullWithImg.includes('tp-hotel-gallery-dialog'), false);
+    assert.equal(fullWithImg.includes('data-open-gallery-id'), false);
     const fullNoImg = cardMod.renderHotelGroupCard({ lead: hNoImg, areaLabel: '', siblings: [] }, plan, { ...cardCtx, priceMode: 'group' });
     assert.ok(fullNoImg.includes('tp-img-skeleton') && fullNoImg.includes('trip-skeleton-player'));
     const lifecycleMod = await loadTsModule(path.join(ROOT, 'src/common/ui/image-lifecycle.helper.ts'));

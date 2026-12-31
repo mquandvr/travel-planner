@@ -213,8 +213,8 @@ test('Funnel accumulates 4+ unique real photos across tiers for gallery/carousel
                 return jsonRes({
                     query: {
                         pages: {
-                            '4': { title: 'File:Dragon_4.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/Dragon_4.jpg' }] },
-                            '5': { title: 'File:Dragon_5.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/Dragon_5.jpg' }] }
+                            '4': { title: 'File:Dragon_Bridge_Da_Nang_4.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/Dragon_Bridge_Da_Nang_4.jpg' }] },
+                            '5': { title: 'File:Dragon_Bridge_Da_Nang_5.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/Dragon_Bridge_Da_Nang_5.jpg' }] }
                         }
                     }
                 });
@@ -228,7 +228,7 @@ test('Funnel accumulates 4+ unique real photos across tiers for gallery/carousel
         'https://upload.wikimedia.org/Dragon_1.jpg',
         'https://upload.wikimedia.org/Dragon_2.jpg',
         'https://upload.wikimedia.org/Dragon_3.jpg',
-        'https://upload.wikimedia.org/Dragon_4.jpg'
+        'https://upload.wikimedia.org/Dragon_Bridge_Da_Nang_4.jpg'
     ]);
 });
 

@@ -31,11 +31,11 @@ function buildDemoHotels(input, nights, rooms) {
     const specs = [
         {
             id: 'ht-1',
-            name: isDaNang ? 'Sala Danang Beach Hotel' : `${dest} Horizon Beachfront Hotel`,
+            name: isDaNang ? 'Sala Danang Beach Hotel' : `${dest} Grand Central Hotel`,
             stars: '4★',
-            area: isDaNang ? (isEn ? 'My Khe Beach' : 'Biển Mỹ Khê') : (input.hotelArea || (isEn ? 'Beachfront / Center' : 'Ven biển / Trung tâm')),
+            area: isDaNang ? (isEn ? 'My Khe Beach' : 'Biển Mỹ Khê') : (input.hotelArea || (isEn ? 'City Center' : 'Trung tâm thành phố')),
             address: isDaNang ? '36-38 Lâm Hoành, Phước Mỹ, Sơn Trà, Đà Nẵng' : `${dest}`,
-            addressEn: isDaNang ? '36-38 Lam Hoanh Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam' : `Beachfront Area, ${dest}`,
+            addressEn: isDaNang ? '36-38 Lam Hoanh Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam' : `City Center, ${dest}`,
             lat: isDaNang ? 16.0618 : undefined,
             lng: isDaNang ? 108.2454 : undefined,
             distanceNote: isEn ? '2 min walk to beach · 5.8 km from airport' : 'Đi bộ 2 phút ra biển · Cách sân bay 5.8 km',
@@ -195,11 +195,11 @@ function buildDemoHotels(input, nights, rooms) {
         },
         {
             id: 'ht-5',
-            name: isDaNang ? 'Furama Resort Danang' : `${dest} Tropical Lagoon Resort & Villas`,
+            name: isDaNang ? 'Furama Resort Danang' : `${dest} Garden Resort & Spa`,
             stars: '5★',
-            area: isDaNang ? (isEn ? 'Bac My An Private Beach' : 'Bãi biển riêng Bắc Mỹ An') : (isEn ? 'Private Beachfront' : 'Khu Resort biển riêng'),
+            area: isDaNang ? (isEn ? 'Bac My An Private Beach' : 'Bãi biển riêng Bắc Mỹ An') : (isEn ? 'Quiet Resort Quarter' : 'Khu nghỉ dưỡng yên tĩnh'),
             address: isDaNang ? '105 Võ Nguyên Giáp, Khuê Mỹ, Ngũ Hành Sơn, Đà Nẵng' : `${dest}`,
-            addressEn: isDaNang ? '105 Vo Nguyen Giap Street, Khue My Ward, Ngu Hanh Son District, Da Nang, Vietnam' : `Beachfront Resort Area, ${dest}`,
+            addressEn: isDaNang ? '105 Vo Nguyen Giap Street, Khue My Ward, Ngu Hanh Son District, Da Nang, Vietnam' : `Resort Area, ${dest}`,
             lat: isDaNang ? 16.0389 : undefined,
             lng: isDaNang ? 108.2512 : undefined,
             distanceNote: isEn ? 'Private beach · 15 min from center' : 'Bãi biển riêng · 15 phút về trung tâm',
@@ -277,12 +277,12 @@ function buildDemoHotels(input, nights, rooms) {
         },
         {
             id: 'ht-7',
-            name: isDaNang ? 'Stella Maris Beach Danang' : `${dest} Marina Beachfront Hotel`,
+            name: isDaNang ? 'Stella Maris Beach Danang' : `${dest} Central Avenue Hotel`,
             stars: '4★',
-            propertyType: isEn ? 'Beach Hotel' : 'Khách sạn biển',
-            area: isDaNang ? (isEn ? 'My Khe Beach' : 'Biển Mỹ Khê') : (isEn ? 'Beachfront' : 'Ven biển'),
+            propertyType: isDaNang ? (isEn ? 'Beach Hotel' : 'Khách sạn biển') : (isEn ? 'City Hotel' : 'Khách sạn trung tâm'),
+            area: isDaNang ? (isEn ? 'My Khe Beach' : 'Biển Mỹ Khê') : (isEn ? 'Central Avenue' : 'Trục trung tâm'),
             address: isDaNang ? '03 Võ Văn Kiệt, Phước Mỹ, Sơn Trà, Đà Nẵng' : `${dest}`,
-            addressEn: isDaNang ? '3 Vo Van Kiet Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam' : `Coastal Area, ${dest}`,
+            addressEn: isDaNang ? '3 Vo Van Kiet Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam' : `Central Avenue, ${dest}`,
             lat: isDaNang ? 16.0609 : undefined,
             lng: isDaNang ? 108.2462 : undefined,
             distanceNote: isEn ? '1 min walk to beach · Near Dragon Bridge road' : '1 phút ra biển · Ngay trục Võ Văn Kiệt thẳng cầu Rồng',
@@ -349,12 +349,12 @@ function buildDemoHotels(input, nights, rooms) {
         },
         {
             id: 'ht-9',
-            name: isDaNang ? 'Pullman Danang Beach Resort' : `${dest} Palm Bay Beach Resort`,
+            name: isDaNang ? 'Pullman Danang Beach Resort' : `${dest} Sanctuary Resort & Spa`,
             stars: '5★',
-            propertyType: isEn ? 'Beach Resort' : 'Resort bãi biển',
-            area: isDaNang ? (isEn ? 'Bac My An Beach' : 'Biển Bắc Mỹ An') : (isEn ? 'Resort Strip' : 'Khu Resort biển'),
+            propertyType: isDaNang ? (isEn ? 'Beach Resort' : 'Resort bãi biển') : (isEn ? 'Resort' : 'Khu nghỉ dưỡng'),
+            area: isDaNang ? (isEn ? 'Bac My An Beach' : 'Biển Bắc Mỹ An') : (isEn ? 'Scenic Quarter' : 'Khu nghỉ dưỡng'),
             address: isDaNang ? '101 Võ Nguyên Giáp, Khuê Mỹ, Ngũ Hành Sơn, Đà Nẵng' : `${dest}`,
-            addressEn: isDaNang ? '101 Vo Nguyen Giap Street, Khue My Ward, Ngu Hanh Son District, Da Nang, Vietnam' : `Resort Beachfront, ${dest}`,
+            addressEn: isDaNang ? '101 Vo Nguyen Giap Street, Khue My Ward, Ngu Hanh Son District, Da Nang, Vietnam' : `Resort Quarter, ${dest}`,
             lat: isDaNang ? 16.0414 : undefined,
             lng: isDaNang ? 108.2504 : undefined,
             distanceNote: isEn ? 'Direct private sandy beach · 12 min to center' : 'Bãi biển riêng cát mịn · 12 phút vào trung tâm',
@@ -385,12 +385,12 @@ function buildDemoHotels(input, nights, rooms) {
         },
         {
             id: 'ht-10',
-            name: isDaNang ? 'Canvas Danang Beach Hotel' : `${dest} Coastal Suite Hotel`,
+            name: isDaNang ? 'Canvas Danang Beach Hotel' : `${dest} Modern Suite Hotel`,
             stars: '4★',
-            propertyType: isEn ? 'Beach Hotel' : 'Khách sạn biển',
-            area: isDaNang ? (isEn ? 'My Khe Beachfront' : 'Mặt tiền Mỹ Khê') : (isEn ? 'Beachfront' : 'Mặt biển'),
+            propertyType: isDaNang ? (isEn ? 'Beach Hotel' : 'Khách sạn biển') : (isEn ? 'City Hotel' : 'Khách sạn trung tâm'),
+            area: isDaNang ? (isEn ? 'My Khe Beachfront' : 'Mặt tiền Mỹ Khê') : (isEn ? 'Midtown' : 'Khu trung tâm'),
             address: isDaNang ? '234 Võ Nguyên Giáp, Phước Mỹ, Sơn Trà, Đà Nẵng' : `${dest}`,
-            addressEn: isDaNang ? '234 Vo Nguyen Giap Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam' : `Beachfront, ${dest}`,
+            addressEn: isDaNang ? '234 Vo Nguyen Giap Street, Phuoc My Ward, Son Tra District, Da Nang, Vietnam' : `Midtown, ${dest}`,
             lat: isDaNang ? 16.0593 : undefined,
             lng: isDaNang ? 108.2466 : undefined,
             distanceNote: isEn ? '1 min to beach · Quiet modern rooms' : '1 phút qua đường ra biển · Phòng mới sạch đẹp',
@@ -421,12 +421,12 @@ function buildDemoHotels(input, nights, rooms) {
         },
         {
             id: 'ht-11',
-            name: isDaNang ? 'Sea Near Me Hotel Danang' : `${dest} Cozy Beach Boutique`,
+            name: isDaNang ? 'Sea Near Me Hotel Danang' : `${dest} Cozy City Boutique`,
             stars: '3★',
             propertyType: isEn ? 'Boutique' : 'Boutique tiết kiệm',
-            area: isDaNang ? (isEn ? 'An Thuong · My An' : 'Phố An Thượng · Mỹ An') : (isEn ? 'Beachside Quarter' : 'Khu phố biển'),
+            area: isDaNang ? (isEn ? 'An Thuong · My An' : 'Phố An Thượng · Mỹ An') : (isEn ? 'Local Cafe Quarter' : 'Khu phố ăn uống'),
             address: isDaNang ? '42 An Thượng 26, Mỹ An, Ngũ Hành Sơn, Đà Nẵng' : `${dest}`,
-            addressEn: isDaNang ? '42 An Thuong 26 Street, My An Ward, Ngu Hanh Son District, Da Nang, Vietnam' : `Beachside Quarter, ${dest}`,
+            addressEn: isDaNang ? '42 An Thuong 26 Street, My An Ward, Ngu Hanh Son District, Da Nang, Vietnam' : `Cafe Quarter, ${dest}`,
             lat: isDaNang ? 16.0488 : undefined,
             lng: isDaNang ? 108.2463 : undefined,
             distanceNote: isEn ? '4 min walk to beach · Surrounded by cafes' : 'Đi bộ 4 phút ra biển · Xung quanh toàn quán café ngon',
@@ -540,6 +540,19 @@ function buildDemoHotels(input, nights, rooms) {
         return list.slice(0, 5);
     };
 
+    const sanitizeCityCopy = (text) => {
+        if (isDaNang || !text) return text;
+        const localHub = isEn ? `${dest} center` : `trung tâm ${dest}`;
+        return String(text)
+            .replace(/biển Mỹ Khê|bãi biển Mỹ An|bãi tắm/gi, localHub)
+            .replace(/My Khe Beach|My An Beach/gi, localHub)
+            .replace(/trục Bạch Đằng|mặt đường Võ Nguyên Giáp|trục Võ Văn Kiệt thẳng cầu Rồng|trung tâm ẩm thực Trần Phú|trung tâm Bạch Đằng/gi, isEn ? `central ${dest}` : `trục trung tâm ${dest}`)
+            .replace(/Vo Nguyen Giap street|An Thuong cafes|Han Market|Dragon Bridge|Han River Bridge/gi, localHub)
+            .replace(/chợ Hàn và cầu Rồng|Chợ Hàn & sông Hàn|Chợ Hàn|cầu Rồng|cầu Sông Hàn|phố café An Thượng|Khu An Thượng|khu An Thượng/gi, localHub)
+            .replace(/– Cầu Rồng – /gi, ' – ')
+            .replace(/mặt tiền biển|mặt biển/gi, isEn ? 'central' : 'trung tâm');
+    };
+
     const [centerLat, centerLng] = resolveGenericCenter(dest);
     const mapped = specs.map((h, idx) => {
         const extraRoom = h.stars === '5★'
@@ -549,6 +562,9 @@ function buildDemoHotels(input, nights, rooms) {
                 : (isEn ? ['Fresh towels', 'Work desk'] : ['Khăn tắm mới mỗi ngày', 'Bàn làm việc']);
         const lat = Number.isFinite(h.lat) ? h.lat : Math.round((centerLat + ((idx % 5) - 2) * 0.008) * 10000) / 10000;
         const lng = Number.isFinite(h.lng) ? h.lng : Math.round((centerLng + ((idx % 4) - 1.5) * 0.009) * 10000) / 10000;
+        const cleanReviews = Array.isArray(h.reviews)
+            ? h.reviews.map(r => ({ ...r, comment: sanitizeCityCopy(r.comment) }))
+            : h.reviews;
         return {
             id: h.id,
             name: h.name,
@@ -559,32 +575,32 @@ function buildDemoHotels(input, nights, rooms) {
             addressVi: h.address,
             lat,
             lng,
-            distanceNote: h.distanceNote,
+            distanceNote: sanitizeCityCopy(h.distanceNote),
             rating: h.rating,
             ratingLabel: h.ratingLabel,
             reviewCountLabel: reviewSummaryTag,
             imageUrl: h.imageUrl,
             images: ensureGallery(h),
-            propertyType: h.propertyType || (h.nearBeach ? (isEn ? 'Beach Hotel' : 'Khách sạn biển') : (isEn ? 'City Hotel' : 'Khách sạn trung tâm')),
-            roomType: h.roomType,
+            propertyType: h.propertyType || (isDaNang && h.nearBeach ? (isEn ? 'Beach Hotel' : 'Khách sạn biển') : (isEn ? 'City Hotel' : 'Khách sạn trung tâm')),
+            roomType: sanitizeCityCopy(h.roomType),
             checkInTime: '14:00',
             checkOutTime: '12:00',
             freeCancellation: h.freeCancellation,
             breakfastIncluded: h.breakfastIncluded,
             hasPool: h.hasPool,
-            nearBeach: h.nearBeach,
+            nearBeach: isDaNang ? h.nearBeach : false,
             hasBidet: Boolean(h.hasBidet),
             bidetNote: h.bidetNote || (h.hasBidet
                 ? (isEn ? 'Handheld bidet sprayer available' : 'Có vòi xịt vệ sinh trong phòng')
                 : (isEn ? 'No bidet sprayer (confirm with hotel)' : 'Không có vòi xịt (nên xác nhận trước với khách sạn)')),
             estimatedNightlyVnd: h.nightly,
             totalEstimatedVnd: h.nightly * nights * roomCount,
-            highlights: h.highlights,
+            highlights: Array.isArray(h.highlights) ? h.highlights.map(sanitizeCityCopy) : h.highlights,
             amenities: [...roomAmenitiesBase, ...extraRoom],
             ratingsBreakdown: h.ratingsBreakdown,
-            reviews: h.reviews,
+            reviews: cleanReviews,
             badge: h.badge,
-            reason: h.reason,
+            reason: sanitizeCityCopy(h.reason),
             bookingUrl: buildHotelBookingUrl(h.name, dest, input),
             selected: false
         };

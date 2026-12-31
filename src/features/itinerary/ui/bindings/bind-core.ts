@@ -38,7 +38,6 @@ export class BindCoreMethods {
         this._activeBindRoot = hostEl;
         this._activeBindSignal = signal;
         try {
-            this.bindGalleryDialogEvents(hostEl, signal);
             this.bindAddPlaceDialog();
             this.bindNotebookDialogEvents();
             const bindFsDialog = (dlgSel: string, closeSel: string, onClose: () => void) => {

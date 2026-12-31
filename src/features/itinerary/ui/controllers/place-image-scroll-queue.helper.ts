@@ -1,10 +1,11 @@
-import { preloadImageUrlsBatch, setItemImageState } from '../../../../common';
+import { claimCanonicalMediaKeys, filterCrossCardDuplicateUrls, preloadImageUrlsBatch, setItemImageState } from '../../../../common';
 import type { TripPlan } from '../../../../core';
 import { isOfflineOrDataSaverMode } from '../../../../core';
 import { normalizeEntityNameKey } from '../../domain/place-media.helper';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
 import {
     applyResolvedPlacePhotos,
+    buildUsedImagePoolsFromPlan,
     countRealPhotos
 } from './place-image-sync.helper';
 
@@ -139,17 +140,24 @@ async function processPendingScrollQueue(view: ItineraryViewElement, tab: TabKey
 
         const placePhotosById = new Map<string, string[]>();
         const hotelPhotosById = new Map<string, string[]>();
+        const usedPools = buildUsedImagePoolsFromPlan(view._plan);
+        const getPool = (cat: string): Set<string> => {
+            let pool = usedPools.get(cat);
+            if (!pool) { pool = new Set<string>(); usedPools.set(cat, pool); }
+            return pool;
+        };
         let hasExhausted = false;
         const queue = [...tasks];
         const worker = async () => {
             while (queue.length > 0 && view._plan?.id === startPlanId) {
                 if (signal?.aborted) break;
                 const task = queue.shift()!;
+                const pool = getPool(task.kind === 'hotel' ? 'hotel' : task.category);
                 setItemImageState(task.key, 'loading');
                 const res = await (task.kind === 'hotel'
                     ? resolveHotelImageFromWikimedia(
                         { name: task.name, englishName: task.englishName, address: task.address, destination: dest, lat: task.lat, lng: task.lng },
-                        { targetCount: 5, signal }
+                        { targetCount: 5, signal, usedCanonicalKeys: pool }
                     )
                     : resolvePlaceRealImage(
                         {
@@ -157,14 +165,16 @@ async function processPendingScrollQueue(view: ItineraryViewElement, tab: TabKey
                             osmTags: task.osmTags, destination: dest, category: task.category,
                             lat: task.lat, lng: task.lng, highlight: task.highlight, signatureItems: task.signatureItems
                         },
-                        { targetCount: 5, signal }
+                        { targetCount: 5, signal, usedCanonicalKeys: pool }
                     )).catch(() => null);
                 if (signal?.aborted) return;
                 settled.add(task.key);
-                if (res?.urls.length) {
+                const uniqueUrls = res?.urls.length ? filterCrossCardDuplicateUrls(res.urls, pool) : [];
+                if (uniqueUrls.length) {
+                    claimCanonicalMediaKeys(uniqueUrls, pool);
                     setItemImageState(task.key, 'loaded');
-                    if (task.kind === 'hotel') hotelPhotosById.set(task.id, res.urls);
-                    else placePhotosById.set(task.id, res.urls);
+                    if (task.kind === 'hotel') hotelPhotosById.set(task.id, uniqueUrls);
+                    else placePhotosById.set(task.id, uniqueUrls);
                 } else {
                     setItemImageState(task.key, 'exhausted');
                     hasExhausted = true;

@@ -1,4 +1,4 @@
-import { extractCanonicalMediaFilenameKey } from '../../../../common';
+import { claimCanonicalMediaKeys, collectUsedCanonicalKeys, extractCanonicalMediaFilenameKey } from '../../../../common';
 import type { HotelOption, PlaceCategory, TripPlace, TripPlan } from '../../../../core';
 import { normalizeEntityNameKey, resolveItemDisplayImage } from '../../domain/place-media.helper';
 
@@ -24,28 +24,48 @@ export function countRealPhotos(item: { imageUrl?: string; images?: string[] }):
     for (const raw of [item.imageUrl, ...(item.images || [])]) {
         const clean = String(raw || '').trim();
         if (/^(https?:\/\/|blob:)/i.test(clean)) {
-            const key = extractCanonicalMediaFilenameKey(clean) || clean;
+            const key = extractCanonicalMediaFilenameKey(clean);
             seen.add(key);
         }
     }
     return seen.size;
 }
 
-export function mergePhotoUrls(existing: { imageUrl?: string; images?: string[] }, added: string[]): string[] {
+export function mergePhotoUrls(
+    existing: { imageUrl?: string; images?: string[] },
+    added: string[],
+    usedCanonicalKeys?: Set<string>
+): string[] {
     const out: string[] = [];
     const seen = new Set<string>();
-    const push = (raw?: string) => {
+    const push = (raw: string | undefined, shouldCheckPool: boolean) => {
         const clean = String(raw || '').trim();
         if (!/^(https?:\/\/|blob:)/i.test(clean)) return;
-        const key = extractCanonicalMediaFilenameKey(clean) || clean;
-        if (seen.has(key)) return;
+        const key = extractCanonicalMediaFilenameKey(clean);
+        if (seen.has(key) || (shouldCheckPool && usedCanonicalKeys?.has(key))) return;
         seen.add(key);
         out.push(clean);
     };
-    push(existing.imageUrl);
-    for (const u of existing.images || []) push(u);
-    for (const u of added) push(u);
+    push(existing.imageUrl, false);
+    for (const u of existing.images || []) push(u, false);
+    for (const u of added) push(u, true);
     return out;
+}
+
+export function buildUsedImagePoolsFromPlan(plan: TripPlan, excludeId?: string): Map<string, Set<string>> {
+    const pools = new Map<string, Set<string>>();
+    pools.set('hotel', collectUsedCanonicalKeys(plan.hotels || [], excludeId));
+    const placesByCat = new Map<string, TripPlace[]>();
+    for (const p of plan.places || []) {
+        const cat = String(p.category || 'play');
+        const list = placesByCat.get(cat) || [];
+        list.push(p);
+        placesByCat.set(cat, list);
+    }
+    for (const [cat, list] of placesByCat) {
+        pools.set(cat, collectUsedCanonicalKeys(list, excludeId));
+    }
+    return pools;
 }
 
 export function applyResolvedPlacePhotos(
@@ -54,25 +74,42 @@ export function applyResolvedPlacePhotos(
     hotelPhotosById: Map<string, string[]>,
     blockPhotosByName: Map<string, string[]> = new Map()
 ): TripPlan {
+    const usedByCat = new Map<string, Set<string>>();
+    const getPool = (cat: string): Set<string> => {
+        let pool = usedByCat.get(cat);
+        if (!pool) { pool = new Set<string>(); usedByCat.set(cat, pool); }
+        return pool;
+    };
+    for (const p of plan.places || []) {
+        if (!placePhotosById.has(p.id)) claimCanonicalMediaKeys(mergePhotoUrls(p, []), getPool(String(p.category || 'play')));
+    }
+    for (const h of plan.hotels || []) {
+        if (!hotelPhotosById.has(h.id)) claimCanonicalMediaKeys(mergePhotoUrls(h, []), getPool('hotel'));
+    }
+
     const placePhotosByName = new Map<string, string[]>();
     const nextPlaces: TripPlace[] = (plan.places || []).map(p => {
         const urls = placePhotosById.get(p.id);
-        const merged = urls?.length ? mergePhotoUrls(p, urls) : mergePhotoUrls(p, []);
+        const pool = getPool(String(p.category || 'play'));
+        const merged = urls?.length ? mergePhotoUrls(p, urls, pool) : mergePhotoUrls(p, []);
+        claimCanonicalMediaKeys(merged, pool);
         if (merged.length > 0) {
             const nameKey = normalizeEntityNameKey(p.name);
             if (nameKey) placePhotosByName.set(nameKey, merged);
         }
-        return urls?.length ? { ...p, imageUrl: merged[0], images: merged } : p;
+        return urls?.length && merged.length > 0 ? { ...p, imageUrl: merged[0], images: merged } : p;
     });
     const hotelPhotosByName = new Map<string, string[]>();
+    const hotelPool = getPool('hotel');
     const nextHotels: HotelOption[] = (plan.hotels || []).map(h => {
         const urls = hotelPhotosById.get(h.id);
-        const merged = urls?.length ? mergePhotoUrls(h, urls) : mergePhotoUrls(h, []);
+        const merged = urls?.length ? mergePhotoUrls(h, urls, hotelPool) : mergePhotoUrls(h, []);
+        claimCanonicalMediaKeys(merged, hotelPool);
         if (merged.length > 0) {
             const nameKey = normalizeEntityNameKey(h.name);
             if (nameKey) hotelPhotosByName.set(nameKey, merged);
         }
-        return urls?.length ? { ...h, imageUrl: merged[0], images: merged } : h;
+        return urls?.length && merged.length > 0 ? { ...h, imageUrl: merged[0], images: merged } : h;
     });
     const nextItinerary = (plan.itinerary || []).map(day => ({
         ...day,

@@ -14,12 +14,7 @@ import { setHostSkeletonVisible } from './trip-skeleton-player';
 
 export { renderTripMediaGallery, type MediaGalleryState, type TripMediaGalleryOptions };
 
-interface SlideRuntime {
-    rawUrl: string;
-    optimizedUrl: string;
-    status: MediaGalleryState;
-    timer: ReturnType<typeof setTimeout> | null;
-}
+interface SlideRuntime { rawUrl: string; optimizedUrl: string; status: MediaGalleryState; timer: ReturnType<typeof setTimeout> | null; }
 
 export class TripMediaGalleryElement extends BaseElement {
     static readonly observedAttributes = ['images-json', 'topic', 'active-index', 'timeout-ms', 'no-photo-label'];
@@ -27,6 +22,7 @@ export class TripMediaGalleryElement extends BaseElement {
     private _activeIdx = 0;
     private _state: MediaGalleryState = 'loading';
     private _boundSlidesAbort: AbortController | null = null;
+    private _touchStartX: number | null = null;
 
     protected override onMount(): void {
         this.listen(this, 'click', ev => {
@@ -35,19 +31,19 @@ export class TripMediaGalleryElement extends BaseElement {
             if (target.closest('[data-mg-prev]')) { ev.stopPropagation(); this.stepSlide(-1); return; }
             if (target.closest('[data-mg-next]')) { ev.stopPropagation(); this.stepSlide(1); return; }
             const thumbBtn = target.closest<HTMLButtonElement>('[data-mg-thumb-idx]');
-            if (thumbBtn) {
-                ev.stopPropagation();
-                this.selectSlide(Number(thumbBtn.dataset.mgThumbIdx || 0));
-            }
+            if (thumbBtn) { ev.stopPropagation(); this.selectSlide(Number(thumbBtn.dataset.mgThumbIdx || 0)); }
         });
+        this.listen(this, 'touchstart', ev => { this._touchStartX = (ev as TouchEvent).touches?.[0]?.clientX ?? null; }, { passive: true });
+        this.listen(this, 'touchend', ev => {
+            if (this._touchStartX === null) return;
+            const deltaX = ((ev as TouchEvent).changedTouches?.[0]?.clientX ?? this._touchStartX) - this._touchStartX;
+            this._touchStartX = null;
+            if (Math.abs(deltaX) >= 40) this.stepSlide(deltaX < 0 ? 1 : -1);
+        }, { passive: true });
         this.initializeSlides();
     }
 
-    protected override onUnmount(): void {
-        this.clearAllTimers();
-        this._boundSlidesAbort?.abort();
-        this._boundSlidesAbort = null;
-    }
+    protected override onUnmount(): void { this.clearAllTimers(); this._boundSlidesAbort?.abort(); this._boundSlidesAbort = null; }
 
     attributeChangedCallback(name: string, oldVal: string | null, newVal: string | null): void {
         if (oldVal === newVal || !this.isMounted) return;
@@ -59,6 +55,7 @@ export class TripMediaGalleryElement extends BaseElement {
     public getState(): MediaGalleryState { return this._state; }
     public getTopic(): MediaTopic { return normalizeMediaTopic(this.getAttribute('topic')); }
     public getVisibleSlideCount(): number { return this._slides.filter(s => s.status !== 'fallback').length; }
+    public markSlideFailed(idx: number): void { this.handleSlideFailure(idx, false); }
     public reloadFromPreferences(): void { if (this.isMounted) this.initializeSlides(); }
 
     private resolveTimeoutMs(): number {
@@ -67,20 +64,14 @@ export class TripMediaGalleryElement extends BaseElement {
     }
 
     private parseUrls(): string[] {
-        const raw = this.getAttribute('images-json') || '[]';
         try {
-            const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed)) return [];
-            return sanitizeGalleryImages(parsed.map(String), Math.max(1, Number(this.getAttribute('max-thumbs') || 4)));
-        } catch {
-            return [];
-        }
+            const parsed = JSON.parse(this.getAttribute('images-json') || '[]');
+            return Array.isArray(parsed) ? sanitizeGalleryImages(parsed.map(String), Math.max(1, Number(this.getAttribute('max-thumbs') || 4))) : [];
+        } catch { return []; }
     }
 
     private clearAllTimers(): void {
-        for (const s of this._slides) {
-            if (s.timer !== null) { clearTimeout(s.timer); s.timer = null; }
-        }
+        for (const s of this._slides) { if (s.timer !== null) { clearTimeout(s.timer); s.timer = null; } }
     }
 
     private initializeSlides(): void {
@@ -137,16 +128,22 @@ export class TripMediaGalleryElement extends BaseElement {
                     this.handleSlideLoad(idx, thumbImg);
                 }
             }
-            if (slide.status === 'loading') {
-                slide.timer = setTimeout(() => {
-                    slide.timer = null;
-                    if (slide.status !== 'loading') return;
-                    markTimedOutImageUrl(slide.rawUrl);
-                    this.handleSlideFailure(idx, true);
-                }, timeoutMs);
+            if (slide.status === 'loading' && (idx === this._activeIdx || Boolean(thumbImg))) {
+                this.armSlideTimeout(idx, timeoutMs);
             }
         });
         this.syncVisualState();
+    }
+
+    private armSlideTimeout(idx: number, timeoutMs: number): void {
+        const slide = this._slides[idx];
+        if (!slide || slide.status !== 'loading' || slide.timer !== null) return;
+        slide.timer = setTimeout(() => {
+            slide.timer = null;
+            if (slide.status !== 'loading') return;
+            markTimedOutImageUrl(slide.rawUrl);
+            this.handleSlideFailure(idx, true);
+        }, timeoutMs);
     }
 
     private handleSlideLoad(idx: number, img: HTMLImageElement): void {
@@ -178,13 +175,20 @@ export class TripMediaGalleryElement extends BaseElement {
 
         const aliveLoaded = this._slides.findIndex(s => s.status === 'loaded');
         const aliveAny = this._slides.findIndex(s => s.status !== 'fallback');
-        if (aliveAny < 0) { this.applyFallbackState(this.getTopic()); return; }
-        if (this._activeIdx === idx) {
+        if (aliveAny < 0) {
+            this.applyFallbackState(this.getTopic());
+            this.dispatchEvent?.(new CustomEvent('tp:gallery-slide-failed', { bubbles: true, detail: { failedIdx: idx, activeIdx: -1, validCount: 0 } }));
+            return;
+        }
+        const isActiveFailed = this._activeIdx === idx;
+        if (isActiveFailed) {
             this._activeIdx = aliveLoaded >= 0 ? aliveLoaded : aliveAny;
             this.syncMainImage(this._slides[this._activeIdx], false);
         }
         if (aliveLoaded >= 0) this.setGalleryState('loaded');
         this.syncVisualState();
+        this.dispatchEvent?.(new CustomEvent('tp:gallery-slide-failed', { bubbles: true, detail: { failedIdx: idx, activeIdx: this._activeIdx, validCount: this.getVisibleSlideCount() } }));
+        if (isActiveFailed) this.dispatchEvent?.(new CustomEvent('tp:gallery-index', { bubbles: true, detail: this._activeIdx }));
     }
 
     private applyFallbackState(topic: MediaTopic): void {
@@ -244,8 +248,7 @@ export class TripMediaGalleryElement extends BaseElement {
         const visiblePos = Math.max(1, validIndices.indexOf(this._activeIdx) + 1);
         const countEl = this.querySelector<HTMLElement>('[data-mg-count]');
         if (countEl && shouldShowMulti) {
-            if (!countEl.hasAttribute('data-open-gallery-id')) this.patchText(countEl, `${visiblePos}/${validIndices.length}`);
-            else countEl.setAttribute('data-gallery-idx', String(this._activeIdx));
+            this.patchText(countEl, `${visiblePos}/${validIndices.length}`);
         }
         this.querySelectorAll<HTMLButtonElement>('[data-mg-thumb-idx]').forEach(btn => {
             const idx = Number(btn.dataset.mgThumbIdx || 0);
@@ -263,9 +266,16 @@ export class TripMediaGalleryElement extends BaseElement {
     }
 
     public selectSlide(targetIdx: number): void {
-        if (this._state === 'fallback' || !this._slides[targetIdx] || this._slides[targetIdx].status === 'fallback') return;
+        const slide = this._slides[targetIdx];
+        if (this._state === 'fallback' || !slide || slide.status === 'fallback') return;
         this._activeIdx = targetIdx;
-        this.syncMainImage(this._slides[targetIdx], this._slides[targetIdx].status === 'loaded');
+        this.syncMainImage(slide, slide.status === 'loaded');
+        if (slide.status === 'loading') {
+            const mainImg = this.querySelector<HTMLImageElement>('[data-mg-main]');
+            const src = mainImg ? (mainImg.getAttribute('src') || mainImg.src || '') : '';
+            if (mainImg?.complete && mainImg.naturalWidth > 0 && !isFallbackDataUri(src)) this.handleSlideLoad(targetIdx, mainImg);
+            else this.armSlideTimeout(targetIdx, this.resolveTimeoutMs());
+        }
         this.syncVisualState();
         this.dispatchEvent(new CustomEvent('tp:gallery-index', { bubbles: true, detail: targetIdx }));
     }
@@ -278,6 +288,4 @@ export class TripMediaGalleryElement extends BaseElement {
     }
 }
 
-export function registerTripMediaGallery(): void {
-    defineElement('trip-media-gallery', TripMediaGalleryElement);
-}
+export function registerTripMediaGallery(): void { defineElement('trip-media-gallery', TripMediaGalleryElement); }

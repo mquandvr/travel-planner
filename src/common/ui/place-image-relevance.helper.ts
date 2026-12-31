@@ -1,23 +1,44 @@
 import {
-    BAD_MEDIA_CONTENT_RE, BAD_MEDIA_EXT_RE, BAD_PHOTO_NAME_RE, CATEGORY_CONTEXT_TOKENS,
-    CJK_OFF_CATEGORY_RE, DISH_MATCH_PROFILES, ENTITY_STOP_WORDS, INATURALIST_SPECIMEN_RE,
-    LANDMARK_ALIASES, OFF_CATEGORY_GEOSEARCH_RE, type DishMatchProfile
+    ALLOWED_PHOTO_MIME_RE, BAD_MEDIA_CONTENT_RE, BAD_MEDIA_EXT_RE, BAD_PHOTO_NAME_RE,
+    CATEGORY_CONTEXT_TOKENS, CJK_OFF_CATEGORY_RE, COMMONS_CIRRUS_EXCLUSION_FILTER,
+    DISH_MATCH_PROFILES, ENTITY_STOP_WORDS, HOTEL_GEOSEARCH_RELEVANCE_CJK_RE,
+    HOTEL_GEOSEARCH_RELEVANCE_RE, HOTEL_GEOSEARCH_STREET_NOISE_CJK_RE,
+    HOTEL_GEOSEARCH_STREET_NOISE_RE, HOTEL_LOCATION_TOKENS, INATURALIST_SPECIMEN_RE,
+    LANDMARK_ALIASES, MAX_HOTEL_CLOSE_GEOSEARCH_METERS, OFF_CATEGORY_GEOSEARCH_RE,
+    type DishMatchProfile
 } from './place-image-relevance.data';
 import {
     extractCanonicalMediaFilenameKey, extractEnglishQueryName, extractNativeEntityTokens,
-    extractNativeScriptName, hasValidCoords, hasVietnameseDiacritics, hasWrongCityContradiction,
-    haversineDistanceMeters, isForeignDestination, MAX_GEO_FENCE_METERS,
-    MAX_GEOSEARCH_STREET_METERS, MAX_WIKI_ARTICLE_GEO_METERS, NON_PLACE_WIKIDATA_DESC_RE,
-    normalizeEnglishDestination, normalizeImageText, type PlaceImageEntityProfile
+    extractNativeScriptName, getDestinationMatchKeywords, hasDestinationMention,
+    hasForbiddenHotelRetailOrMallNoise, hasValidCoords, hasVietnameseDiacritics,
+    hasWrongCityContradiction, hasWrongCountryOrForeignLanguageContradiction,
+    haversineDistanceMeters, isForeignDestination, isStandaloneAmbiguousQuery,
+    isTruncatedLatinPrefixWithNative, MAX_GEO_FENCE_METERS, MAX_GEOSEARCH_STREET_METERS,
+    MAX_WIKI_ARTICLE_GEO_METERS, NON_PLACE_WIKIDATA_DESC_RE, normalizeEnglishDestination,
+    normalizeImageText, normalizeQueryString, type PlaceImageEntityProfile
 } from './place-image-query.helper';
 
-export type { DishMatchProfile, PlaceImageEntityProfile };
+import {
+    claimCanonicalMediaKeys, collectUsedCanonicalKeys, extractDistinctFoodDishQueries,
+    extractFoodStreetRootName, filterCrossCardDuplicateUrls, hasFoodStreetOnlyNoise,
+    hasPlayGeosearchNoise, hasSingleRestaurantSkylineNoise, interleaveRoundRobinUrls,
+    isFoodStreetEntity, isGenericPanoramioNoise, splitCompoundPlaceEntities,
+    type FoodStreetInfo, type PlaceImageSubEntity
+} from './place-image-entity.helper';
+
+export type { DishMatchProfile, FoodStreetInfo, PlaceImageEntityProfile, PlaceImageSubEntity };
 export {
-    extractCanonicalMediaFilenameKey, extractEnglishQueryName, extractNativeEntityTokens,
-    extractNativeScriptName, hasValidCoords, hasVietnameseDiacritics, hasWrongCityContradiction,
-    haversineDistanceMeters, isForeignDestination, MAX_GEO_FENCE_METERS,
-    MAX_GEOSEARCH_STREET_METERS, MAX_WIKI_ARTICLE_GEO_METERS, NON_PLACE_WIKIDATA_DESC_RE,
-    normalizeEnglishDestination, normalizeImageText
+    claimCanonicalMediaKeys, collectUsedCanonicalKeys, COMMONS_CIRRUS_EXCLUSION_FILTER,
+    extractCanonicalMediaFilenameKey, extractDistinctFoodDishQueries, extractEnglishQueryName,
+    extractFoodStreetRootName, extractNativeEntityTokens, extractNativeScriptName,
+    filterCrossCardDuplicateUrls, getDestinationMatchKeywords, hasDestinationMention,
+    hasForbiddenHotelRetailOrMallNoise, hasSingleRestaurantSkylineNoise, hasValidCoords,
+    hasVietnameseDiacritics, hasWrongCityContradiction,
+    hasWrongCountryOrForeignLanguageContradiction, haversineDistanceMeters,
+    interleaveRoundRobinUrls, isFoodStreetEntity, isForeignDestination, isStandaloneAmbiguousQuery,
+    isTruncatedLatinPrefixWithNative, MAX_GEO_FENCE_METERS, MAX_GEOSEARCH_STREET_METERS,
+    MAX_HOTEL_CLOSE_GEOSEARCH_METERS, MAX_WIKI_ARTICLE_GEO_METERS, NON_PLACE_WIKIDATA_DESC_RE,
+    normalizeEnglishDestination, normalizeImageText, normalizeQueryString, splitCompoundPlaceEntities
 };
 
 export interface WikimediaFileMeta {
@@ -25,12 +46,14 @@ export interface WikimediaFileMeta {
     title?: string;
     categories?: string[];
     caption?: string;
+    mime?: string;
     lat?: number;
     lng?: number;
     width?: number;
     height?: number;
     distMeters?: number;
     isGeosearch?: boolean;
+    isFreeSearch?: boolean;
 }
 
 export interface ImageRelevanceScore {
@@ -46,10 +69,11 @@ export const MIN_PHOTO_HEIGHT = 140;
 export const MIN_PHOTO_ASPECT = 0.45;
 export const MAX_PHOTO_ASPECT = 3.2;
 
-export function isAcceptableRealPhotoUrl(url: string, title = '', meta?: Pick<WikimediaFileMeta, 'categories' | 'caption' | 'width' | 'height'>): boolean {
+export function isAcceptableRealPhotoUrl(url: string, title = '', meta?: Pick<WikimediaFileMeta, 'categories' | 'caption' | 'mime' | 'width' | 'height'>): boolean {
     const clean = String(url || '').trim();
     if (!/^https?:\/\/.+/i.test(clean)) return false;
     if (BAD_MEDIA_EXT_RE.test(clean) || BAD_MEDIA_EXT_RE.test(title)) return false;
+    if (meta?.mime && !ALLOWED_PHOTO_MIME_RE.test(meta.mime.trim())) return false;
     if (meta && typeof meta.width === 'number' && typeof meta.height === 'number' && meta.width > 0 && meta.height > 0) {
         const ratio = meta.width / meta.height;
         if (meta.width < MIN_PHOTO_WIDTH || meta.height < MIN_PHOTO_HEIGHT || ratio > MAX_PHOTO_ASPECT || ratio < MIN_PHOTO_ASPECT) {
@@ -58,13 +82,14 @@ export function isAcceptableRealPhotoUrl(url: string, title = '', meta?: Pick<Wi
     }
     let decoded = clean;
     try { decoded = decodeURIComponent(clean); } catch { /* keep raw */ }
-    const filePart = decoded.split('/').pop() || '';
+    const filePart = decoded.split('?')[0].split('#')[0].split('/').pop() || '';
     const normFile = normalizeImageText(filePart);
     const normTitle = normalizeImageText(title);
-    const normExtra = meta ? normalizeImageText([...(meta.categories || []), meta.caption || ''].join(' ')) : '';
+    const extraRaw = meta ? [...(meta.categories || []), meta.caption || ''].join(' ') : '';
+    const normExtra = extraRaw ? normalizeImageText(extraRaw) : '';
     if (BAD_PHOTO_NAME_RE.test(normFile) || BAD_PHOTO_NAME_RE.test(normTitle)) return false;
     if (BAD_MEDIA_CONTENT_RE.test(normFile) || BAD_MEDIA_CONTENT_RE.test(normTitle) || (normExtra && BAD_MEDIA_CONTENT_RE.test(normExtra))) return false;
-    if (CJK_OFF_CATEGORY_RE.test(decoded) || CJK_OFF_CATEGORY_RE.test(title) || (meta && CJK_OFF_CATEGORY_RE.test([...(meta.categories || []), meta.caption || ''].join(' ')))) return false;
+    if (CJK_OFF_CATEGORY_RE.test(decoded) || CJK_OFF_CATEGORY_RE.test(title) || (extraRaw && CJK_OFF_CATEGORY_RE.test(extraRaw))) return false;
     if (INATURALIST_SPECIMEN_RE.test(filePart) || INATURALIST_SPECIMEN_RE.test(title)) return false;
     return true;
 }
@@ -95,26 +120,40 @@ export function extractFoodSearchKeyword(place: PlaceImageEntityProfile): string
 
 export function extractEntityTokens(place: PlaceImageEntityProfile): string[] {
     const tokens = new Set<string>();
-    const rawName = String(place.name || '');
+    const rawName = normalizeQueryString(place.name || '');
     const english = extractEnglishQueryName(place);
     const isForeign = isForeignDestination(place);
+    const isHotel = place.category === 'hotel';
     const latinSource = isForeign ? english : `${rawName.replace(/\([^)]*\)/g, ' ')} ${rawName} ${english}`;
     for (const word of normalizeImageText(latinSource).split(/[^a-z0-9]+/)) {
-        if (word.length >= 3 && !ENTITY_STOP_WORDS.has(word)) tokens.add(word);
+        if (word.length >= 3 && !ENTITY_STOP_WORDS.has(word) && (!isHotel || !HOTEL_LOCATION_TOKENS.has(word))) tokens.add(word);
     }
-    for (const [re, aliases] of LANDMARK_ALIASES) {
-        if (re.test(rawName)) {
-            for (const alias of aliases) tokens.add(alias);
+    if (!isHotel) {
+        for (const [re, aliases] of LANDMARK_ALIASES) {
+            if (re.test(rawName)) {
+                for (const alias of aliases) tokens.add(alias);
+            }
         }
     }
     return [...tokens];
+}
+
+export function matchesEntityAndDestination(rawText: string, place: PlaceImageEntityProfile): boolean {
+    const raw = String(rawText || '').normalize('NFC').trim();
+    if (!raw || !place.destination || !hasDestinationMention(raw, place.destination)) return false;
+    const words = normalizeImageText(raw).split(/[^a-z0-9]+/).filter(Boolean);
+    const wordSet = new Set(words);
+    const spaced = ` ${words.join(' ')} `;
+    if (hasWrongCityContradiction(spaced, place) || hasWrongCountryOrForeignLanguageContradiction(raw, spaced, place)) return false;
+    if (extractNativeEntityTokens(place).some(tok => raw.includes(tok))) return true;
+    return extractEntityTokens(place).some(tok => hasTokenMatch(tok, wordSet, spaced));
 }
 
 function buildHaystack(fileMeta: WikimediaFileMeta): { raw: string; wordSet: Set<string>; spaced: string } {
     let decodedUrl = fileMeta.url;
     try { decodedUrl = decodeURIComponent(decodedUrl); } catch { /* keep raw */ }
     const fileName = (decodedUrl.split('/').pop() || '').replace(/^\d+px-/, '');
-    const raw = [fileMeta.title || '', fileName, ...(fileMeta.categories || []), fileMeta.caption || ''].join(' ');
+    const raw = [fileMeta.title || '', fileName, ...(fileMeta.categories || []), fileMeta.caption || ''].join(' ').normalize('NFC');
     const words = normalizeImageText(raw).split(/[^a-z0-9]+/).filter(Boolean);
     return { raw, wordSet: new Set(words), spaced: ` ${words.join(' ')} ` };
 }
@@ -131,6 +170,14 @@ function collectContradictions(dishProfile: DishMatchProfile | null, place: Plac
         }
     }
     return out;
+}
+
+function evaluateHotelGeosearch(haystack: { raw: string; wordSet: Set<string>; spaced: string }, geoDist: number): boolean {
+    if (geoDist > 250 || OFF_CATEGORY_GEOSEARCH_RE.test(normalizeImageText(haystack.raw)) || isGenericPanoramioNoise(haystack.raw)) return false;
+    const isStreetNoise = HOTEL_GEOSEARCH_STREET_NOISE_RE.test(haystack.spaced) || HOTEL_GEOSEARCH_STREET_NOISE_CJK_RE.test(haystack.raw);
+    if (isStreetNoise) return false;
+    if (geoDist <= MAX_HOTEL_CLOSE_GEOSEARCH_METERS) return true;
+    return HOTEL_GEOSEARCH_RELEVANCE_RE.test(haystack.spaced) || HOTEL_GEOSEARCH_RELEVANCE_CJK_RE.test(haystack.raw);
 }
 
 export function scoreImageRelevance(fileMeta: WikimediaFileMeta, place: PlaceImageEntityProfile): ImageRelevanceScore {
@@ -156,46 +203,78 @@ export function scoreImageRelevance(fileMeta: WikimediaFileMeta, place: PlaceIma
     if (hasWrongCityContradiction(haystack.spaced, place)) {
         return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['wrong-city'] };
     }
+    if (hasWrongCountryOrForeignLanguageContradiction(haystack.raw, haystack.spaced, place)) {
+        return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['wrong-country'] };
+    }
 
     const matchedKeywords: string[] = [];
     let score = 0;
     let specificMatches = 0;
+    let entityTokenMatches = 0;
+    let dishMatches = 0;
 
     for (const nTok of extractNativeEntityTokens(place)) {
-        if (haystack.raw.includes(nTok)) { matchedKeywords.push(nTok); score += 4; specificMatches++; }
+        if (haystack.raw.includes(nTok)) { matchedKeywords.push(nTok); score += 4; specificMatches++; entityTokenMatches++; }
     }
     for (const token of extractEntityTokens(place)) {
         if (hasTokenMatch(token, haystack.wordSet, haystack.spaced)) {
             if (!matchedKeywords.includes(token)) matchedKeywords.push(token);
             score += token.includes(' ') ? 4 : 3;
             specificMatches++;
+            entityTokenMatches += token.includes(' ') ? 2 : 1;
         }
+    }
+    if (hasForbiddenHotelRetailOrMallNoise(haystack.raw, haystack.wordSet, haystack.spaced, place, entityTokenMatches > 0)) {
+        return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['hotel-retail-noise'] };
+    }
+    if (hasSingleRestaurantSkylineNoise(haystack.raw, haystack.wordSet, haystack.spaced, place)) {
+        return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['food-skyline-noise'] };
     }
     if (dishProfile) {
         for (const reqToken of dishProfile.requiredTokens) {
-            if (hasTokenMatch(reqToken, haystack.wordSet, haystack.spaced)) {
+            const isMatched = /[^\x20-\x7e]/.test(reqToken)
+                ? haystack.raw.includes(reqToken)
+                : hasTokenMatch(reqToken, haystack.wordSet, haystack.spaced);
+            if (isMatched) {
                 if (!matchedKeywords.includes(reqToken)) matchedKeywords.push(reqToken);
                 score += reqToken.includes(' ') ? 3 : 2;
                 specificMatches++;
+                dishMatches++;
             }
         }
     }
+    const isFoodStreet = isFood && isFoodStreetEntity(place);
     if (specificMatches > 0) {
+        if (hasFoodStreetOnlyNoise(haystack.spaced, haystack.wordSet, { isFood, isFoodStreet, hasDishProfile: Boolean(dishProfile), dishMatches, isGeoOrFree: Boolean(fileMeta.isGeosearch || fileMeta.isFreeSearch) })) {
+            return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['food-street-only-noise'] };
+        }
+        const hasGps = hasValidCoords(fileMeta.lat, fileMeta.lng) || typeof geoDist === 'number';
+        if (fileMeta.isFreeSearch && !hasGps && place.destination && !(isFood && dishMatches > 0)) {
+            const hasDest = hasDestinationMention(haystack.raw, place.destination);
+            if (!hasDest || entityTokenMatches === 0) {
+                return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['unverified-no-gps'] };
+            }
+        }
         const ctxKey = isFood ? 'food' : (place.category === 'hotel' ? 'hotel' : (place.category === 'airport' ? 'airport' : 'play'));
         if (CATEGORY_CONTEXT_TOKENS[ctxKey].some(ctx => hasTokenMatch(ctx, haystack.wordSet, haystack.spaced))) score += 1;
-        const destWords = normalizeImageText(place.destination || '').split(/[^a-z0-9]+/).filter(w => w.length >= 3);
-        if (destWords.some(w => haystack.wordSet.has(w))) score += 1;
+        if (hasDestinationMention(haystack.raw, place.destination || '')) score += 1;
         return { score, isAccepted: score >= MIN_IMAGE_RELEVANCE_SCORE, matchedKeywords, contradictingKeywords };
     }
 
-    const tightLimit = place.category === 'play' ? 250 : 120;
-    const isTightVerifiedGeo = Boolean(fileMeta.isGeosearch) && !isFood
-        && typeof geoDist === 'number' && geoDist <= tightLimit
-        && !OFF_CATEGORY_GEOSEARCH_RE.test(normalizeImageText(haystack.raw));
-    if (isTightVerifiedGeo) {
-        const addrTokens = normalizeImageText(place.address || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !ENTITY_STOP_WORDS.has(w));
-        const addrBonus = addrTokens.some(t => haystack.wordSet.has(t)) ? 1 : 0;
-        return { score: 1.5 + addrBonus, isAccepted: true, matchedKeywords: addrBonus ? ['geo-address'] : ['geo-tight'], contradictingKeywords };
+    if (Boolean(fileMeta.isGeosearch) && (!isFood || isFoodStreet) && typeof geoDist === 'number') {
+        const isAllowedGeo = place.category === 'hotel'
+            ? evaluateHotelGeosearch(haystack, geoDist)
+            : (geoDist <= (place.category === 'play' || isFoodStreet ? 250 : 120)
+                && !OFF_CATEGORY_GEOSEARCH_RE.test(normalizeImageText(haystack.raw))
+                && (place.category !== 'play' || !hasPlayGeosearchNoise(haystack.raw, haystack.spaced, place)));
+        if (isAllowedGeo) {
+            const addrTokens = normalizeImageText(place.address || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !ENTITY_STOP_WORDS.has(w));
+            const addrBonus = addrTokens.some(t => haystack.wordSet.has(t)) ? 1 : 0;
+            return { score: 1.5 + addrBonus, isAccepted: true, matchedKeywords: addrBonus ? ['geo-address'] : ['geo-tight'], contradictingKeywords };
+        }
+        if (place.category === 'hotel') {
+            return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords: ['hotel-geosearch-irrelevant'] };
+        }
     }
 
     return { score: 0, isAccepted: false, matchedKeywords: [], contradictingKeywords };
@@ -205,6 +284,16 @@ export function isContradictingImageUrlForPlace(url: string, place: PlaceImageEn
     const clean = String(url || '').trim();
     if (!clean || !/^https?:\/\//i.test(clean)) return false;
     if (!isAcceptableRealPhotoUrl(clean)) return true;
+    const haystack = buildHaystack({ url: clean });
+    if (hasWrongCityContradiction(haystack.spaced, place) || hasWrongCountryOrForeignLanguageContradiction(haystack.raw, haystack.spaced, place)) {
+        return true;
+    }
+    if (place.category === 'hotel') {
+        const hasBrand = extractNativeEntityTokens(place).some(t => haystack.raw.includes(t))
+            || extractEntityTokens(place).some(t => hasTokenMatch(t, haystack.wordSet, haystack.spaced));
+        if (hasForbiddenHotelRetailOrMallNoise(haystack.raw, haystack.wordSet, haystack.spaced, place, hasBrand)) return true;
+    }
     if (!isFoodCategory(place.category)) return false;
-    return collectContradictions(findMatchingDishProfile(place), place, buildHaystack({ url: clean })).length > 0;
+    if (hasSingleRestaurantSkylineNoise(haystack.raw, haystack.wordSet, haystack.spaced, place)) return true;
+    return collectContradictions(findMatchingDishProfile(place), place, haystack).length > 0;
 }

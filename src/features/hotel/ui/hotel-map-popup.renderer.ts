@@ -85,9 +85,7 @@ export function renderHotelMapPopup(
             topicLabel: t('media.topic.hotel'),
             prevLabel: t('hotel.prevPhoto'),
             nextLabel: t('hotel.nextPhoto'),
-            thumbsAriaLabel: displayName,
-            openGalleryHotelId: imgs.length > 1 ? focusedHotel.id : undefined,
-            photoCountLabel: t('hotel.photoCount')
+            thumbsAriaLabel: displayName
         })}
         <div class="tp-map-popup-body">
             <div class="tp-map-popup-head">

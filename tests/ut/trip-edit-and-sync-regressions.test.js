@@ -96,7 +96,9 @@ test('keep-alive panes, nested select Escape, map gallery delegation, NotebookLM
     assert.ok(fsViewSrc.includes('.tp-cselect-wrap.is-open'));
 
     const bindHotelsSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/bindings/bind-hotels.ts'), 'utf8');
-    assert.ok(bindHotelsSrc.includes("closest<HTMLButtonElement>('[data-open-gallery-id]')"));
+    assert.ok(bindHotelsSrc.includes("closest('[data-open-detail-hotel]')"));
+    assert.equal(bindHotelsSrc.includes('tp-hotel-gallery-dialog'), false);
+    assert.equal(bindHotelsSrc.includes('data-open-gallery-id'), false);
 
     const bindNbImportSrc = fs.readFileSync(path.join(ROOT, 'src/features/itinerary/ui/bindings/bind-notebook-import.helper.ts'), 'utf8');
     assert.ok(bindNbImportSrc.includes("new CustomEvent('tp:open-timeline-view'"));

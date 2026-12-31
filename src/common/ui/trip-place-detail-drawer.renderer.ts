@@ -4,9 +4,10 @@ import type { HotelStayContext } from '../formatters/deep-links.helper';
 import { getDisplayAddress, getDisplayPlaceName, type PlaceAddressInput } from '../place-address-service';
 import { renderVerifiedBadge } from './action-cluster';
 import { normalizeMediaTopic } from './image-fallback.helper';
+import { isFailedImageUrl, isTimedOutImageUrl } from './image-progressive-loader';
 import { extractCanonicalMediaFilenameKey } from './place-image-relevance.helper';
 import { renderAdaptiveDialogCloseButton } from './trip-fullscreen-view';
-import { renderTripMediaGallery, sanitizeGalleryImages } from './trip-media-gallery.renderer';
+import { renderTripMediaGallery, resolveGalleryImageUrl, sanitizeGalleryImages } from './trip-media-gallery.renderer';
 import { renderTripPlaceActions } from './trip-place-actions';
 import { renderTripSkeletonPlayer } from './trip-skeleton-player';
 
@@ -108,7 +109,8 @@ function renderBentoGalleryHtml(model: PlaceDetailDrawerModel, displayName: stri
         name: displayName,
         category: (topic === 'food' ? 'food' : (topic === 'hotel' ? 'hotel' : 'play')) as 'food' | 'hotel' | 'play'
     };
-    const allImages = deduplicateCanonicalImages(sanitizeGalleryImages(model.images || [], 20, placeProfile));
+    const allImages = deduplicateCanonicalImages(sanitizeGalleryImages(model.images || [], 20, placeProfile))
+        .filter(u => !isFailedImageUrl(u) && !isTimedOutImageUrl(u));
     const shownImages = allImages.slice(0, 5);
     const count = shownImages.length;
     const extraCount = Math.max(0, allImages.length - 5);
@@ -143,7 +145,7 @@ function renderBentoGalleryHtml(model: PlaceDetailDrawerModel, displayName: stri
                 return `
                 <button type="button" class="tp-drawer-bento-tile tp-img-skeleton${isWideTop ? ' is-span-wide' : ''}" data-drawer-bento-idx="${idx + 1}" aria-label="${escapeHtml(displayName)} #${idx + 2}">
                     ${renderTripSkeletonPlayer({ aspect: '16/10', variant: 'media-thumb', isHidden: false })}
-                    <img src="${escapeHtml(url)}" alt="${escapeHtml(displayName)}" width="320" height="200" loading="lazy" decoding="async">
+                    <img src="${escapeHtml(resolveGalleryImageUrl(url, 'card'))}" alt="${escapeHtml(displayName)}" width="320" height="200" loading="lazy" decoding="async">
                     ${isLastMore ? `<span class="tp-drawer-bento-more tp-mono">+${extraCount} ${escapeHtml(moreLabel)}</span>` : ''}
                 </button>`;
             }).join('')}

@@ -31,7 +31,6 @@
 
 .tp-nb-dialog[open],
 .tp-add-dialog[open],
-.tp-gallery-dialog[open],
 .tp-visa-dialog[open],
 .tp-dup-dialog[open] {
     animation: tp-spring-in 260ms var(--ease-apple-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
@@ -39,7 +38,6 @@
 
 .tp-nb-dialog[open]::backdrop,
 .tp-add-dialog[open]::backdrop,
-.tp-gallery-dialog[open]::backdrop,
 .tp-visa-dialog[open]::backdrop,
 .tp-dup-dialog[open]::backdrop {
     animation: tp-backdrop-in 220ms ease-out both;
@@ -47,7 +45,6 @@
 
 .tp-nb-dialog.is-closing,
 .tp-add-dialog.is-closing,
-.tp-gallery-dialog.is-closing,
 .tp-visa-dialog.is-closing,
 .tp-dup-dialog.is-closing {
     pointer-events: none;
@@ -56,7 +53,6 @@
 
 .tp-nb-dialog.is-closing::backdrop,
 .tp-add-dialog.is-closing::backdrop,
-.tp-gallery-dialog.is-closing::backdrop,
 .tp-visa-dialog.is-closing::backdrop,
 .tp-dup-dialog.is-closing::backdrop {
     animation: tp-backdrop-out 180ms ease-in forwards;
@@ -193,12 +189,10 @@
     .tp-tab-panel,
     .tp-nb-dialog[open],
     .tp-add-dialog[open],
-    .tp-gallery-dialog[open],
     .tp-visa-dialog[open],
     .tp-dup-dialog[open],
     .tp-nb-dialog.is-closing,
     .tp-add-dialog.is-closing,
-    .tp-gallery-dialog.is-closing,
     .tp-visa-dialog.is-closing,
     .tp-dup-dialog.is-closing,
     .tp-map-popup,

@@ -1,4 +1,4 @@
-import { extractCanonicalMediaFilenameKey } from '../../../common';
+import { claimCanonicalMediaKeys, collectUsedCanonicalKeys, extractCanonicalMediaFilenameKey, filterCrossCardDuplicateUrls } from '../../../common';
 import type { HotelOption } from '../../../core';
 import { loadUiPreferences } from '../../../core/ui/ui-preferences.store';
 import {
@@ -92,8 +92,12 @@ export async function enrichHotelsWithWikimediaImages(
         destination,
         opts
     ).catch(() => undefined);
+    const usedCanonicalKeys = collectUsedCanonicalKeys(out);
+    if (opts.usedCanonicalKeys) {
+        for (const k of opts.usedCanonicalKeys) usedCanonicalKeys.add(k);
+    }
     const queue = [...targets];
-    const perItemOpts: WikimediaImageOptions = { ...opts, targetCount: opts.targetCount ?? TARGET_GALLERY_PHOTOS };
+    const perItemOpts: WikimediaImageOptions = { ...opts, targetCount: opts.targetCount ?? TARGET_GALLERY_PHOTOS, usedCanonicalKeys };
     const worker = async () => {
         while (queue.length > 0 && !opts.signal?.aborted) {
             const hotel = queue.shift()!;
@@ -109,12 +113,14 @@ export async function enrichHotelsWithWikimediaImages(
                 },
                 perItemOpts
             );
+            const uniqueNew = filterCrossCardDuplicateUrls(resolved.urls, usedCanonicalKeys);
+            claimCanonicalMediaKeys(uniqueNew, usedCanonicalKeys);
             const seen = new Set<string>();
             const merged: string[] = [];
-            for (const raw of [hotel.imageUrl, ...(hotel.images || []), ...resolved.urls]) {
+            for (const raw of [hotel.imageUrl, ...(hotel.images || []), ...uniqueNew]) {
                 const clean = String(raw || '').trim();
                 if (!/^(https?:\/\/|blob:)/i.test(clean)) continue;
-                const key = extractCanonicalMediaFilenameKey(clean) || clean;
+                const key = extractCanonicalMediaFilenameKey(clean);
                 if (seen.has(key)) continue;
                 seen.add(key);
                 merged.push(clean);

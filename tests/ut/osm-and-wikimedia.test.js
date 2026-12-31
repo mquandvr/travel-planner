@@ -181,7 +181,15 @@ test('hotel-wikimedia-image.helper prioritizes OSM tags, filters svg/pdf, falls 
                 if (url.includes('en.wikipedia.org')) return jsonRes({ query: { pages: {} } });
                 if (url.includes('vi.wikipedia.org')) {
                     return jsonRes({
-                        query: { pages: { '9': { thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/Rex_Hotel.jpg' } } } }
+                        query: {
+                            pages: {
+                                '9': {
+                                    title: 'Khách sạn Rex (TP. Hồ Chí Minh)',
+                                    coordinates: [{ lat: 10.7755, lon: 106.7011 }],
+                                    thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/Rex_Hotel_Ho_Chi_Minh.jpg' }
+                                }
+                            }
+                        }
                     });
                 }
                 return jsonRes({}, false, 404);
@@ -189,7 +197,7 @@ test('hotel-wikimedia-image.helper prioritizes OSM tags, filters svg/pdf, falls 
         }
     );
     assert.equal(wikiRes.source, 'wikipedia-vi');
-    assert.match(wikiRes.url, /Rex_Hotel\.jpg$/);
+    assert.match(wikiRes.url, /Rex_Hotel_Ho_Chi_Minh\.jpg$/);
 
     // 4. Empty fallback when nothing found (no bundled stock hotel images)
     const localRes = await wikiImg.resolveHotelImageFromWikimedia(

@@ -228,8 +228,6 @@ export function handleCardPhotoCycleClick(view: ItineraryViewElement, navBtn: HT
         if (img && photos[next]) img.src = photos[next];
         const badge = wrap.querySelector<HTMLElement>('[data-card-photo-badge]');
         if (badge) badge.textContent = `${next + 1}/${photos.length}`;
-        const openBtn = wrap.querySelector<HTMLElement>('[data-gallery-idx]');
-        if (openBtn) openBtn.dataset.galleryIdx = String(next);
         const hotelKey = navBtn.dataset.cardPhotoPrev || navBtn.dataset.cardPhotoNext || '';
         if (hotelKey.startsWith('hotel:')) view._activePhotoByHotel[hotelKey.slice(6)] = next;
     } catch { /* ignore invalid JSON */ }

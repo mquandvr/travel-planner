@@ -3,51 +3,54 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-29 06:58 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 26: Local LottieFiles Image Skeleton Shimmer + Chuẩn hóa Nights & Hạng sao 4★ Thẻ Khách Sạn`
+- **Cập nhật lần cuối:** `2026-12-31 16:15 +07:00`
+- **Trạng thái hiện tại:** `IN PROGRESS — Phiên 31: Nâng cấp toàn diện 7 trục nghiệp vụ theo Benchmark thực chiến (Side-Cities & Rail Hubs, Transit Buffer, Bilingual Amap Copy, Live FX & Part A/B Budget, Lunar/Holiday, Countdown Checklist, Packing & Luggage, 5-Sheet XLSX)`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
 
 ## 1. Active Request / In Progress
 
-- *(Trống — sẵn sàng nhận nhiệm vụ mới.)*
+- **Mục tiêu:** Nâng cấp Travel Planner theo 7 trục nghiệp vụ từ lịch trình chuẩn thực tế (*Thượng Hải – Tô Châu – Hàng Châu Tết 2027*), áp dụng tổng quát cho mọi tuyến (chọn thêm thành phố nội địa lân cận tùy chọn trên trang chủ -> nạp ga/catalog/thời tiết đúng tuyến), đạt 100% V8 coverage & Browser Visual QA 3 platform (`Desktop -> Tablet -> Mobile` + live resize).
+- **Phạm vi:**
+  - [ ] Pha 1: Schema optional, mở rộng ga tàu & chọn thành phố lân cận trên Trip Form, Transit Buffer (`60p` HSR / `180p` Intl), Lịch Âm & sàn nhiệt độ mùa đông theo vùng khí hậu.
+  - [ ] Pha 2: Catalog thực chiến Giang Nam (Tô Châu/Hàng Châu/Thượng Hải chỉ nạp khi tuyến có chọn), nút phụ `中文 / Amap` giữ bất biến Copy EN, Media Geo-Gate theo `place.city` (`CACHE_VERSION = 13`).
+  - [ ] Pha 3: Live FX (`CNY`/`USD` -> `VND`), Phần A Đã đặt vs Phần B Min/Max/Avg (`0 ₫` delta), Checklist đếm ngược theo `departDate`, Hành lý theo nhiệt độ & Cảnh báo Máy bay vs Tàu cao tốc.
+  - [ ] Pha 4: Export 5-sheet XLSX công thức liên kết FX, Multi-City Visa Export, CloudDB payload sanitization (`<= 140 KB`).
+  - [ ] Pha 5: V8 Coverage `100%`, `check:all` & `build:web`, Browser QA thực tế 3 platform + co giãn `Desktop -> Tablet -> Mobile`, reverse-sync `docs/*.md` & scope-creep check.
 
 ---
 
 ## 2. Completed Work
 
-### Phiên 26: Local LottieFiles Image Skeleton Shimmer & Hotel Card Nights/Stars (`2026-12-29`, DONE)
-- **Local LottieFiles Image Skeleton (`src/assets/skeleton/skeleton-loading.lottie.json` `~1.7 KB`, `trip-skeleton-player.ts`, `trip-skeleton-player.css`, `image-progressive-loader.css`, `image-fallback.helper.ts`):**
-  - Tải và trích xuất trực tiếp mẫu Free Lottie Simple License từ `lottiefiles.com/free-animations/skeleton-loading` (`HWxeBrxRjE` diagonal shimmer sweep + `iRhnJc4lOc` minimalist mountain-sun photo frame), đóng gói 100% local offline trong `src/assets/skeleton/skeleton-loading.lottie.json` (`0` runtime dependencies, `0` CDN request ra `lottiefiles.com`).
-  - Nâng cấp `<trip-skeleton-player>` hỗ trợ `stage`/`image`/`thumb`/`media-thumb`, icon khung ảnh núi & mặt trời căn giữa tỷ lệ 1:1 (không méo hình trên mọi khung `88×88px`, `104×88px`, `196×132px`, `16/10` Bento), sóng shimmer chéo GPU `transform`/`opacity` `60fps`, tương thích Light/Dark tokens (`#f3f0e9` / `#171f26`), dừng animation và dọn listener `matchMedia` khi `prefers-reduced-motion: reduce` hoặc unmount/onload (`CLS = 0.00`).
-  - Bổ sung `.tp-hotel-compact-media` & `.tp-drawer-bento-tile` vào `MEDIA_CONTAINER_SELECTOR` và gắn `<trip-skeleton-player>` đồng bộ lên mọi bề mặt ảnh (Khách sạn List/Split-Map, Món ăn, Vui chơi, Lập lịch trình, Lịch trình chi tiết, Detail Drawer Bento, Map Popup).
-- **Chuẩn hóa Số Đêm Lưu Trú & Hạng Sao Khách Sạn (`datetime.helper.ts`, `hotel-list.renderer.ts`, `hotel-card.renderer.ts`, `hotel-map-popup.renderer.ts`, `hotel-card.css`, `trip-place-detail-drawer.renderer.ts`, `budget-detail.helper.ts`, `place-detail.helper.ts`, `lazy-itinerary.ts`, `server/`):**
-  - Hợp nhất `resolveStayNights(req)` ưu tiên UTC `returnDate - departDate` (VD `03/01 -> 06/01` = `3` đêm, `2.184.000 × 3 = 6.552.000 ₫`, khớp `0 ₫` delta giữa thẻ khách sạn & ngân sách) và `formatHotelStars()` chuẩn hóa số trơn `"4"` thành `"4★"` (`white-space: nowrap; flex-shrink: 0;`).
-- **Tests & Docs (`tests/ut/skeleton-player-and-placeholders.test.js`, `tests/ut/data-truthfulness-audit.test.js`, `docs/shared-catalog.md`):**
-  - Toàn bộ `9/9` module sửa đổi đạt **`100.00% L / 100.00% B / 100.00% F`** (`481/481` UT/CFT PASS); E2E `offline-skeleton-placeholder` & `desktop-workspace-shell` PASS `19/19` trên cả 3 platform (`desktop`, `tablet`, `mobile`).
+### Phiên 30: E2E User Journey Audit (3 nhóm tuyến) & Incident-to-Guard (`2026-12-29`, DONE)
+- **Kiểm toán 3 nhóm `TEST_SEED` (`20261200` Bắc Kinh, `20261229` Bangkok, `20261261` Đà Lạt + Đà Nẵng):** Chạy trọn luồng Tạo lịch trình -> Tab 2 Khách sạn -> Tab 3 Món ăn -> Tab 4 Vui chơi -> Split View/Bento (`>= 5` mục/tab) -> `#btn-map-apply` -> Reload kiểm tra Offline/Cache qua Chrome DevTools MCP & 2 `browser` subagents (`Model: "flash"`).
+- **Khóa 6 ca lọt lưới mới (Incident-to-Guard) trong `place-image-relevance.data.ts`, `place-image-entity.helper.ts`, `place-image-relevance.helper.ts`, `place-image-compound.helper.ts`, `place-image-runner.helper.ts`, `place-image-cache.helper.ts`, `server/demo-hotels.js`, `server/demo-places.js`:**
+  - **Ca A (iNaturalist `?utm_source=...`):** Tách query/hash trước khi kiểm tra `INATURALIST_SPECIMEN_RE` (hỗ trợ cả dấu cách/gạch dưới) và chặn `inaturalist`/`sepiella`/`cephalopod` (vá ảnh mực nang `Sepiella_inermis_389528119.jpg` lọt vào `Monarque Hotel` & `Bãi biển Mỹ Khê`).
+  - **Ca B (`MyPlate`/`USDA` & bánh Serbia):** Tách riêng dish profile `banh_xeo` & `banh_trang_cuon` (bỏ token chung `rice`/`pancake`), chặn `myplate`/`usda`/`serbian`/`pita` (vá ảnh `MyPlate_gov_Cultural_Food` & `Pita_savijača` lọt vào `Bánh xèo`/`Bánh tráng cuốn`).
+  - **Ca C (Geosearch Khách sạn):** Chặn `artcollection*`/`palacemuseum*`, `Forbbiden_city_corner`, `Fort_Mahakan`, `Wat_Sommanat`, `Chao_Phraya_River`, `Han_River_bridge`, `Indochina_Riverside_Towers`, `Vietnam_-_panoramio` (`isGenericPanoramioNoise()`), mở rộng `HOTEL_LOCATION_TOKENS` (`han`, `premier`, ...), và **ưu tiên Commons exact-match trước Geosearch** cho khách sạn (bỏ qua Geosearch khi đã khớp `>= 1` ảnh thương hiệu như `Novotel_Danang_Premier_Han_River_Night_View.jpg`).
+  - **Ca D & E (Play Geosearch & Cafe đường phố):** Thêm `hasPlayGeosearchNoise()` chặn ga metro/sân ga (`Underground_station`, `Line_8_platform`, `地铁站`), quán ăn (`Roast_Duck_Restaurant`), cơ quan ngoại giao (`Diplomatic_Missions`), ảnh xe buýt (`\d{5,}_at_`), `Kite`/`风筝`; thêm `hasFoodStreetOnlyNoise()` chặn ảnh chỉ chụp con đường (`Bach_Dang_Street`) lọt vào quán đơn (`Cộng Cà Phê Bạch Đằng`).
+  - **Ca F (Data Truthfulness & Cache `v12`):** Làm sạch copy biển Mỹ Khê/Chợ Hàn/Cầu Rồng trong `server/demo-hotels.js` cho thành phố ngoài Đà Nẵng; tách mẫu món ăn quốc tế trung lập trong `server/demo-places.js`; tăng `CACHE_VERSION = 12` (`tp_place_image_cache_v12`).
+- **Tests & Docs (`tests/ut/e2e-journey-media-regression.test.js`, `docs/place-image-pipeline.md`):** Thêm 6 bài regression guard khóa 100% các nhánh mới; **5/5** module đạt **`100.00% L / 100.00% B / 100.00% F`** V8 coverage (`505/505` PASS, `scan-tests.js` `0` err / `0` warn).
 
-### Phiên 25: Tổng Thanh Tra Kép Bố Cục Hình Học & Sự Thật Dữ Liệu Từng Dòng (`2026-12-29`, DONE)
-- Sửa 7 nhóm lỗi dữ liệu (tách số nhà `"3 3 9"`, dịch cụt Hán tự, trùng tọa độ 4 JI Hotel Thượng Hải, lọc ảnh v8, vai trò khách sạn & không lặp điểm/chồng giờ trên `#timeline`, count parity theo khu vực, stay-aware Hotel Popup deep link) + khóa UT/E2E (`da54f90`).
+### Phiên 27–29: Media Pipeline Hardening, Gỡ Lightbox Modal & Unified Split-View (`2026-12-29`, DONE)
+- Bento `1/N` sync 2 chiều (`trip-place-detail-drawer*`, `trip-media-gallery.ts`), gỡ `#tp-hotel-gallery-dialog`, Compound POI Splitter (`Disneytown & Wishing Star Park`), Cross-Card Dedup Pool (`usedCanonicalKeys`), Food Street & Restaurant skyline guards, thay `Wanmin Restaurant` bằng `Lao Zheng Xing`, vá 6 ca khách sạn Thượng Hải (`ht-sh-5` -> `No. 98 East Nanjing Road`).
 
-### Phiên 22–24: Tóm Tắt Đã Hoàn Tất (`2026-12-29`, DONE)
-- **Phiên 24 (`9ba580d`):** Unified Desktop Workspace Shell cho 5 bề mặt (Vùng A đồng tọa độ, List `260px + 1fr`, Split-Map `4:6`, `#timeline` đồng thời List + Map, giữ nguyên Tablet/Mobile).
-- **Phiên 23 (`4bb1032`):** Geo-Fence (`<= 1.2 km` / `<= 300m`), gom `4–5` ảnh thực tế duy nhất, thumbnail cột trái Split-Map & carousel `<` `>`.
-- **Phiên 22 (`7b4a41f`):** Home `<page-trips>` container `1280px`, lưới `auto-fill` 3–4/2–3/1 cột, cover `104px`, thẻ Desktop `<= 270px`.
+### Phiên 22–26: Tóm Tắt Đã Hoàn Tất (`2026-12-29`, DONE)
+- Local LottieFiles skeleton & hotel nights/stars (Phiên 26), Data truthfulness audit (Phiên 25 `da54f90`), Unified Desktop Workspace Shell (Phiên 24 `9ba580d`), Geo-Fence multi-photo (Phiên 23 `4bb1032`), Home grid (Phiên 22 `7b4a41f`).
 
 ### Phiên 1–21: Tóm Tắt Đã Hoàn Tất (`2026-12-21` → `2026-12-28`, DONE)
 - 3-Tier Isolated Adaptive UI (`desktop`/`tablet`/`mobile`) + Live Shell Swap, Lighthouse `100/100/100/100`, Skeleton-First image loading, FIFO `100` cap, `0 ₫` delta budget math, Google Flights Protobuf `tfs=`, NotebookLM Bridge, CARTO tile fallback, Keep-Alive 4 trang & `docs/*.md` + `check:docs`.
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-29 06:58 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-29 22:50 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint`, `npm run check:docs`, `npm run check:all` & `npm run build:web` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:all` **`16/16 PASS`**; `check:docs` `0/0`; `check:perf` **`208.6 KB raw / 43.6 KB gz <= 550 KB`** |
-| `npm test` & V8 Coverage | **PASS (`481/481`)** | **`9/9` file sửa đổi đạt `100.00% L / 100.00% B / 100.00% F`** (`trip-skeleton-player.ts`, `datetime.helper.ts`, `image-fallback.helper.ts`, `trip-place-detail-drawer.renderer.ts`, `hotel-card.renderer.ts`, `hotel-list.renderer.ts`, `hotel-map-popup.renderer.ts`, `budget-detail.helper.ts`, `place-detail.helper.ts`); `test:coverage:domain` **`100.00% L \| 99.42% B \| 99.66% F`** |
-| Playwright E2E 3-Platform (`desktop`/`tablet`/`mobile`) | **PASS (`19/19`)** | `offline-skeleton-placeholder.spec.ts` (`VI/EN × Light/Dark`) + `desktop-workspace-shell.spec.ts` (`0` fail, `0` console err/warn) |
-| Chrome DevTools Live QA (`http://localhost:3730`, Slow 4G) | **PASS (`100%`)** | Lottie skeleton local (`GET /assets/skeleton/skeleton-loading.lottie.json [200]`), **`0` request `lottiefiles.com`**, diagonal shimmer + mountain-sun emblem mượt trên Light & Dark (`1440×900` & `375×812`), `0` console err/warn, `0px` overflow |
+| `npm run check`, `npm run lint`, `npm run check:docs`, `npm run build:web` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`209 KB raw / 43.7 KB gz <= 550 KB`** |
+| `npm test`, V8 Coverage & `scan-tests.js` | **PASS (`505/505`)** | **`5/5` module Phiên 30 đạt `100.00% L / 100.00% B / 100.00% F`**; `scan-tests.js` **`0` Errors \| `0` Warnings** trên `158` UT/CFT & `12` E2E |
+| E2E Multi-City Audit (`Bắc Kinh`, `Bangkok`, `Đà Lạt`, `Đà Nẵng` qua DevTools MCP & Browser Subagent) | **PASS (`100%`)** | `tp_place_image_cache_v12` active & giữ nguyên sau Reload (`#timeline`, `0px` overflow); `0` HTTP `>= 400`/429/CORS/Console err trên cả 3 nhóm tuyến; `0` Lightbox Modal thừa; Bento cân đối cho `1–5` ảnh & SVG fallback ở Desktop `1440×900` & Mobile `375×812`; `0` ảnh lọt lưới sau vá |
 
 ---
 
@@ -61,5 +64,5 @@
 
 ## 5. Next Steps — Phase Next (Backlog)
 
-1. **Xử lý 10 cảnh báo `srp-file-size` (`271–289` dòng)** từ `scripts/checks/check-rules.js` (vd `dom-morph.helper.ts`, `trip-media-gallery.ts`, `app-bottom-sheet.styles.ts`, `user-guide.dialog.ts`, `osm-places.api.ts`, `bind-add-place.ts`, `map-offline-ui.helper.ts`, `notebook-json-coerce.helper.ts`, `notebook-schema.types.ts`, `place-image-providers.helper.ts`).
-2. **Tách các file CSS sát trần 300 dòng:** `src/common/ui/common-ui.css`, `src/features/hotel/ui/styles/hotel-split-map.css`, `src/features/itinerary/ui/styles/itinerary-shell.css`, `src/common/ui/action-cluster.css`, `src/features/hotel/ui/styles/hotel-pinned.css`.
+1. **Tinh chỉnh nhỏ phát hiện từ Visual QA Mobile `375×812` & Offline SVG Map:** Chống tràn nút `Show Price Map` / `Sort by` trên toolbar Món ăn/Vui chơi; tránh nút `<` đè nhãn `"Sơ đồ lộ trình ngoại tuyến (SVG)"` khi ở chế độ ngoại tuyến.
+2. **Xử lý cảnh báo `srp-file-size` (`271–294` dòng) & CSS sát trần 300 dòng** (xem `npm run check:rules`).
