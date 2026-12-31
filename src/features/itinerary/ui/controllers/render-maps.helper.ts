@@ -2,8 +2,8 @@ import { buildHotelStayContext, matchesSelectedAreaKey } from '../../../../commo
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
 import { boundsContains, filterAndSortHotels, HotelMapElement } from '../../../hotel';
 import { buildTrainStationMapData } from '../../../transport';
-import { TripMapElement } from '../../../map';
-import { resolveItemDisplayImage } from '../../domain/place-media.helper';
+import { buildMapViewportContextKey, TripMapElement } from '../../../map';
+import { buildChronologicalTimelineMapModel } from '../../domain/timeline-map-route.helper';
 import type { ItineraryViewElement } from '../itinerary-view.element';
 
 export function captureActiveMapViewportsForView(view: ItineraryViewElement): void {
@@ -25,6 +25,19 @@ export function captureActiveMapViewportsForView(view: ItineraryViewElement): vo
         const vp = curTripMap.getViewportState();
         if (vp.lat !== 0 || vp.lng !== 0) {
             view._tripMapView = vp;
+        }
+    }
+    const curTlMap = view.querySelector<TripMapElement>('#el-timeline-map');
+    if (curTlMap && view._activeTab === 'days') {
+        const vp = curTlMap.getViewportState();
+        if ((vp.lat !== 0 || vp.lng !== 0) && vp.contextKey) {
+            view._timelineMapView = {
+                contextKey: vp.contextKey,
+                lat: vp.lat,
+                lng: vp.lng,
+                zoom: vp.zoom,
+                isUserControlled: Boolean(vp.isUserControlled)
+            };
         }
     }
 }
@@ -102,38 +115,28 @@ export function syncTripAndTimelineMapsForView(view: ItineraryViewElement): void
     }
     if (view._activeTab === 'days') {
         const tlMap = view.querySelector<TripMapElement>('#el-timeline-map');
-        if (!tlMap) return;
+        if (!tlMap || !view._plan) return;
         const cacheLookup = (name: string, dest?: string) => findCachedPlaceImageUrlSync(name, dest);
-        const basePlaces = view.getPlaces().map(p => {
-            const resolvedImg = resolveItemDisplayImage(p, view._plan, cacheLookup);
-            if (!resolvedImg || p.imageUrl) return p;
-            return { ...p, imageUrl: resolvedImg, images: [resolvedImg, ...(p.images || []).filter(u => u !== resolvedImg)] };
-        });
-        const seenIds = new Set(basePlaces.map(p => p.id));
-        const extraPlaces = [...basePlaces];
-        for (const day of view._plan?.itinerary || []) {
-            day.blocks.forEach((b, blockIdx) => {
-                if (typeof b.lat !== 'number' || typeof b.lng !== 'number' || !Number.isFinite(b.lat) || !Number.isFinite(b.lng)) return;
-                const id = b.placeId || `tl-blk-${day.day}-${blockIdx}`;
-                if (seenIds.has(id)) return;
-                seenIds.add(id);
-                const resolvedImg = resolveItemDisplayImage(b, view._plan, cacheLookup);
-                const mergedImages = resolvedImg ? [resolvedImg, ...(b.images || []).filter(u => u !== resolvedImg)] : b.images;
-                extraPlaces.push({
-                    id, name: b.place, category: b.category || 'play', address: b.address || view._plan?.request.destination || '',
-                    area: view._plan?.request.destination || '', lat: b.lat, lng: b.lng, priceVnd: b.estimatedCostVnd || 0,
-                    priceNote: b.costNote || '', highlight: b.dishOrActivity || b.detail || '', openHours: b.openHours,
-                    signatureItems: b.signatureItems, imageUrl: resolvedImg || b.imageUrl, images: mergedImages, sourceLink: b.sourceLink,
-                    dataOrigin: b.dataOrigin, verifiedSource: b.verifiedSource, transportHint: b.transport || '',
-                    durationMin: b.durationMin || 60, recommendedPeriod: 'morning', selected: true, day: day.day, days: [day.day]
-                });
-            });
-        }
-        tlMap.setMapData({
-            tripId: view._plan?.id, places: extraPlaces, routes: view._routes, activeDay: view._activeDay,
-            focusedPlaceId: view._tlFocusedPlaceId, destinationKey: destCtx.key,
-            destinationCity: view._plan?.request.destination || '', destLat: destCtx.lat, destLng: destCtx.lng
-        }, !view._tlFocusedPlaceId);
-        requestAnimationFrame(() => tlMap.invalidateSize({ animate: false, fitBounds: !view._tlFocusedPlaceId }));
+        const model = buildChronologicalTimelineMapModel(view._plan, view._activeDay, cacheLookup);
+        const activeCtx = model.activeCityCoords;
+        const tlData = {
+            tripId: view._plan.id,
+            places: model.places,
+            routes: model.routes,
+            activeDay: view._activeDay,
+            focusedPlaceId: view._tlFocusedPlaceId,
+            destinationKey: activeCtx?.key || destCtx.key,
+            destinationCity: activeCtx?.city || view._plan.request.destination || '',
+            destLat: activeCtx?.lat ?? destCtx.lat,
+            destLng: activeCtx?.lng ?? destCtx.lng
+        };
+        const expectedCtxKey = buildMapViewportContextKey(tlData);
+        const preservedTlView = view._timelineMapView && view._timelineMapView.contextKey === expectedCtxKey
+            ? view._timelineMapView
+            : null;
+        if (!preservedTlView) view._timelineMapView = null;
+        const shouldAutoFit = !preservedTlView && !view._tlFocusedPlaceId;
+        tlMap.setMapData(tlData, shouldAutoFit, preservedTlView);
+        requestAnimationFrame(() => tlMap.invalidateSize({ pan: false, animate: false, fitBounds: shouldAutoFit }));
     }
 }

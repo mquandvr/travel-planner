@@ -2,15 +2,12 @@ import { formatVnd, renderAdaptiveDialogCloseButton } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import type { ChecklistItem, OptimizedDayRoute, TripPlan } from '../../../../core';
 import type { PriceDisplayMode } from '../../../transport';
-import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
 import { buildSmartCountdownChecklist, formatShortDueDate } from '../../domain/pre-trip-checklist.helper';
 import { buildWeatherPackingAdvice } from '../../domain/weather-advisory.helper';
-import { renderBudgetFxAndSplitSection } from './budget-fx-card.renderer';
+import { renderUnifiedBudgetLedgerCard } from './budget-ledger.renderer';
 import { renderPackingAndLuggageSection } from './packing-guide.renderer';
 
 export type BudgetPanelSide = 'left' | 'right';
-
-const PANEL_CLOSE_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
 
 function renderCountdownBadge(item: ChecklistItem, isEn: boolean): string {
     const parts: string[] = [];
@@ -106,50 +103,7 @@ export function renderBudgetBreakdownCard(
     priceMode: PriceDisplayMode = 'group',
     opts: { isCompact?: boolean; hasSideToggle?: boolean; hasCollapseToggle?: boolean } = {}
 ): string {
-    const lang = currentLang();
-    const report = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
-    return `
-    <section class="tp-option-card tp-budget-detail-card${opts.isCompact ? ' is-compact' : ''}" aria-label="${escapeHtml(t('tl.budgetPanelTitle'))}">
-        <div class="tp-budget-card-head">
-            <h3>${escapeHtml(opts.isCompact ? t('tl.budgetPanelTitle') : t('res.budgetTitle'))}${priceMode === 'perPerson' ? ` <small class="tp-muted">(${escapeHtml(t('price.modePerPerson'))})</small>` : ''}</h3>
-            <div class="tp-budget-head-actions">
-                ${opts.hasSideToggle ? `<button type="button" class="btn btn-sm tp-btn-swap-budget" id="btn-swap-budget-side" title="${escapeHtml(t('tl.swapBudgetSide'))}">${escapeHtml(t('tl.swapBudgetSide'))}</button>` : ''}
-                ${opts.hasCollapseToggle ? `<button type="button" class="btn btn-sm tp-btn-collapse-rail" id="btn-close-budget-rail" aria-label="${escapeHtml(t('tl.collapseBudget'))}" title="${escapeHtml(t('tl.collapseBudget'))}">${PANEL_CLOSE_SVG}</button>` : ''}
-            </div>
-        </div>
-        <div class="tp-budget-sections">
-            ${report.sections.map(sec => `
-                <div class="tp-budget-section">
-                    <div class="tp-budget-sec-head">
-                        <span>${escapeHtml(sec.title)}</span>
-                        <strong class="tp-mono">${escapeHtml(formatVnd(sec.subtotalVnd))}</strong>
-                    </div>
-                    <ul class="tp-budget-sublines">
-                        ${sec.lines.map(line => `
-                            <li class="tp-budget-line${line.isEmpty ? ' is-empty' : ''}">
-                                <div class="tp-budget-line-main">
-                                    <span>${escapeHtml(line.label)}</span>
-                                    ${line.detail ? `<small class="tp-muted tp-mono">${escapeHtml(line.detail)}</small>` : ''}
-                                </div>
-                                <span class="tp-mono tp-budget-line-amt">${escapeHtml(formatVnd(line.amountVnd))}</span>
-                            </li>
-                        `).join('')}
-                    </ul>
-                </div>
-            `).join('')}
-        </div>
-        <div class="tp-budget-totals">
-            <div class="tp-budget-row is-total">
-                <span>${escapeHtml(t(priceMode === 'perPerson' ? 'res.budgetPerPerson' : 'res.budgetTotal'))}</span>
-                <strong class="tp-mono">${escapeHtml(formatVnd(report.displayedTotalVnd))}</strong>
-            </div>
-            <div class="tp-budget-row">
-                <span class="tp-muted">${escapeHtml(t(priceMode === 'perPerson' ? 'res.budgetTotal' : 'res.budgetPerPerson'))}</span>
-                <span class="tp-mono">${escapeHtml(formatVnd(report.displayedSecondaryVnd))}</span>
-            </div>
-        </div>
-        ${renderBudgetFxAndSplitSection(plan, report)}
-    </section>`;
+    return renderUnifiedBudgetLedgerCard(plan, routes, priceMode, opts);
 }
 
 function sanitizeHttpUrl(raw: string): string {

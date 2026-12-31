@@ -13,6 +13,11 @@ import { formatLunarDayBadge } from '../../domain/lunar-calendar.helper';
 import { normalizeEntityNameKey, resolveItemDisplayImage } from '../../domain/place-media.helper';
 import { buildPeriodSummarySlots, getOutdoorActivityWeatherAlert } from '../../domain/weather-advisory.helper';
 import { checkOpeningStatus, getDestinationTimeZone } from '../../domain/timezone-hours.helper';
+import {
+    getTimelineBlockFocusId,
+    getTimelineDayAreaPlaces,
+    isTimelineTransitOrRoutineBlock
+} from '../../domain/timeline-map-route.helper';
 import { findDayWeather, findHourlyWeather } from '../../infrastructure/weather.api';
 import { renderSafeWeatherIcon } from './itinerary-weather.renderer';
 import { dayColorFor } from './itinerary-map-tab.renderer';
@@ -70,7 +75,7 @@ export function renderDaysTab(
     const budgetReport = buildDetailedBudgetBreakdown(plan, routes, priceMode, lang);
     const placeById = new Map((plan.places || []).map(p => [p.id, p]));
     const placeByName = new Map((plan.places || []).map(p => [normalizeEntityNameKey(p.name), p]));
-    const areaPills = extractQuickAreaPills(plan.places || [], activeArea, lang);
+    const areaPills = extractQuickAreaPills(getTimelineDayAreaPlaces(plan, activeDay), activeArea, lang);
     const cacheLookup = (name: string, dest?: string) => findCachedPlaceImageUrlSync(name, dest);
     let hasRenderedFirstThumb = false;
     const visibleDays = activeDay === 0 ? plan.itinerary : plan.itinerary.filter(d => d.day === activeDay);
@@ -170,10 +175,8 @@ export function renderDaysTab(
                             ${day.blocks.map((b, blockIdx) => {
                                 const linkedPlace = (b.placeId ? placeById.get(b.placeId) : undefined)
                                     || placeByName.get(normalizeEntityNameKey(b.place));
-                                const focusId = linkedPlace?.id || b.placeId
-                                    || (typeof b.lat === 'number' && typeof b.lng === 'number' && Number.isFinite(b.lat) && Number.isFinite(b.lng)
-                                        ? `tl-blk-${day.day}-${blockIdx}`
-                                        : '');
+                                const focusId = getTimelineBlockFocusId(plan, day, b, blockIdx);
+                                const isMapOnlyRoutine = isTimelineTransitOrRoutineBlock(b, linkedPlace);
                                 const durationLabel = formatDurationLabel(b.durationMin || linkedPlace?.durationMin || 0);
                                 const bufferLabel = typeof b.bufferMin === 'number' && b.bufferMin > 0 ? `+${b.bufferMin} ${t('tl.bufferUnit')}` : '';
                                 const startClock = formatShortClock(b.startTime || b.time);
@@ -216,6 +219,10 @@ export function renderDaysTab(
                                 const addrText = getDisplayAddress(blockPlaceInput, lang);
                                 const isFocused = Boolean(focusedPlaceId && focusId && focusId === focusedPlaceId);
 
+                                const bodyTriggerAttrs = isMapOnlyRoutine
+                                    ? (focusId ? `class="tp-vtl-body-flex tp-vtl-map-only-trigger" data-tl-map-only-id="${escapeHtml(focusId)}"` : 'class="tp-vtl-body-flex is-routine-block"')
+                                    : `class="tp-vtl-body-flex tp-vtl-detail-trigger" data-open-detail-tl-day="${day.day}" data-open-detail-tl-idx="${blockIdx}"`;
+
                                 return `
                                 <li class="tp-vtl-item is-readonly${isFocused ? ' is-selected is-map-focused' : ''}"${focusId ? ` data-tl-place-id="${escapeHtml(focusId)}"` : ''} data-tl-time="${escapeHtml(b.time)}" data-tl-name="${escapeHtml(displayPlaceName)}">
                                     <time class="tp-vtl-time-col tp-mono">${timeLabel}</time>
@@ -224,7 +231,7 @@ export function renderDaysTab(
                                         <span class="tp-vtl-line"></span>
                                     </div>
                                     <div class="tp-vtl-content">
-                                        <div class="tp-vtl-body-flex tp-vtl-detail-trigger" data-open-detail-tl-day="${day.day}" data-open-detail-tl-idx="${blockIdx}">
+                                        <div ${bodyTriggerAttrs}>
                                             <div class="tp-vtl-body-main">
                                                 <div class="tp-vtl-head-row">
                                                     <strong class="tp-slot-title-static">${escapeHtml(displayPlaceName)}</strong>

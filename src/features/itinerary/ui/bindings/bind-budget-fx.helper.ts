@@ -49,23 +49,43 @@ export function bindBudgetFxAndChecklistControls(
     bindFxInput('#tp-fx-cny', 'CNY');
     bindFxInput('#tp-fx-usd', 'USD');
 
-    // 3. Add Booked Cost Item (Part A)
+    // 3. Add or Edit Booked Cost Item (Group 1)
     const bookedForm = root.querySelector<HTMLFormElement>('#tp-booked-add-form');
     bookedForm?.addEventListener('submit', e => {
         e.preventDefault();
         if (!view._plan) return;
+        const editId = root.querySelector<HTMLInputElement>('#tp-booked-edit-id')?.value.trim() || '';
         const label = root.querySelector<HTMLInputElement>('#tp-booked-label')?.value.trim() || '';
         const amount = Number(root.querySelector<HTMLInputElement>('#tp-booked-amount')?.value || 0);
         const currency = (root.querySelector<HTMLSelectElement>('#tp-booked-currency')?.value || 'VND') as BookedCostCurrency;
         const status = (root.querySelector<HTMLSelectElement>('#tp-booked-status')?.value || 'booked') as BookedCostStatus;
         if (!label || !Number.isFinite(amount) || amount <= 0) return;
-        const nextBooked = [
-            ...(view._plan.bookedCosts || []),
-            { id: `bk-${Date.now()}`, label, amount, currency, status }
-        ];
+        const existing = view._plan.bookedCosts || [];
+        const nextBooked = editId && existing.some(it => it.id === editId)
+            ? existing.map(it => (it.id === editId ? { ...it, label, amount, currency, status } : it))
+            : [...existing, { id: `bk-${Date.now()}`, label, amount, currency, status }];
         view.persistPlan({ ...view._plan, updatedAt: new Date().toISOString(), bookedCosts: nextBooked }, ['budget']);
         view.renderView('#tp-booked-label', false, ['budget']);
     }, { signal });
+
+    // 3b. Inline Edit Trigger for Booked Cost Item
+    root.querySelectorAll<HTMLButtonElement>('[data-booked-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const details = root.querySelector<HTMLDetailsElement>('#tp-booked-add-details');
+            if (details) details.open = true;
+            const editIdEl = root.querySelector<HTMLInputElement>('#tp-booked-edit-id');
+            const labelEl = root.querySelector<HTMLInputElement>('#tp-booked-label');
+            const amountEl = root.querySelector<HTMLInputElement>('#tp-booked-amount');
+            const currEl = root.querySelector<HTMLSelectElement>('#tp-booked-currency');
+            const statusEl = root.querySelector<HTMLSelectElement>('#tp-booked-status');
+            if (editIdEl) editIdEl.value = btn.dataset.bookedEdit || '';
+            if (labelEl) labelEl.value = btn.dataset.bookedLabel || '';
+            if (amountEl) amountEl.value = btn.dataset.bookedAmount || '';
+            if (currEl) currEl.value = btn.dataset.bookedCurrency || 'VND';
+            if (statusEl) statusEl.value = btn.dataset.bookedStatus || 'booked';
+            labelEl?.focus();
+        }, { signal });
+    });
 
     // 4. Remove Booked Cost Item
     root.querySelectorAll<HTMLButtonElement>('[data-booked-remove]').forEach(btn => {

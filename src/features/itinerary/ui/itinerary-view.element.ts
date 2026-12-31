@@ -138,6 +138,7 @@ class ItineraryViewBase extends CoreElement {
     _hotelCache = new HotelBoundsCache();
     _hotelMapView: { destinationKey: string; lat: number; lng: number; zoom: number; isAreaDirty: boolean } | null = null;
     _tripMapView: { destinationKey: string; lat: number; lng: number; zoom: number } | null = null;
+    _timelineMapView: { contextKey: string; lat: number; lng: number; zoom: number; isUserControlled: boolean } | null = null;
     _hotelDestKey = '';
     _detachPopoverDismiss: (() => void) | null = null; _localClockTimer: number | null = null;
     _platformAbort: AbortController | null = null;

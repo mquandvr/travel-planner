@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '../..');
 
 let fxMod;
 let budgetDetailMod;
-let fxRendererMod;
+let ledgerRendererMod;
 let packingRendererMod;
 let sectionsRendererMod;
 let daysRendererMod;
@@ -18,7 +18,7 @@ let i18nMod;
 test.before(async () => {
     fxMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/domain/budget-fx.helper.ts'));
     budgetDetailMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/domain/budget-detail.helper.ts'));
-    fxRendererMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/ui/renderers/budget-fx-card.renderer.ts'));
+    ledgerRendererMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/ui/renderers/budget-ledger.renderer.ts'));
     packingRendererMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/ui/renderers/packing-guide.renderer.ts'));
     sectionsRendererMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/ui/renderers/itinerary-sections.renderer.ts'));
     daysRendererMod = await loadTsModule(path.join(ROOT, 'src/features/itinerary/ui/renderers/itinerary-days.renderer.ts'));
@@ -188,22 +188,20 @@ test('budget-fx.helper resolves FX rates, converts VND/USD/CNY, computes Part A/
     assert.equal(zeroLegSplit.partB.lines.some(l => l.id === 'intercity_hsr'), false);
 });
 
-test('budget-fx-card, packing-guide, itinerary-sections & itinerary-days renderers cover VI/EN and edge states', () => {
+test('budget-ledger, packing-guide, itinerary-sections & itinerary-days renderers cover VI/EN and edge states', () => {
     const plan = makeMultiCityBudgetPlan();
-    const report = budgetDetailMod.buildDetailedBudgetBreakdown(plan, [], 'group', 'vi');
 
-    // budget-fx-card: VI with booked items & hotels, EN with excludeHotelsActive, and empty Part A + no hotel
-    const fxVi = fxRendererMod.renderBudgetFxAndSplitSection(plan, report);
-    assert.ok(fxVi.includes('tp-fx-cny') && fxVi.includes('Ref VN2027') && fxVi.includes('tp-grand-range-bar'));
+    // budget-ledger.renderer: VI with booked items & hotels, EN with excludeHotelsActive + perPerson + compact toggles, and empty booked/hotels
+    const ledgerVi = ledgerRendererMod.renderUnifiedBudgetLedgerCard(plan, [], 'group', { isCompact: true, hasSideToggle: true, hasCollapseToggle: true });
+    assert.ok(ledgerVi.includes('tp-fx-cny') && ledgerVi.includes('Ref VN2027') && ledgerVi.includes('tp-ledger-summary-strip') && ledgerVi.includes('btn-swap-budget-side') && ledgerVi.includes('btn-close-budget-rail'));
 
     i18nMod.setLanguage('en');
-    const fxEnExcl = fxRendererMod.renderBudgetFxAndSplitSection({ ...plan, excludeUnbookedHotelsInBudget: true }, report);
-    assert.ok(fxEnExcl.includes('checked') && fxEnExcl.includes('/pax'));
+    const ledgerEnExcl = ledgerRendererMod.renderUnifiedBudgetLedgerCard({ ...plan, excludeUnbookedHotelsInBudget: true }, [], 'perPerson');
+    assert.ok(ledgerEnExcl.includes('checked') && ledgerEnExcl.includes('/pax'));
 
     const emptyFxPlan = makeMultiCityBudgetPlan({ bookedCosts: [], hotels: [] });
-    const emptyRep = budgetDetailMod.buildDetailedBudgetBreakdown(emptyFxPlan, [], 'group', 'en');
-    const fxEmpty = fxRendererMod.renderBudgetFxAndSplitSection(emptyFxPlan, emptyRep);
-    assert.ok(fxEmpty.includes('tp-booked-empty') && !fxEmpty.includes('tp-excl-hotel-toggle'));
+    const ledgerEmpty = ledgerRendererMod.renderUnifiedBudgetLedgerCard(emptyFxPlan, [], 'group');
+    assert.ok(!ledgerEmpty.includes('tp-excl-hotel-toggle') && ledgerEmpty.includes('tp-booked-add-form'));
 
     // packing-guide.renderer: peak banner + conflict + packed items + missing note + no weather + non-peak
     const packEn = packingRendererMod.renderPackingAndLuggageSection({

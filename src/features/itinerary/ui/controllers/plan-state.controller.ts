@@ -10,7 +10,7 @@ import { localizePlanFromCatalog, syncDynamicBilingualCatalog } from '../../../.
 import { toDestinationKey } from '../../../../services/bilingual-store.service';
 import { enrichMissingPlanImages } from './place-image-sync.controller';
 import { closeMobileMapSheet } from '../bindings/bind-split-drawer.helper';
-import { markTabsDirty, resetKeepAliveState } from './keep-alive.helper';
+import { markTabsDirty, resetKeepAliveState, syncShellChrome, resolveEffectiveTab } from './keep-alive.helper';
 import {
     buildInitialFlightFilter,
     buildInitialHotelFilter,
@@ -49,7 +49,7 @@ export class PlanStateMethods {
         this._flightPage = 1; this._isFlightsLoading = false;
         this._hotelPage = 1; this._isHotelsLoading = false; this._isWeatherLoading = false;
         this._focusedPlaceId = null; this._tlFocusedPlaceId = null; this._focusedHotelId = null;
-        this._tripMapView = null;
+        this._tripMapView = null; this._timelineMapView = null;
         this._activePhotoByHotel = {};
         this._isAddPlaceOpen = false; this._editingPlaceId = null; this._isEditingTripBar = false;
         this._detailDrawerTarget = null; this._placeMinRating = 0;
@@ -152,6 +152,7 @@ export class PlanStateMethods {
             void syncDynamicBilingualCatalog(this._plan).then(cat => {
                 if (!this._plan || this._plan.id !== startPlanId) return;
                 this._plan = localizePlanFromCatalog(this._plan, currentLang(), cat);
+                syncShellChrome(this, resolveEffectiveTab(this));
             }).catch(() => undefined);
         }
         if (!plan.weather) void this.refreshWeather(false);

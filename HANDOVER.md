@@ -3,8 +3,8 @@
 > **Mục đích:** Tài liệu bàn giao tiến độ xuyên suốt các phiên làm việc (session) của AI Agent.
 > **Quy tắc bắt buộc:** Đọc `HANDOVER.md` và `docs/index.md` đầu mỗi phiên; chuyển `IN PROGRESS` khi nhận việc và cập nhật về `IDLE` kèm kết quả kiểm chứng thực tế trước khi kết thúc (xem `.agents/skills/session-handover/SKILL.md`). Giữ file gọn **`< 200` dòng**.
 
-- **Cập nhật lần cuối:** `2026-12-31 17:05 +07:00`
-- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 31: Nâng cấp toàn diện 7 trục nghiệp vụ theo Benchmark thực chiến (Dynamic Side-Cities & Rail Hubs, Transit Buffers, Bilingual Amap Copy, Live FX & Part A/B Budget, Lunar/Holiday, Countdown Checklist, Packing/Luggage, 8-Sheet FX-Linked XLSX, 100% V8 Coverage & 3-Platform Live-Resize QA)`
+- **Cập nhật lần cuối:** `2026-12-31 21:30 +07:00`
+- **Trạng thái hiện tại:** `IDLE — Hoàn tất Phiên 33: Vá triệt để lỗi Map Drag Snap-back & lộ ô xám khi Pan/Zoom, tối ưu bố cục Compact Edge-to-Edge Split-View #timeline (10px gap, 44%/56%, 0 đè nút trên Mobile), 100% V8 Coverage (11/11 module) & Browser Drag QA thực tế`
 - **Workspace:** `e:\project\travel-planner` (branch `main`).
 
 ---
@@ -16,6 +16,17 @@
 ---
 
 ## 2. Completed Work
+
+### Phiên 33: Chống giật ngược Bản đồ (Anti-Snap-Back), Đệm Tile mượt & Compact Split-View `#timeline` (`2026-12-31`, DONE)
+- **Khóa bảo vệ tương tác người dùng & bảo toàn Viewport `#timeline`:** Bổ sung `buildMapViewportContextKey()`, `_isUserControlled`, `_hasPendingRenderAfterDrag`, `isUserControlled()`, `resetViewportControl()` trong `src/features/map/ui/trip-map.base.ts` + `trip-map.element.ts` và `_timelineMapView` trong `itinerary-view.element.ts` / `render-maps.helper.ts` / `bind-timeline.ts` / `bind-split-drawer.helper.ts` / `plan-state.controller.ts`. Mọi đợt re-render phụ, cập nhật cache offline, hay `ResizeObserver` (`invalidateSize({ pan: false })`) tuyệt đối không ghi đè tâm bản đồ người dùng đã kéo; đồng bộ hoãn render khi `_isDragging === true` và cập nhật tiến độ precache tại chỗ (`updateOfflineToolbarInPlace`) trên cả `TripMapElement` & `HotelMapElement`. Thêm icon SVG + highlight `.is-reset-ready` (`map.resetDayBounds`) cho `#btn-map-fit`, mở rộng `minZoom = 6` và bọc kinh độ/vĩ độ toàn cầu `[-85..85] / [-180..180]`.
+- **Chống lộ ô xám & nháy tile khi Pan/Zoom:** Tách `src/features/map/ui/map-tile-layer.helper.ts` (`TILE_KEEP_BUFFER = 2` vòng đệm xung quanh viewport, `draggable="false"`, `decoding="async"`, `getCachedTileObjectUrlSync()` đọc RAM tức thì trước khi fallback IndexedDB → online tile); nâng cấp `src/common/ui/dom-morph.helper.ts` (`isSameMapTile`) bảo toàn `src`/`data-tile-*`/trạng thái hiển thị của `.tp-map-tile` theo `data-tile-key` khi morph; thêm `.tp-map-tile[hidden] { display: none }` & `transition: none` trong `trip-map-stage.css`.
+- **Compact Edge-to-Edge Split-View `#timeline` & vá đè nút Mobile:** Nới rộng container Desktop Split-View (`max-width: min(1680px, 100%)`, `padding: 0 12px 12px` trong `desktop-shell.css`), kéo sát 2 cột (`minmax(400px, 44%) minmax(0, 1fr)`, `gap: 10px`, cao `calc(100dvh - 184px)` trong `desktop-workspace.css`), tinh gọn padding thẻ ngày/timeline, đẩy `.tp-map-legend-float` lên trên `.tp-map-area-bar` (`trip-map-legend.css`), tăng vùng chạm Mobile (`trip-place-actions.css`), và đẩy `.tp-map-controls` xuống `top: 56px` / giới hạn `.tp-map-offline-bar` khi có nút nổi `× Đóng bản đồ` (`trip-map-stage.css`, `trip-map-offline.css`).
+- **Bộ test hồi quy V8 100%:** Tạo `tests/ut/map-drag-guard-and-tiles.test.js` (`283L`), `hotel-map-drag-and-tile-idb.test.js` (`208L`), `render-maps-viewport-sync.test.js` (`180L`), `bind-timeline-and-place-actions.test.js` (`238L`) và cập nhật `trip-map-element-and-base.test.js` (`195L`).
+
+### Phiên 32: Single-Ledger Budget, Multi-City Map/Timeline Fixes & Lazy Excel/CSV/AI Importer (`2026-12-31`, DONE)
+- **Single-Ledger Budget & vá 2 lỗi tính đúp:** Sửa `bilingual-dynamic.generator.ts` & `bilingual-catalog.service.ts` bảo toàn `estimatedNightlyVnd === 0` (`Wanhe Zhizhen Hotel` giữ `0 đ / Đã gồm Combo`, không fallback `+4.500.000 đ`); bổ sung `isInterCityRouteLeg()` / `resolveDayLocalTransit()` trong `transit-buffer.helper.ts`, `day-budget.helper.ts`, `budget-detail.helper.ts`, `route.helper.ts`, `trip-merge.controller.ts` (ưu tiên block nội đô, loại chặng `hsr`/`> 45 km`/liên tỉnh, mở rộng Metro sân bay `<= 60 km`). Tạo `budget-ledger.helper.ts` + `budget-ledger.renderer.ts` (gỡ `budget-fx-card.renderer.ts`) thay bố cục lặp 2 khúc thành 1 bảng duy nhất (3 KPI tổng quan + 5 nhóm gắn badge + thanh FX cuối panel + sửa inline khoản đã đặt), đồng bộ `0 ₫` Header Pill `#btn-toggle-budget-rail`.
+- **History JSON Upsert, Multi-City Map, Transit Click Guard & `openHours`:** Thêm `deduplicateTripsById()` & `upsertImportedTrips()` (`data-transfer.ts`), RAM fallback cache khi `localStorage` đầy (`history.store.ts`), xóa tombstone & re-render tức thì (`boot-trip-history-events.ts`, `page-nav.ts`, `history-page.element.ts`). Tạo `timeline-map-route.helper.ts` (chuỗi tọa độ 4 tầng, thứ tự marker theo thời gian Ngày 5 `#1 Disneyland -> #2 Disneytown`, lọc chip khu vực theo `activeDay`) và gỡ lỗi văng về Thượng Hải >100/120km (`trip-map.base.ts`, `render-maps.helper.ts`). Chặn mở Split View rỗng khi click block di chuyển/sinh hoạt (`itinerary-days.renderer.ts`, `bind-shell-delegation.helper.ts`). Chặn cảnh báo giả `openHours` cho ghi chú tàu cuối/slot/hành lý (`timezone-hours.helper.ts`).
+- **Lazy Excel/CSV Importer, Template & AI Prompt:** Tạo `csv-reader.ts`, `zip-reader.ts`, `xlsx-reader.ts` (`0` dependency, tải lazy qua `history-import-dialog.lazy.ts`), `spreadsheet-coords.helper.ts`, `spreadsheet-budget.helper.ts`, `spreadsheet-to-trip.mapper.ts` (đọc chuẩn 5-sheet `.xlsx` & multi-section `.csv`/Paste + GPS auto-map + Preview), `trip-template.helper.ts` (`.xlsx` 5-sheet & `.csv` UTF-8 BOM), `ai-prompt.helper.ts`, và nút gọn `#btn-hist-excel-ai` vừa 1 hàng trên Mobile `375×812`.
 
 ### Phiên 31: Nâng Cấp 7 Trục Nghiệp Vụ Chuẩn Thực Chiến & 3-Platform Live-Resize QA (`2026-12-31`, DONE)
 - **Đa thành phố linh hoạt theo tuyến (Axis 1 & 4):** Mở rộng `city-intl.data.ts` (`86` thành phố) & `rail-network.data.ts` (`39` ga tàu thực tế đa vùng), tạo `nearby-cities.data.ts` + `nearby-cities.helper.ts` + `side-cities-picker.helper.ts` cho phép chọn tùy chọn thành phố nội địa lân cận ngay trên trang chủ (VD Thượng Hải → Tô Châu/Hàng Châu/Nam Kinh/Vô Tích; Tokyo → Hakone/Kyoto/Osaka; Seoul → Busan/Gyeongju...) và chỉ nạp ga/catalog/thời tiết đúng tuyến đã chọn. Thêm `transit-buffer.helper.ts` (`60p` HSR, `180p` bay quốc tế, `14:00` check-in / tủ đồ Metro `小铁/丰巢`, `metro`-first) và `lunar-calendar.helper.ts` (Âm lịch 2024–2032, cảnh báo Tết/Golden Week + sàn mùa đông Đông Trung Quốc `-2°C..11°C`).
@@ -35,14 +46,14 @@
 
 ---
 
-## 3. Latest Verification Snapshot (`2026-12-31 17:05 +07:00`)
+## 3. Latest Verification Snapshot (`2026-12-31 21:30 +07:00`)
 
 | Cổng kiểm tra | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run check`, `npm run lint`, `npm run check:docs`, `npm run build:web` & `npm run check:all` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint src` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`210.2 KB raw / 43.9 KB gz <= 550 KB`** |
-| `npm test`, V8 Coverage & `scan-tests.js` | **PASS (`521/521`)** | **29/29 module mới & sửa đạt `100.00% L / 100.00% B / 100.00% F`** (6 file test mới `<= 300` dòng); `scan-tests.js` **`0` Errors \| `0` Warnings** trên `164` UT/CFT & `12` E2E |
-| Browser Visual QA 3 Platform + Live Resize (`Desktop 1440×900 → Tablet 834×1194 → Mobile 375×812 → Desktop 1440×900`, `Light/Dark × VI/EN`) | **PASS (`100%`)** | Xác minh thực tế trên tuyến *TP.HCM → Thượng Hải + [Tô Châu, Hàng Châu] (07/02–13/02/2027)*: `0` Console err/warn, `0` `pageerror`, `0` HTTP `>= 400` (`0/50`), `0` broken `<img>`, `0px` horizontal overflow, `0` overlap trên Tablet (`addr.right 632.56 <= aside.left 642.56`) & Mobile (`x >= 23, right <= 331`), tự khôi phục bố cục Desktop 2 cột sau co giãn `375 → 1440` |
-| `scope_creep.py` | **PASS** | `0` API renames, `0` config edits, `0` new deps, `0` oversized hunks |
+| `npm run check`, `npm run check:docs`, `npm run check:all` & `npm run build:web` | **PASS (`0` err)** | `tsc` + `eslint .` + `stylelint` + `oxlint` `0/0`; `check:docs` `0/0`; `check:all` **`16/16 PASS`**; `check:perf` **`213.9 KB raw / 44.4 KB gz <= 550 KB`** (`prod-898e2ea0cb`) |
+| `npm test`, V8 Coverage & `scan-tests.js` | **PASS (`545/545`)** | **11/11 module Phiên 33 đạt `100.00% L / 100.00% B / 100.00% F`** (`4` file test mới + `1` cập nhật đều `<= 283` dòng); `scan-tests.js` **`0` Errors \| `0` Warnings** trên `174` UT/CFT & `12` E2E |
+| Browser Visual QA 3 Platform (`1440×900`, `834×1194`, `375×812`, `Light/Dark`) | **PASS (`100%`)** | Kéo thả bản đồ Ngày 4 (Hàng Châu → Gia Hưng → Thượng Hải) 3 lần + chờ 4s: **`|Δlat| = 0`, `|Δlng| = 0` (`0%` snap-back)**, `56/56` tile hiện sắc nét, Reset Bounds & đổi Ngày 5 chuẩn; Desktop Split-View sát mép (`margin 12px`, `gap 10.0px`, cột `44%/56%`, cao `716px`); Mobile `375×812` `0%` snap-back, nút `× Đóng bản đồ` cách `+` `8.0px` (`0` đè nút); `0` lỗi Console, `0` HTTP `>= 400`, `0px` tràn ngang |
+| `scope_creep.py` | **PASS** | `0` API renames, `0` config edits, `0` new deps, `0` formatting-only files |
 
 ---
 

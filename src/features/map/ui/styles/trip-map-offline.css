@@ -10,6 +10,10 @@
     flex-wrap: wrap;
 }
 
+.tp-tl-map-flush:has(.tp-split-close-map-btn) .tp-map-offline-bar {
+    max-width: calc(100% - 148px);
+}
+
 .tp-map-offline-btn {
     display: inline-flex;
     align-items: center;

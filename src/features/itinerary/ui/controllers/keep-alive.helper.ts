@@ -2,7 +2,7 @@ import { formatVnd } from '../../../../common';
 import { currentLang, t } from '../../../../core';
 import { formatDisplayDate } from '../../../trip-form';
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
-import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+import { buildUnifiedBudgetLedger } from '../../domain/budget-ledger.helper';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
 
 export const PLANNER_KEEP_ALIVE_TABS: readonly TabKey[] = [
@@ -141,9 +141,9 @@ export function syncShellChrome(view: ItineraryViewElement, effectiveTab: TabKey
     if (!plan) return;
     const isTimelineView = view._viewMode === 'timeline';
     const totalGuests = plan.request.adults + plan.request.children;
-    const detailedBudget = buildDetailedBudgetBreakdown(plan, view._routes || [], view._priceMode, currentLang());
-    const shownBudgetVnd = detailedBudget.displayedTotalVnd > 0
-        ? detailedBudget.displayedTotalVnd
+    const ledger = buildUnifiedBudgetLedger(plan, view._routes || [], view._priceMode, currentLang());
+    const shownBudgetVnd = ledger.summary.grandDisplayedAvgVnd > 0
+        ? ledger.summary.grandDisplayedAvgVnd
         : (view._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd);
     const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
     const tabLabels = {

@@ -10,6 +10,7 @@ import { syncGliders } from '../../../../core/ui/glider.helper';
 import type { HotelMapElement } from '../../../hotel';
 import type { TripMapElement } from '../../../map';
 import type { ItineraryViewElement, TabKey } from '../itinerary-view.element';
+import { getTimelineDayAreaPlaces } from '../../domain/timeline-map-route.helper';
 import { markTabsDirty } from '../controllers/keep-alive.helper';
 
 function isMobileViewport(): boolean {
@@ -51,6 +52,7 @@ function resolveMapElementForSurface(view: ItineraryViewElement, surface: SplitS
 function getSurfaceAreaItems(view: ItineraryViewElement, surface: SplitSurfaceId): Array<{ area?: string; lat?: number; lng?: number }> {
     if (!view._plan) return [];
     if (surface === 'hotels') return view._hotelCache.getHotelsInActiveBounds();
+    if (surface === 'days') return getTimelineDayAreaPlaces(view._plan, view._activeDay);
     if (surface === 'food' || surface === 'play') return view.getPlaces().filter(p => p.category === surface);
     return view.getPlaces();
 }
@@ -142,7 +144,8 @@ export function enterSplitMapSurface(view: ItineraryViewElement, surface: SplitS
         requestAnimationFrame(() => {
             view.syncMapElement();
             const mapEl = resolveMapElementForSurface(view, 'days') as TripMapElement | null;
-            mapEl?.invalidateSize({ animate: false, fitBounds: !focusId });
+            const shouldFit = !focusId && !view._timelineMapView?.isUserControlled;
+            mapEl?.invalidateSize({ pan: false, animate: false, fitBounds: shouldFit });
             if (focusId) mapEl?.focusPlace?.(focusId);
         });
         return;
@@ -204,6 +207,11 @@ export function handleAreaPillSelection(view: ItineraryViewElement, surface: Spl
     view._activeAreaBySurface[surface] = next;
     if (view._activeBoundsBySurface) view._activeBoundsBySurface[surface] = null;
     if (surface === 'hotels' && next) view._hotelCache.setActiveBounds?.(null);
+    if (surface === 'days' && !next) {
+        view._timelineMapView = null;
+        const tlMap = resolveMapElementForSurface(view, 'days') as TripMapElement | null;
+        tlMap?.resetViewportControl?.();
+    }
     view.renderView(undefined, false, 'active');
     if (next && typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
         requestAnimationFrame(() => {

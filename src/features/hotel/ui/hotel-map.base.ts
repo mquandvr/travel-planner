@@ -40,6 +40,7 @@ export abstract class HotelMapBase extends CoreElement {
     protected _dragStartX = 0;
     protected _dragStartY = 0;
     protected _hasDragMoved = false;
+    protected _hasPendingRenderAfterDrag = false;
     protected _isAreaDirty = false;
     protected _isSearchingArea = false;
     protected _resizeObs: ResizeObserver | null = null;
@@ -86,7 +87,9 @@ export abstract class HotelMapBase extends CoreElement {
                 const minZ = this._offlineState.cachedRange.minZoom;
                 this._zoom = Math.max(minZ, Math.min(MAX_OFFLINE_OVERZOOM, Math.round(this._zoom)));
             }
-            if (hasChanged || shouldForceRender) this.renderView();
+            if (!hasChanged && !shouldForceRender) return;
+            if (this._isDragging) { this._hasPendingRenderAfterDrag = true; return; }
+            this.renderView();
         });
     }
 

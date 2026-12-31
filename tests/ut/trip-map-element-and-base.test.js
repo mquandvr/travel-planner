@@ -126,10 +126,19 @@ test('TripMapElement and TripMapBase cover lifecycle, routes, pins, zoom/style/f
     }, true);
     assert.ok(map.innerHTML.includes('polyline') && map.innerHTML.includes('is-preview'));
 
-    map.setView(21.02, 105.84, 12); // >100km away -> same destination recenters
     map.setMapData({
         tripId: 't1', places: [p1, p2], routes: [route1], activeDay: 1,
         focusedPlaceId: 'p1', destinationKey: 'dn', destinationCity: 'Da Nang', destLat: 16.06, destLng: 108.22
+    }, false);
+    map.setView(21.02, 105.84, 12); // >100km away on same day context: visible points keep multi-city view; empty visible points recenters
+    map.setMapData({
+        tripId: 't1', places: [p1, p2], routes: [route1], activeDay: 1,
+        focusedPlaceId: 'p1', destinationKey: 'dn', destinationCity: 'Da Nang', destLat: 16.06, destLng: 108.22
+    }, false);
+    assert.ok(map.getViewportState().lat > 20);
+    map.setMapData({
+        tripId: 't1', places: [], routes: [], activeDay: 1,
+        focusedPlaceId: null, destinationKey: 'dn', destinationCity: 'Da Nang', destLat: 16.06, destLng: 108.22
     }, false);
     assert.ok(map.getViewportState().lat < 17);
 

@@ -15,6 +15,7 @@ export class BindTimelineMethods {
             btn.addEventListener('click', () => {
                 this._activeDay = Number(btn.dataset.dayFilter || 0);
                 this._tlFocusedPlaceId = null;
+                this._timelineMapView = null;
                 this.renderView(`[data-day-filter="${this._activeDay}"]`, false, 'active');
             }, { signal: this.getBindSignal() });
         });
@@ -28,7 +29,8 @@ export class BindTimelineMethods {
                     if (pane === 'map') {
                         requestAnimationFrame(() => {
                             this.syncMapElement();
-                            this.querySelector<TripMapElement>('#el-timeline-map')?.invalidateSize({ animate: false, fitBounds: true });
+                            const shouldFit = !this._timelineMapView?.isUserControlled && !this._tlFocusedPlaceId;
+                            this.querySelector<TripMapElement>('#el-timeline-map')?.invalidateSize({ pan: false, animate: false, fitBounds: shouldFit });
                         });
                     }
                 }

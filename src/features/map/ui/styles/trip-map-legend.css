@@ -16,6 +16,14 @@
     z-index: 9;
 }
 
+.tp-tl-map-flush:has(.tp-map-area-bar) .tp-map-legend-float,
+.tp-split-map-col:has(.tp-map-area-bar) .tp-map-legend-float {
+    bottom: 52px;
+    padding: 4px 9px;
+    gap: 8px;
+    font-size: 0.7rem;
+}
+
 html body[data-color-scheme="dark"] .tp-map-legend-float {
     background: rgb(25 31 29 / 92%);
     border-color: var(--surface-300);

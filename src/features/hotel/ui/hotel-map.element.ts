@@ -3,7 +3,7 @@ import { currentLang, defineElement, escapeHtml, t } from '../../../core';
 import {
     buildTileLayerMarkup, clearAreaPrecache, closeOpenDirectionMenus,
     estimateTileCountForPoints, hydrateMapTileImages, isBrowserOnline, isLowBandwidthOrOffline,
-    renderOfflineEmptyState, renderOfflineMapToolbar, startAreaPrecache
+    renderOfflineEmptyState, renderOfflineMapToolbar, startAreaPrecache, updateOfflineToolbarInPlace
 } from '../../map';
 import { HotelMapBase, TILE_SIZE, latLngToWorld } from './hotel-map.base';
 import { renderHotelMapPins, renderHotelMapPopup } from './hotel-map-popup.renderer';
@@ -108,9 +108,17 @@ export class HotelMapElement extends HotelMapBase {
             this._precacheAbort?.abort();
             this._precacheAbort = new AbortController();
             const hotelImgUrls = this._hotels.flatMap(h => [h.imageUrl, ...(h.images || [])].filter((u): u is string => Boolean(u)));
+            const patchProgress = () => {
+                const html = renderOfflineMapToolbar(this._offlineState, isLowBandwidthOrOffline(), isBrowserOnline(), 0);
+                if (!updateOfflineToolbarInPlace(this, html, () => this._precacheAbort?.abort()) && !this._isDragging) this.renderView();
+            };
+            const finishPrecache = () => {
+                if (this._isDragging) { this._hasPendingRenderAfterDrag = true; return; }
+                this.renderView();
+            };
             void startAreaPrecache(
                 this.getPrecachePoints(), this._offlineState, this._precacheAbort,
-                () => this.renderView(), () => this.renderView(), this._destinationKey, hotelImgUrls
+                patchProgress, finishPrecache, this._destinationKey, hotelImgUrls
             );
         }, opts);
         this.querySelector('[data-canonical-id="btn-map-offline-clear"], #btn-map-offline-clear')?.addEventListener('click', e => {
@@ -186,6 +194,10 @@ export class HotelMapElement extends HotelMapBase {
             onStateChange: (isDragging, hasMoved) => {
                 this._isDragging = isDragging;
                 this._hasDragMoved = hasMoved;
+                if (!isDragging && !hasMoved && this._hasPendingRenderAfterDrag) {
+                    this._hasPendingRenderAfterDrag = false;
+                    this.renderView();
+                }
             },
             onPanCommit: (dragDx, dragDy) => {
                 const z = Math.round(this._zoom);
@@ -193,9 +205,10 @@ export class HotelMapElement extends HotelMapBase {
                 const world = latLngToWorld(this._centerLat, this._centerLng, z);
                 const nextX = world.x - dragDx;
                 const nextY = Math.max(0, Math.min(scale, world.y - dragDy));
-                this._centerLng = (nextX / scale) * 360 - 180;
+                this._hasPendingRenderAfterDrag = false;
+                this._centerLng = ((((nextX / scale) * 360 - 180 + 180) % 360) + 360) % 360 - 180;
                 const n = Math.PI - (2 * Math.PI * nextY) / scale;
-                this._centerLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+                this._centerLat = Math.max(-85, Math.min(85, (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))));
                 this._isAreaDirty = true;
                 this.renderView();
                 this.emitMoveEnd();

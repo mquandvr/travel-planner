@@ -42,6 +42,13 @@ function isSameImageSource(existing: Element, next: Element): boolean {
     return Boolean(nextSrc && ((curSrc && curSrc === nextSrc) || (origSrc && origSrc === nextSrc)));
 }
 
+function isSameMapTile(existing: Element, next: Element): boolean {
+    if (existing.tagName !== 'IMG' || !existing.classList.contains('tp-map-tile')) return false;
+    const exKey = existing.getAttribute('data-tile-key');
+    const nxKey = next.getAttribute('data-tile-key');
+    return Boolean(exKey && exKey === nxKey && existing.getAttribute('src'));
+}
+
 function isPreservedClass(cls: string, extra?: Set<string>): boolean {
     return DEFAULT_PRESERVED_CLASSES.has(cls) || Boolean(extra?.has(cls));
 }
@@ -69,6 +76,7 @@ function syncClassAttribute(existing: Element, nextClassVal: string | null, extr
 function syncAttributes(existing: Element, next: Element, extraPreserved?: Set<string>): void {
     const isImg = existing.tagName === 'IMG';
     const isSameImg = isImg && isSameImageSource(existing, next);
+    const isSameTile = isImg && isSameMapTile(existing, next);
     const isFocusedInput = typeof document !== 'undefined'
         && document.activeElement === existing
         && (existing.tagName === 'INPUT' || existing.tagName === 'TEXTAREA');
@@ -83,9 +91,10 @@ function syncAttributes(existing: Element, next: Element, extraPreserved?: Set<s
             syncClassAttribute(existing, null, extraPreserved);
             continue;
         }
-        if (name === 'src' && isSameImg) continue;
+        if (name === 'src' && (isSameImg || isSameTile)) continue;
         if (name === 'style' && existing.getAttribute('data-preserve-style') === '1') continue;
         if (name === 'data-img-ready' || name === 'data-img-bound' || name === 'data-fb-applied' || name === 'data-tile-bound' || name === 'data-prog-img-bound' || name === 'data-safe-img-bound') continue;
+        if (isSameTile && name.startsWith('data-tile-')) continue;
         if (isSameImg && (name === 'data-orig-src' || name.startsWith('data-prog-'))) continue;
         existing.removeAttribute(name);
     }
@@ -98,7 +107,8 @@ function syncAttributes(existing: Element, next: Element, extraPreserved?: Set<s
             syncClassAttribute(existing, val, extraPreserved);
             continue;
         }
-        if (name === 'src' && isSameImg) continue;
+        if (name === 'src' && (isSameImg || isSameTile)) continue;
+        if (name === 'hidden' && isSameTile && !existing.hasAttribute('hidden')) continue;
         if (name === 'value' && isFocusedInput) continue;
         if (name === 'open' && existing.tagName === 'DIALOG') continue;
         if (existing.getAttribute(name) !== val) {
@@ -173,8 +183,8 @@ function morphNode(existing: Node, next: Node, options?: MorphOptions, extraPres
         return;
     }
 
-    // Preserve already-loaded image element completely without resetting src
-    if (exEl.tagName === 'IMG' && isSameImageSource(exEl, nxEl)) {
+    // Preserve already-loaded image or map tile element completely without resetting src
+    if (exEl.tagName === 'IMG' && (isSameImageSource(exEl, nxEl) || isSameMapTile(exEl, nxEl))) {
         syncAttributes(exEl, nxEl, extraPreserved);
         return;
     }

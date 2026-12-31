@@ -119,16 +119,20 @@ describe('services & data helpers remaining 1-6 branch sweeps', () => {
         };
         assert.deepEqual(await biStore.readCollectionRegion('hotels', 'dn'), []);
 
-        // bilingual-catalog localizePlanFromCatalog: days=0, hotel with images, matched nightly=0
+        // bilingual-catalog localizePlanFromCatalog: days=0, combo hotel 0 VND preserved + positive totalEstimatedVnd preserved
         const cat = await biCatalog.syncDynamicBilingualCatalog('Đà Nẵng');
         cat.hotels[0].estimatedNightlyVnd = 0;
         const loc = biCatalog.localizePlanFromCatalog({
             id: 'p1', request: { destination: 'Đà Nẵng', days: 0 }, flights: [],
-            hotels: [{ id: cat.hotels[0].id, name: 'H', images: ['https://img.test/h.jpg'], totalEstimatedVnd: 999 }],
+            hotels: [
+                { id: cat.hotels[0].id, name: 'H', images: ['https://img.test/h.jpg'], totalEstimatedVnd: 999 },
+                { id: cat.hotels[1].id, name: 'H2', estimatedNightlyVnd: 500000, totalEstimatedVnd: 999 }
+            ],
             places: [], itinerary: []
         }, 'en', cat);
-        assert.equal(loc.hotels[0].totalEstimatedVnd, 999);
+        assert.equal(loc.hotels[0].totalEstimatedVnd, 0);
         assert.equal(loc.hotels[0].images[0], 'https://img.test/h.jpg');
+        assert.equal(loc.hotels[1].totalEstimatedVnd, 999);
 
         // bilingual-assert default destination when active key cleared + hotel without updatedAt
         biCatalog.clearBilingualCatalogCache();

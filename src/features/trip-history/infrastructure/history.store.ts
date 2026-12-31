@@ -1,11 +1,20 @@
 import type { TripPlan } from '../../../core';
 import { broadcastSync, saveAllTripsToDb } from '../../../services/db.service';
 import { restoreCanonicalUrlsFromOfflineBlobs } from '../../../services/offline-package.service';
+import { deduplicateTripsById } from '../domain/data-transfer';
 
 const STORAGE_KEY = 'tp_saved_trips_v1';
 const TOMBSTONE_KEY = 'tp_deleted_trips_v1';
 const MAX_SAVED_TRIPS = 50;
 const TOMBSTONE_TTL_MS = 60 * 24 * 60 * 60 * 1000;
+
+let _memoryTrips: TripPlan[] | null = null;
+let _memoryStorageRef: Storage | null = null;
+
+export function resetMemoryTripsCache(): void {
+    _memoryTrips = null;
+    _memoryStorageRef = null;
+}
 
 export function loadDeletedTombstones(storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): Record<string, string> {
     if (!storage) return {};
@@ -63,12 +72,15 @@ export function mergeDeletedTombstones(
 }
 
 export function loadSavedTrips(storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): TripPlan[] {
+    if (_memoryTrips && _memoryStorageRef === storage) {
+        return _memoryTrips;
+    }
     if (!storage) return [];
     try {
         const raw = storage.getItem(STORAGE_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? (parsed as TripPlan[]) : [];
+        return Array.isArray(parsed) ? deduplicateTripsById(parsed as TripPlan[]) : [];
     } catch {
         return [];
     }
@@ -113,6 +125,8 @@ export function saveTripPlan(plan: TripPlan, storage: Storage | null = typeof lo
         delete tombstones[plan.id];
         saveDeletedTombstones(tombstones, storage);
     }
+    _memoryTrips = next;
+    _memoryStorageRef = storage;
     if (storage) {
         try {
             storage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -126,7 +140,9 @@ export function saveTripPlan(plan: TripPlan, storage: Storage | null = typeof lo
 }
 
 export function saveAllTrips(trips: TripPlan[], storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): TripPlan[] {
-    const trimmed = trips.slice(0, MAX_SAVED_TRIPS).map(restoreCanonicalUrlsFromOfflineBlobs);
+    const trimmed = deduplicateTripsById(trips).slice(0, MAX_SAVED_TRIPS).map(restoreCanonicalUrlsFromOfflineBlobs);
+    _memoryTrips = trimmed;
+    _memoryStorageRef = storage;
     if (storage) {
         try {
             storage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
@@ -144,6 +160,8 @@ export function deleteTripPlan(id: string, storage: Storage | null = typeof loca
     const tombstones = loadDeletedTombstones(storage);
     tombstones[id] = new Date().toISOString();
     saveDeletedTombstones(tombstones, storage);
+    _memoryTrips = next;
+    _memoryStorageRef = storage;
     if (storage) {
         try {
             storage.setItem(STORAGE_KEY, JSON.stringify(next));

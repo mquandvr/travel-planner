@@ -5,6 +5,13 @@ html[data-platform="tablet"] body[data-layout="topbar"] .tp-shell {
     width: 100%; max-width: 100%; padding: 0 clamp(12px, 2vw, 20px) 28px;
 }
 
+@media (width >= 1024px) {
+    html[data-platform="tablet"] .tp-shell:has(.tp-tl-main-pair),
+    html[data-platform="tablet"] body[data-layout="topbar"] .tp-shell:has(.tp-tl-main-pair) {
+        padding: 0 12px 16px;
+    }
+}
+
 /* Home (<page-trips>): 2-3 column auto-fill grid with >= 44px touch actions */
 html[data-platform="tablet"] .tp-hist-shell {
     max-width: 1280px; width: 100%; margin-inline: auto; padding-inline: clamp(8px, 1.5vw, 20px);

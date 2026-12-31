@@ -3,15 +3,16 @@ import type { LangCode, OptimizedDayRoute, TripPlan } from '../../../core/types/
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../transport';
 import {
     buildDayScheduleCosts, scaleBudgetVnd,
-    type BudgetPriceMode, type DayBlockCostEntry, type DayBlockCostKind, type DayScheduleCostSummary,
-    type DetailedBudgetLine, type DetailedBudgetReport, type DetailedBudgetSection
+    type BudgetLineStatusBadge, type BudgetPriceMode, type DayBlockCostEntry, type DayBlockCostKind,
+    type DayScheduleCostSummary, type DetailedBudgetLine, type DetailedBudgetReport, type DetailedBudgetSection
 } from './day-budget.helper';
 import { getPlaceDays } from './route-optimizer';
+import { resolveDayLocalTransit } from './transit-buffer.helper';
 
 export {
     formatCompactVnd, buildDayScheduleCosts, scaleBudgetVnd,
-    type BudgetPriceMode, type DayBlockCostEntry, type DayBlockCostKind, type DayScheduleCostSummary,
-    type DetailedBudgetLine, type DetailedBudgetReport, type DetailedBudgetSection
+    type BudgetLineStatusBadge, type BudgetPriceMode, type DayBlockCostEntry, type DayBlockCostKind,
+    type DayScheduleCostSummary, type DetailedBudgetLine, type DetailedBudgetReport, type DetailedBudgetSection
 };
 
 export function buildDetailedBudgetBreakdown(
@@ -81,16 +82,25 @@ export function buildDetailedBudgetBreakdown(
             isEmpty: true
         });
     } else {
+        const hasComboHotelBooked = (plan.bookedCosts || []).some(b => (b.coversCategories || []).includes('hotel'));
         for (const h of chosenHotels) {
             const hotelNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
             const nightlyRaw = Number(h.estimatedNightlyVnd || 0);
-            const amt = nightlyRaw > 0 ? nightlyRaw * hotelNights * rooms : Number(h.totalEstimatedVnd || 0);
+            const isIncludedInCombo = nightlyRaw === 0 && Number(h.totalEstimatedVnd || 0) === 0;
+            const amt = isIncludedInCombo
+                ? 0
+                : (nightlyRaw > 0 ? nightlyRaw * hotelNights * rooms : Number(h.totalEstimatedVnd || 0));
             rawHotelTotal += amt;
             const nightly = nightlyRaw > 0 ? nightlyRaw : Math.round(amt / Math.max(1, hotelNights * rooms));
+            const nightLbl = `${hotelNights} ${isEn ? (hotelNights === 1 ? 'night' : 'nights') : 'đêm'}`;
             hotelLines.push({
                 label: h.city ? `${h.name} (${h.city})` : h.name,
-                detail: `${nightly.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${hotelNights} ${isEn ? (hotelNights === 1 ? 'night' : 'nights') : 'đêm'} × ${rooms} ${isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng'}`,
-                amountVnd: scale(amt)
+                detail: isIncludedInCombo
+                    ? (isEn ? `0 VND (Included in Combo · ${nightLbl})` : `0 đ (Đã gồm trong Combo · ${nightLbl})`)
+                    : `${nightly.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ × ${nightLbl} × ${rooms} ${isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng'}`,
+                amountVnd: scale(amt),
+                isEmpty: isIncludedInCombo,
+                statusBadge: isIncludedInCombo ? (hasComboHotelBooked ? 'included_combo' : 'booked') : 'estimated'
             });
         }
     }
@@ -162,33 +172,41 @@ export function buildDetailedBudgetBreakdown(
     pushPlaceLines('food', foodLines);
     pushPlaceLines('play', playLines);
 
-    // 5. Local transport by day
+    // 5. Local urban transport by day (strictly prioritizes intra-city block costs & skips >45km/inter-city legs)
     const transportLines: DetailedBudgetLine[] = [];
     let rawTransportTotal = 0;
     let displayedTransportTotal = 0;
-    if (routes.length > 0) {
-        for (const r of [...routes].sort((a, b) => a.day - b.day)) {
-            const rawDay = r.legs.reduce((s, l) => s + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
-            if (rawDay <= 0 && r.totalDistanceKm <= 0) continue;
-            const scaledDay = r.legs.reduce((s, l) => s + scale(l.estimatedCostVnd), 0);
-            rawTransportTotal += rawDay;
-            displayedTransportTotal += scaledDay;
-            dayTotals[r.day] = (dayTotals[r.day] || 0) + scaledDay;
-            transportLines.push({
-                day: r.day,
-                label: isEn ? `Day ${r.day} (${r.totalDistanceKm} km)` : `Ngày ${r.day} (${r.totalDistanceKm} km)`,
-                detail: isEn ? `${r.legs.length} ${r.legs.length === 1 ? 'leg' : 'legs'}` : `${r.legs.length} chặng`,
-                amountVnd: scaledDay
-            });
-        }
-    } else {
+    const routeByDay = new Map(routes.map(r => [r.day, r]));
+    const dayByNum = new Map((plan.itinerary || []).map(d => [d.day, d]));
+    const allDayNums = [...new Set([...dayByNum.keys(), ...routeByDay.keys()])].sort((a, b) => a - b);
+
+    for (const dayNum of allDayNums) {
+        const local = resolveDayLocalTransit(dayByNum.get(dayNum), routeByDay.get(dayNum), guests, priceMode);
+        if (local.rawTotalVnd <= 0 && local.totalDistanceKm <= 0) continue;
+        rawTransportTotal += local.rawTotalVnd;
+        displayedTransportTotal += local.displayedTotalVnd;
+        dayTotals[dayNum] = (dayTotals[dayNum] || 0) + local.displayedTotalVnd;
+        const distPart = local.totalDistanceKm > 0 ? ` (${local.totalDistanceKm} km)` : '';
+        const detail = local.source === 'blocks'
+            ? (isEn ? `${local.legCount} local transit ${local.legCount === 1 ? 'trip' : 'trips'}` : `${local.legCount} chặng Metro/nội đô`)
+            : (isEn ? `${local.legCount} ${local.legCount === 1 ? 'leg' : 'legs'}` : `${local.legCount} chặng`);
+        transportLines.push({
+            day: dayNum,
+            label: isEn ? `Day ${dayNum}${distPart}` : `Ngày ${dayNum}${distPart}`,
+            detail,
+            amountVnd: local.displayedTotalVnd,
+            statusBadge: 'estimated'
+        });
+    }
+    if (transportLines.length === 0 && routes.length === 0) {
         const fallbackTrans = (plan.budget?.items || []).find(it => /di chuyển|transport/i.test(it.label));
         if (fallbackTrans && fallbackTrans.amountVnd > 0) {
             rawTransportTotal = fallbackTrans.amountVnd;
             displayedTransportTotal = scale(fallbackTrans.amountVnd);
             transportLines.push({
-                label: isEn ? 'Estimated local transport' : 'Dự trù di chuyển nội địa',
-                amountVnd: displayedTransportTotal
+                label: isEn ? 'Estimated local transport' : 'Dự trù di chuyển nội đô',
+                amountVnd: displayedTransportTotal,
+                statusBadge: 'estimated'
             });
         }
     }

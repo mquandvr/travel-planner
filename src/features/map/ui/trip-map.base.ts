@@ -11,12 +11,28 @@ import type { OfflineMapUiState } from './map-offline-ui.helper';
 import { closeOpenDirectionMenus, latLngToWorld, isLowBandwidthOrOffline, TILE_SIZE } from './trip-map.renderer';
 import type { TripMapData } from './trip-map.renderer';
 
+export interface TripMapViewportState {
+    lat: number;
+    lng: number;
+    zoom: number;
+    destinationKey: string;
+    contextKey: string;
+    isUserControlled: boolean;
+}
+
+export function buildMapViewportContextKey(data: TripMapData): string {
+    return `${data.tripId || ''}|${data.activeDay}|${data.destinationKey || ''}|${data.pinMode || 'order'}`;
+}
+
 export abstract class TripMapBase extends CoreElement {
     protected _data: TripMapData = { places: [], routes: [], activeDay: 0, focusedPlaceId: null };
     protected _zoom = 13;
     protected _centerLat = 0;
     protected _centerLng = 0;
     protected _destinationKey = '';
+    protected _viewportContextKey = '';
+    protected _isUserControlled = false;
+    protected _hasPendingRenderAfterDrag = false;
     protected _destLat: number | null = null;
     protected _destLng: number | null = null;
     protected _width = 680;
@@ -48,9 +64,19 @@ export abstract class TripMapBase extends CoreElement {
         }
     }
 
-    public getViewportState(): { lat: number; lng: number; zoom: number; destinationKey: string } {
-        return { lat: this._centerLat, lng: this._centerLng, zoom: this._zoom, destinationKey: this._destinationKey };
+    public getViewportState(): TripMapViewportState {
+        return {
+            lat: this._centerLat,
+            lng: this._centerLng,
+            zoom: this._zoom,
+            destinationKey: this._destinationKey,
+            contextKey: this._viewportContextKey,
+            isUserControlled: this._isUserControlled
+        };
     }
+
+    public isUserControlled(): boolean { return this._isUserControlled; }
+    public resetViewportControl(): void { this._isUserControlled = false; }
 
     public getBounds(): { south: number; west: number; north: number; east: number } {
         const z = Math.round(this._zoom);
@@ -74,13 +100,12 @@ export abstract class TripMapBase extends CoreElement {
 
     public setView(lat: number, lng: number, zoom = 13): void {
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-        this._centerLat = lat;
-        this._centerLng = lng;
-        this._zoom = zoom;
+        this._centerLat = lat; this._centerLng = lng; this._zoom = zoom;
     }
 
     public panToCoords(lat: number, lng: number, zoom = 14): void {
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        this._isUserControlled = true;
         this.setView(lat, lng, Math.max(this._zoom, zoom));
         this.renderView();
     }
@@ -100,7 +125,7 @@ export abstract class TripMapBase extends CoreElement {
         const prevW = this._width;
         const prevH = this._height;
         this.measureViewport();
-        if (options.fitBounds) {
+        if (options.fitBounds && !this._isUserControlled) {
             this.computeFitBounds();
             this.renderView();
             return;
@@ -111,20 +136,14 @@ export abstract class TripMapBase extends CoreElement {
     }
 
     public disconnectedCallback(): void {
-        if (this._resizeObserver) {
-            this._resizeObserver.disconnect();
-            this._resizeObserver = null;
-        }
+        if (this._resizeObserver) { this._resizeObserver.disconnect(); this._resizeObserver = null; }
         if (this.handleDocumentPointerDown) {
             document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
             this.handleDocumentPointerDown = null;
         }
-        this._eventsAbort?.abort();
-        this._eventsAbort = null;
-        this._precacheAbort?.abort();
-        this._precacheAbort = null;
-        this._detachEnvListeners?.();
-        this._detachEnvListeners = null;
+        this._eventsAbort?.abort(); this._eventsAbort = null;
+        this._precacheAbort?.abort(); this._precacheAbort = null;
+        this._detachEnvListeners?.(); this._detachEnvListeners = null;
     }
 
     protected getPrecachePoints(): LatLngPoint[] {
@@ -139,7 +158,7 @@ export abstract class TripMapBase extends CoreElement {
     protected getZoomLimits(isOfflineMode: boolean): { min: number; max: number } {
         return isOfflineMode && this._offlineState.cachedRange
             ? { min: this._offlineState.cachedRange.minZoom, max: MAX_OFFLINE_OVERZOOM }
-            : { min: 9, max: MAX_OFFLINE_OVERZOOM };
+            : { min: 6, max: MAX_OFFLINE_OVERZOOM };
     }
 
     protected refreshCachedAreaStatus(shouldForceRender = false): void {
@@ -148,34 +167,22 @@ export abstract class TripMapBase extends CoreElement {
                 const minZ = this._offlineState.cachedRange.minZoom;
                 this._zoom = Math.max(minZ, Math.min(MAX_OFFLINE_OVERZOOM, Math.round(this._zoom)));
             }
-            if (hasChanged || shouldForceRender) this.renderView();
+            if (!hasChanged && !shouldForceRender) return;
+            if (this._isDragging) { this._hasPendingRenderAfterDrag = true; return; }
+            this.renderView();
         });
     }
 
     public setMapData(
         data: TripMapData,
         shouldFit = true,
-        preservedView?: { lat: number; lng: number; zoom: number } | null
+        preservedView?: { lat: number; lng: number; zoom: number; isUserControlled?: boolean } | null
     ): void {
-        if (
-            preservedView
-            && Number.isFinite(preservedView.lat)
-            && Number.isFinite(preservedView.lng)
-            && Number.isFinite(preservedView.zoom)
-        ) {
-            const hasFocusChanged = (data.focusedPlaceId ?? null) !== (this._data.focusedPlaceId ?? null);
-            this._data = { ...data };
-            if (hasFocusChanged) this._popupPhotoIdx = 0;
-            if (data.destinationKey) this._destinationKey = data.destinationKey;
-            if (Number.isFinite(data.destLat) && Number.isFinite(data.destLng)) {
-                this._destLat = data.destLat!;
-                this._destLng = data.destLng!;
-            }
-            this.setView(preservedView.lat, preservedView.lng, preservedView.zoom);
-            this.renderView();
-            this.refreshCachedAreaStatus(false);
-            return;
-        }
+        const nextContextKey = buildMapViewportContextKey(data);
+        const hasContextChanged = Boolean(this._viewportContextKey && nextContextKey !== this._viewportContextKey);
+        if (hasContextChanged) this._isUserControlled = false;
+        this._viewportContextKey = nextContextKey;
+
         const hasDestinationChanged = Boolean(data.destinationKey && data.destinationKey !== this._destinationKey);
         const hasFocusChanged = (data.focusedPlaceId ?? null) !== (this._data.focusedPlaceId ?? null);
         this._data = { ...data };
@@ -183,14 +190,28 @@ export abstract class TripMapBase extends CoreElement {
         if (Number.isFinite(data.destLat) && Number.isFinite(data.destLng)) {
             this._destLat = data.destLat!;
             this._destLng = data.destLng!;
-            if (hasDestinationChanged) {
-                this._destinationKey = data.destinationKey!;
-                this.setView(data.destLat!, data.destLng!, 13);
-            } else if (haversineKm(this._centerLat, this._centerLng, data.destLat!, data.destLng!) > 100) {
-                this.setView(data.destLat!, data.destLng!, 13);
-            }
         }
-        if (hasDestinationChanged || shouldFit) this.computeFitBounds();
+
+        const hasValidPreserved = Boolean(
+            preservedView && Number.isFinite(preservedView.lat) && Number.isFinite(preservedView.lng) && Number.isFinite(preservedView.zoom)
+        );
+        if (hasValidPreserved && preservedView) {
+            if (data.destinationKey) this._destinationKey = data.destinationKey;
+            if (typeof preservedView.isUserControlled === 'boolean') this._isUserControlled = preservedView.isUserControlled;
+            this.setView(preservedView.lat, preservedView.lng, preservedView.zoom);
+        } else {
+            if (Number.isFinite(data.destLat) && Number.isFinite(data.destLng)) {
+                const visiblePts = this.visibleSelectedPlaces().filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+                if (hasDestinationChanged) {
+                    this._destinationKey = data.destinationKey!;
+                    if (!this._isUserControlled) this.setView(data.destLat!, data.destLng!, 13);
+                } else if (!this._isUserControlled && visiblePts.length === 0 && haversineKm(this._centerLat, this._centerLng, data.destLat!, data.destLng!) > 100) {
+                    this.setView(data.destLat!, data.destLng!, 13);
+                }
+            }
+            if (!this._isUserControlled && (hasDestinationChanged || hasContextChanged || shouldFit)) this.computeFitBounds();
+        }
+        if (this._isDragging) { this._hasPendingRenderAfterDrag = true; return; }
         this.renderView();
         this.refreshCachedAreaStatus(false);
     }
@@ -200,6 +221,7 @@ export abstract class TripMapBase extends CoreElement {
             || this._data.routes.flatMap(r => r.stops).find(s => s.id === placeId);
         if (!target) return;
         this.closePopup();
+        this._isUserControlled = true;
         this._data.focusedPlaceId = placeId;
         this._popupPhotoIdx = 0;
         this._centerLat = target.lat;
@@ -239,9 +261,7 @@ export abstract class TripMapBase extends CoreElement {
     protected findFocusedPlace(): TripPlace | null {
         const id = this._data.focusedPlaceId;
         if (!id) return null;
-        return this._data.places.find(p => p.id === id)
-            || this._data.routes.flatMap(r => r.stops).find(s => s.id === id)
-            || null;
+        return this._data.places.find(p => p.id === id) || this._data.routes.flatMap(r => r.stops).find(s => s.id === id) || null;
     }
 
     protected visibleSelectedPlaces(): TripPlace[] {
@@ -261,10 +281,14 @@ export abstract class TripMapBase extends CoreElement {
         const destPts = (this._destLat !== null && this._destLng !== null)
             ? rawPts.filter(p => haversineKm(p.lat, p.lng, this._destLat!, this._destLng!) <= 120)
             : rawPts;
-        const next = computeFitViewport(destPts, {
+        const fitPts = this._data.activeDay > 0
+            ? rawPts
+            : (destPts.length > 0 ? destPts : rawPts);
+        const next = computeFitViewport(fitPts, {
             width: this._width, height: this._height,
             padX: Math.max(80, this._width * 0.22), padY: Math.max(80, this._height * 0.24),
-            fallbackLat: this._destLat, fallbackLng: this._destLng, fallbackZoom: 12, outlierDelta: 1.35
+            fallbackLat: this._destLat, fallbackLng: this._destLng, fallbackZoom: 12,
+            outlierDelta: this._data.activeDay > 0 ? 5.0 : 1.35
         });
         if (next) this.setView(next.lat, next.lng, next.zoom);
     }

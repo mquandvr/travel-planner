@@ -10,6 +10,12 @@ html[data-platform="desktop"] body[data-layout="topbar"] .tp-shell {
     padding: 0 clamp(16px, 2vw, 28px) 28px;
 }
 
+html[data-platform="desktop"] .tp-shell:has(.tp-tl-main-pair.is-desktop-split),
+html[data-platform="desktop"] body[data-layout="topbar"] .tp-shell:has(.tp-tl-main-pair.is-desktop-split) {
+    max-width: min(1680px, 100%);
+    padding: 0 12px 12px;
+}
+
 html[data-platform="desktop"] .tp-content-col {
     width: 100%;
     max-width: none;

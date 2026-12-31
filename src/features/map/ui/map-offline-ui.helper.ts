@@ -2,9 +2,17 @@ import { renderCloseButton } from '../../../common';
 import { currentLang, escapeHtml, onLanguageChange, t } from '../../../core';
 import type { LangCode } from '../../../core';
 import { showToast } from '../../notifications/toast.element';
-import { buildLocalizedTileUrl, formatTileCacheBytes } from '../domain/map-tile-bounds.helper';
+import { formatTileCacheBytes } from '../domain/map-tile-bounds.helper';
 import type { CachedZoomRange, LatLngPoint } from '../domain/map-tile-bounds.helper';
 import { enumerateSmartTripTiles } from '../domain/map-smart-tiles.helper';
+
+export {
+    TILE_KEEP_BUFFER,
+    buildTileLayerMarkup,
+    hydrateMapTileImages,
+    isBrowserOnline,
+    updateOfflineToolbarInPlace
+} from './map-tile-layer.helper';
 
 export interface OfflineMapUiState {
     cachedRange: CachedZoomRange | null;
@@ -53,7 +61,6 @@ export async function inspectAreaCacheState(points: LatLngPoint[], state: Offlin
     }
 }
 
-export function isBrowserOnline(): boolean { return typeof navigator === 'undefined' ? true : navigator.onLine !== false; }
 export function estimateTileCountForPoints(points: LatLngPoint[]): number { return enumerateSmartTripTiles(points).length; }
 
 const DOWNLOAD_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
@@ -147,97 +154,6 @@ export function renderOfflineEmptyState(state: OfflineMapUiState, isBrowserCurre
                     ? `<button type="button" class="btn btn-accent btn-sm" id="btn-map-offline-dl" data-canonical-id="btn-map-offline-dl">${DOWNLOAD_ICON_SVG}<span>${escapeHtml(t('map.offlineDownloadBtn'))}</span></button>`
                     : `<span class="tp-map-offline-hint">${escapeHtml(t('map.offlineNeedNetHint'))}</span>`}
         </div>`;
-}
-
-export function buildTileLayerMarkup(
-    centerWorld: { x: number; y: number }, zoom: number, width: number, height: number, isOfflineMode: boolean, tileSize = 256, lang: LangCode = currentLang()
-): string {
-    const z = Math.round(zoom);
-    const maxTile = Math.pow(2, z);
-    const halfW = width / 2;
-    const halfH = height / 2;
-    const minTx = Math.floor((centerWorld.x - halfW) / tileSize);
-    const maxTx = Math.floor((centerWorld.x + halfW) / tileSize);
-    const minTy = Math.floor((centerWorld.y - halfH) / tileSize);
-    const maxTy = Math.floor((centerWorld.y + halfH) / tileSize);
-    const isProdBuild = typeof __TP_PROD_BUILD__ !== 'undefined' && Boolean(__TP_PROD_BUILD__);
-    const shouldUseLocalProxy = !isProdBuild && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
-    const tiles: string[] = [];
-
-    for (let tx = minTx; tx <= maxTx; tx++) {
-        for (let ty = minTy; ty <= maxTy; ty++) {
-            if (ty < 0 || ty >= maxTile) continue;
-            const wx = ((tx % maxTile) + maxTile) % maxTile;
-            const style = `left:${Math.round(tx * tileSize - centerWorld.x + halfW)}px;top:${Math.round(ty * tileSize - centerWorld.y + halfH)}px;width:${tileSize}px;height:${tileSize}px;`;
-            const liveUrl = buildLocalizedTileUrl(z, wx, ty, lang, shouldUseLocalProxy, false);
-            const fallbackUrl = buildLocalizedTileUrl(z, wx, ty, lang, false, true);
-            const srcAttr = isOfflineMode ? '' : ` data-tile-src="${liveUrl}" data-tile-fallback="${fallbackUrl}"`;
-            tiles.push(`<img class="tp-map-tile" data-tile-key="${lang}/${z}/${wx}/${ty}" data-tile-lang="${lang}" data-tile-z="${z}" data-tile-x="${wx}" data-tile-y="${ty}"${srcAttr} alt="" hidden style="${style}">`);
-        }
-    }
-    return tiles.join('');
-}
-
-export async function hydrateMapTileImages(
-    root: ParentNode, isOfflineMode: boolean, isCurrent: () => boolean, lang: LangCode = currentLang()
-): Promise<void> {
-    const imgs = Array.from(root.querySelectorAll<HTMLImageElement>('.tp-map-tile[data-tile-z]'));
-    if (imgs.length === 0) return;
-
-    const cache = await import('../infrastructure/map-tile-cache.service');
-    if (!isCurrent()) return;
-
-    const applyOverzoom = async (img: HTMLImageElement, z: number, x: number, y: number): Promise<boolean> => {
-        const overzoom = await cache.getOverzoomTile(z, x, y, undefined, lang);
-        if (!isCurrent() || !overzoom) return false;
-        if (img.src !== overzoom.url) img.src = overzoom.url;
-        img.hidden = false;
-        img.dataset.tileCached = '1';
-        img.dataset.tileOverzoom = '1';
-        img.dataset.tileLoadedLang = lang;
-        img.dataset.tileParentZ = String(overzoom.parentZ);
-        return true;
-    };
-
-    await Promise.all(imgs.map(async img => {
-        const z = Number(img.dataset.tileZ);
-        const x = Number(img.dataset.tileX);
-        const y = Number(img.dataset.tileY);
-        if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
-
-        if (!img.hidden && img.getAttribute('src') && img.dataset.tileLoadedLang === lang && img.complete && img.naturalWidth > 0) return;
-
-        const cachedUrl = await cache.getCachedTileObjectUrl(z, x, y, lang);
-        if (!isCurrent()) return;
-        if (cachedUrl) {
-            if (img.src !== cachedUrl) img.src = cachedUrl;
-            img.hidden = false;
-            img.dataset.tileCached = '1';
-            img.dataset.tileLoadedLang = lang;
-            return;
-        }
-
-        const liveUrl = img.dataset.tileSrc;
-        if (isOfflineMode || !isBrowserOnline() || !liveUrl) {
-            if (!(await applyOverzoom(img, z, x, y))) img.hidden = true;
-            return;
-        }
-
-        img.hidden = false;
-        img.dataset.tileLoadedLang = lang;
-        img.addEventListener('load', () => { if (isCurrent()) void cache.runtimeCacheTile(z, x, y, lang); }, { once: true });
-        img.addEventListener('error', () => {
-            if (!isCurrent() || img.dataset.tileOverzoom === '1') { img.hidden = true; return; }
-            const fb = img.dataset.tileFallback;
-            if (fb && img.dataset.tileFallbackTried !== '1' && img.src !== fb) {
-                img.dataset.tileFallbackTried = '1';
-                img.src = fb;
-                return;
-            }
-            void applyOverzoom(img, z, x, y).then(isOk => { if (!isOk && isCurrent()) img.hidden = true; });
-        }, { once: true });
-        img.src = liveUrl;
-    }));
 }
 
 export async function startAreaPrecache(

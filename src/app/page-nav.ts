@@ -238,12 +238,13 @@ export function setPlannerStep(step: PlannerStep): void {
     }
 }
 
-export function syncHistoryViews(): void {
-    const trips = loadSavedTrips();
+export function syncHistoryViews(tripsOverride?: TripPlan[], opts: { clearSearch?: boolean } = {}): void {
+    const trips = Array.isArray(tripsOverride) ? tripsOverride : loadSavedTrips();
     S.savedTripCount = trips.length;
     const countEl = document.getElementById('tp-history-count');
     if (countEl) countEl.textContent = String(trips.length);
     const historyEl = document.getElementById('el-history') as HistoryPageElement | null;
+    if (opts.clearSearch) historyEl?.clearSearchQuery?.();
     historyEl?.setTrips(trips);
     (document.getElementById('el-bottom-nav') as AppBottomNav | null)?.setState(S.activePage, trips.length);
     (document.getElementById('el-intent-panel') as AppIntentPanel | null)?.setIntent(loadIntentState());

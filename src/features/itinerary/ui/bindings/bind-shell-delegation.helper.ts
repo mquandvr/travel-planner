@@ -93,6 +93,26 @@ export function bindShellDelegationForView(view: ItineraryViewElement, signal: A
             return;
         }
 
+        const tlMapOnlyTrigger = target.closest<HTMLElement>('[data-tl-map-only-id]');
+        if (tlMapOnlyTrigger && !target.closest('a, button, summary, details, trip-place-actions')) {
+            const tlFocusId = tlMapOnlyTrigger.dataset.tlMapOnlyId || '';
+            if (tlFocusId) {
+                view._tlFocusedPlaceId = tlFocusId;
+                const pane = tlMapOnlyTrigger.closest<HTMLElement>('.tp-keep-alive-pane') ?? view;
+                pane.querySelectorAll<HTMLElement>('[data-tl-place-id]').forEach(li => {
+                    const isMatch = li.dataset.tlPlaceId === tlFocusId;
+                    li.classList.toggle('is-selected', isMatch);
+                    li.classList.toggle('is-map-focused', isMatch);
+                });
+                if (getActiveUiPlatform() === 'desktop' && view._splitMapOpen.days) {
+                    pane.querySelector<TripMapElement>('#el-timeline-map')?.focusPlace(tlFocusId);
+                } else {
+                    enterSplitMapSurface(view, 'days', tlFocusId);
+                }
+            }
+            return;
+        }
+
         const tlDetailTrigger = target.closest<HTMLElement>('[data-open-detail-tl-day]');
         if (tlDetailTrigger && !target.closest('a, button, summary, details, trip-place-actions')) {
             const tlPlaceId = tlDetailTrigger.closest<HTMLElement>('[data-tl-place-id]')?.dataset.tlPlaceId || '';

@@ -11,6 +11,7 @@
 @import url("./common/ui/motion-scroll.css");
 @import url("./features/trip-form/ui/trip-form.css");
 @import url("./features/trip-history/ui/history-page.css");
+@import url("./features/trip-history/ui/history-import-dialog.css");
 @import url("./core/ui/styles/shell/shell-layout.css");
 @import url("./core/ui/styles/shell/shell-header-nav.css");
 @import url("./core/ui/styles/shell/shell-controls.css");

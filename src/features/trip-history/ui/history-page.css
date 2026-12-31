@@ -232,6 +232,23 @@ html body[data-color-scheme="dark"] .tp-eyebrow { color: var(--brand-700); }
 @media (width <= 743px) {
     .tp-hist-shell { padding-inline: 0; gap: 12px; }
 
+    .tp-hist-io {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .tp-hist-io .btn {
+        min-height: 40px;
+        padding: 0 6px;
+        font-size: 0.76rem;
+        justify-content: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
     .tp-hist-grid,
     .tp-demo-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }

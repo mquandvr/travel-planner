@@ -1,10 +1,13 @@
 import type { OptimizedDayRoute, TripPlace, TripPlan } from '../../../core/types/models';
 import { normalizeEntityNameKey } from './place-media.helper';
 import { getPlaceDays } from './route-optimizer';
+import { resolveDayLocalTransit } from './transit-buffer.helper';
 
 export type BudgetPriceMode = 'group' | 'perPerson';
 
-export type DayBlockCostKind = 'activity' | 'included_hotel' | 'included_transport' | 'free';
+export type DayBlockCostKind = 'activity' | 'included_hotel' | 'included_transport' | 'local_transit' | 'free';
+
+export type BudgetLineStatusBadge = 'booked' | 'paid' | 'pending' | 'included_combo' | 'estimated' | 'free';
 
 export interface DayBlockCostEntry {
     stopCostVnd: number;
@@ -30,6 +33,7 @@ export interface DetailedBudgetLine {
     amountVnd: number;
     day?: number;
     isEmpty?: boolean;
+    statusBadge?: BudgetLineStatusBadge;
 }
 
 export interface DetailedBudgetSection {
@@ -122,12 +126,28 @@ export function buildDayScheduleCosts(
         const consumedIds = new Set<string>();
         const blockPlaceIds: string[] = [];
 
-        const entries: DayBlockCostEntry[] = blocks.map(b => {
+        const dayRoute = routeByDay.get(day.day);
+        const localTransit = resolveDayLocalTransit(day, dayRoute, guests, priceMode);
+        const transitBlockIdxSet = new Set(localTransit.blockIndices);
+
+        const entries: DayBlockCostEntry[] = blocks.map((b, blockIdx) => {
             const linked = (b.placeId ? placeById.get(b.placeId) : undefined)
                 || placeByName.get(normalizeEntityNameKey(b.place));
             blockPlaceIds.push(linked?.id || b.placeId || '');
             const cat = b.category || linked?.category;
 
+            if (transitBlockIdxSet.has(blockIdx)) {
+                const rawTransit = Math.max(0, Number(b.estimatedCostVnd || 0)) * guests;
+                const scaledTransit = scale(rawTransit);
+                return {
+                    stopCostVnd: 0,
+                    transitCostVnd: scaledTransit,
+                    transitDistanceKm: Math.max(0, Number(b.distanceKm || 0)),
+                    transitLegCount: 1,
+                    totalCostVnd: scaledTransit,
+                    kind: 'local_transit'
+                };
+            }
             if (cat === 'hotel') {
                 return { stopCostVnd: 0, transitCostVnd: 0, transitDistanceKm: 0, transitLegCount: 0, totalCostVnd: 0, kind: 'included_hotel' };
             }
@@ -162,8 +182,7 @@ export function buildDayScheduleCosts(
         let unmatchedTransitCostVnd = 0;
         let unmatchedTransitDistanceKm = 0;
         let unmatchedTransitLegCount = 0;
-        const dayRoute = routeByDay.get(day.day);
-        const legs = dayRoute?.legs || [];
+        const legs = localTransit.source === 'legs' ? localTransit.localLegs : [];
         for (let legIdx = 0; legIdx < legs.length; legIdx++) {
             const leg = legs[legIdx];
             const rawLeg = Math.max(0, Number(leg.estimatedCostVnd || 0));

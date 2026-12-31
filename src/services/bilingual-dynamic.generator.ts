@@ -49,21 +49,27 @@ export function buildDynamicHotels(
         const id = h.id || `${destinationKey}-hotel-${String(i + 1).padStart(2, '0')}`;
         const prev = map.get(id);
         const primaryImg = h.imageUrl || '';
+        const hotelCity = h.city || destination;
+        const safeNightly = (typeof h.estimatedNightlyVnd === 'number'
+            && Number.isFinite(h.estimatedNightlyVnd)
+            && h.estimatedNightlyVnd >= 0)
+            ? h.estimatedNightlyVnd
+            : 1500000;
         map.set(id, {
             id,
             destinationKey,
             updatedAt: nowIso,
             name: { vi: prev?.name?.vi || h.name, en: prev?.name?.en || h.name },
-            area: { vi: sanitizeAreaText(prev?.area?.vi || h.area, destination), en: sanitizeAreaText(prev?.area?.en || h.area, destination) },
-            address: { vi: sanitizeAddressText(prev?.address?.vi || h.address, destination), en: sanitizeAddressText(prev?.address?.en || h.address, destination) },
-            description: { vi: prev?.description?.vi || h.reason || `Khách sạn nổi bật tại ${destination}.`, en: prev?.description?.en || h.reason || `Featured stay in ${destination}.` },
+            area: { vi: sanitizeAreaText(prev?.area?.vi || h.area, hotelCity), en: sanitizeAreaText(prev?.area?.en || h.area, hotelCity) },
+            address: { vi: sanitizeAddressText(prev?.address?.vi || h.address, hotelCity), en: sanitizeAddressText(prev?.address?.en || h.address, hotelCity) },
+            description: { vi: prev?.description?.vi || h.reason || `Khách sạn nổi bật tại ${hotelCity}.`, en: prev?.description?.en || h.reason || `Featured stay in ${hotelCity}.` },
             amenities: {
                 vi: prev?.amenities?.vi?.length ? prev.amenities.vi : (h.amenities?.length ? h.amenities : ['Wi-Fi miễn phí', 'Vòi xịt vệ sinh']),
                 en: prev?.amenities?.en?.length ? prev.amenities.en : ['Free Wi-Fi', 'Bidet']
             },
             stars: String(h.stars || '4').replace(/[^0-9]/g, '') || '4',
             rating: Number.parseFloat(String(h.rating || '9.0')) || 9.0,
-            estimatedNightlyVnd: h.estimatedNightlyVnd || 1500000,
+            estimatedNightlyVnd: safeNightly,
             imageUrl: primaryImg,
             images: buildHotelGalleryUrls({ id, name: h.name, imageUrl: primaryImg, images: h.images, hasPool: h.hasPool, nearBeach: h.nearBeach }),
             lat: h.lat ?? center.lat + (i % 5) * 0.005,

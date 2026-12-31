@@ -1,0 +1,226 @@
+/* History Excel/CSV Import, Template & AI Prompt Dialog */
+
+.tp-hist-import-dialog {
+    width: min(740px, 94vw);
+    max-height: 88vh;
+    max-height: 88dvh;
+    padding: 0;
+    border: 1px solid var(--surface-300);
+    border-radius: var(--radius-lg);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+.tp-hist-import-dialog::backdrop {
+    background: rgb(15 23 42 / 55%);
+    overflow: hidden;
+}
+
+.tp-imp-dlg-shell {
+    display: flex;
+    flex-direction: column;
+    max-height: 88vh;
+    max-height: 88dvh;
+}
+
+.tp-imp-dlg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--surface-200);
+}
+
+.tp-imp-dlg-head h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+}
+
+.tp-imp-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--surface-200);
+    background: var(--surface-50, var(--surface-100));
+}
+
+.tp-imp-tabs .tp-pill {
+    flex: 1;
+    min-height: 38px;
+    justify-content: center;
+    font-size: 0.82rem;
+}
+
+.tp-imp-tabs .tp-pill.is-active {
+    background: var(--brand-600);
+    color: #fff;
+    border-color: var(--brand-600);
+}
+
+.tp-imp-dlg-body {
+    padding: 14px 16px 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tp-imp-dlg-body section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tp-imp-file-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px;
+    border: 1px dashed var(--surface-300);
+    border-radius: var(--radius-md);
+    background: var(--surface-50, var(--surface-100));
+    text-align: center;
+}
+
+.tp-imp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--surface-700, var(--surface-900));
+}
+
+.tp-imp-field input,
+.tp-imp-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--surface-300);
+    border-radius: var(--radius-xs);
+    background: var(--card-bg);
+    color: var(--surface-900);
+    font-family: inherit;
+    font-size: 0.84rem;
+}
+
+.tp-imp-field textarea {
+    resize: vertical;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.76rem;
+}
+
+.tp-imp-actions,
+.tp-imp-tpl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tp-imp-ai-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tp-imp-ai-grid .is-full {
+    grid-column: 1 / -1;
+}
+
+.tp-imp-preview {
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--brand-600);
+    background: var(--surface-50, var(--surface-100));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tp-imp-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tp-imp-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-700, var(--brand-600));
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.tp-imp-preview-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tp-imp-preview-stats div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--card-bg);
+    border: 1px solid var(--surface-200);
+    font-size: 0.74rem;
+}
+
+.tp-imp-error {
+    padding: 8px 10px;
+    border-radius: var(--radius-xs);
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.tp-imp-tpl-list {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.82rem;
+}
+
+body[data-color-scheme="dark"] .tp-imp-error {
+    background: #7f1d1d;
+    color: #fecaca;
+}
+
+@media (width <= 743px) {
+    .tp-hist-import-dialog {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: 0;
+    }
+
+    .tp-imp-dlg-shell {
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+    }
+
+    .tp-imp-ai-grid,
+    .tp-imp-preview-stats {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

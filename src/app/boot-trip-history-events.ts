@@ -13,7 +13,9 @@ import {
     loadSavedTrips,
     mergeDeletedTombstones,
     mergeTrips,
-    saveAllTrips
+    saveAllTrips,
+    saveDeletedTombstones,
+    upsertImportedTrips
 } from '../features/trip-history';
 import { S } from './app-state';
 import { autoPushCloud } from './cloud-sync';
@@ -138,9 +140,18 @@ export function installTripHistoryEvents(deps: TripHistoryEventDeps): void {
     document.addEventListener('tp:import-trips', e => {
         const incoming = (e as CustomEvent<TripPlan[]>).detail;
         if (!Array.isArray(incoming) || incoming.length === 0) return;
-        const merged = mergeTrips(loadSavedTrips(), incoming, loadDeletedTombstones());
-        saveAllTrips(merged);
-        syncHistoryViews();
+        const tombstones = loadDeletedTombstones();
+        let hasTombChange = false;
+        for (const trip of incoming) {
+            if (trip?.id && tombstones[trip.id]) {
+                delete tombstones[trip.id];
+                hasTombChange = true;
+            }
+        }
+        if (hasTombChange) saveDeletedTombstones(tombstones);
+        const upserted = upsertImportedTrips(loadSavedTrips(), incoming);
+        const saved = saveAllTrips(upserted);
+        syncHistoryViews(saved, { clearSearch: true });
         autoPushCloud(false);
         showToast(`${t('toast.importedJson')} (${incoming.length})`, 'success');
     });

@@ -135,10 +135,23 @@ export function localizePlanFromCatalog(
     const hotels = (plan.hotels || []).map(h => {
         const match = hotelById.get(h.id);
         if (match) {
-            const mapped = mapHotelRecordToOption(match, lang, nights, getReviewsForTarget('hotels', match.id, catalog));
+            const stayNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
+            const mapped = mapHotelRecordToOption(match, lang, stayNights, getReviewsForTarget('hotels', match.id, catalog));
+            const preservedNightly = (typeof h.estimatedNightlyVnd === 'number' && Number.isFinite(h.estimatedNightlyVnd) && h.estimatedNightlyVnd >= 0)
+                ? h.estimatedNightlyVnd
+                : mapped.estimatedNightlyVnd;
+            const resolvedTotal = preservedNightly === 0
+                ? 0
+                : (h.totalEstimatedVnd > 0 ? h.totalEstimatedVnd : preservedNightly * stayNights * rooms);
             return {
                 ...h, ...mapped,
-                totalEstimatedVnd: mapped.estimatedNightlyVnd > 0 ? mapped.estimatedNightlyVnd * nights * rooms : h.totalEstimatedVnd,
+                estimatedNightlyVnd: preservedNightly,
+                totalEstimatedVnd: resolvedTotal,
+                ...(h.city ? { city: h.city } : {}),
+                ...(h.stayNights ? { stayNights: h.stayNights } : {}),
+                ...(h.checkInDay ? { checkInDay: h.checkInDay } : {}),
+                ...(h.localName ? { localName: h.localName } : {}),
+                ...(h.addressLocal ? { addressLocal: h.addressLocal } : {}),
                 imageUrl: h.imageUrl || mapped.imageUrl,
                 images: h.images?.length ? h.images : mapped.images,
                 verifiedSource: h.verifiedSource || mapped.verifiedSource,

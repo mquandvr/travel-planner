@@ -1,7 +1,7 @@
 import { formatVnd, renderPlaceDetailDrawerMarkup } from '../../../../common';
 import { currentLang, escapeHtml, t } from '../../../../core';
 import { findCachedPlaceImageUrlSync } from '../../../../services/place-image-cache.helper';
-import { buildDetailedBudgetBreakdown } from '../../domain/budget-detail.helper';
+import { buildUnifiedBudgetLedger } from '../../domain/budget-ledger.helper';
 import { buildPlaceDetailViewModel } from '../../domain/place-detail.helper';
 import { renderAddPlaceDialog } from '../renderers/add-place-dialog.renderer';
 import {
@@ -152,9 +152,9 @@ export class MarkupMethods {
         const hotelSummaryText = `🏨 ${chosenHotel ? chosenHotel.name : t('step5.hotelMissing')}`;
         const foodSummaryText = `🍜 ${pickedFoodCount} ${t('step5.foodsUnit')}`;
         const playSummaryText = `📍 ${pickedPlayCount} ${t('step5.activitiesUnit')}`;
-        const detailedBudget = buildDetailedBudgetBreakdown(plan, this._routes || [], this._priceMode, currentLang());
-        const shownBudgetVnd = detailedBudget.displayedTotalVnd > 0
-            ? detailedBudget.displayedTotalVnd
+        const ledger = buildUnifiedBudgetLedger(plan, this._routes || [], this._priceMode, currentLang());
+        const shownBudgetVnd = ledger.summary.grandDisplayedAvgVnd > 0
+            ? ledger.summary.grandDisplayedAvgVnd
             : (this._priceMode === 'perPerson' ? plan.budget.perPersonVnd : plan.budget.totalVnd);
         const summaryDates = `${formatDisplayDate(plan.request.departDate)} – ${formatDisplayDate(plan.request.returnDate)}`;
         const shouldShowMobileMapFab = shouldShowMobileMapControl(this, effectiveTab);

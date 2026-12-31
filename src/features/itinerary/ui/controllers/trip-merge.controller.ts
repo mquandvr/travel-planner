@@ -1,6 +1,7 @@
 import { currentLang, formatDateDdMmYyyy, t } from '../../../../core';
 import type { TripPlace, TripPlan } from '../../../../core';
 import { buildItineraryFromRoutes, getPlaceDays, optimizeTripRoutes } from '../../domain/route-optimizer';
+import { resolveDayLocalTransit } from '../../domain/transit-buffer.helper';
 import { formatTransportShortLabel, getSelectedLegTransport } from '../../../transport';
 import { resolveValidCity } from '../../../trip-form';
 import { calcDaysBetween, parseDisplayDate } from '../../../trip-form';
@@ -19,8 +20,14 @@ export class TripMergeMethods {
         const nightUnit = isEn ? (nights === 1 ? 'night' : 'nights') : 'đêm';
         const roomUnit = isEn ? (rooms === 1 ? 'room' : 'rooms') : 'phòng';
 
+        const calcHotelAmount = (h: TripPlan['hotels'][number]): number => {
+            const nightly = Number(h.estimatedNightlyVnd || 0);
+            if (nightly === 0 && Number(h.totalEstimatedVnd || 0) === 0) return 0;
+            const stayNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
+            return nightly > 0 ? nightly * stayNights * rooms : Number(h.totalEstimatedVnd || 0);
+        };
         const flightSum = (outFl ? Number(outFl.estimatedPriceVnd || 0) : 0) + (retFl ? Number(retFl.estimatedPriceVnd || 0) : 0);
-        const hotelSum = chosenHotels.reduce((s, h) => s + Number(h.totalEstimatedVnd || (h.estimatedNightlyVnd * nights * rooms) || 0), 0);
+        const hotelSum = chosenHotels.reduce((s, h) => s + calcHotelAmount(h), 0);
         const selectedPlaces = (plan.places || []).filter(p => p.selected);
         const placeDaysCount = (p: TripPlace) => Math.max(1, getPlaceDays(p, totalDays).length);
         const foodSum = selectedPlaces
@@ -29,8 +36,11 @@ export class TripMergeMethods {
         const playSum = selectedPlaces
             .filter(p => p.category === 'play')
             .reduce((s, p) => s + Math.max(0, Number(p.priceVnd || 0)) * guests * placeDaysCount(p), 0);
-        const transportSum = this._routes.reduce(
-            (sum, r) => sum + r.legs.reduce((ls, l) => ls + Math.max(0, Number(l.estimatedCostVnd || 0)), 0),
+        const routeByDay = new Map(this._routes.map(r => [r.day, r]));
+        const dayByNum = new Map((plan.itinerary || []).map(d => [d.day, d]));
+        const allDays = [...new Set([...dayByNum.keys(), ...routeByDay.keys()])];
+        const transportSum = allDays.reduce(
+            (sum, d) => sum + resolveDayLocalTransit(dayByNum.get(d), routeByDay.get(d), guests, 'group').rawTotalVnd,
             0
         );
 
@@ -46,10 +56,13 @@ export class TripMergeMethods {
             {
                 label: t('budget.itemHotel'),
                 amountVnd: hotelSum,
-                subItems: chosenHotels.map(h => ({
-                    label: `${h.name} (${nights} ${nightUnit} × ${rooms} ${roomUnit})`,
-                    amountVnd: Number(h.totalEstimatedVnd || (h.estimatedNightlyVnd * nights * rooms) || 0)
-                }))
+                subItems: chosenHotels.map(h => {
+                    const stayNights = typeof h.stayNights === 'number' && h.stayNights >= 1 ? Math.round(h.stayNights) : nights;
+                    return {
+                        label: `${h.name} (${stayNights} ${nightUnit} × ${rooms} ${roomUnit})`,
+                        amountVnd: calcHotelAmount(h)
+                    };
+                })
             },
             { label: t('budget.itemFood'), amountVnd: foodSum },
             { label: t('budget.itemPlay'), amountVnd: playSum },

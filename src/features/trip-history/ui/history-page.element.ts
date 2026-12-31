@@ -1,4 +1,4 @@
-import { morphElementFromHtml } from '../../../common';
+import { importWithChunkRecovery, morphElementFromHtml } from '../../../common';
 import { BaseElement, defineElement, escapeHtml, t } from '../../../core';
 import type { TripPlan } from '../../../core';
 import { filterSavedTrips, loadDeletedTombstones } from '../infrastructure/history.store';
@@ -16,8 +16,16 @@ export class HistoryPageElement extends BaseElement {
     private _confirmDeleteId: string | null = null;
     private _isShellBound = false;
 
+    public clearSearchQuery(): void {
+        this._query = '';
+        const searchInput = this.querySelector<HTMLInputElement>('#tp-hist-search');
+        if (searchInput && searchInput.value) searchInput.value = '';
+    }
+
     public setTrips(trips: TripPlan[]): void {
-        const nextSig = trips.map(trip => `${trip.id}:${trip.updatedAt || trip.createdAt}:${trip.budget.totalVnd}:${trip.headline}`).join('|');
+        const nextSig = trips
+            .map(trip => `${trip.id}:${trip.updatedAt || trip.createdAt}:${trip.budget?.totalVnd ?? 0}:${trip.headline}:${trip.itinerary?.length ?? 0}:${trip.places?.length ?? 0}`)
+            .join('|');
         const hasRendered = Boolean(this.querySelector('#tp-hist-list-host'));
         this._trips = trips;
         if (hasRendered && nextSig === this._tripsSignature) return;
@@ -67,6 +75,7 @@ export class HistoryPageElement extends BaseElement {
                 <div class="tp-hist-io">
                     <button type="button" class="btn" id="btn-hist-export-json"${this._trips.length === 0 ? ' disabled' : ''}>${escapeHtml(t('io.btnExportJson'))}</button>
                     <button type="button" class="btn" id="btn-hist-import-json">${escapeHtml(t('io.btnImportJson'))}</button>
+                    <button type="button" class="btn btn-accent" id="btn-hist-excel-ai">${escapeHtml(t('io.btnExcelAi'))}</button>
                     <input type="file" id="tp-hist-import-file" accept=".json,application/json" hidden>
                 </div>
             </div>
@@ -84,6 +93,7 @@ export class HistoryPageElement extends BaseElement {
         this.patchText('#btn-hist-new', t('hist.btnNew'));
         this.patchText('#btn-hist-export-json', t('io.btnExportJson'));
         this.patchText('#btn-hist-import-json', t('io.btnImportJson'));
+        this.patchText('#btn-hist-excel-ai', t('io.btnExcelAi'));
         const searchInput = this.querySelector<HTMLInputElement>('#tp-hist-search');
         if (searchInput) {
             const ph = t('hist.searchPh');
@@ -190,6 +200,11 @@ export class HistoryPageElement extends BaseElement {
             if (target.id === 'btn-hist-new') { this.dispatchEvent(new CustomEvent('tp:new-trip', { bubbles: true })); return; }
             if (target.id === 'btn-hist-export-json') { exportAllTripsToJsonFile(this._trips); return; }
             if (target.id === 'btn-hist-import-json') { this.querySelector<HTMLInputElement>('#tp-hist-import-file')?.click(); return; }
+            if (target.id === 'btn-hist-excel-ai') {
+                const mod = await importWithChunkRecovery('history-import-dialog.lazy', () => import('./history-import-dialog.lazy'));
+                mod.openHistoryImportDialog(this);
+                return;
+            }
             if (target.id === 'btn-cloud-save') { await saveAndSyncCloudConfig(this, this._trips, () => this.renderCloudPanel()); return; }
             if (target.id === 'btn-cloud-push') {
                 const isOk = await pushTripsToCloud(this._trips, loadDeletedTombstones());

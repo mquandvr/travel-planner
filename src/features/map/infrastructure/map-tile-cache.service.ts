@@ -70,6 +70,14 @@ export async function getCachedTileBlob(z: number, x: number, y: number, lang?: 
     return stored;
 }
 
+export function getCachedTileObjectUrlSync(z: number, x: number, y: number, lang?: MapTileLang): string | null {
+    const key = buildTileKey(z, x, y, lang);
+    const cachedUrl = blobUrlMap.get(key);
+    if (cachedUrl) return cachedUrl;
+    const blob = memoryBlobs.get(key);
+    return blob ? getOrCreateObjectUrl(key, blob) : null;
+}
+
 export async function getCachedTileObjectUrl(z: number, x: number, y: number, lang?: MapTileLang): Promise<string | null> {
     const key = buildTileKey(z, x, y, lang);
     const cachedUrl = blobUrlMap.get(key);

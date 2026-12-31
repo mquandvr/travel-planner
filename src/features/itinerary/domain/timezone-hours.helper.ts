@@ -132,9 +132,14 @@ export function formatMapLocalClock(cityName: string, lang: LangCode = 'vi', ref
     return `🕒 ${cityName} · ${info.formatted} (${sign}${diffLabel}h VN)`;
 }
 
+const OPERATIONAL_HOURS_NOTE_RE = /(?:tàu cuối|tau cuoi|chuyến cuối|chuyen cuoi|last train|last boat|last bus|hành lý|hanh ly|luggage|check-?in|check-?out|nhận phòng|nhan phong|trả phòng|tra phong|\bslot\b|đã đặt|da dat|đặt chỗ|dat cho|booked|trước\s+\d+\s*(?:tiếng|tieng|giờ|gio|h|phút|phut)|miễn phí gửi đồ|mien phi gui do|gửi hành lý|gui hanh ly|thủ tục|thu tuc|metro\s+line|khuyên tới|khuyen toi|vào từ|vao tu)/i;
+const OPEN_ALL_DAY_RE = /(?:mở tự do cả ngày|mo tu do ca ngay|mở cửa cả ngày|mo cua ca ngay|open all day|free access all day)/i;
+
 export function parseOpeningShifts(openingHours: string | undefined): { is24h: boolean; shifts: TimeShift[] } {
     const raw = String(openingHours || '').trim();
     if (!raw) return { is24h: false, shifts: [] };
+    if (OPEN_ALL_DAY_RE.test(raw)) return { is24h: true, shifts: [] };
+    if (OPERATIONAL_HOURS_NOTE_RE.test(raw)) return { is24h: false, shifts: [] };
     const shifts: TimeShift[] = [];
     const rangeRegex = /(\d{1,2}:\d{2})\s*[-–—~]\s*(\d{1,2}:\d{2})/g;
     let match: RegExpExecArray | null;
@@ -142,6 +147,9 @@ export function parseOpeningShifts(openingHours: string | undefined): { is24h: b
         const startMin = parseTimeToMinutes(match[1]);
         const endMin = parseTimeToMinutes(match[2]);
         if (startMin === null || endMin === null) continue;
+        const prefix = raw.slice(Math.max(0, match.index - 2), match.index);
+        const spanMin = endMin > startMin ? endMin - startMin : (1440 - startMin) + endMin;
+        if (prefix.includes('~') && spanMin <= 45) continue;
         const isOvernight = endMin <= startMin;
         shifts.push({ startMin, endMin, isOvernight, raw: `${match[1]}–${match[2]}` });
     }

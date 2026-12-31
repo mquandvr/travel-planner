@@ -123,6 +123,11 @@ trip-place-actions.is-compact .tp-btn-map-open .tp-map-open-caret {
         height: 36px;
     }
 
+    trip-place-actions .tp-btn-copy-local {
+        min-height: 36px;
+        height: 36px;
+    }
+
     trip-place-actions.is-compact .tp-btn-map-open {
         min-width: 36px;
         min-height: 36px;
@@ -131,8 +136,9 @@ trip-place-actions.is-compact .tp-btn-map-open .tp-map-open-caret {
     }
 
     trip-place-actions .tp-btn-copy-addr::after,
+    trip-place-actions .tp-btn-copy-local::after,
     trip-place-actions .tp-btn-locate-map::after,
     trip-place-actions .tp-btn-map-open::after {
-        inset: -4px -2px;
+        inset: -4px;
     }
 }

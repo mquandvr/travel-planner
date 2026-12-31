@@ -219,6 +219,37 @@ export function preserveFlightCandidatesOnMerge(localTrip: TripPlan, incomingTri
     };
 }
 
+export function deduplicateTripsById(trips: TripPlan[]): TripPlan[] {
+    const map = new Map<string, TripPlan>();
+    const stampOf = (item: TripPlan): number => new Date(item.updatedAt || item.createdAt || 0).getTime() || 0;
+    for (const item of trips) {
+        if (!item?.id) continue;
+        const prev = map.get(item.id);
+        if (!prev || stampOf(item) >= stampOf(prev)) map.set(item.id, item);
+    }
+    return Array.from(map.values()).sort((a, b) => stampOf(b) - stampOf(a));
+}
+
+export function upsertImportedTrips(
+    existing: TripPlan[],
+    incoming: TripPlan[],
+    nowIso: string = new Date().toISOString()
+): TripPlan[] {
+    const map = new Map<string, TripPlan>();
+    for (const item of deduplicateTripsById(existing)) map.set(item.id, item);
+    const baseMs = Date.parse(nowIso) || Date.now();
+    incoming.forEach((raw, idx) => {
+        if (!raw?.id) return;
+        const normalized: TripPlan = {
+            ...raw,
+            budget: raw.budget || { currency: 'VND', totalVnd: 0, perPersonVnd: 0, items: [] },
+            updatedAt: new Date(baseMs + (incoming.length - idx)).toISOString()
+        };
+        map.set(normalized.id, normalized);
+    });
+    return deduplicateTripsById(Array.from(map.values()));
+}
+
 export function mergeTrips(
     existing: TripPlan[],
     incoming: TripPlan[],

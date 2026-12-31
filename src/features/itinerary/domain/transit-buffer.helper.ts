@@ -1,4 +1,4 @@
-import type { LangCode, RouteLeg, TripPlace, TripPlan } from '../../../core';
+import type { ItineraryBlock, ItineraryDay, LangCode, OptimizedDayRoute, RouteLeg, TripPlace, TripPlan } from '../../../core';
 import { getSelectedLegTransport } from '../../transport';
 
 export const HSR_ARRIVAL_BUFFER_MIN = 60;
@@ -7,6 +7,91 @@ export const INTL_FLIGHT_ARRIVAL_BUFFER_MIN = 180;
 export const DOMESTIC_FLIGHT_ARRIVAL_BUFFER_MIN = 120;
 export const DEFAULT_HOTEL_CHECKIN_MIN = 14 * 60;
 export const DEFAULT_HOTEL_CHECKOUT_MIN = 12 * 60;
+export const INTER_CITY_LEG_MAX_LOCAL_KM = 45;
+
+export function normalizeCityToken(city?: string): string {
+    return String(city || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/\s+/g, ' ');
+}
+
+const INTER_CITY_BLOCK_RE = /(?:tàu cao tốc|tau cao toc|high-speed rail|\bhsr\b|máy bay|may bay|flight|airlines|đã gồm gói|da gom goi|vé tàu|ve tau)/i;
+const EXPLICIT_LOCAL_MODE_RE = /(?:metro|buýt|bus|didi|taxi|grab|shuttle)/i;
+const LOCAL_TRANSIT_BLOCK_RE = /(?:metro|buýt|bus|didi|taxi|grab|shuttle|di chuyển|di chuyen)/i;
+
+export function isLocalUrbanTransitBlock(block: Pick<ItineraryBlock, 'category' | 'estimatedCostVnd' | 'transport' | 'costNote' | 'place'>): boolean {
+    const unitVnd = Math.max(0, Number(block.estimatedCostVnd || 0));
+    if (unitVnd <= 0 || block.category === 'food' || block.category === 'play') return false;
+    const modeText = `${block.transport || ''} ${block.costNote || ''}`;
+    if (EXPLICIT_LOCAL_MODE_RE.test(modeText)) return true;
+    const fullText = `${modeText} ${block.place || ''}`;
+    if (INTER_CITY_BLOCK_RE.test(fullText)) return false;
+    return LOCAL_TRANSIT_BLOCK_RE.test(fullText);
+}
+
+export function filterLocalRouteLegs(route: OptimizedDayRoute | undefined): RouteLeg[] {
+    if (!route || !Array.isArray(route.legs) || route.legs.length === 0) return [];
+    const stopById = new Map((route.stops || []).map(s => [s.id, s]));
+    return route.legs.filter(leg => !isInterCityRouteLeg(leg, stopById.get(leg.fromId), stopById.get(leg.toId)));
+}
+
+export interface ResolvedDayLocalTransit {
+    source: 'blocks' | 'legs' | 'none';
+    rawTotalVnd: number;
+    displayedTotalVnd: number;
+    totalDistanceKm: number;
+    legCount: number;
+    blockIndices: number[];
+    localLegs: RouteLeg[];
+}
+
+export function resolveDayLocalTransit(
+    day: ItineraryDay | undefined,
+    dayRoute: OptimizedDayRoute | undefined,
+    guests: number,
+    priceMode: 'group' | 'perPerson'
+): ResolvedDayLocalTransit {
+    const scale = (vnd: number) => (priceMode === 'perPerson' ? Math.round(Math.max(0, Number(vnd) || 0) / guests) : Math.max(0, Number(vnd) || 0));
+    const blocks = day?.blocks || [];
+    const blockIndices: number[] = [];
+    let rawBlockSum = 0;
+    let dispBlockSum = 0;
+    blocks.forEach((b, idx) => {
+        if (!isLocalUrbanTransitBlock(b)) return;
+        const raw = Number(b.estimatedCostVnd) * guests;
+        blockIndices.push(idx);
+        rawBlockSum += raw;
+        dispBlockSum += scale(raw);
+    });
+    if (blockIndices.length > 0) {
+        return { source: 'blocks', rawTotalVnd: rawBlockSum, displayedTotalVnd: dispBlockSum, totalDistanceKm: 0, legCount: blockIndices.length, blockIndices, localLegs: [] };
+    }
+    const localLegs = filterLocalRouteLegs(dayRoute);
+    if (localLegs.length > 0) {
+        const rawLegSum = localLegs.reduce((s, l) => s + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
+        const dispLegSum = localLegs.reduce((s, l) => s + scale(l.estimatedCostVnd), 0);
+        const totalKm = Math.round(localLegs.reduce((s, l) => s + Math.max(0, Number(l.distanceKm || 0)), 0) * 10) / 10;
+        return { source: 'legs', rawTotalVnd: rawLegSum, displayedTotalVnd: dispLegSum, totalDistanceKm: totalKm, legCount: localLegs.length, blockIndices: [], localLegs };
+    }
+    return { source: 'none', rawTotalVnd: 0, displayedTotalVnd: 0, totalDistanceKm: 0, legCount: 0, blockIndices: [], localLegs: [] };
+}
+
+export function isInterCityRouteLeg(
+    leg: Pick<RouteLeg, 'mode' | 'distanceKm'>,
+    fromStop?: Pick<TripPlace, 'city'>,
+    toStop?: Pick<TripPlace, 'city'>
+): boolean {
+    if (leg.mode === 'hsr') return true;
+    if (Number(leg.distanceKm || 0) > INTER_CITY_LEG_MAX_LOCAL_KM) return true;
+    const fromCity = normalizeCityToken(fromStop?.city);
+    const toCity = normalizeCityToken(toStop?.city);
+    if (fromCity && toCity && fromCity !== toCity) return true;
+    return false;
+}
 
 const METRO_FIRST_CITY_RE = /(shanghai|thượng hải|thuong hai|suzhou|tô châu|to chau|hangzhou|hàng châu|hang chau|beijing|bắc kinh|guangzhou|quảng châu|shenzhen|thâm quyến|chengdu|thành đô|nanjing|nam kinh|tokyo|osaka|kyoto|seoul|busan|singapore|hong kong|hồng kông|taipei|đài bắc|paris|london|bangkok)/i;
 
@@ -113,7 +198,9 @@ export function estimateSmartRouteLeg(
     destination?: string
 ): RouteLeg {
     const cityHint = from.city || to.city || destination || '';
-    if (from.city && to.city && from.city !== to.city && distanceKm >= 35) {
+    const fromCity = normalizeCityToken(from.city);
+    const toCity = normalizeCityToken(to.city);
+    if (fromCity && toCity && fromCity !== toCity && distanceKm >= 35) {
         return {
             fromId: from.id,
             toId: to.id,
@@ -133,7 +220,10 @@ export function estimateSmartRouteLeg(
             estimatedCostVnd: 0
         };
     }
-    if (isMetroFirstCity(cityHint) && distanceKm >= 1.5 && distanceKm <= 40) {
+    const isTransitHubLeg = from.category === 'airport' || to.category === 'airport'
+        || from.category === 'station' || to.category === 'station';
+    const metroCapKm = isTransitHubLeg ? 60 : 40;
+    if (isMetroFirstCity(cityHint) && distanceKm >= 1.5 && distanceKm <= metroCapKm) {
         const metroCost = distanceKm <= 6 ? 19000 : distanceKm <= 18 ? 27000 : 35000;
         return {
             fromId: from.id,

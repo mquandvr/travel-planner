@@ -28,7 +28,7 @@
 
 | Module | Key Exports | Responsibility |
 | :--- | :--- | :--- |
-| `src/common/ui/dom-morph.helper.ts` | `morphElementFromHtml`, `morphChildren` | Fine-grained Light-DOM patching (preserves focus & `<textarea>`) |
+| `src/common/ui/dom-morph.helper.ts` | `morphElementFromHtml`, `morphChildren` | Fine-grained Light-DOM patching (preserves focus, `<textarea>`, and hydrated `.tp-map-tile` `src`/visibility by `data-tile-key`) |
 | `src/common/ui/popover-menu.ts` | `computeClampedPopoverPosition`, `positionAnchoredElement`, `positionAnchoredPopover`, `clearAnchoredPopoverPosition`, `renderPopoverMenu`, `bindPopoverDismiss` | Clamps anchored popovers, selects, city comboboxes & desktop filter popovers within `[12px, viewport - 12px]`, auto-flips top/bottom, tracks `scroll`/`resize` (skips mobile `< 768px` fullscreen filter/select sheets) |
 | `src/common/ui/image-progressive-loader.ts` | `DEFAULT_IMAGE_LOAD_TIMEOUT_MS`, `CDN_PRELOAD_CONCURRENCY`, `enhanceImageElement`, `initProgressiveImageLoader`, `preloadImageUrls`, `preloadImageUrlsBatch`, `preloadSingleImageUrl`, `reapplyImagePreferences`, `setImageQualityMode`, `setImageLoadTimeoutMs`, `isFailedImageUrl`, `markFailedImageUrl`, `isTimedOutImageUrl`, `markTimedOutImageUrl` | Progressive loading (`skeleton -> verified image -> topic fallback`) with timeout, failure cache, and chunked `Promise.allSettled` CDN preload (`6` concurrent) |
 | `src/common/ui/image-lifecycle.helper.ts` | `ImageResolutionState`, `getItemImageState`, `setItemImageState`, `resetItemImageStates`, `resolveCardImageLifecycle`, `preloadSingleImageUrl`, `preloadImageUrlsBatch` | Skeleton-first image state machine (`'pending' | 'loading' | 'loaded' | 'exhausted'`); never renders *"Chưa có ảnh thực tế"* before resolution finishes |

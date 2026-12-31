@@ -6,6 +6,7 @@ import {
     buildLuggageTransferNote,
     DEFAULT_HOTEL_CHECKIN_MIN,
     estimateSmartRouteLeg,
+    filterLocalRouteLegs,
     parseHhMmToMin,
     resolveTransitDayWindow
 } from './transit-buffer.helper';
@@ -219,8 +220,9 @@ export function buildItineraryFromRoutes(plan: TripPlan, routes: OptimizedDayRou
         });
 
         const guests = Math.max(1, Number(plan.request.adults || 1) + Number(plan.request.children || 0));
+        const localLegs = filterLocalRouteLegs(route);
         const estimatedDayCostVnd = blocks.reduce((sum, b) => sum + Math.max(0, Number(b.estimatedCostVnd || 0)) * guests, 0)
-            + route.legs.reduce((sum, l) => sum + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
+            + localLegs.reduce((sum, l) => sum + Math.max(0, Number(l.estimatedCostVnd || 0)), 0);
         const dayDate = existingDay?.date || addIsoDays(plan.request.departDate, idx);
         const lunarLabel = existingDay?.lunarLabel || formatLunarDayBadge(dayDate, lang);
         const dayCity = existingDay?.city || dayCityMap[route.day];

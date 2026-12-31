@@ -2,11 +2,12 @@ import { bindMapPanGesture, bindSafeImages, morphElementFromHtml, worldToLatLng 
 import { currentLang, defineElement, escapeHtml, formatLocalizedLocationText, formatLocalizedPlaceName, t } from '../../../core';
 import { getPlaceDays } from '../../itinerary/domain/route-optimizer';
 import { getPlaceImages } from '../../itinerary/domain/place-media.helper';
-import { TripMapBase } from './trip-map.base';
+import { TripMapBase, buildMapViewportContextKey } from './trip-map.base';
+import type { TripMapViewportState } from './trip-map.base';
 import {
     buildTileLayerMarkup, clearAreaPrecache, estimateTileCountForPoints,
     hydrateMapTileImages, isBrowserOnline, renderOfflineMapToolbar,
-    renderOfflineReminderBar, startAreaPrecache
+    renderOfflineReminderBar, startAreaPrecache, updateOfflineToolbarInPlace
 } from './map-offline-ui.helper';
 import { renderOfflineRouteSchematic } from './offline-schematic.renderer';
 import {
@@ -16,7 +17,11 @@ import {
 } from './trip-map.renderer';
 
 export { DAY_COLORS } from './trip-map.renderer';
+export { buildMapViewportContextKey };
 export type { TripMapData } from './trip-map.renderer';
+export type { TripMapViewportState };
+
+const FIT_BOUNDS_ICON_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`;
 
 export class TripMapElement extends TripMapBase {
     protected renderView(): void {
@@ -123,6 +128,8 @@ export class TripMapElement extends TripMapBase {
         const estTiles = this._offlineState.cachedRange ? 0 : estimateTileCountForPoints(this.getPrecachePoints());
         const toolbarHtml = renderOfflineMapToolbar(this._offlineState, isOfflineMode, hasBrowserOnline, estTiles);
 
+        const fitLabel = this._data.activeDay > 0 ? t('map.resetDayBounds') : t('map.fitBounds');
+
         return `
         <div class="tp-map-card">
             <div class="tp-map-stage${this._mapStyle === 'minimal' ? ' is-minimal' : ''}" data-map-lang="${lang}" role="region" aria-label="${escapeHtml(t('map.stageAria'))}">
@@ -137,9 +144,9 @@ export class TripMapElement extends TripMapBase {
                         ${escapeHtml(t(this._isSearchingArea && !this._isAreaDirty ? 'map.updatingArea' : (this._data.areaSearchCategory === 'food' ? 'map.searchFoodArea' : 'map.searchPlayArea')))}
                     </button>` : ''}
                 <div class="tp-map-controls">
-                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-in" data-canonical-id="btn-map-zoom-in" aria-label="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
-                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-out" data-canonical-id="btn-map-zoom-out" aria-label="${escapeHtml(t('map.zoomOut'))}"${z <= limits.min ? ' disabled' : ''}>−</button>
-                    <button type="button" class="tp-map-ctrl" id="btn-map-fit" data-canonical-id="btn-map-fit" aria-label="${escapeHtml(t('map.fitBounds'))}">⌖</button>
+                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-in" data-canonical-id="btn-map-zoom-in" aria-label="${escapeHtml(t('map.zoomIn'))}" title="${escapeHtml(t('map.zoomIn'))}"${z >= limits.max ? ' disabled' : ''}>+</button>
+                    <button type="button" class="tp-map-ctrl" id="btn-map-zoom-out" data-canonical-id="btn-map-zoom-out" aria-label="${escapeHtml(t('map.zoomOut'))}" title="${escapeHtml(t('map.zoomOut'))}"${z <= limits.min ? ' disabled' : ''}>−</button>
+                    <button type="button" class="tp-map-ctrl${this._isUserControlled ? ' is-reset-ready' : ''}" id="btn-map-fit" data-canonical-id="btn-map-fit" aria-label="${escapeHtml(fitLabel)}" title="${escapeHtml(fitLabel)}">${FIT_BOUNDS_ICON_SVG}</button>
                     <button type="button" class="tp-map-ctrl${this._mapStyle === 'minimal' ? ' is-active' : ''}" id="btn-map-style" data-canonical-id="btn-map-style" aria-label="${escapeHtml(t('map.styleToggle'))}" title="${escapeHtml(t('map.styleToggle'))}">◫</button>
                 </div>
                 <div class="tp-map-legend-float">
@@ -162,9 +169,17 @@ export class TripMapElement extends TripMapBase {
             this._precacheAbort?.abort();
             this._precacheAbort = new AbortController();
             const placeImgUrls = this._data.places.flatMap(p => getPlaceImages(p));
+            const patchProgress = () => {
+                const html = renderOfflineMapToolbar(this._offlineState, isLowBandwidthOrOffline(), isBrowserOnline(), 0);
+                if (!updateOfflineToolbarInPlace(this, html, () => this._precacheAbort?.abort()) && !this._isDragging) this.renderView();
+            };
+            const finishPrecache = () => {
+                if (this._isDragging) { this._hasPendingRenderAfterDrag = true; return; }
+                this.renderView();
+            };
             void startAreaPrecache(
                 this.getPrecachePoints(), this._offlineState, this._precacheAbort,
-                () => this.renderView(), () => this.renderView(), this._data.tripId || this._destinationKey, placeImgUrls
+                patchProgress, finishPrecache, this._data.tripId || this._destinationKey, placeImgUrls
             );
         }, opts);
         this.querySelector('[data-canonical-id="btn-map-offline-clear"], #btn-map-offline-clear')?.addEventListener('click', e => {
@@ -172,8 +187,8 @@ export class TripMapElement extends TripMapBase {
             void clearAreaPrecache(this.getPrecachePoints(), this._offlineState, () => this.renderView(), this._data.tripId || this._destinationKey);
         }, opts);
         this.querySelector('[data-canonical-id="btn-map-offline-cancel"], #btn-map-offline-cancel')?.addEventListener('click', e => { e.stopPropagation(); this._precacheAbort?.abort(); }, opts);
-        this.querySelector('[data-canonical-id="btn-map-zoom-in"], #btn-map-zoom-in')?.addEventListener('click', () => { this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); if (this._data.areaSearchCategory) this._isAreaDirty = true; this.renderView(); }, opts);
-        this.querySelector('[data-canonical-id="btn-map-zoom-out"], #btn-map-zoom-out')?.addEventListener('click', () => { this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); if (this._data.areaSearchCategory) this._isAreaDirty = true; this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-zoom-in"], #btn-map-zoom-in')?.addEventListener('click', () => { this._isUserControlled = true; this._zoom = Math.min(this.getZoomLimits(isLowBandwidthOrOffline()).max, this._zoom + 1); if (this._data.areaSearchCategory) this._isAreaDirty = true; this.renderView(); }, opts);
+        this.querySelector('[data-canonical-id="btn-map-zoom-out"], #btn-map-zoom-out')?.addEventListener('click', () => { this._isUserControlled = true; this._zoom = Math.max(this.getZoomLimits(isLowBandwidthOrOffline()).min, this._zoom - 1); if (this._data.areaSearchCategory) this._isAreaDirty = true; this.renderView(); }, opts);
         this.querySelector('[data-canonical-id="btn-tmap-search-area"], #btn-tmap-search-area')?.addEventListener('click', e => {
             e.stopPropagation();
             if (!this._data.areaSearchCategory || (this._isSearchingArea && !this._isAreaDirty)) return;
@@ -184,6 +199,7 @@ export class TripMapElement extends TripMapBase {
             }));
         }, opts);
         this.querySelector('[data-canonical-id="btn-map-fit"], #btn-map-fit')?.addEventListener('click', () => {
+            this._isUserControlled = false;
             this.measureViewport();
             this.computeFitBounds();
             const limits = this.getZoomLimits(isLowBandwidthOrOffline());
@@ -237,14 +253,20 @@ export class TripMapElement extends TripMapBase {
                 onStateChange: (isDragging, hasMoved) => {
                     this._isDragging = isDragging;
                     this._hasDragMoved = hasMoved;
+                    if (!isDragging && !hasMoved && this._hasPendingRenderAfterDrag) {
+                        this._hasPendingRenderAfterDrag = false;
+                        this.renderView();
+                    }
                 },
                 onPanCommit: (dragDx, dragDy) => {
                     const z = Math.round(this._zoom);
                     const scale = TILE_SIZE * Math.pow(2, z);
                     const world = latLngToWorld(this._centerLat, this._centerLng, z);
                     const next = worldToLatLng(world.x - dragDx, Math.max(0, Math.min(scale, world.y - dragDy)), z);
-                    this._centerLng = next.lng;
-                    this._centerLat = Math.max(-80, Math.min(80, next.lat));
+                    this._isUserControlled = true;
+                    this._hasPendingRenderAfterDrag = false;
+                    this._centerLng = ((((next.lng + 180) % 360) + 360) % 360) - 180;
+                    this._centerLat = Math.max(-85, Math.min(85, next.lat));
                     if (this._data.areaSearchCategory) this._isAreaDirty = true;
                     this.renderView();
                 },
